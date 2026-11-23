@@ -813,4 +813,33 @@ t('stakes: at ×2 and ×4 all content is fully converted, consistent with fmtILS
   }
 })
 
+// ---- lesson answers are shuffled at presentation (2026-11-23) ----
+const { shuffleArr } = await import('/tmp/pokertest/shuffle.js')
+t('shuffle: lesson actions keep every action exactly once and the same correct one', () => {
+  let seed = 7
+  const rng = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+  const firstCorrect = []
+  const positions = new Set()
+  for (let round = 0; round < 3; round++) {
+    for (const hand of ALL_HANDS) for (const d of hand.decisions) {
+      const shown = shuffleArr(d.actions, rng)
+      assert.equal(shown.length, d.actions.length, `${hand.id}: action dropped/added`)
+      assert.equal(new Set(shown).size, shown.length, `${hand.id}: duplicate action`)
+      for (const a of d.actions) assert.ok(shown.includes(a), `${hand.id}: action missing after shuffle`)
+      const before = d.actions.filter(a => a.correct)
+      const after = shown.filter(a => a.correct)
+      assert.equal(after.length, 1); assert.equal(after[0], before[0], `${hand.id}: correct action changed`)
+      const pos = shown.findIndex(a => a.correct)
+      positions.add(pos); firstCorrect.push(pos === 0)
+    }
+  }
+  // 195 rendered decisions: the correct answer must not sit in one place
+  assert.ok(firstCorrect.length >= 20)
+  assert.ok(positions.size >= 3, `correct answer only ever at positions ${[...positions]}`)
+  const share = firstCorrect.filter(Boolean).length / firstCorrect.length
+  assert.ok(share > 0.15 && share < 0.55, `correct-first share ${share.toFixed(2)} — should be near 1/3`)
+  // the data itself is untouched: correct still listed first in every scripted decision
+  for (const hand of ALL_HANDS) for (const d of hand.decisions) assert.ok(d.actions[0].correct, `${hand.id}: content reordered`)
+})
+
 console.log(`\n${n} tests passed`)

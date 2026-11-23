@@ -42,9 +42,10 @@ try {
   assert.equal(await page.locator('.review-item').count(), 0, 'no review mid-hand')
   await page.screenshot({ path: 'qa-shots/hands-01-play.png' })
 
-  // D1: pick the CORRECT raise (first button) — the hand must CONTINUE
+  // D1: pick the CORRECT raise (by label) — the hand must CONTINUE
   // silently: new decision buttons, still no banner, no review, no XP text.
-  await page.locator('.opt-btn').first().click()
+  // answers are shuffled now: pick the correct raise by its label, not its position
+  await page.locator('.opt-btn', { hasText: 'העלאה ל־₪3' }).click()
   await page.waitForFunction(() => document.querySelectorAll('.opt-btn').length >= 3)
   assert.equal(await page.locator('.fbanner').count(), 0, 'still no banner after a correct pick')
   assert.equal(await page.locator('.review-item').count(), 0, 'still no review after a correct pick')

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { shuffleArr } from './shuffle'
 import type { ReactNode } from 'react'
 import type { Idea } from './scenarios'
 import { spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
@@ -105,6 +106,12 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
 
   const hand = queue[handIdx]
   const decision = hand?.decisions[stepIdx]
+  // Answer buttons are shuffled per decision presentation: the scripted
+  // data always lists the correct action first, so array order must never
+  // reach the screen. A restart bumps dealNonce for a fresh order.
+  // Correctness and hand flow follow the chosen ACTION OBJECT, never its index.
+  const [dealNonce, setDealNonce] = useState(0)
+  const shownActions = useMemo(() => (decision ? shuffleArr(decision.actions) : []), [decision, dealNonce]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const startHand = (idx: number, q: ScriptedHand[]) => {
     setHandIdx(idx)
@@ -160,9 +167,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     setPhase('review')
   }
 
-  const choose = (ai: number) => {
+  const choose = (action: HandAction) => {
     if (phase !== 'play' || !hand || !decision) return
-    const action = decision.actions[ai]
     const recs = [...records, { decision, action }]
     setRecords(recs)
     const lines = [...history, ...action.lines, ...(action.end ? action.end.lines : [])]
@@ -194,6 +200,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     setXp(0)
     setStats({ decisions: 0, correct: 0, wrong: 0 })
     const fresh = pickHandsForNode(idea.id, node.types ?? [], progressRef.current)
+    setDealNonce(n => n + 1)
     setQueue(fresh)
     startHand(0, fresh)
     setPhase('play')
@@ -312,7 +319,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const heroCards = parseCards(hand.hero)
   const boardCards = decision.board ? parseCards(decision.board) : []
   const frac = queue.length ? (handIdx + stepIdx / Math.max(1, hand.decisions.length)) / queue.length : 0
-  const kindOf = (label: string) => (/^קיפול/.test(label) ? 'act-fold' : /העלאה|הימור|אול/.test(label) ? 'act-raise' : 'act-call')
+  const kindOf = (label: string) => (label.startsWith('קיפול') ? 'act-fold' : /העלאה|הימור|אול/.test(label) ? 'act-raise' : 'act-call')
   return shell(
     <div className="lesson-play has-dock">
       {topBar(frac)}
@@ -357,8 +364,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b></> : 'אין הימור מולך'}</span>
           <span className="muted">ההסבר בסוף היד</span>
         </div>
-        {decision.actions.map((a, k) => (
-          <button key={k} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(k)}>
+        {shownActions.map(a => (
+          <button key={a.label} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
             <span className="act-dot" aria-hidden="true" />{a.label}
           </button>
         ))}

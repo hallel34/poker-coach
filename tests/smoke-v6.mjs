@@ -23,9 +23,11 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-san
 const errors = []
 const IDEA_NODES = ['select-1', 'select-2', 'raise-1', 'raise-2', 'weakace-1', 'weakace-2', 'reads-1', 'reads-2', 'draws-1', 'draws-2']
 
-async function newPage(label, { clockAt } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+async function newPage(label, { clockAt, fixedRandom, viewport } = {}) {
+  const ctx = await browser.newContext({ viewport: viewport ?? { width: 390, height: 844 } })
   if (clockAt) await ctx.clock.install({ time: clockAt })
+  // deterministic lesson queue (and answer order) where a test needs a known first hand
+  if (fixedRandom !== undefined) await ctx.addInitScript(v => { Math.random = () => v }, fixedRandom)
   const page = await ctx.newPage()
   page.setDefaultTimeout(12000)
   page.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`) })
@@ -171,7 +173,7 @@ try {
 
   // ---------- F. stake level: ₪100 game -> every amount doubles ----------
   {
-    const { ctx, page } = await newPage('F')
+    const { ctx, page } = await newPage('F', { fixedRandom: 0.5 }) // first hand = hs1
     const clean = s => s.replaceAll('⁠', '')
     assert.ok(await page.locator('.setup-card').isVisible(), 'setup card shown on a fresh profile')
     await page.locator('.setup-card .stake-opt', { hasText: '₪100' }).click()

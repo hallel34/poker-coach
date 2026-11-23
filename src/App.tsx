@@ -1,6 +1,7 @@
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { shuffleArr } from './shuffle'
 import { IconPath, IconTarget, IconCards, IconGrid, IconFlame, IconBolt, IconHeart, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay } from './Icons'
 import {
   DAYS, POT_ODDS_QUIZ, TABLE_SCENARIOS, FLOP_SCENARIOS, EXAM,
@@ -28,14 +29,6 @@ import {
   EXAM_XP, TABLE_XP, FINISH_XP,
 } from './game'
 
-function shuffleArr<T>(arr: T[]): T[] {
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
 // Shuffle question order AND option order, so a retry is never from memory.
 function prepare(qs: QuizQ[]): QuizQ[] {
   return shuffleArr(qs).map(q => {
