@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { shuffleArr } from './shuffle'
 import type { ReactNode } from 'react'
 import type { Idea } from './scenarios'
-import { spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
+import { parseCards, fmtILS } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { recordAnswer, masteryPct, spotOf } from './mastery'
+import { recordAnswer, spotOf } from './mastery'
 import type { PathNode } from './game'
-import { XP_PER_CORRECT, PERFECT_BONUS, MAX_HEARTS, isFirstNodeOfIdea } from './game'
+import { XP_PER_CORRECT, PERFECT_BONUS, MAX_HEARTS, isFirstNodeOfIdea, lessonNeedsReinforcement } from './game'
+import { spotLabel, skillStatus, STATUS_HE } from './skills'
 import type { ScriptedHand, HandDecision, HandAction } from './hands'
 import { STREET_HE, pickHandsForNode, findRetestHand, handTypes } from './hands'
 import { CardView } from './App'
@@ -65,7 +66,13 @@ interface PlayedRecord {
 // re-tested inside a LATER hand of the same lesson when one is available
 // (never the same hand again), exactly like the old re-ask rule — one
 // level up.
-export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit }: {
+export interface LessonResult {
+  correct: number
+  decisions: number
+  missedTypes: string[] // spot-types answered wrong at least once in this play
+}
+
+export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle }: {
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -73,8 +80,11 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   hearts: number
   onLoseHeart: () => void
   onRefillHearts: () => void
-  onComplete: (xpGain: number) => void
+  onComplete: (xpGain: number, result: LessonResult) => void
   onExit: () => void
+  onPractice: () => void // quick drill of this idea (missed types come first)
+  onNext: () => void // the next lesson on the path (or the map when none)
+  nextTitle: string | null
 }) {
   const firstNode = isFirstNodeOfIdea(node)
   const progressRef = useRef(trainerProgress)
@@ -88,6 +98,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   )
   const [heartsLeft, setHeartsLeft] = useState(hearts)
   const [stats, setStats] = useState({ decisions: 0, correct: 0, wrong: 0 })
+  const statsRef = useRef({ decisions: 0, correct: 0 })
   const [xp, setXp] = useState(0)
   const xpRef = useRef(0)
   const [lastHand, setLastHand] = useState<{ xp: number; wrong: number; correct: number; finalPot: number } | null>(null)
@@ -152,6 +163,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     for (let i = 0; i < wrong; i++) onLoseHeart()
     setHeartsLeft(h => h - wrong)
     setStats(s => ({ decisions: s.decisions + recs.length, correct: s.correct + correct, wrong: s.wrong + wrong }))
+    statsRef.current = { decisions: statsRef.current.decisions + recs.length, correct: statsRef.current.correct + correct }
     const lastStepPot = recs.length ? hand.startPot + recs.reduce((acc, r) => acc + r.action.heroAdds + r.action.villainAdds, 0) : hand.startPot
     setLastHand({ xp: xpHand, wrong, correct, finalPot: lastStepPot })
 
@@ -188,7 +200,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const finish = () => {
     if (completedRef.current) return
     completedRef.current = true
-    onComplete(xpRef.current)
+    onComplete(xpRef.current, { ...statsRef.current, missedTypes: [...missedRef.current] })
     setPhase('complete')
   }
 
@@ -207,6 +219,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     xpRef.current = 0
     setXp(0)
     setStats({ decisions: 0, correct: 0, wrong: 0 })
+    statsRef.current = { decisions: 0, correct: 0 }
     const fresh = pickHandsForNode(idea.id, node.types ?? [], progressRef.current)
     setDealNonce(n => n + 1)
     setQueue(fresh)
@@ -249,27 +262,53 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   }
 
   // ----- lesson complete -----
+  // The per-spot-type breakdown is the main content; XP is a footnote.
+  // Below REINFORCE_BELOW the lesson still completes (the next one is open)
+  // — the screen names what to strengthen and offers practice OR moving on.
   if (phase === 'complete') {
-    const acc = stats.decisions ? Math.round((stats.correct / stats.decisions) * 100) : 100
-    const pct = masteryPct(progressRef.current, idea.id)
+    const reinforce = lessonNeedsReinforcement(stats.correct, stats.decisions)
+    const missed = missedRef.current
+    const rows = (node.types ?? []).map(type => ({ type, status: skillStatus(progressRef.current, idea.id, type, missed.has(type)) }))
+    const order = { missed: 0, progress: 1, new: 2, mastered: 3 } as const
+    rows.sort((x, y) => order[x.status] - order[y.status])
+    const toStrengthen = rows.filter(r => r.status === 'missed')
     return shell(
-      <div className="pause-screen">
-        <Mascot mood="cheer" size={64} />
+      <div className="pause-screen complete-screen">
+        <Mascot mood="cheer" size={56} />
         <h2>השיעור הושלם</h2>
-        <div className="xp-big">+{xp} XP</div>
-        <div className="complete-stats">
-          <div><b>{acc}%</b><span>החלטות נכונות</span></div>
-          <div><b>{stats.correct}/{stats.decisions}</b><span>החלטות בידיים</span></div>
-          <div><b>{pct}%</b><span>שליטה ברעיון</span></div>
-        </div>
-        {stats.wrong === 0 && <p className="perfect-line">שיעור מושלם — כל ההחלטות נכונות!</p>}
-        <p style={{ color: 'var(--muted)' }}>
-          {spotTypesOfIdea(idea.id).length > 0 && pct < 100
-            ? 'הנקודות שעוד לא יושבות יחזרו בתוך ידיים אחרות בשיעורים הבאים של הרעיון.'
-            : 'הרעיון הזה יושב בראש. ממשיכים במפה.'}
+        <p className="complete-line">
+          <b>{stats.correct}/{stats.decisions}</b> החלטות נכונות
+          {nextTitle && ' · השיעור הבא פתוח'}
         </p>
-        <button className="big-btn" onClick={onExit}>חזרה למפה</button>
-        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>שחק שוב את השיעור</button>
+        {reinforce && toStrengthen.length > 0 && (
+          <p className="reinforce-intro">כדאי לחזק {toStrengthen.length === 1 ? 'נקודה אחת' : `${toStrengthen.length} נקודות`} מהשיעור. הן יחזרו עם קלפים אחרים — עכשיו בתרגול, או בשיעורים הבאים.</p>
+        )}
+        {stats.wrong === 0 && <p className="perfect-line">שיעור מושלם — כל ההחלטות נכונות!</p>}
+
+        <h3 className="skills-h">הנקודות בשיעור הזה</h3>
+        <ul className="skill-list">
+          {rows.map(r => (
+            <li key={r.type} className={`skill-row ${r.status}`}>
+              <span className={`skill-mark ${r.status}`} aria-hidden="true">{r.status === 'mastered' ? <IconCheck size={13} /> : r.status === 'missed' ? <IconX size={13} /> : null}</span>
+              <span className="skill-name">{spotLabel(r.type)}</span>
+              <span className="skill-state">{r.status === 'missed' ? 'טעית כאן — כדאי לחזק' : STATUS_HE[r.status]}</span>
+            </li>
+          ))}
+        </ul>
+        {xp > 0 && <div className="xp-line">+{xp} XP</div>}
+
+        {reinforce ? (
+          <>
+            <button className="big-btn" onClick={onPractice}>לתרגל את הנקודות האלה עכשיו</button>
+            <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>לשחק שוב את השיעור</button>
+            <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onNext}>{nextTitle ? `להמשיך לשיעור הבא: ${nextTitle}` : 'חזרה למפה'}</button>
+          </>
+        ) : (
+          <>
+            <button className="big-btn" onClick={onExit}>חזרה למפה</button>
+            <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>שחק שוב את השיעור</button>
+          </>
+        )}
       </div>,
     )
   }

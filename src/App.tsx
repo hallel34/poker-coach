@@ -26,8 +26,9 @@ import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
   loseHeart, refillHearts, refreshHearts, awardCompletion, streakOf, levelOf,
-  EXAM_XP, TABLE_XP, FINISH_XP,
+  EXAM_XP, TABLE_XP, FINISH_XP, currentNodeId, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
+import { ideaSkills, spotLabel, STATUS_HE } from './skills'
 
 // Shuffle question order AND option order, so a retry is never from memory.
 function prepare(qs: QuizQ[]): QuizQ[] {
@@ -408,7 +409,9 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool }: {
   onTool: (v: ToolView) => void
 }) {
   const [lockMsg, setLockMsg] = useState(false)
+  const [openSkills, setOpenSkills] = useState<IdeaId | null>(null)
   const states = nodeStates(game.doneNodes)
+  const reinf = activeReinforcement(game, trainerProgress)
   const streak = streakOf(game)
   const lvl = levelOf(game.xp)
   const tapLocked = () => {
@@ -432,7 +435,10 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool }: {
         </button>
         <div className="node-text">
           <div className="node-label">{node.title}</div>
-          <div className="node-status">{st === 'done' ? 'הושלם' : st === 'current' ? 'הבא בתור' : 'נעול'}</div>
+          <div className="node-status">
+            {st === 'done' ? 'הושלם' : st === 'current' ? 'הבא בתור' : 'נעול'}
+            {reinf[node.id] && <span className="reinforce-tag">כדאי לחזק</span>}
+          </div>
         </div>
         {st !== 'locked' && <IconChevron size={18} className="node-chev" />}
       </div>
@@ -498,6 +504,22 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool }: {
               </div>
               <Ring pct={pct} />
             </div>
+            <button className="skills-toggle" aria-expanded={openSkills === idea.id} onClick={() => setOpenSkills(o => (o === idea.id ? null : idea.id))}>
+              <span>מה יושב ומה עוד לא</span>
+              {(() => { const n = ideaNodes(idea.id).filter(x => reinf[x.id]).length; return n > 0 && <span className="reinforce-tag">{n === 1 ? 'שיעור אחד לחזק' : `${n} שיעורים לחזק`}</span> })()}
+              <IconChevron size={16} className={`node-chev${openSkills === idea.id ? ' open' : ''}`} />
+            </button>
+            {openSkills === idea.id && (
+              <ul className="skill-list compact">
+                {ideaSkills(trainerProgress, idea.id).sort((x, y) => ['missed', 'progress', 'new', 'mastered'].indexOf(x.status) - ['missed', 'progress', 'new', 'mastered'].indexOf(y.status)).map(r => (
+                  <li key={r.type} className={`skill-row ${r.status}`}>
+                    <span className={`skill-mark ${r.status}`} aria-hidden="true">{r.status === 'mastered' ? <IconCheck size={13} /> : null}</span>
+                    <span className="skill-name">{spotLabel(r.type)}</span>
+                    <span className="skill-state">{STATUS_HE[r.status]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="node-list">
               {ideaNodes(idea.id).map((n, k) => renderNode(n, k + 1))}
             </div>
@@ -604,14 +626,18 @@ export default function App() {
     document.addEventListener('visibilitychange', onVisible)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVisible) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const completeNode = (nodeId: string, xpGain: number) =>
-    updateGame(g => awardCompletion(g, nodeId, xpGain))
   const completeNodeOnce = (nodeId: string, xpGain: number) =>
     updateGame(g => (g.doneNodes.includes(nodeId) ? g : awardCompletion(g, nodeId, xpGain)))
 
   const saveTrainer = (p: TrainerProgress) => {
     setTrainerProgress(p)
     saveTrainerProgress(p)
+    updateGame(g => clearSettledReinforcement(g, p))
+  }
+  // The node the path offers next (the first one not done yet).
+  const nextNode = (): PathNode | null => {
+    const id = currentNodeId(game.doneNodes)
+    return id ? nodeById(id) : null
   }
 
   const save = (key: string, score: number, total: number) => {
@@ -647,8 +673,11 @@ export default function App() {
         hearts={game.hearts}
         onLoseHeart={() => updateGame(g => loseHeart(g))}
         onRefillHearts={() => updateGame(g => refillHearts(g))}
-        onComplete={gain => completeNode(node.id, gain)}
+        onComplete={(gain, r) => updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes))}
         onExit={() => setView({ kind: 'path' })}
+        onPractice={() => setView({ kind: 'drillIdea', idea: node.idea! })}
+        onNext={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
+        nextTitle={nextNode()?.title ?? null}
       />
     )
   }

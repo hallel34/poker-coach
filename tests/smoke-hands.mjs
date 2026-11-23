@@ -32,7 +32,7 @@ try {
   await page.reload({ waitUntil: 'networkidle' })
 
   // first node on the path -> intro -> start
-  await page.locator('.pnode.current').click({ force: true })
+  await page.locator('.pnode.current').evaluate(el => el.click()) // DOM click: the node may sit under the tab bar
   await page.getByText('התחל שיעור').click()
   await page.waitForSelector('.opt-btn')
 

@@ -111,6 +111,9 @@ export interface GameState {
   heartsDay: string // local date key the hearts belong to
   doneNodes: string[]
   lessonDays: string[] // local date keys with >= 1 completed lesson
+  // Lessons whose last play ended below REINFORCE_BELOW: nodeId -> the
+  // spot-types missed in that play. A label only — it never gates the path.
+  reinforce: Record<string, string[]>
 }
 
 export function todayKey(d: Date = new Date()): string {
@@ -125,7 +128,7 @@ function dayBefore(key: string): string {
 }
 
 export function emptyGame(d: Date = new Date()): GameState {
-  return { xp: 0, hearts: MAX_HEARTS, heartsDay: todayKey(d), doneNodes: [], lessonDays: [] }
+  return { xp: 0, hearts: MAX_HEARTS, heartsDay: todayKey(d), doneNodes: [], lessonDays: [], reinforce: {} }
 }
 
 // Hearts refill fully each new calendar day.
@@ -165,6 +168,64 @@ export function awardCompletion(g: GameState, nodeId: string, xpGain: number, d:
     doneNodes: g.doneNodes.includes(nodeId) ? g.doneNodes : [...g.doneNodes, nodeId],
     lessonDays: g.lessonDays.includes(t) ? g.lessonDays : [...g.lessonDays, t],
   }
+}
+
+// ---------------- needs reinforcement (a label, never a gate) ----------------
+// A lesson finished with accuracy below this share of correct decisions
+// still COMPLETES (the next lesson unlocks as always) but is labelled
+// "כדאי לחזק" on the map until its missed spot-types are settled again or
+// the lesson is replayed at or above the threshold.
+export const REINFORCE_BELOW = 0.6
+
+export function lessonNeedsReinforcement(correct: number, decisions: number): boolean {
+  return decisions > 0 && correct / decisions < REINFORCE_BELOW
+}
+
+// Store the outcome of one finished play of an idea lesson. Touches ONLY
+// `reinforce` — doneNodes, xp, hearts and lessonDays are left as they are.
+export function recordLessonResult(g: GameState, nodeId: string, correct: number, decisions: number, missedTypes: string[]): GameState {
+  const prev = g.reinforce ?? {}
+  if (lessonNeedsReinforcement(correct, decisions)) {
+    const node = PATH.find(n => n.id === nodeId)
+    const types = missedTypes.length ? [...new Set(missedTypes)] : [...(node?.types ?? [])]
+    return { ...g, reinforce: { ...prev, [nodeId]: types } }
+  }
+  if (!(nodeId in prev)) return g
+  const rest = { ...prev }
+  delete rest[nodeId]
+  return { ...g, reinforce: rest }
+}
+
+// A missed type counts as settled again when it is mastered AND its latest
+// answer was right (a mastered type keeps its flag after a miss, but the
+// miss resets the streak to 0 — so it must be answered right once more).
+export function typeSettled(tp: TrainerProgress, idea: IdeaId, type: string): boolean {
+  const sp = tp[idea]?.[type]
+  return !!sp && sp.mastered && sp.streak > 0
+}
+
+// The reinforcement labels still worth showing: nodeId -> missed types not
+// yet settled. Derived on read from mastery; nothing is recounted.
+export function activeReinforcement(g: GameState, tp: TrainerProgress): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const [id, types] of Object.entries(g.reinforce ?? {})) {
+    const node = PATH.find(n => n.id === id)
+    if (!node || node.kind !== 'idea') continue
+    const open = types.filter(t => !typeSettled(tp, node.idea!, t))
+    if (open.length) out[id] = open
+  }
+  return out
+}
+
+// Drop labels whose types are all settled (persisted cleanup after any
+// mastery change). Returns the SAME object when nothing changes.
+export function clearSettledReinforcement(g: GameState, tp: TrainerProgress): GameState {
+  const active = activeReinforcement(g, tp)
+  const before = Object.keys(g.reinforce ?? {})
+  if (before.length === Object.keys(active).length) return g
+  const kept: Record<string, string[]> = {}
+  for (const id of before) if (id in active) kept[id] = g.reinforce[id]
+  return { ...g, reinforce: kept }
 }
 
 // Consecutive days with a completed lesson, ending today — or yesterday

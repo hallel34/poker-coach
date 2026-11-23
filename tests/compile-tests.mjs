@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync, copyFileSync } from 'node:fs'
 
-const SRC = ['shuffle', 'stakes', 'poker', 'scenarios', 'mastery', 'quizgen', 'data', 'coach', 'game', 'terms', 'hands', 'hands-select', 'hands-raise', 'hands-weakace', 'hands-reads', 'hands-draws']
+const SRC = ['shuffle', 'stakes', 'poker', 'scenarios', 'mastery', 'quizgen', 'data', 'coach', 'game', 'skills', 'terms', 'hands', 'hands-select', 'hands-raise', 'hands-weakace', 'hands-reads', 'hands-draws']
 const BUILD = '/tmp/pokertest-build'
 const OUT = '/tmp/pokertest'
 rmSync(BUILD, { recursive: true, force: true })
