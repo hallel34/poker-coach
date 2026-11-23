@@ -97,9 +97,17 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const retestedRef = useRef<Set<string>>(new Set()) // types already given a retest hand
 
   const screenRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { screenRef.current?.scrollTo(0, 0) }, [stepIdx, handIdx, phase])
-  const shell = (inner: ReactNode) => (
-    <div className="lesson-screen" ref={screenRef}>
+  // In the fixed play/review layout the middle region scrolls: a new
+  // decision scrolls it to its end (the situation for THIS decision), a
+  // review opens at its top (the result first).
+  const playScrollRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    screenRef.current?.scrollTo(0, 0)
+    const el = playScrollRef.current
+    if (el) el.scrollTop = phase === 'play' ? el.scrollHeight : 0
+  }, [stepIdx, handIdx, phase])
+  const shell = (inner: ReactNode, fit = false) => (
+    <div className={`lesson-screen${fit ? ' fit' : ''}`} ref={screenRef}>
       <div className="lesson-inner">{inner}</div>
     </div>
   )
@@ -269,49 +277,57 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   if (!hand) return shell(<div className="pause-screen"><p>אין ידיים לשיעור הזה.</p><button className="big-btn" onClick={onExit}>חזרה למפה</button></div>)
 
   // ----- hand review -----
+  // Play and review share one fixed-height layout (Change 2): the history
+  // scrolls in the middle, while the decision's table state and the action
+  // dock sit in normal flow at the bottom — nothing is ever drawn over them.
   if (phase === 'review') {
     const end = records[records.length - 1]?.action.end
     const won = end?.winner === 'hero'
     const good = records.filter(r => r.action.correct).length
     return shell(
-      <div className="lesson-play has-dock">
+      <div className="lesson-play play-layout">
         {topBar((handIdx + 1) / queue.length)}
-        <div className={`hand-result ${won ? 'won' : 'lost'}`}>
-          <div className="hand-result-kicker">{hand.title}</div>
-          <div className="hand-result-title">{won ? `לקחת את הקופה — ${fmtILS(lastHand?.finalPot ?? 0)}` : 'היד הלכה ליריב'}</div>
-          {end?.showdown && end.villainHand && (
-            <div className="hand-result-sub">בחשיפה: {end.villainName ? `${end.villainName} עם ` : ''}{withCards(end.villainHand)}</div>
-          )}
-          <div className="hand-result-score"><b>{good}/{records.length}</b> החלטות נכונות</div>
+        <div className="play-scroll" ref={playScrollRef}>
+          <div className={`hand-result ${won ? 'won' : 'lost'}`}>
+            <div className="hand-result-kicker">{hand.title}</div>
+            <div className="hand-result-title">{won ? `לקחת את הקופה — ${fmtILS(lastHand?.finalPot ?? 0)}` : 'היד הלכה ליריב'}</div>
+            {end?.showdown && end.villainHand && (
+              <div className="hand-result-sub">בחשיפה: {end.villainName ? `${end.villainName} עם ` : ''}{withCards(end.villainHand)}</div>
+            )}
+            <div className="hand-result-score"><b>{good}/{records.length}</b> החלטות נכונות</div>
+          </div>
+
+          <h3 className="review-h">ההחלטות שלך ביד</h3>
+          <ol className="review-list">
+            {records.map((r, i) => (
+              <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
+                <div className="review-head">
+                  <span className={`review-mark ${r.action.correct ? 'ok' : 'bad'}`}>{r.action.correct ? <IconCheck size={14} /> : <IconX size={14} />}</span>
+                  <span className="review-pick">{r.action.label}</span>
+                  <span className="street-chip">{STREET_HE[r.decision.street]}</span>
+                </div>
+                <div className="review-why">{r.action.why}</div>
+                <div className="review-money">{r.action.money}</div>
+              </li>
+            ))}
+          </ol>
+          <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>
+          <div className="hand-score">
+            <span className="hand-score-xp">+{lastHand?.xp ?? 0} XP מהיד הזאת</span>
+            {lastHand && lastHand.wrong > 0 && <span className="hand-score-hearts">ירדו {lastHand.wrong} {lastHand.wrong === 1 ? 'לב' : 'לבבות'}</span>}
+            {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {PERFECT_BONUS} XP</span>}
+          </div>
         </div>
 
-        <h3 className="review-h">ההחלטות שלך ביד</h3>
-        <ol className="review-list">
-          {records.map((r, i) => (
-            <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
-              <div className="review-head">
-                <span className={`review-mark ${r.action.correct ? 'ok' : 'bad'}`}>{r.action.correct ? <IconCheck size={14} /> : <IconX size={14} />}</span>
-                <span className="review-pick">{r.action.label}</span>
-                <span className="street-chip">{STREET_HE[r.decision.street]}</span>
-              </div>
-              <div className="review-why">{r.action.why}</div>
-              <div className="review-money">{r.action.money}</div>
-            </li>
-          ))}
-        </ol>
-        <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>
-        <div className="hand-score">
-          <span className="hand-score-xp">+{lastHand?.xp ?? 0} XP מהיד הזאת</span>
-          {lastHand && lastHand.wrong > 0 && <span className="hand-score-hearts">ירדו {lastHand.wrong} {lastHand.wrong === 1 ? 'לב' : 'לבבות'}</span>}
-          {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {PERFECT_BONUS} XP</span>}
-        </div>
-
-        <div className="action-dock">
-          <button className="big-btn" onClick={reviewContinue}>
-            {heartsLeft <= 0 ? 'המשך' : handIdx + 1 < queue.length ? 'ליד הבאה' : 'לסיום השיעור'}
-          </button>
+        <div className="play-fixed">
+          <div className="action-dock">
+            <button className="big-btn" onClick={reviewContinue}>
+              {heartsLeft <= 0 ? 'המשך' : handIdx + 1 < queue.length ? 'ליד הבאה' : 'לסיום השיעור'}
+            </button>
+          </div>
         </div>
       </div>,
+      true,
     )
   }
 
@@ -320,55 +336,55 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const boardCards = decision.board ? parseCards(decision.board) : []
   const frac = queue.length ? (handIdx + stepIdx / Math.max(1, hand.decisions.length)) / queue.length : 0
   const kindOf = (label: string) => (label.startsWith('קיפול') ? 'act-fold' : /העלאה|הימור|אול/.test(label) ? 'act-raise' : 'act-call')
+  const heroBlock = (
+    <div className="felt-hero">
+      <div className="felt-hero-cards">{heroCards.map((c, k) => <CardView key={k} c={c} />)}</div>
+      <div className="felt-label">היד שלך</div>
+    </div>
+  )
   return shell(
-    <div className="lesson-play has-dock">
+    <div className="lesson-play play-layout">
       {topBar(frac)}
-      <div className="hand-meta">
-        <span className="street-pill">{STREET_HE[decision.street]}</span>
-        <span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
-      </div>
-      <h1 className="hand-title">{hand.title}</h1>
-
-      <ol className="hand-history">
-        {history.map((l, i) => <li key={i} className="hh-line">{withCards(l)}</li>)}
-      </ol>
-
-      <div className="situation-card">
-        <div className="q-text"><TermText text={decision.situation} onTerm={setTermPop} /></div>
-      </div>
-
-      <div className={`felt-box${decision.seats ? ' with-seats' : ''}`}>
-        {decision.seats ? (
-          <>
-            <div className="felt-hero top">
-              <div className="felt-hero-cards">{heroCards.map((c, k) => <CardView key={k} c={c} />)}</div>
-              <div className="felt-label">היד שלך</div>
-            </div>
-            <SeatDiagram seats={decision.seats} />
-            <div className="pot-line"><TermText text={`בקופה: ${fmtILS(decision.potBefore)}`} onTerm={setTermPop} /></div>
-          </>
-        ) : (
-          <>
-            <div className="pot-line"><TermText text={`בקופה: ${fmtILS(decision.potBefore)}`} onTerm={setTermPop} /></div>
-            {boardCards.length > 0 && <div className="felt-board">{boardCards.map((c, k) => <CardView key={k} c={c} />)}</div>}
-            <div className="felt-hero">
-              <div className="felt-hero-cards">{heroCards.map((c, k) => <CardView key={k} c={c} />)}</div>
-              <div className="felt-label">היד שלך</div>
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="action-dock">
-        <div className="dock-meta">
-          <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b></> : 'אין הימור מולך'}</span>
-          <span className="muted">ההסבר בסוף היד</span>
+      <div className="play-scroll" ref={playScrollRef}>
+        <div className="hand-meta">
+          <span className="street-pill">{STREET_HE[decision.street]}</span>
+          <span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
         </div>
-        {shownActions.map(a => (
-          <button key={a.label} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
-            <span className="act-dot" aria-hidden="true" />{a.label}
-          </button>
-        ))}
+        <h1 className="hand-title">{hand.title}</h1>
+        <ol className="hand-history">
+          {history.map((l, i) => <li key={i} className="hh-line">{withCards(l)}</li>)}
+        </ol>
+        <div className="situation-card">
+          <div className="q-text"><TermText text={decision.situation} onTerm={setTermPop} /></div>
+        </div>
+      </div>
+
+      <div className="play-fixed">
+        <div className={`felt-box${decision.seats ? ' with-seats' : ''}`}>
+          <div className="pot-line"><TermText text={`בקופה: ${fmtILS(decision.potBefore)}`} onTerm={setTermPop} /></div>
+          <div className="felt-row">
+            {heroBlock}
+            {decision.seats
+              ? <SeatDiagram seats={decision.seats} />
+              : boardCards.length > 0 && (
+                <div className="felt-board-wrap">
+                  <div className="felt-board">{boardCards.map((c, k) => <CardView key={k} c={c} />)}</div>
+                  <div className="felt-label">על הלוח</div>
+                </div>
+              )}
+          </div>
+        </div>
+        <div className="action-dock">
+          <div className="dock-meta">
+            <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b></> : 'אין הימור מולך'}</span>
+            <span className="muted">ההסבר בסוף היד</span>
+          </div>
+          {shownActions.map(a => (
+            <button key={a.label} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
+              <span className="act-dot" aria-hidden="true" />{a.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {termPop && (
@@ -381,5 +397,6 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         </div>
       )}
     </div>,
+    true,
   )
 }

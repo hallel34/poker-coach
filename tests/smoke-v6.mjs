@@ -44,7 +44,8 @@ const gameState = page => page.evaluate(() => JSON.parse(localStorage.getItem('p
 const heartsPill = page => page.locator('.hearts-pill b').innerText()
 
 async function enterCurrentNode(page) {
-  await page.locator('.pnode.current').click({ force: true })
+  // a DOM click: on short desktop windows the node can sit under the tab bar
+  await page.locator('.pnode.current').evaluate(el => el.click())
   const intro = page.getByText('התחל שיעור')
   await page.waitForSelector('.opt-btn, .big-btn')
   if (await intro.isVisible().catch(() => false)) await intro.click()
@@ -159,7 +160,8 @@ try {
     const { ctx, page } = await newPage('E')
     await setGame(page, { doneNodes: [...IDEA_NODES, 'table'] }) // exam is current
     await page.reload({ waitUntil: 'load' })
-    await page.locator('.pnode.current').click({ force: true })
+    // a DOM click: on short desktop windows the node can sit under the tab bar
+  await page.locator('.pnode.current').evaluate(el => el.click())
     for (let q = 0; q < 15; q++) {
       await page.locator('.opt-btn:not([disabled])').first().click()
       await page.getByRole('button', { name: /^הבא$|^לסיום$/ }).click()
@@ -214,6 +216,58 @@ try {
     assert.ok(!/28\/11|מוצ״ש|מוצאי שבת/.test(body), 'checklist has no hard-coded date')
     console.log(`✓ G: game date ${badge} shown in badge and checklist; nothing hard-coded`)
     await ctx.close()
+  }
+
+  // ---------- H. the decision's table state is never covered (Change 2) ----------
+  {
+    // every element the decision depends on must be fully inside the viewport,
+    // and the dock must start below the table — at the first preflop and the
+    // first postflop decision of hs1, in the review, and after the term popup.
+    const visible = async (page, label) => page.evaluate(lbl => {
+      const vh = window.innerHeight, vw = window.innerWidth
+      const need = ['.felt-hero-cards', '.felt-box .pot-line', '.dock-meta', '.action-dock']
+      if (document.querySelector('.seat-diagram')) need.push('.seat-diagram')
+      if (document.querySelector('.felt-board')) need.push('.felt-board')
+      const bad = []
+      for (const sel of need) {
+        const r = document.querySelector(sel)?.getBoundingClientRect()
+        if (!r) { bad.push(`${sel} missing`); continue }
+        if (r.top < -1 || r.bottom > vh + 1 || r.left < -1 || r.right > vw + 1) bad.push(`${sel} out of view (${Math.round(r.top)}..${Math.round(r.bottom)} of ${vh})`)
+      }
+      for (const b of document.querySelectorAll('.action-dock .opt-btn')) {
+        const r = b.getBoundingClientRect()
+        if (r.top < -1 || r.bottom > vh + 1) bad.push(`button "${b.textContent}" out of view`)
+      }
+      const felt = document.querySelector('.felt-box').getBoundingClientRect()
+      const dock = document.querySelector('.action-dock').getBoundingClientRect()
+      if (felt.bottom > dock.top + 1) bad.push(`dock overlaps the table by ${Math.round(felt.bottom - dock.top)}px`)
+      return bad.length ? `${lbl}: ${bad.join('; ')}` : ''
+    }, label)
+    for (const [w, h] of [[390, 844], [360, 740], [1280, 800]]) {
+      const { ctx, page } = await newPage(`H${w}`, { fixedRandom: 0.5, viewport: { width: w, height: h } })
+      await setGame(page, { hearts: 99 })
+      await page.reload({ waitUntil: 'load' })
+      await enterCurrentNode(page)
+      assert.equal(await visible(page, `${w}x${h} preflop`), '')
+      await page.screenshot({ path: `${ROOT}qa-shots/v6-layout-preflop-${w}x${h}.png` })
+      await page.locator('.opt-btn', { hasText: 'העלאה ל־₪3' }).click() // hs1 continues to the flop
+      await page.waitForSelector('.felt-board')
+      assert.equal(await visible(page, `${w}x${h} flop`), '')
+      // the term popup opens over everything and closes back to the same state
+      const term = page.locator('.situation-card .term').first()
+      if (await term.count()) {
+        await term.click(); await page.waitForSelector('.term-pop')
+        await page.getByRole('button', { name: 'הבנתי' }).click(); await page.waitForSelector('.term-pop', { state: 'detached' })
+        assert.equal(await visible(page, `${w}x${h} flop after popup`), '')
+      }
+      await page.screenshot({ path: `${ROOT}qa-shots/v6-layout-flop-${w}x${h}.png` })
+      await page.locator('.opt-btn', { hasText: 'צ׳ק' }).click() // a wrong check ends hs1
+      await page.waitForSelector('.review-item')
+      const cta = await page.locator('.action-dock .big-btn').boundingBox()
+      assert.ok(cta && cta.y >= 0 && cta.y + cta.height <= h + 1, `${w}x${h} review: continue button out of view`)
+      console.log(`✓ H ${w}x${h}: hero cards, pot, seats/board and every button visible; dock never overlaps; review CTA visible`)
+      await ctx.close()
+    }
   }
 
   assert.deepEqual(errors, [], `console errors: ${errors.join(' | ')}`)
