@@ -29,6 +29,8 @@ Live: https://poker-coach-levi.surge.sh
 - `Table.tsx` — practice table vs bots (free play). `data.ts` — full lessons, ranges,
   glossary, exam, Motzash checklist. `terms.ts` — tap-to-define terms. `Seats.tsx` —
   seat diagram. `poker.ts`/`game.ts`/`coach.ts`/`quizgen.ts` — engine + generated quizzes.
+- `shuffle.ts` — shared Fisher–Yates `shuffleArr`. `skills.ts` — plain-Hebrew name per
+  spot-type (`SPOT_LABEL`) and a status derived from `spotOf` (no stored stats).
 
 ## Hard rules (tests enforce most of these — keep them green)
 1. **Copy style is user-approved, do not "improve" it casually:** plain Hebrew, one fact
@@ -87,3 +89,18 @@ real players, per an external reviewer's suggestion.
   card + felt table (hero cards, board, pot pill) + fixed bottom action dock (dot per action
   type: grey fold, blue call/check, gold bet/raise); review as cards with a fixed CTA.
   Tests updated for the tab bar (.tab-btn) and the dock (.action-dock .big-btn).
+
+## Changelog — branch improve/lesson-feedback-loop (4 focused changes)
+1. Lesson answer buttons are shuffled per decision (`Lesson.tsx`, presentation only).
+   The scripted data still lists the correct action first; grading follows the action
+   object. A unit test checks the shuffle keeps every action once and moves the right one.
+2. Play/review use a fixed-height column: top bar, scrolling story, then the felt and the
+   action dock in normal flow (`.play-layout`, `.play-scroll`, `.play-fixed`). The dock is
+   no longer `position: fixed`. smoke-v6 section H checks bounding boxes at 390x844,
+   360x740 and 1280x800.
+3. `REINFORCE_BELOW = 0.6` in `game.ts`. A lesson below it still completes; `GameState.reinforce`
+   stores nodeId -> missed types. The map label clears when those types are mastered with
+   the latest answer right, or the lesson is replayed at or above 60%. Never gates the path.
+4. Lesson end screen: per-spot-type breakdown first, XP as a footnote; map: "מה יושב ומה עוד לא"
+   per idea. Hearts unchanged (a proposal is in the PR description only).
+Smoke helpers click path nodes through the DOM (a node can sit under the tab bar).
