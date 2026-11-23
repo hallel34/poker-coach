@@ -1,0 +1,479 @@
+import { money, shekel } from './stakes'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { CardT, Position } from './poker'
+import {
+  describeScore, evaluate7, compareScores, handClass, handPlain,
+  inOpenRange, facingRaiseAction, newDeck, shuffle, preflopStrength, strength01,
+  POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
+} from './poker'
+import type { DecisionInput, LeakType } from './coach'
+import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
+
+const BOT_NAMES = ['דני', 'אבי', 'יוסי', 'רון']
+const OPEN_TO = 30
+const THREEBET_TO = 90
+
+interface Seat {
+  name: string; isHero: boolean; stack: number; hole: [CardT, CardT] | null
+  folded: boolean; allin: boolean; cRound: number; acted: boolean; last: string
+}
+type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown' | 'done'
+interface HS {
+  seats: Seat[]; button: number; board: CardT[]; deck: CardT[]
+  currentBet: number; raises: number; toAct: number | null; street: Street
+  log: string[]; coach: string; result: string; handNo: number
+  mistake?: string // first coach-flagged mistake this hand, shown at the end as a lesson
+  postMistake?: string // first clear POSTFLOP mistake this hand (leak takeaway), shown at the end
+}
+
+function CardView({ c, small }: { c: CardT; small?: boolean }) {
+  const red = c.s === 'h' || c.s === 'd'
+  const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
+  const rk = rankDisplay(c.r) // a ten shows as "10", never "T"
+  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`}><span>{rk}</span><span>{sym}</span></span>
+}
+
+function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
+  const deck = shuffle(newDeck())
+  const seats: Seat[] = stacks.map((st, i) => ({
+    name: i === 0 ? 'אתה' : BOT_NAMES[i - 1],
+    isHero: i === 0,
+    stack: i === 0 ? st : (st < 10 ? 500 : st), // broke bots top up; hero uses the rebuy flow
+    hole: [deck[i * 2], deck[i * 2 + 1]],
+    folded: false, allin: false, cRound: 0, acted: false, last: '',
+  }))
+  void prev
+  const sb = (button + 1) % 5, bb = (button + 2) % 5
+  const post = (idx: number, amt: number) => {
+    const s = seats[idx]
+    const a = Math.min(amt, s.stack)
+    s.stack -= a; s.cRound += a
+    if (s.stack === 0) s.allin = true
+    s.last = `שם הימור חובה של ${a}`
+  }
+  post(sb, 5); post(bb, 10)
+  return {
+    seats, button, board: [], deck: deck.slice(10),
+    currentBet: 10, raises: 0, toAct: (button + 3) % 5, street: 'preflop',
+    log: [`יד ${handNo} — שני שחקנים שמים הימור חובה (בליינדים) של 5 ו־10. האחרון לדבר (הכפתור): ${seats[button].name}`],
+    coach: '', result: '', handNo,
+  }
+}
+
+// We bank committed chips into `banked` at street changes; keep it on the object.
+type HSB = HS & { banked: number }
+function totalPot(h: HSB): number {
+  return h.banked + h.seats.reduce((sum, s) => sum + s.cRound, 0)
+}
+
+function settled(h: HSB): boolean {
+  return h.seats.every(s => s.folded || s.allin || (s.acted && s.cRound === h.currentBet))
+}
+function nextToAct(h: HSB, from: number): number | null {
+  for (let k = 1; k <= 5; k++) {
+    const i = (from + k) % 5
+    const s = h.seats[i]
+    if (!s.folded && !s.allin && (!s.acted || s.cRound < h.currentBet)) return i
+  }
+  return null
+}
+
+function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', coachLine?: string, postLine?: string): HSB {
+  const h: HSB = JSON.parse(JSON.stringify(h0)) as HSB
+  const s = h.seats[idx]
+  const pot = totalPot(h)
+  if (kind === 'fold') { s.folded = true; s.last = 'קיפל ויצא מהיד' }
+  if (kind === 'check') { s.last = 'עשה צ׳ק — דילג, לא שם כסף' }
+  if (kind === 'call') {
+    const a = Math.min(h.currentBet - s.cRound, s.stack)
+    s.stack -= a; s.cRound += a; s.last = `שילם — שם עוד ${a} ונשאר ביד`
+    if (s.stack === 0) s.allin = true
+  }
+  if (kind === 'raise' || kind === 'bet') {
+    const target = h.street === 'preflop'
+      ? (h.currentBet <= 10 ? OPEN_TO : THREEBET_TO)
+      : s.cRound + Math.max(10, Math.floor(pot / 2))
+    const a = Math.min(target - s.cRound, s.stack)
+    s.stack -= a; s.cRound += a
+    h.currentBet = s.cRound; h.raises++
+    h.seats.forEach(x => { if (!x.folded && !x.allin) x.acted = false })
+    s.last = h.street === 'preflop' ? `העלה ל־${s.cRound}` : `הימר ${a}`
+    if (s.stack === 0) s.allin = true
+  }
+  if (kind === 'shove') {
+    const a = s.stack
+    s.cRound += a; s.stack = 0; s.allin = true
+    if (s.cRound > h.currentBet) {
+      h.currentBet = s.cRound; h.raises++
+      h.seats.forEach(x => { if (!x.folded && !x.allin && x !== s) x.acted = false })
+    }
+    s.last = `דחף הכול פנימה (אול־אין) — ${s.cRound} בסך הכול`
+  }
+  s.acted = true
+  if (coachLine) {
+    h.coach = coachLine
+    if (coachLine.startsWith('✗') && !h.mistake) h.mistake = coachLine
+  }
+  if (postLine && !h.postMistake) h.postMistake = postLine
+  h.log = [...h.log.slice(-13), `${s.name}: ${s.last}`]
+  return progress(h, idx)
+}
+
+function progress(h: HSB, lastIdx: number): HSB {
+  const alive = h.seats.filter(s => !s.folded)
+  if (alive.length === 1) {
+    const w = alive[0]
+    const pot = totalPot(h)
+    w.stack += pot
+    h.banked = 0; h.seats.forEach(s => { s.cRound = 0 })
+    h.street = 'done'; h.toAct = null
+    h.result = `${w.name} לקח את הקופה — ${pot} צ׳יפים — כי כולם קיפלו`
+    h.log = [...h.log, h.result]
+    return h
+  }
+  if (!settled(h)) {
+    h.toAct = nextToAct(h, lastIdx)
+    return h
+  }
+  // street over
+  h.banked = totalPot(h)
+  h.seats.forEach(s => { s.cRound = 0; s.acted = false; s.last = '' })
+  h.currentBet = 0; h.raises = 0
+  const canAct = h.seats.filter(s => !s.folded && !s.allin)
+  if (h.street === 'river' || canAct.length === 0) {
+    // run out remaining board then showdown
+    const need = 5 - h.board.length
+    h.board = [...h.board, ...h.deck.slice(0, need)]
+    return showdown(h)
+  }
+  if (h.street === 'preflop') { h.board = h.deck.slice(0, 3); h.deck = h.deck.slice(3); h.street = 'flop' }
+  else if (h.street === 'flop') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'turn' }
+  else if (h.street === 'turn') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'river' }
+  if (canAct.length === 1 && h.seats.filter(s => !s.folded).length > 1) {
+    // one player can still act but nobody can respond: check through automatically
+    return progress(h, h.button)
+  }
+  h.toAct = nextToAct(h, h.button)
+  if (h.toAct === null) return progress(h, h.button)
+  return h
+}
+
+function showdown(h: HSB): HSB {
+  const pot = h.banked
+  const contenders = h.seats.map((s, i) => ({ s, i })).filter(x => !x.s.folded)
+  let best: number[] | null = null
+  const scored = contenders.map(x => {
+    const sc = evaluate7([...x.s.hole!, ...h.board])
+    if (!best || compareScores(sc, best) > 0) best = sc
+    return { ...x, sc }
+  })
+  const winners = scored.filter(x => compareScores(x.sc, best!) === 0)
+  const share = Math.floor(pot / winners.length)
+  let rem = pot - share * winners.length
+  winners.forEach(w => { w.s.stack += share + (rem > 0 ? 1 : 0); if (rem > 0) rem-- })
+  h.banked = 0
+  h.street = 'showdown'; h.toAct = null
+  const desc = describeScore(best!, winners[0].s.hole!, h.board)
+  h.result = winners.map(w => w.s.name).join(' ו') + ` זכה בקופה של ${pot} צ׳יפים עם ${desc}`
+  h.log = [...h.log, `מראים קלפים: ${h.result}`]
+  return h
+}
+
+function botDecide(h: HSB, idx: number): 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove' {
+  const s = h.seats[idx]
+  const loose = 0.9 + Math.random() * 0.25 // home-game looseness
+  const toCall = h.currentBet - s.cRound
+  if (h.street === 'preflop') {
+    const str = preflopStrength(s.hole![0], s.hole![1]) * loose
+    if (toCall === 0 || (idx === (h.button + 2) % 5 && h.currentBet === 10)) {
+      // BB with no raise: check or raise
+      if (str > 0.62) return 'raise'
+      return toCall === 0 ? 'check' : 'call'
+    }
+    if (h.currentBet <= 10) {
+      if (str > 0.6) return 'raise'
+      if (str > 0.38 && Math.random() < 0.5) return 'call' // limp sometimes
+      return 'fold'
+    }
+    if (h.currentBet <= 30) {
+      if (str > 0.86) return 'raise'
+      if (str > 0.52) return 'call'
+      return 'fold'
+    }
+    // facing 90+
+    if (str > 0.8) return 'call'
+    return 'fold'
+  }
+  // postflop
+  const cards = [...s.hole!, ...h.board]
+  const str = strength01(evaluate7(cards)) * loose
+  const pot = totalPot(h)
+  if (toCall === 0) {
+    if (str > 0.82 && pot > 150) return 'shove'
+    if (str > 0.5) return 'bet'
+    if (str > 0.34 && Math.random() < 0.3) return 'bet' // occasional bluff-ish c-bet
+    return 'check'
+  }
+  if (str > 0.85) return s.stack <= toCall * 3 ? 'shove' : 'call'
+  if (str > 0.42) return 'call'
+  if (str > 0.3 && toCall <= pot * 0.25) return 'call'
+  return 'fold'
+}
+
+export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) {
+  const [h, setH] = useState<HSB | null>(null)
+  const handDoneFired = useRef(0)
+  const [rebuys, setRebuys] = useState(0)
+  const [leaks, setLeaks] = useState<Partial<Record<LeakType, number>>>({})
+  const [handsPlayed, setHandsPlayed] = useState(0)
+  const [hint, setHint] = useState<{ sig: string; action: string; why: string } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const start = () => {
+    if (h) setHandsPlayed(n => n + 1) // the previous hand just ended
+    setHint(null)
+    const stacks = h ? h.seats.map(s => s.stack) : [500, 500, 500, 500, 500]
+    const button = h ? (h.button + 1) % 5 : 0
+    const handNo = h ? h.handNo + 1 : 1
+    const base = newHand(h, stacks, button, handNo) as HSB
+    base.banked = 0
+    // if action settles immediately (rare), progress
+    setH(base)
+  }
+
+  // Notify the parent once per finished hand (the map's table node).
+  useEffect(() => {
+    if (!h || !onHandDone) return
+    const over = h.street === 'done' || h.street === 'showdown'
+    if (over && handDoneFired.current !== h.handNo) {
+      handDoneFired.current = h.handNo
+      onHandDone()
+    }
+  }, [h, onHandDone])
+
+  useEffect(() => {
+    if (!h || h.toAct === null) return
+    const idx = h.toAct
+    if (h.seats[idx].isHero) return
+    timer.current = setTimeout(() => {
+      setH(prev => {
+        if (!prev || prev.toAct !== idx) return prev
+        return applyAction(prev, idx, botDecide(prev, idx))
+      })
+    }, 620)
+    return () => { if (timer.current) clearTimeout(timer.current) }
+  }, [h])
+
+  if (!h) {
+    return (
+      <div className="drill">
+        <h3>שולחן אימון — 5 שחקנים</h3>
+        <p className="q-text">הימורי חובה (בליינדים) 5/10, ערימות של 500, ארבעה שחקנים ממוחשבים בסגנון שולחן ביתי: משלמים הרבה, נכנסים רק ב־10 בלי להעלות, ומתעוררים רק עם ידיים חזקות. מעל כפתורי הפעולה תמיד יש שורת הסבר פשוטה: מה קרה, מה יש לך, ומה כל כפתור עושה עכשיו. נתקעת בהחלטה? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק — בכל רחוב, גם אחרי הפלופ. ובסוף הסשן תראה אילו טעויות חזרו אצלך שוב ושוב.</p>
+        <button className="big-btn" onClick={start}>שב לשולחן</button>
+      </div>
+    )
+  }
+
+  const hero = h.seats[0]
+  const heroTurn = h.toAct === 0 && (h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river')
+  const toCall = h.currentBet - hero.cRound
+  const pot = totalPot(h)
+  const heroPos = posOf(0, h.button)
+
+  const coachFor = (kind: string): string => {
+    if (h.street !== 'preflop') return ''
+    const cls = handClass(hero.hole![0], hero.hole![1])
+    const plain = handPlain(hero.hole![0], hero.hole![1])
+    // --- Big blind, nobody raised: checking is free and often correct ---
+    if (heroPos === 'bb' && h.currentBet <= 10) {
+      const strong = inOpenRange(cls, 'bb')
+      if (kind === 'check') return strong
+        ? `✓ מאמן: צ׳ק בסדר גמור — כבר שמת 10 ואתה רואה פלופ בחינם; עם ${plain} אפשר גם להעלות, אבל לא חייבים.`
+        : `✓ מאמן: צ׳ק נכון — כבר שמת 10, אז עם ${plain} פשוט רואים פלופ בחינם ולא שמים עוד כסף על יד בינונית.`
+      if (kind === 'raise') return strong
+        ? `✓ מאמן: העלאה טובה — ${plain} חזקה מספיק כדי לקחת את ההובלה גם מהביג בליינד.`
+        : `✗ מאמן: חבל על הכסף — עם ${plain} מהביג בליינד לא מעלים; צ׳ק היה נותן לך פלופ בחינם.`
+      if (kind === 'fold') return `✗ מאמן: לא מקפלים כאן — כבר שמת 10 ואף אחד לא העלה, אז צ׳ק נותן לך פלופ בחינם.`
+      return ''
+    }
+    if (h.currentBet <= 10) {
+      const inR = inOpenRange(cls, heroPos)
+      if (kind === 'raise') return inR
+        ? `✓ מאמן: פתיחה נכונה — ${plain} היא יד שמשחקים מהעמדה הזאת, ופתיחה ל־30 צ׳יפים (₪3) לוקחת את ההובלה.`
+        : `✗ מאמן: זו פתיחה רופפת — ${plain} חלשה מדי לעמדה הזאת, וקיפול היה חוסך לך כסף.`
+      if (kind === 'call') return `✗ מאמן: לא נכנסים ככה — עם ${plain} או שפותחים ל־30 צ׳יפים (₪3) או שמקפלים; רק להשלים ל־10 צ׳יפים (₪1) מוותר על ההובלה ומזמין את כולם פנימה.`
+      if (kind === 'check') return inR
+        ? `✗ מאמן: פספסת הזדמנות — ${plain} שווה פתיחה ל־30 צ׳יפים (₪3) מהעמדה הזאת, וצ׳ק מוותר על ההובלה בחינם.`
+        : `✓ מאמן: צ׳ק סביר — ${plain} לא מספיק טובה לפתיחה מהעמדה הזאת.`
+      if (kind === 'fold') return inR
+        ? `✗ מאמן: חבל — ${plain} היא יד שפותחים איתה ל־30 צ׳יפים (₪3) מהעמדה הזאת, לא יד שמקפלים.`
+        : `✓ מאמן: קיפול נכון — ${plain} חלשה מדי לעמדה הזאת, ושמרת את הצ׳יפים ליד טובה יותר.`
+    }
+    // --- Facing a raise ---
+    const raiserPos: Position = h.raises > 0 && h.currentBet >= 90 ? 'early' : 'co'
+    const rec = facingRaiseAction(cls, raiserPos)
+    const mine = kind === 'raise' ? '3bet' : kind === 'call' ? 'call' : kind === 'fold' ? 'fold' : ''
+    if (!mine) return ''
+    if (mine === rec) {
+      if (rec === 'fold') return `✓ מאמן: קיפול נכון — ${plain} חלשה מדי מול העלאה, ורוב הפעמים שתפגע במשהו, הוא כבר מחזיק משהו חזק יותר.`
+      if (rec === 'call') return `✓ מאמן: קריאה נכונה — ${plain} מספיק טובה כדי לראות פלופ מול ההעלאה שלו, במיוחד אם תפגע חזק.`
+      return `✓ מאמן: העלאה נכונה — ${plain} היא מהידיים הכי חזקות שיש, ואיתן לוקחים את ההובלה ולא רק משלמים.`
+    }
+    if (rec === 'fold') return `✗ מאמן: המהלך הנכון הוא לקפל — ${plain} חלשה מדי מול העלאה, ורוב הפעמים שתפגע באס או במלך, למישהו יהיה אותו זוג עם קלף שני חזק משלך.`
+    if (rec === 'call') return `✗ מאמן: המהלך הנכון הוא לשלם ולהישאר — ${plain} מספיק טובה לראות פלופ מול ההעלאה שלו, במיוחד אם תפגע חזק.`
+    return `✗ מאמן: המהלך הנכון הוא להעלות מעליו — ${plain} היא מהידיים הכי חזקות שיש, ורק לשלם איתה מבזבז את הכוח שלה.`
+  }
+
+  // The exact decision the hero is facing right now, in coach.ts terms.
+  const decisionInput = (): DecisionInput => ({
+    street: h.street as DecisionInput['street'],
+    hole: hero.hole!,
+    board: h.board,
+    potBefore: pot,
+    toCall,
+    currentBet: h.currentBet,
+    heroIn: hero.cRound,
+    pos: heroPos,
+    raiserPos: h.raises > 0 && h.currentBet >= 90 ? 'early' : 'co',
+  })
+
+  const act = (kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove') => {
+    const line = coachFor(kind)
+    // Session leak tally: classify the decision BEFORE it is applied.
+    const leak = classifyLeak(decisionInput(), kind)
+    if (leak) setLeaks(prev => ({ ...prev, [leak]: (prev[leak] ?? 0) + 1 }))
+    const postLine = leak && h.street !== 'preflop' && !h.postMistake ? LEAK_TAKEAWAY[leak] : undefined
+    setHint(null)
+    setH(prev => prev ? applyAction(prev, 0, kind, line || undefined, postLine) : prev)
+  }
+
+  // "מה המאמן אומר?" — a training wheel for THIS exact spot, any street.
+  const hintSig = `${h.handNo}|${h.street}|${h.currentBet}|${hero.cRound}|${pot}`
+  const showHint = () => {
+    const a = coachAdvice(decisionInput())
+    setHint({ sig: hintSig, action: a.action, why: a.why })
+  }
+
+  const handOver = h.street === 'done' || h.street === 'showdown'
+
+  // ----- plain-language status line: what is happening right now -----
+  const streetHe: Record<Street, string> = {
+    preflop: 'לפני הפלופ — עוד לא יצאו קלפים ללוח',
+    flop: 'הפלופ — שלושת הקלפים הראשונים על הלוח',
+    turn: 'הטורן — הקלף הרביעי על הלוח',
+    river: 'הריבר — הקלף האחרון על הלוח',
+    showdown: 'מראים קלפים', done: 'היד נגמרה',
+  }
+  const statusNodes = (): ReactNode[] => {
+    if (handOver || !hero.hole) return []
+    const parts: ReactNode[] = []
+    parts.push(streetHe[h.street] + '. ')
+    if (h.board.length > 0) {
+      // The board list is one bidi-isolated LTR run: each "10♣" reads
+      // rank-then-suit and the cards stay in flop-left-to-right order.
+      parts.push(<Fragment key="board">על הלוח: <span className="ltr-iso">{h.board.map(c => cardDisplay(c)).join(', ')}</span>. </Fragment>)
+    }
+    if (h.street === 'preflop') {
+      parts.push(`היד שלך: ${handPlain(hero.hole[0], hero.hole[1])}. `)
+    } else {
+      const sc = evaluate7([...hero.hole, ...h.board])
+      parts.push(`יש לך כרגע: ${describeScore(sc, hero.hole, h.board)}. `)
+      // weak-kicker warning: pair of the board's top card, low second card
+      const topRank = Math.max(...h.board.map(c => c.r))
+      const other = hero.hole.find(c => c.r !== topRank)
+      if (sc[0] === 1 && sc[1] === topRank && hero.hole.some(c => c.r === topRank) && other && other.r <= 9) {
+        parts.push(`שים לב: הקלף השני שלך חלש (${RANK_HE[other.r]}) — אם למישהו יש אותו זוג עם קלף שני גבוה יותר, הוא מנצח אותך. `)
+      }
+    }
+    const stillIn = h.seats.filter(s => !s.isHero && !s.folded).map(s => s.name)
+    if (stillIn.length > 0) parts.push(`עוד במשחק: ${stillIn.join(', ')}. `)
+    const raised = h.seats.filter(s => !s.isHero && !s.folded && (s.last.includes('העלה') || s.last.includes('הימר')))
+    if (raised.length > 0) parts.push(`${raised.map(s => s.name).join(', ')} הימר/העלה בסיבוב הזה. `)
+    if (heroTurn) parts.push(toCall > 0 ? `עכשיו תורך — כדי להישאר ביד צריך להשלים עוד ${toCall} צ׳יפים.` : 'עכשיו תורך — אף אחד לא הימר, אז אפשר לדלג (צ׳ק) בחינם.')
+    else if (h.toAct !== null) parts.push(`עכשיו תורו של ${h.seats[h.toAct].name}.`)
+    return parts
+  }
+
+  return (
+    <div>
+      <div className="table-wrap">
+        <div className="seats">
+          {h.seats.map((s, i) => (
+            <div key={i} className={`seat${s.isHero ? ' hero' : ''}${s.folded ? ' folded' : ''}`}>
+              <div className="nm">{s.name}{i === h.button ? <span className="dealer-btn" title="הכפתור">D</span> : null}{s.allin && !s.folded ? ' (אול־אין)' : ''}</div>
+              <div className="st">{s.stack} צ׳יפים</div>
+              <div>
+                {s.hole && (s.isHero || handOver) && !s.folded
+                  ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
+                  : s.hole && !s.folded ? <><span className="pcard small back">.</span><span className="pcard small back">.</span></>
+                  : null}
+              </div>
+              <div className="act">{h.toAct === i && !handOver ? 'פועל…' : s.last}</div>
+            </div>
+          ))}
+        </div>
+        <div className="board">
+          {h.board.length > 0
+            ? h.board.map((c, k) => <CardView key={k} c={c} />)
+            : <span style={{ color: 'var(--muted)' }}>— לפני הפלופ —</span>}
+        </div>
+        <div className="pot-line">קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
+        {!handOver && <div className="status-line">{statusNodes()}</div>}
+        {heroTurn && (
+          <div style={{ textAlign: 'center', marginBottom: 8 }}>
+            <span className="pos-badge">אתה יושב ב: {POSITION_HE[heroPos]} · היד שלך: {handPlain(hero.hole![0], hero.hole![1])}{toCall > 0 ? ` · להשלים: עוד ${toCall}` : ''}</span>
+          </div>
+        )}
+        {h.coach && <div className="feedback" style={{ marginBottom: 8 }}>{money(h.coach)}</div>}
+        {heroTurn && (
+          <div style={{ marginBottom: 8 }}>
+            <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>
+            {hint && hint.sig === hintSig && (
+              <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
+            )}
+          </div>
+        )}
+        {handOver && <div className="result-banner">{money(h.result)}</div>}
+        {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
+        {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
+        {heroTurn && (
+          <div className="actions">
+            {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול<small className="btn-cap">לוותר על היד הזאת</small></button>}
+            {toCall === 0 && <button className="check" onClick={() => act('check')}>צ׳ק<small className="btn-cap">לדלג — לא שם כסף</small></button>}
+            {toCall > 0 && <button onClick={() => act('call')}>קריאה ({toCall})<small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
+            {toCall === 0 && h.street === 'preflop' && hero.cRound < 10 && <button onClick={() => act('call')}>רק להשלים ל־10 ({shekel(1)})<small className="btn-cap">רק להשלים, בלי להעלות</small></button>}
+            {h.street === 'preflop' && h.currentBet <= 10 && <button onClick={() => act('raise')}>פתיחה ל־30 ({shekel(3)})<small className="btn-cap">להמר ראשון ולקחת את ההובלה</small></button>}
+            {h.street === 'preflop' && h.currentBet === 30 && <button onClick={() => act('raise')}>העלאה חוזרת ל־90 ({shekel(9)})<small className="btn-cap">להעלות מעל ההימור שלו</small></button>}
+            {h.street !== 'preflop' && toCall === 0 && <button onClick={() => act('bet')}>הימור חצי קופה ({Math.max(10, Math.floor(pot / 2))})<small className="btn-cap">להמר כדי לקחת כסף מידיים חלשות ממך</small></button>}
+            {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button onClick={() => act('shove')}>אול־אין ({hero.stack})<small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
+          </div>
+        )}
+        {handOver && (
+          <div className="actions" style={{ marginTop: 8 }}>
+            {hero.stack >= 10
+              ? <button onClick={start}>יד הבאה</button>
+              : <button onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>קנייה חוזרת — 500 צ׳יפים ({shekel(50)})</button>}
+          </div>
+        )}
+        {rebuys > 0 && <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, marginTop: 6 }}>קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
+      </div>
+      {(handsPlayed > 0 || Object.keys(leaks).length > 0) && (
+        <div className="leak-panel">
+          <h3>סיכום ביניים — הטעויות שלך בסשן ({handsPlayed} ידיים הסתיימו)</h3>
+          {Object.keys(leaks).length === 0
+            ? <p>עדיין אין טעויות חוזרות — יפה. המשך בדיוק ככה.</p>
+            : (Object.entries(leaks) as [LeakType, number][])
+              .sort((a, b) => b[1] - a[1])
+              .map(([t, count], i) => (
+                <p key={t}><b>{count} {count === 1 ? 'פעם' : 'פעמים'}</b> — {LEAK_SUMMARY[t]}{i === 0 && count >= 2 ? ' — זו הטעות הכי יקרה שלך היום' : ''}</p>
+              ))}
+        </div>
+      )}
+      <div className="log">
+        {h.log.map((l, i) => <div key={i}>{money(l)}</div>)}
+        {h.coach && <div className="coach">{h.coach}</div>}
+      </div>
+    </div>
+  )
+}

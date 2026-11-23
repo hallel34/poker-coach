@@ -1,0 +1,240 @@
+import { useRef, useState } from 'react'
+import type { Idea, Scenario } from './scenarios'
+import { scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
+import type { TrainerProgress } from './mastery'
+import {
+  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf,
+} from './mastery'
+import { CardView } from './App'
+
+// ---------- one training session over an idea's spots ----------
+// Missed spots are re-inserted a few spots later (a different deal of the
+// same type when one exists); a spot answered correctly once gets one more
+// deal at the end of the queue, so two clean passes can finish in one
+// sitting. Mastery itself persists across sessions (mastery.ts).
+function Session({ idea, progressRef, applyAnswer, onExit, onRestart }: {
+  idea: Idea
+  progressRef: React.RefObject<TrainerProgress>
+  applyAnswer: (type: string, ok: boolean) => TrainerProgress
+  onExit: () => void
+  onRestart: () => void
+}) {
+  const [queue, setQueue] = useState<Scenario[]>(() => buildSessionQueue(idea.id, progressRef.current ?? {}))
+  const [idx, setIdx] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [stats, setStats] = useState({ attempts: 0, correct: 0 })
+  const reasks = useRef<Map<string, number>>(new Map())
+  const completionGiven = useRef<Set<string>>(new Set())
+  // Deals already served in this session: a re-ask never repeats one.
+  const usedIds = useRef<Set<string>>(new Set(queue.map(s => s.id)))
+  const done = idx >= queue.length
+  const cur = queue[idx]
+
+  const answer = (k: number) => {
+    if (picked !== null || !cur) return
+    setPicked(k)
+    const ok = k === cur.correct
+    setStats(s => ({ attempts: s.attempts + 1, correct: s.correct + (ok ? 1 : 0) }))
+    const next = applyAnswer(cur.type, ok)
+    if (!ok) {
+      const n = reasks.current.get(cur.type) ?? 0
+      if (n < 2) {
+        const v = variantExcluding(idea.id, cur.type, usedIds.current)
+        if (v) {
+          reasks.current.set(cur.type, n + 1)
+          usedIds.current.add(v.id)
+          setQueue(q => {
+            const copy = [...q]
+            copy.splice(Math.min(idx + 3, copy.length), 0, v)
+            return copy
+          })
+        }
+      }
+    } else {
+      const sp = spotOf(next, idea.id, cur.type)
+      if (!sp.mastered && sp.streak === 1 && !completionGiven.current.has(cur.type)) {
+        const v = variantExcluding(idea.id, cur.type, usedIds.current)
+        if (v) {
+          completionGiven.current.add(cur.type)
+          usedIds.current.add(v.id)
+          setQueue(q => [...q, v])
+        }
+      }
+    }
+  }
+
+  const nextBtn = () => { setPicked(null); setIdx(i => i + 1) }
+
+  if (done) {
+    const p = progressRef.current ?? {}
+    const pct = masteryPct(p, idea.id)
+    return (
+      <div>
+        <div className="score-end">
+          <div className="big">{stats.correct}/{stats.attempts}</div>
+          <p>תשובות נכונות בסיבוב הזה · שליטה ברעיון: {pct}%</p>
+        </div>
+        <div className="lesson">
+          <h3>איפה אתה עומד ברעיון הזה</h3>
+          {spotTypesOfIdea(idea.id).map(t => {
+            const sp = spotOf(p, idea.id, t)
+            const sample = scenariosOfIdea(idea.id).find(s => s.type === t)!
+            return (
+              <p key={t} style={{ margin: '4px 0' }}>
+                {sp.mastered ? '✓' : sp.streak === 1 ? '◐' : '○'} {typeLabel(sample)}
+                <span style={{ color: 'var(--muted)' }}>
+                  {sp.mastered ? ' — יושב בראש' : sp.streak === 1 ? ' — עוד תשובה נכונה אחת' : ' — יחזור בסיבוב הבא'}
+                </span>
+              </p>
+            )
+          })}
+        </div>
+        <div className="nav-row">
+          <button className="big-btn" onClick={onRestart}>עוד סיבוב</button>
+          <button className="big-btn secondary" onClick={onExit}>חזרה לרעיונות</button>
+        </div>
+      </div>
+    )
+  }
+
+  const heroCards = parseCards(cur.hero)
+  const boardCards = cur.board ? parseCards(cur.board) : []
+  const ok = picked !== null && picked === cur.correct
+
+  return (
+    <div>
+      <div className="progress-line">
+        נקודה {idx + 1} מתוך {queue.length} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
+      </div>
+      <div className="q-text">{cur.situation}</div>
+      <div style={{ textAlign: 'center', margin: '4px 0' }}>
+        <div style={{ color: 'var(--muted)', fontSize: 13 }}>היד שלך</div>
+        {heroCards.map((c, k) => <CardView key={k} c={c} />)}
+      </div>
+      {boardCards.length > 0 && (
+        <div style={{ textAlign: 'center', margin: '4px 0' }}>
+          <div style={{ color: 'var(--muted)', fontSize: 13 }}>על הלוח</div>
+          {boardCards.map((c, k) => <CardView key={k} c={c} />)}
+        </div>
+      )}
+      <div className="pot-line" style={{ fontSize: 16 }}>
+        בקופה: {fmtILS(cur.pot)}{cur.cost ? ` · כדי להישאר ביד: ${fmtILS(cur.cost)}` : ''}
+      </div>
+      {cur.actions.map((a, k) => (
+        <button key={k}
+          className={`opt-btn${picked !== null && k === cur.correct ? ' correct' : ''}${picked === k && k !== cur.correct ? ' wrong' : ''}`}
+          disabled={picked !== null}
+          onClick={() => answer(k)}>
+          {a}
+        </button>
+      ))}
+      {picked !== null && (
+        <>
+          <div className={`feedback ${ok ? 'good' : 'bad'}`}>
+            {ok ? '✓ נכון. ' : '✗ לא הפעם. '}{cur.why}
+          </div>
+          <div className="money-line">{cur.money}</div>
+          {!ok && <div style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 6 }}>הנקודה הזאת תחזור שוב בהמשך הסיבוב — עם קלפים אחרים.</div>}
+          <button className="big-btn" style={{ marginTop: 10 }} onClick={nextBtn}>
+            {idx + 1 >= queue.length ? 'לסיכום' : 'הבא'}
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+// ---------- idea intro: the short explanation + worked example ----------
+// Shared by the quick-drill trainer and the full-hand lesson player (the
+// first node of an idea shows this before play). `mode` only changes the
+// "how practice works" block: spots for the drill, full hands for lessons.
+export function IdeaIntro({ idea, mode = 'spots' }: { idea: Idea; mode?: 'spots' | 'hands' }) {
+  const exHero = idea.example.hero ? parseCards(idea.example.hero) : []
+  const exBoard = idea.example.board ? parseCards(idea.example.board) : []
+  return (
+    <>
+      <div className="lesson">
+        <h3>הרעיון בשישים שניות</h3>
+        {idea.explain.map((line, i) => <p key={i}>{line}</p>)}
+      </div>
+      <div className="lesson">
+        <h3>{idea.example.title}</h3>
+        {(exHero.length > 0 || exBoard.length > 0) && (
+          <div style={{ textAlign: 'center', margin: '4px 0' }}>
+            {exHero.map((c, k) => <CardView key={`h${k}`} c={c} />)}
+            {exBoard.length > 0 && (
+              <>
+                <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>על הלוח</div>
+                {exBoard.map((c, k) => <CardView key={`b${k}`} c={c} />)}
+              </>
+            )}
+          </div>
+        )}
+        {idea.example.lines.map((line, i) => <p key={i}>{line}</p>)}
+      </div>
+      <div className="lesson">
+        <h3>איך מתאמנים</h3>
+        {mode === 'hands'
+          ? <p>משחקים ידיים אמיתיות, מההתחלה עד הסוף: אתה בוחר פעולה — והיד פשוט ממשיכה, בלי תשובה נכונה או לא נכונה באמצע. רק בסוף היד עוברים על כל ההחלטות שלך, אחת אחת. נקודה שטעית בה תחזור בתוך יד אחרת, עד שתענה עליה נכון פעמיים ברצף.</p>
+          : <p>סדרה של החלטות אמיתיות מהשולחן שלך, עם כסף על כל אחת. ענית לא נכון? הנקודה תחזור שוב — עם קלפים אחרים — עד שתענה עליה נכון פעמיים ברצף. רק אז היא נספרת כ"יושבת בראש".</p>}
+      </div>
+    </>
+  )
+}
+
+// Short human label for a spot-type, taken from its first scenario's why.
+function typeLabel(sample: Scenario): string {
+  const first = sample.why.split('—')[0].split('.')[0]
+  return first.length > 60 ? first.slice(0, 60) + '…' : first
+}
+
+// ---------- idea screen: short explanation, then the trainer ----------
+export default function Trainer({ idea, progress, onSave, onBack }: {
+  idea: Idea
+  progress: TrainerProgress
+  onSave: (p: TrainerProgress) => void
+  onBack: () => void
+}) {
+  const [phase, setPhase] = useState<'intro' | 'session'>('intro')
+  const [sessionKey, setSessionKey] = useState(0)
+  const progressRef = useRef(progress)
+  const [, force] = useState(0)
+
+  const applyAnswer = (type: string, ok: boolean): TrainerProgress => {
+    const next = recordAnswer(progressRef.current, idea.id, type, ok)
+    progressRef.current = next
+    onSave(next)
+    force(x => x + 1)
+    return next
+  }
+
+  const pct = masteryPct(progressRef.current, idea.id)
+  const types = spotTypesOfIdea(idea.id)
+  const masteredCount = types.filter(t => spotOf(progressRef.current, idea.id, t).mastered).length
+
+  return (
+    <div>
+      <h1 className="page">רעיון {idea.letter} · {idea.title}</h1>
+      <div className="sub">{idea.dayLabel} · שליטה: {pct}% ({masteredCount} מתוך {types.length} נקודות יושבות בראש)</div>
+
+      {phase === 'intro' && (
+        <>
+          <IdeaIntro idea={idea} />
+          <button className="big-btn" onClick={() => setPhase('session')}>בוא נתאמן</button>
+          <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onBack}>חזרה לרעיונות</button>
+        </>
+      )}
+
+      {phase === 'session' && (
+        <Session
+          key={sessionKey}
+          idea={idea}
+          progressRef={progressRef}
+          applyAnswer={applyAnswer}
+          onExit={onBack}
+          onRestart={() => setSessionKey(k => k + 1)}
+        />
+      )}
+    </div>
+  )
+}

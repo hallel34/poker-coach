@@ -1,0 +1,378 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { Idea } from './scenarios'
+import { spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
+import type { TrainerProgress } from './mastery'
+import { recordAnswer, masteryPct, spotOf } from './mastery'
+import type { PathNode } from './game'
+import { XP_PER_CORRECT, PERFECT_BONUS, MAX_HEARTS, isFirstNodeOfIdea } from './game'
+import type { ScriptedHand, HandDecision, HandAction } from './hands'
+import { STREET_HE, pickHandsForNode, findRetestHand, handTypes } from './hands'
+import { CardView } from './App'
+import { IdeaIntro } from './Trainer'
+import Mascot from './Mascot'
+import { IconCheck, IconX, IconClose, IconHeart } from './Icons'
+import SeatDiagram from './Seats'
+import type { TermDef } from './terms'
+import { splitTerms } from './terms'
+
+// Card codes inside Hebrew sentences ("הפלופ: K♣ 7♦ 2♠") are isolated as
+// left-to-right runs so the bidi algorithm cannot reorder them, and red
+// suits are tinted like the cards on the felt.
+const CARD_RUN = /((?:(?:10|[2-9AKQJ])[♠♥♦♣])(?:[ ,]+(?:10|[2-9AKQJ])[♠♥♦♣])*)/
+function withCards(text: string): ReactNode {
+  const parts = text.split(CARD_RUN)
+  if (parts.length === 1) return text
+  return parts.map((s, i) => (i % 2 === 1
+    ? <bdi key={i} dir="ltr" className="card-run">{s.split(/([♥♦])/).map((x, k) => (x === '♥' || x === '♦' ? <span key={k} className="suit-red">{x}</span> : x))}</bdi>
+    : s))
+}
+
+// Renders plain text with the key terms tappable (dotted underline):
+// tapping opens the definition popup without leaving the lesson.
+function TermText({ text, onTerm }: { text: string; onTerm: (t: TermDef) => void }) {
+  const parts = splitTerms(text)
+  return (
+    <>
+      {parts.map((p, i) => (p.term
+        ? <span key={i} className="term" onClick={e => { e.stopPropagation(); onTerm(p.term!) }}>{p.text}</span>
+        : <span key={i}>{withCards(p.text)}</span>))}
+    </>
+  )
+}
+
+function Hearts({ n }: { n: number }) {
+  return (
+    <div className="hearts" aria-label={`${n} לבבות`}>
+      <IconHeart size={18} />
+      <span className="hearts-num">{n}</span>
+    </div>
+  )
+}
+
+interface PlayedRecord {
+  decision: HandDecision
+  action: HandAction
+}
+
+// ---------- the full-hand lesson player for one path node ----------
+// v6 (user request, 2026-11-22): a lesson plays SCRIPTED FULL HANDS.
+// The user picks an action and the hand simply continues — no verdict,
+// no banner, no heart loss mid-hand. When the hand ends, a review walks
+// every decision of the hand with its verdict and money line; only there
+// are mastery, XP and hearts applied. A type missed in a hand is
+// re-tested inside a LATER hand of the same lesson when one is available
+// (never the same hand again), exactly like the old re-ask rule — one
+// level up.
+export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit }: {
+  node: PathNode
+  idea: Idea
+  trainerProgress: TrainerProgress
+  onTrainerSave: (p: TrainerProgress) => void
+  hearts: number
+  onLoseHeart: () => void
+  onRefillHearts: () => void
+  onComplete: (xpGain: number) => void
+  onExit: () => void
+}) {
+  const firstNode = isFirstNodeOfIdea(node)
+  const progressRef = useRef(trainerProgress)
+  const [queue, setQueue] = useState<ScriptedHand[]>(() => pickHandsForNode(idea.id, node.types ?? [], progressRef.current))
+  const [handIdx, setHandIdx] = useState(0)
+  const [stepIdx, setStepIdx] = useState(0)
+  const [history, setHistory] = useState<string[]>(() => queue[0]?.intro ?? [])
+  const [records, setRecords] = useState<PlayedRecord[]>([])
+  const [phase, setPhase] = useState<'intro' | 'play' | 'review' | 'heartsout' | 'complete'>(
+    hearts <= 0 ? 'heartsout' : firstNode ? 'intro' : 'play',
+  )
+  const [heartsLeft, setHeartsLeft] = useState(hearts)
+  const [stats, setStats] = useState({ decisions: 0, correct: 0, wrong: 0 })
+  const [xp, setXp] = useState(0)
+  const xpRef = useRef(0)
+  const [lastHand, setLastHand] = useState<{ xp: number; wrong: number; correct: number; finalPot: number } | null>(null)
+  const [termPop, setTermPop] = useState<TermDef | null>(null)
+  const completedRef = useRef(false)
+  const missedRef = useRef<Set<string>>(new Set()) // types missed in THIS lesson
+  const retestedRef = useRef<Set<string>>(new Set()) // types already given a retest hand
+
+  const screenRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { screenRef.current?.scrollTo(0, 0) }, [stepIdx, handIdx, phase])
+  const shell = (inner: ReactNode) => (
+    <div className="lesson-screen" ref={screenRef}>
+      <div className="lesson-inner">{inner}</div>
+    </div>
+  )
+
+  const hand = queue[handIdx]
+  const decision = hand?.decisions[stepIdx]
+
+  const startHand = (idx: number, q: ScriptedHand[]) => {
+    setHandIdx(idx)
+    setStepIdx(0)
+    setRecords([])
+    setHistory(q[idx]?.intro ?? [])
+    setLastHand(null)
+  }
+
+  // The hand just ended: apply mastery, XP and hearts NOW (at the review),
+  // then show the review. Also extend the queue with a retest hand when a
+  // type was missed and an unplayed hand of this idea tests it.
+  const finalizeHand = (recs: PlayedRecord[]) => {
+    let correct = 0
+    let wrong = 0
+    for (const r of recs) {
+      if (r.action.correct) correct++
+      else {
+        wrong++
+        if (r.decision.type) missedRef.current.add(r.decision.type)
+      }
+      if (r.decision.type) {
+        progressRef.current = recordAnswer(progressRef.current, idea.id, r.decision.type, r.action.correct)
+      }
+    }
+    onTrainerSave(progressRef.current)
+    const xpHand = correct * XP_PER_CORRECT + (wrong === 0 && recs.length > 0 ? PERFECT_BONUS : 0)
+    xpRef.current += xpHand
+    setXp(xpRef.current)
+    for (let i = 0; i < wrong; i++) onLoseHeart()
+    setHeartsLeft(h => h - wrong)
+    setStats(s => ({ decisions: s.decisions + recs.length, correct: s.correct + correct, wrong: s.wrong + wrong }))
+    const lastStepPot = recs.length ? hand.startPot + recs.reduce((acc, r) => acc + r.action.heroAdds + r.action.villainAdds, 0) : hand.startPot
+    setLastHand({ xp: xpHand, wrong, correct, finalPot: lastStepPot })
+
+    // Retest extension: only when this was the last queued hand.
+    if (handIdx + 1 >= queue.length && queue.length < 6) {
+      const wanted = [...missedRef.current].filter(t => !retestedRef.current.has(t))
+      const streakOnes = (node.types ?? []).filter(t => {
+        const sp = spotOf(progressRef.current, idea.id, t)
+        return !sp.mastered && sp.streak === 1 && !missedRef.current.has(t)
+      })
+      const want = wanted.length ? wanted : streakOnes
+      if (want.length) {
+        const used = new Set(queue.map(h => h.id))
+        const extra = findRetestHand(idea.id, want, used)
+        if (extra) {
+          for (const t of handTypes(extra)) if (want.includes(t)) retestedRef.current.add(t)
+          setQueue(q => [...q, extra])
+        }
+      }
+    }
+    setPhase('review')
+  }
+
+  const choose = (ai: number) => {
+    if (phase !== 'play' || !hand || !decision) return
+    const action = decision.actions[ai]
+    const recs = [...records, { decision, action }]
+    setRecords(recs)
+    const lines = [...history, ...action.lines, ...(action.end ? action.end.lines : [])]
+    setHistory(lines)
+    if (action.end) finalizeHand(recs)
+    else setStepIdx(s => s + 1)
+  }
+
+  const finish = () => {
+    if (completedRef.current) return
+    completedRef.current = true
+    onComplete(xpRef.current)
+    setPhase('complete')
+  }
+
+  const reviewContinue = () => {
+    if (heartsLeft <= 0) { setPhase('heartsout'); return }
+    if (handIdx + 1 < queue.length) { startHand(handIdx + 1, queue); setPhase('play') }
+    else finish()
+  }
+
+  const restart = () => {
+    onRefillHearts()
+    setHeartsLeft(MAX_HEARTS)
+    completedRef.current = false
+    missedRef.current = new Set()
+    retestedRef.current = new Set()
+    xpRef.current = 0
+    setXp(0)
+    setStats({ decisions: 0, correct: 0, wrong: 0 })
+    const fresh = pickHandsForNode(idea.id, node.types ?? [], progressRef.current)
+    setQueue(fresh)
+    startHand(0, fresh)
+    setPhase('play')
+  }
+
+  const topBar = (frac: number) => (
+    <div className="lesson-top">
+      <button className="x-btn" onClick={onExit} aria-label="סגור"><IconClose size={22} /></button>
+      <div className="pbar-track"><div className="pbar-fill" style={{ width: `${Math.min(100, Math.round(frac * 100))}%` }} /></div>
+      <Hearts n={heartsLeft} />
+    </div>
+  )
+
+  // ----- intro (first node of an idea only) -----
+  if (phase === 'intro') {
+    return shell(
+      <div>
+        {topBar(0)}
+        <h1 className="page">רעיון {idea.letter} · {idea.title}</h1>
+        <div className="sub">{idea.dayLabel} · שיעור {node.part} מתוך המפה</div>
+        <IdeaIntro idea={idea} mode="hands" />
+        <button className="big-btn" onClick={() => setPhase(heartsLeft <= 0 ? 'heartsout' : 'play')}>התחל שיעור</button>
+      </div>,
+    )
+  }
+
+  // ----- hearts out -----
+  if (phase === 'heartsout') {
+    return shell(
+      <div className="pause-screen">
+        <Mascot mood="sad" size={64} />
+        <h2>נגמרו הלבבות</h2>
+        <p>קורה לכולם — גם לשחקנים טובים יש סיבובים שלא הולכים. שום דבר לא ננעל: אפשר להתחיל את השיעור מחדש עם 5 לבבות, או לחזור למפה. הלבבות מתמלאים מעצמם שוב מחר.</p>
+        <button className="big-btn" onClick={restart}>התחל את השיעור מחדש</button>
+        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למפה</button>
+      </div>,
+    )
+  }
+
+  // ----- lesson complete -----
+  if (phase === 'complete') {
+    const acc = stats.decisions ? Math.round((stats.correct / stats.decisions) * 100) : 100
+    const pct = masteryPct(progressRef.current, idea.id)
+    return shell(
+      <div className="pause-screen">
+        <Mascot mood="cheer" size={64} />
+        <h2>השיעור הושלם</h2>
+        <div className="xp-big">+{xp} XP</div>
+        <div className="complete-stats">
+          <div><b>{acc}%</b><span>החלטות נכונות</span></div>
+          <div><b>{stats.correct}/{stats.decisions}</b><span>החלטות בידיים</span></div>
+          <div><b>{pct}%</b><span>שליטה ברעיון</span></div>
+        </div>
+        {stats.wrong === 0 && <p className="perfect-line">שיעור מושלם — כל ההחלטות נכונות!</p>}
+        <p style={{ color: 'var(--muted)' }}>
+          {spotTypesOfIdea(idea.id).length > 0 && pct < 100
+            ? 'הנקודות שעוד לא יושבות יחזרו בתוך ידיים אחרות בשיעורים הבאים של הרעיון.'
+            : 'הרעיון הזה יושב בראש. ממשיכים במפה.'}
+        </p>
+        <button className="big-btn" onClick={onExit}>חזרה למפה</button>
+        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>שחק שוב את השיעור</button>
+      </div>,
+    )
+  }
+
+  if (!hand) return shell(<div className="pause-screen"><p>אין ידיים לשיעור הזה.</p><button className="big-btn" onClick={onExit}>חזרה למפה</button></div>)
+
+  // ----- hand review -----
+  if (phase === 'review') {
+    const end = records[records.length - 1]?.action.end
+    const won = end?.winner === 'hero'
+    const good = records.filter(r => r.action.correct).length
+    return shell(
+      <div className="lesson-play has-dock">
+        {topBar((handIdx + 1) / queue.length)}
+        <div className={`hand-result ${won ? 'won' : 'lost'}`}>
+          <div className="hand-result-kicker">{hand.title}</div>
+          <div className="hand-result-title">{won ? `לקחת את הקופה — ${fmtILS(lastHand?.finalPot ?? 0)}` : 'היד הלכה ליריב'}</div>
+          {end?.showdown && end.villainHand && (
+            <div className="hand-result-sub">בחשיפה: {end.villainName ? `${end.villainName} עם ` : ''}{withCards(end.villainHand)}</div>
+          )}
+          <div className="hand-result-score"><b>{good}/{records.length}</b> החלטות נכונות</div>
+        </div>
+
+        <h3 className="review-h">ההחלטות שלך ביד</h3>
+        <ol className="review-list">
+          {records.map((r, i) => (
+            <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
+              <div className="review-head">
+                <span className={`review-mark ${r.action.correct ? 'ok' : 'bad'}`}>{r.action.correct ? <IconCheck size={14} /> : <IconX size={14} />}</span>
+                <span className="review-pick">{r.action.label}</span>
+                <span className="street-chip">{STREET_HE[r.decision.street]}</span>
+              </div>
+              <div className="review-why">{r.action.why}</div>
+              <div className="review-money">{r.action.money}</div>
+            </li>
+          ))}
+        </ol>
+        <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>
+        <div className="hand-score">
+          <span className="hand-score-xp">+{lastHand?.xp ?? 0} XP מהיד הזאת</span>
+          {lastHand && lastHand.wrong > 0 && <span className="hand-score-hearts">ירדו {lastHand.wrong} {lastHand.wrong === 1 ? 'לב' : 'לבבות'}</span>}
+          {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {PERFECT_BONUS} XP</span>}
+        </div>
+
+        <div className="action-dock">
+          <button className="big-btn" onClick={reviewContinue}>
+            {heartsLeft <= 0 ? 'המשך' : handIdx + 1 < queue.length ? 'ליד הבאה' : 'לסיום השיעור'}
+          </button>
+        </div>
+      </div>,
+    )
+  }
+
+  // ----- play -----
+  const heroCards = parseCards(hand.hero)
+  const boardCards = decision.board ? parseCards(decision.board) : []
+  const frac = queue.length ? (handIdx + stepIdx / Math.max(1, hand.decisions.length)) / queue.length : 0
+  const kindOf = (label: string) => (/^קיפול/.test(label) ? 'act-fold' : /העלאה|הימור|אול/.test(label) ? 'act-raise' : 'act-call')
+  return shell(
+    <div className="lesson-play has-dock">
+      {topBar(frac)}
+      <div className="hand-meta">
+        <span className="street-pill">{STREET_HE[decision.street]}</span>
+        <span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
+      </div>
+      <h1 className="hand-title">{hand.title}</h1>
+
+      <ol className="hand-history">
+        {history.map((l, i) => <li key={i} className="hh-line">{withCards(l)}</li>)}
+      </ol>
+
+      <div className="situation-card">
+        <div className="q-text"><TermText text={decision.situation} onTerm={setTermPop} /></div>
+      </div>
+
+      <div className={`felt-box${decision.seats ? ' with-seats' : ''}`}>
+        {decision.seats ? (
+          <>
+            <div className="felt-hero top">
+              <div className="felt-hero-cards">{heroCards.map((c, k) => <CardView key={k} c={c} />)}</div>
+              <div className="felt-label">היד שלך</div>
+            </div>
+            <SeatDiagram seats={decision.seats} />
+            <div className="pot-line"><TermText text={`בקופה: ${fmtILS(decision.potBefore)}`} onTerm={setTermPop} /></div>
+          </>
+        ) : (
+          <>
+            <div className="pot-line"><TermText text={`בקופה: ${fmtILS(decision.potBefore)}`} onTerm={setTermPop} /></div>
+            {boardCards.length > 0 && <div className="felt-board">{boardCards.map((c, k) => <CardView key={k} c={c} />)}</div>}
+            <div className="felt-hero">
+              <div className="felt-hero-cards">{heroCards.map((c, k) => <CardView key={k} c={c} />)}</div>
+              <div className="felt-label">היד שלך</div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="action-dock">
+        <div className="dock-meta">
+          <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b></> : 'אין הימור מולך'}</span>
+          <span className="muted">ההסבר בסוף היד</span>
+        </div>
+        {decision.actions.map((a, k) => (
+          <button key={k} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(k)}>
+            <span className="act-dot" aria-hidden="true" />{a.label}
+          </button>
+        ))}
+      </div>
+
+      {termPop && (
+        <div className="term-pop-backdrop" onClick={() => setTermPop(null)}>
+          <div className="term-pop" role="dialog" aria-label={termPop.label} onClick={e => e.stopPropagation()}>
+            <div className="term-pop-title">{termPop.label}</div>
+            <div className="term-pop-def">{termPop.def}</div>
+            <button className="big-btn term-pop-btn" onClick={() => setTermPop(null)}>הבנתי</button>
+          </div>
+        </div>
+      )}
+    </div>,
+  )
+}

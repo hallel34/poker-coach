@@ -1,0 +1,211 @@
+// Duolingo-style game shell (v4): learning path, XP, levels, hearts, streak.
+// Pure logic lives here so it is unit-testable; React components only render.
+// Persistence: a NEW localStorage key — v3 mastery progress (mastery.ts)
+// is never touched by this module except to READ it for the one-time seed.
+import type { IdeaId } from './scenarios'
+import { IDEAS, spotTypesOfIdea } from './scenarios'
+import type { TrainerProgress } from './mastery'
+import { isMastered } from './mastery'
+
+// ---------------- path ----------------
+export type NodeKind = 'idea' | 'table' | 'exam' | 'finish'
+export interface PathNode {
+  id: string
+  kind: NodeKind
+  idea?: IdeaId
+  types?: string[] // spot-types covered by an idea node
+  part: number // 1-based part number inside its idea (idea nodes only)
+  title: string // short label under the circle
+  icon: string
+}
+
+const IDEA_ICONS: Record<IdeaId, string> = {
+  select: '🎯', raise: '💪', weakace: '🪤', reads: '👀', draws: '🎴',
+}
+
+// Split a list into k roughly-equal consecutive chunks.
+export function chunkEvenly<T>(items: T[], k: number): T[][] {
+  if (items.length === 0) return []
+  const n = Math.max(1, Math.min(k, items.length))
+  const out: T[][] = []
+  const base = Math.floor(items.length / n)
+  let rem = items.length % n
+  let i = 0
+  for (let c = 0; c < n; c++) {
+    const size = base + (rem > 0 ? 1 : 0)
+    if (rem > 0) rem--
+    out.push(items.slice(i, i + size))
+    i += size
+  }
+  return out
+}
+
+// 2–3 nodes per idea, each covering ~3–4 spot-types (a lesson queue of
+// ~4–5 spots once retries/completion deals are added by the player).
+export function nodesForIdea(idea: IdeaId): PathNode[] {
+  const types = spotTypesOfIdea(idea)
+  const k = Math.max(1, Math.round(types.length / 3.5))
+  return chunkEvenly(types, k).map((chunk, i) => ({
+    id: `${idea}-${i + 1}`,
+    kind: 'idea' as NodeKind,
+    idea,
+    types: chunk,
+    part: i + 1,
+    title: `שיעור ${i + 1}`,
+    icon: IDEA_ICONS[idea],
+  }))
+}
+
+export const PATH: PathNode[] = [
+  ...IDEAS.flatMap(idea => nodesForIdea(idea.id)),
+  { id: 'table', kind: 'table', part: 0, title: 'שולחן אימון', icon: '🃏' },
+  { id: 'exam', kind: 'exam', part: 0, title: 'מבחן מסכם', icon: '📝' },
+  { id: 'finish', kind: 'finish', part: 0, title: 'מוכן לערב המשחק', icon: '🏆' },
+]
+
+export function nodeById(id: string): PathNode {
+  return PATH.find(n => n.id === id)!
+}
+export function isFirstNodeOfIdea(node: PathNode): boolean {
+  return node.kind === 'idea' && node.part === 1
+}
+
+export type NodeState = 'done' | 'current' | 'locked'
+// Sequential unlock: the first not-completed node is "current"; everything
+// after it is locked; completed nodes stay replayable.
+export function nodeStates(doneNodes: string[]): NodeState[] {
+  const done = new Set(doneNodes)
+  let currentGiven = false
+  return PATH.map(n => {
+    if (done.has(n.id)) return 'done'
+    if (!currentGiven) { currentGiven = true; return 'current' }
+    return 'locked'
+  })
+}
+export function currentNodeId(doneNodes: string[]): string | null {
+  const states = nodeStates(doneNodes)
+  const i = states.indexOf('current')
+  return i >= 0 ? PATH[i].id : null
+}
+
+// One-time seed: an idea node counts as already done when EVERY spot-type
+// it covers was mastered under the v3 trainer.
+export function seedDoneFromMastery(tp: TrainerProgress): string[] {
+  return PATH
+    .filter(n => n.kind === 'idea' && n.types!.every(t => isMastered(tp, n.idea!, t)))
+    .map(n => n.id)
+}
+
+// ---------------- game state ----------------
+export const GAME_LS_KEY = 'poker-coach-game-v1'
+export const MAX_HEARTS = 5
+export const XP_PER_CORRECT = 10
+export const PERFECT_BONUS = 10
+export const EXAM_XP = 30
+export const TABLE_XP = 20
+export const FINISH_XP = 10
+
+export interface GameState {
+  xp: number
+  hearts: number
+  heartsDay: string // local date key the hearts belong to
+  doneNodes: string[]
+  lessonDays: string[] // local date keys with >= 1 completed lesson
+}
+
+export function todayKey(d: Date = new Date()): string {
+  const p = (x: number) => String(x).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+function dayBefore(key: string): string {
+  const [y, m, dd] = key.split('-').map(Number)
+  const d = new Date(y, m - 1, dd)
+  d.setDate(d.getDate() - 1)
+  return todayKey(d)
+}
+
+export function emptyGame(d: Date = new Date()): GameState {
+  return { xp: 0, hearts: MAX_HEARTS, heartsDay: todayKey(d), doneNodes: [], lessonDays: [] }
+}
+
+// Hearts refill fully each new calendar day.
+export function refreshHearts(g: GameState, d: Date = new Date()): GameState {
+  const t = todayKey(d)
+  return g.heartsDay === t ? g : { ...g, hearts: MAX_HEARTS, heartsDay: t }
+}
+
+export function loadGame(): GameState {
+  try {
+    const raw = localStorage.getItem(GAME_LS_KEY)
+    if (!raw) return emptyGame()
+    const parsed = JSON.parse(raw) as GameState
+    return refreshHearts({ ...emptyGame(), ...parsed })
+  } catch { return emptyGame() }
+}
+export function gameStored(): boolean {
+  try { return localStorage.getItem(GAME_LS_KEY) !== null } catch { return false }
+}
+export function saveGame(g: GameState): void {
+  try { localStorage.setItem(GAME_LS_KEY, JSON.stringify(g)) } catch { /* private mode */ }
+}
+
+export function loseHeart(g: GameState): GameState {
+  return { ...g, hearts: Math.max(0, g.hearts - 1) }
+}
+export function refillHearts(g: GameState, d: Date = new Date()): GameState {
+  return { ...g, hearts: MAX_HEARTS, heartsDay: todayKey(d) }
+}
+
+// Record a completed node: XP, node done, and today counts for the streak.
+export function awardCompletion(g: GameState, nodeId: string, xpGain: number, d: Date = new Date()): GameState {
+  const t = todayKey(d)
+  return {
+    ...g,
+    xp: g.xp + xpGain,
+    doneNodes: g.doneNodes.includes(nodeId) ? g.doneNodes : [...g.doneNodes, nodeId],
+    lessonDays: g.lessonDays.includes(t) ? g.lessonDays : [...g.lessonDays, t],
+  }
+}
+
+// Consecutive days with a completed lesson, ending today — or yesterday
+// (today is still playable, the streak is not broken yet).
+export function streakOf(g: GameState, d: Date = new Date()): number {
+  const days = new Set(g.lessonDays)
+  let cursor = todayKey(d)
+  if (!days.has(cursor)) {
+    cursor = dayBefore(cursor)
+    if (!days.has(cursor)) return 0
+  }
+  let n = 0
+  while (days.has(cursor)) { n++; cursor = dayBefore(cursor) }
+  return n
+}
+
+// ---------------- levels ----------------
+export interface Level { min: number; title: string }
+export const LEVELS: Level[] = [
+  { min: 0, title: 'חדש בשולחן' },
+  { min: 100, title: 'לומד את המשחק' },
+  { min: 250, title: 'שחקן רציני' },
+  { min: 450, title: 'קורא את השולחן' },
+  { min: 700, title: 'הכריש של השולחן' },
+]
+export function levelOf(xp: number): { level: Level; next: Level | null; intoLevel: number; span: number } {
+  let cur = LEVELS[0]
+  for (const l of LEVELS) if (xp >= l.min) cur = l
+  const next = LEVELS[LEVELS.indexOf(cur) + 1] ?? null
+  return { level: cur, next, intoLevel: xp - cur.min, span: next ? next.min - cur.min : 0 }
+}
+
+// Encouragement bubbles next to the mascot on the path (plain Hebrew).
+export const CHEERS: string[] = [
+  'יאללה, עוד שיעור אחד וזה נכנס לראש.',
+  'כל החלטה נכונה כאן היא כסף אמיתי בערב המשחק.',
+  'לאט ובטוח — ככה בונים שחקן.',
+  'היום מתאמנים, בערב המשחק קוטפים.',
+  'טעות באימון היא שיעור זול. טעות בשולחן עולה כסף.',
+  'אתה מתקדם יפה — תמשיך בדיוק ככה.',
+]
+export function cheerFor(dayIndex: number): string {
+  return CHEERS[Math.abs(dayIndex) % CHEERS.length]
+}

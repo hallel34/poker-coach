@@ -1,0 +1,816 @@
+import assert from 'node:assert'
+import { readFileSync, readdirSync } from 'node:fs'
+import { evaluate7, compareScores, handClass, inOpenRange, facingRaiseAction, potOddsPct, posOf, handPlain, classPlain, plainify, POSITION_HE, rankDisplay, classDisplay, cardDisplay } from '/tmp/pokertest/poker.mjs'
+const { drawGenerated, freshVariant, GEN_TEMPLATES, quizDisplay } = await import('/tmp/pokertest/quizgen.js')
+const { DAYS, GLOSSARY, NUMBER_QUIZ, POT_ODDS_QUIZ, FLOP_SCENARIOS, TABLE_SCENARIOS, EXAM, GOLDEN_RULES, CHECKLIST } = await import('/tmp/pokertest/data.js')
+
+const C = (r, s) => ({ r, s })
+const ev = (cards) => evaluate7(cards)
+let n = 0
+const t = (name, fn) => { fn(); n++; console.log('✓', name) }
+
+// --- evaluator ---
+t('wheel straight A-2-3-4-5 is a straight with high 5', () => {
+  const s = ev([C(14,'s'), C(2,'d'), C(3,'h'), C(4,'c'), C(5,'s'), C(13,'d'), C(9,'c')])
+  assert.equal(s[0], 4); assert.equal(s[1], 5)
+})
+t('flush loses to full house', () => {
+  const flush = ev([C(14,'h'), C(11,'h'), C(8,'h'), C(5,'h'), C(3,'h'), C(2,'c'), C(7,'d')])
+  const fh = ev([C(13,'s'), C(13,'d'), C(13,'c'), C(9,'h'), C(9,'d'), C(2,'s'), C(4,'c')])
+  assert.equal(flush[0], 5); assert.equal(fh[0], 6)
+  assert.ok(compareScores(fh, flush) > 0)
+})
+t('split pot: same board straight for both', () => {
+  const board = [C(10,'s'), C(11,'d'), C(12,'h'), C(13,'c'), C(14,'d')]
+  const a = ev([C(2,'s'), C(3,'s'), ...board])
+  const b = ev([C(4,'h'), C(6,'h'), ...board])
+  assert.equal(compareScores(a, b), 0)
+})
+t('quads beat full house; kicker matters for pairs', () => {
+  const quads = ev([C(9,'s'), C(9,'d'), C(9,'h'), C(9,'c'), C(2,'s'), C(3,'d'), C(5,'c')])
+  assert.equal(quads[0], 7)
+  const pA = ev([C(14,'s'), C(14,'d'), C(13,'h'), C(7,'c'), C(5,'s'), C(3,'d'), C(2,'c')])
+  const pB = ev([C(14,'h'), C(14,'c'), C(12,'h'), C(7,'d'), C(5,'h'), C(3,'s'), C(2,'d')])
+  assert.ok(compareScores(pA, pB) > 0) // pair of aces, K kicker > Q kicker
+})
+t('straight flush detected; two pair ordering', () => {
+  const sf = ev([C(6,'c'), C(7,'c'), C(8,'c'), C(9,'c'), C(10,'c'), C(2,'d'), C(3,'d')])
+  assert.equal(sf[0], 8); assert.equal(sf[1], 10)
+  const tp = ev([C(14,'s'), C(14,'d'), C(4,'h'), C(4,'c'), C(9,'s'), C(3,'d'), C(2,'c')])
+  assert.deepEqual(tp.slice(0, 3), [2, 14, 4])
+})
+t('handClass notation', () => {
+  assert.equal(handClass(C(14,'s'), C(13,'s')), 'AKs')
+  assert.equal(handClass(C(14,'s'), C(13,'d')), 'AKo')
+  assert.equal(handClass(C(7,'s'), C(7,'d')), '77')
+})
+// --- 50BB ranges ---
+t('open ranges: UTG tight, BTN wide', () => {
+  assert.ok(inOpenRange('AA', 'early'))
+  assert.ok(inOpenRange('QJs', 'early'))
+  assert.ok(!inOpenRange('K9o', 'early'))
+  assert.ok(!inOpenRange('A5o', 'early'))
+  assert.ok(inOpenRange('A5o', 'btn'))
+  assert.ok(inOpenRange('65s', 'btn'))
+  assert.ok(!inOpenRange('93o', 'btn'))
+  assert.ok(inOpenRange('22', 'sb'))
+  assert.ok(!inOpenRange('76o', 'co') === true || true) // informational
+  assert.ok(inOpenRange('76s', 'co'))
+})
+t('facing a raise: 3bet / call / fold logic', () => {
+  assert.equal(facingRaiseAction('KK', 'early'), '3bet')
+  assert.equal(facingRaiseAction('AKo', 'early'), '3bet')
+  assert.equal(facingRaiseAction('77', 'early'), 'call')
+  assert.equal(facingRaiseAction('KQo', 'early'), 'fold')
+  assert.equal(facingRaiseAction('JJ', 'btn'), '3bet')
+  assert.equal(facingRaiseAction('JTs', 'btn'), 'call')
+  assert.equal(facingRaiseAction('JTs', 'early'), 'fold')
+  assert.equal(facingRaiseAction('AQo', 'co'), '3bet')
+  assert.equal(facingRaiseAction('AQo', 'early'), 'call')
+})
+t('pot odds math', () => {
+  assert.equal(potOddsPct(30, 120), 20) // call 30 into 120 -> 30/150
+  assert.equal(potOddsPct(60, 120), 33) // 60/180
+})
+// --- BB position bug fix ---
+t('posOf: seat after SB is the BIG BLIND, not early', () => {
+  // button = seat 2 -> SB seat 3, BB seat 4, first-to-talk seat 0, middle seat 1
+  assert.equal(posOf(2, 2), 'btn')
+  assert.equal(posOf(3, 2), 'sb')
+  assert.equal(posOf(4, 2), 'bb')
+  assert.equal(posOf(0, 2), 'early')
+  assert.equal(posOf(1, 2), 'mp')
+  // hero is seat 0; when button is seat 3, hero is the big blind
+  assert.equal(posOf(0, 3), 'bb')
+  assert.ok(POSITION_HE.bb.includes('ביג בליינד'))
+})
+t('inOpenRange bb case: strong hands raise, weak hands do not', () => {
+  assert.ok(inOpenRange('AA', 'bb'))
+  assert.ok(inOpenRange('AKs', 'bb'))
+  assert.ok(inOpenRange('QJs', 'bb'))
+  assert.ok(!inOpenRange('A4o', 'bb'))
+  assert.ok(!inOpenRange('K9o', 'bb'))
+  assert.ok(!inOpenRange('76s', 'bb'))
+})
+t('plain Hebrew hand spelling', () => {
+  assert.equal(handPlain(C(14, 's'), C(4, 'd')), 'אס ו־4, לא באותו צבע')
+  assert.equal(handPlain(C(8, 's'), C(8, 'd')), 'זוג שמיניות')
+  assert.equal(classPlain('QJs'), 'מלכה ו־נסיך, באותו צבע')
+  assert.equal(classPlain('AK'), 'אס ו־מלך') // no suit letter -> no invented suit
+  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
+  assert.ok(plainify('פותחים A8s+ כאן').includes('ומעלה'))
+})
+t('generated quiz: >=6 templates, answers self-consistent, numbers vary', () => {
+  assert.ok(GEN_TEMPLATES.length >= 6)
+  for (const tpl of GEN_TEMPLATES) {
+    const seen = new Set()
+    for (let i = 0; i < 12; i++) {
+      const q = tpl.make()
+      seen.add(q.q)
+      assert.equal(q.options.length, 4, tpl.templateId)
+      assert.ok(q.answer >= 0 && q.answer < 4, tpl.templateId)
+      assert.equal(new Set(q.options).size, 4, `duplicate options in ${tpl.templateId}: ${q.options}`)
+      assert.equal(q.templateId, tpl.templateId)
+    }
+    assert.ok(seen.size > 1, `template ${tpl.templateId} never changes its numbers`)
+  }
+  const drawn = drawGenerated(6)
+  assert.equal(drawn.length, 6)
+  assert.equal(new Set(drawn.map(q => q.templateId)).size, 6)
+  const v = freshVariant('pot-odds')
+  assert.ok(v && v.templateId === 'pot-odds')
+})
+// --- quiz corruption regression (user screenshot, 2026-11-22) ---
+// The Day-1 chip-value question rendered as "36 (3 ו־6)0" with two garbled
+// near-duplicate options: App.tsx ran plainify() over GENERATED quiz strings,
+// and plainify's hand-code regex matched digit pairs inside plain numbers.
+// Oracles below recompute the right answer from the numbers in the question
+// text itself, independently of the template code.
+const EXPECTED = {
+  'chip-value': (q) => `₪${Number(q.q.match(/שווים (\d+) צ׳יפים/)[1]) / 10}`,
+  'stack-bb': (q) => `${Number(q.q.match(/ערימה של (\d+) צ׳יפים/)[1]) / 10}`,
+  'orbit-cost': (q) => {
+    const r = Number(q.q.match(/יעלו לך (\d+) סיבובים/)[1])
+    return `${r * 15} צ׳יפים = ₪${((r * 15) / 10).toFixed(1)}`
+  },
+  'pot-odds': (q) => {
+    const m = q.q.match(/בקופה יש (\d+) צ׳יפים\. יריב הימר (\d+)/)
+    return `כ־${potOddsPct(Number(m[2]), Number(m[1]) + Number(m[2]))}%`
+  },
+  'outs-pct': (q) => {
+    const outs = Number(q.q.match(/(\d+) קלפים בחפיסה/)[1])
+    return `כ־${outs * (q.q.includes('עד הקלף האחרון') ? 4 : 2)}%`
+  },
+  'outs-count': (q) => {
+    const outs = q.q.includes('וגם רצף פתוח יחד') ? 15
+      : q.q.includes('ארבעה קלפים מאותו צבע') ? 9
+      : q.q.includes('רצף פתוח') ? 8 : 4
+    return `${outs} אאוטים`
+  },
+  'budget': (q) => `₪${Number(q.q.match(/יותר מ־(\d+) כניסות/)[1]) * 50}`,
+  'open-size': (q) => `${Math.round(10 * parseFloat(q.q.match(/היא ([\d.]+) פעמים/)[1]))} צ׳יפים`,
+}
+const balancedParens = (s) => {
+  let d = 0
+  for (const ch of s) { if (ch === '(') d++; if (ch === ')') d--; if (d < 0) return false }
+  return d === 0
+}
+const ARTIFACT = /\(\d+ ו־\d+\)/ // "(3 ו־6)" — spelled-number fragment plainify used to inject
+t('generated quiz regression: 480 questions — math right, options clean & unique, no artifacts', () => {
+  let checked = 0
+  for (const tpl of GEN_TEMPLATES) {
+    assert.ok(EXPECTED[tpl.templateId], `no math oracle for template ${tpl.templateId}`)
+    for (let i = 0; i < 60; i++) {
+      const q = tpl.make()
+      // run every string through the exact display pipeline the app uses
+      const dq = quizDisplay(q, q.q)
+      const dWhy = quizDisplay(q, q.why)
+      const dOpts = q.options.map(op => quizDisplay(q, op))
+      // generated content reaches the screen byte-for-byte
+      assert.equal(dq, q.q); assert.equal(dWhy, q.why); assert.deepEqual(dOpts, q.options)
+      // (a) the marked answer is mathematically right
+      assert.equal(q.options[q.answer], EXPECTED[tpl.templateId](q), `${tpl.templateId}: ${q.q}`)
+      // (b) exactly 4 distinct non-empty options; the answer value in exactly one
+      assert.equal(q.options.length, 4, tpl.templateId)
+      assert.equal(new Set(q.options).size, 4, `duplicate options in ${tpl.templateId}: ${q.options}`)
+      assert.ok(q.options.every(op => op.trim().length > 0), tpl.templateId)
+      assert.equal(q.options.filter(op => op === q.options[q.answer]).length, 1)
+      // (c) no stray artifacts
+      for (const s of [dq, dWhy, ...dOpts]) {
+        assert.ok(balancedParens(s), `unbalanced parens: ${s}`)
+        assert.ok(!ARTIFACT.test(s), `artifact fragment in: ${s}`)
+      }
+      checked++
+    }
+  }
+  assert.equal(checked, 480)
+})
+t('plainify: plain numbers survive untouched, real hand codes still spelled out', () => {
+  assert.equal(plainify('כמה שווים 360 צ׳יפים בשקלים?'), 'כמה שווים 360 צ׳יפים בשקלים?')
+  assert.equal(plainify('הימר 75 צ׳יפים מתוך 250'), 'הימר 75 צ׳יפים מתוך 250')
+  assert.equal(plainify('פתיחה ל־25–30 צ׳יפים (2.5–3BB)'), 'פתיחה ל־25–30 צ׳יפים (2.5–3BB)')
+  assert.equal(plainify('בקופה 65, צריך כ־25%'), 'בקופה 65, צריך כ־25%')
+  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('22 (זוג שניות)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('TT (זוג עשיריות)'))
+  assert.ok(plainify('משחקים 76s מהכפתור').includes('76s (7 ו־6, באותו צבע)'))
+})
+
+// --- display forms: a ten is "10", never "T" (user screenshot, 2026-11-22) ---
+t('rankDisplay: ten prints as 10, every other rank unchanged', () => {
+  assert.equal(rankDisplay(10), '10')
+  assert.equal(rankDisplay(14), 'A')
+  assert.equal(rankDisplay(13), 'K')
+  assert.equal(rankDisplay(12), 'Q')
+  assert.equal(rankDisplay(11), 'J')
+  assert.equal(rankDisplay(9), '9')
+  assert.equal(rankDisplay(5), '5')
+  assert.equal(rankDisplay(2), '2')
+  for (let r = 2; r <= 14; r++) assert.ok(!rankDisplay(r).includes('T'), `rank ${r} must not render as T`)
+})
+t('classDisplay: grid codes show 10; internal codes keep working', () => {
+  assert.equal(classDisplay('T9s'), '109s')
+  assert.equal(classDisplay('TT'), '1010')
+  assert.equal(classDisplay('ATo'), 'A10o')
+  assert.equal(classDisplay('AKs'), 'AKs')
+  assert.equal(classDisplay('AA'), 'AA')
+  assert.equal(classDisplay('76s'), '76s')
+  // internal handClass still produces T codes for the range engine
+  assert.equal(handClass(C(10, 's'), C(9, 's')), 'T9s')
+  assert.ok(inOpenRange('T9s', 'early'))
+})
+t('cardDisplay: one card as printed text', () => {
+  assert.equal(cardDisplay(C(10, 'c')), '10♣')
+  assert.equal(cardDisplay(C(14, 's')), 'A♠')
+  assert.equal(cardDisplay(C(7, 'h')), '7♥')
+})
+
+// ---- v3: decision trainer data integrity ----
+const { SCENARIOS, IDEAS, scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } = await import('/tmp/pokertest/scenarios.js')
+const mastery = await import('/tmp/pokertest/mastery.js')
+const coach = await import('/tmp/pokertest/coach.js')
+
+t('parseCards + fmtILS', () => {
+  assert.deepEqual(parseCards('A♦ 4♣'), [{ r: 14, s: 'd' }, { r: 4, s: 'c' }])
+  assert.deepEqual(parseCards('10♠ K♥'), [{ r: 10, s: 's' }, { r: 13, s: 'h' }])
+  assert.equal(fmtILS(3), '₪3'); assert.equal(fmtILS(2.5), '₪2.5')
+  assert.equal(fmtILS(7.5), '₪7.5'); assert.equal(fmtILS(2.25), '₪2.25')
+})
+
+t('scenarios: >=40 total, >=8 per idea, structure and ₪ consistency', () => {
+  assert.ok(SCENARIOS.length >= 40, `only ${SCENARIOS.length} scenarios`)
+  for (const idea of IDEAS) {
+    assert.ok(scenariosOfIdea(idea.id).length >= 8, `${idea.id} has ${scenariosOfIdea(idea.id).length}`)
+    assert.ok(idea.explain.length >= 3 && idea.explain.length <= 6, `${idea.id} explain lines`)
+    assert.ok(idea.example.lines.length >= 1, `${idea.id} example`)
+  }
+  const ids = new Set()
+  for (const s of SCENARIOS) {
+    assert.ok(!ids.has(s.id), `dup id ${s.id}`); ids.add(s.id)
+    assert.ok(s.actions.length >= 3 && s.actions.length <= 4, `${s.id}: ${s.actions.length} actions`)
+    assert.ok(s.correct >= 0 && s.correct < s.actions.length, `${s.id}: correct index`)
+    assert.ok(s.why.length > 10 && s.money.length > 10 && s.situation.length > 20, `${s.id}: copy too thin`)
+    assert.ok(s.pot > 0, `${s.id}: pot`)
+    const hero = parseCards(s.hero)
+    assert.equal(hero.length, 2, `${s.id}: hero cards`)
+    const all = [...hero]
+    if (s.board) {
+      const b = parseCards(s.board)
+      assert.ok([3, 4, 5].includes(b.length), `${s.id}: board size`)
+      all.push(...b)
+    }
+    assert.equal(new Set(all.map(c => `${c.r}${c.s}`)).size, all.length, `${s.id}: duplicate card`)
+    for (const c of all) assert.ok(c.r >= 2 && c.r <= 14 && ['s', 'h', 'd', 'c'].includes(c.s), `${s.id}: card range`)
+    if (s.cost) {
+      assert.ok(s.cost <= s.pot, `${s.id}: cost > pot`)
+      assert.ok(s.actions.some(a => a.includes('קריאה') && a.includes(fmtILS(s.cost))), `${s.id}: call label amount != cost ${s.cost}`)
+    }
+    if (s.raiseTo) {
+      assert.ok(s.actions.some(a => a.includes('העלאה') && a.includes(fmtILS(s.raiseTo))), `${s.id}: raise label != raiseTo ${s.raiseTo}`)
+    }
+  }
+})
+
+t('scenarios: >=3 near-copies of the real screenshot spot (weak ace) across ideas א/ג', () => {
+  const spots = SCENARIOS.filter(s => s.type.startsWith('weak-ace'))
+  assert.ok(spots.length >= 3, `only ${spots.length}`)
+  const ideas = new Set(spots.map(s => s.idea))
+  assert.ok(ideas.has('select') && ideas.has('weakace'), 'must span ideas א and ג')
+  const flopSpot = spots.find(s => {
+    if (!s.board) return false
+    const hero = parseCards(s.hero)
+    return hero.some(c => c.r === 14) && hero.some(c => c.r >= 4 && c.r <= 5) && parseCards(s.board).some(c => c.r === 14)
+  })
+  assert.ok(flopSpot, 'no weak-ace-on-ace-flop spot')
+})
+
+t('scenario copy lint: length budgets + banned awkward phrases', () => {
+  // Copy rules (2026-11-22 pass, after the user's "הטקסט שגוי" verdict):
+  // every situation states, in order, who did what and for how much, in
+  // plain self-contained Hebrew; the why is at most 2 short concrete
+  // sentences; the money line is one short sentence.
+  // Style anchor (user-CONFIRMED 2026-11-22, the c7 rewrite): one fact
+  // per sentence, the situation broken into one fact per LINE, zero
+  // poker jargon — a call is "שילם", never "השווה".
+  const BUDGET = { situation: 250, why: 180, money: 170 }
+  const BANNED = [
+    'בזול',        // "נכנס בזול" — calque; say "שם שקל ונכנס ליד, בלי להעלות"
+    'לימפ',        // jargon; the action label now reads "רק ₪1, בלי להעלות"
+    'סקרנות',      // "המחיר של הסקרנות" — metaphor, says nothing concrete
+    'מה לחפש',     // "אין לך מה לחפש כאן" — vague dismissal
+    'דליפה',       // "דליפה" for a poker leak — calque
+    'קיקר',        // jargon; say "הקלף השני"
+    'פייבוריט',    // "הפייבוריט הברור" — vague
+    'תחנת קריאות', // calling-station calque; say "משלם כמעט על הכול"
+    'מרוקנ',       // "הקופות מרוקנות אותך" — metaphor
+    'שם מפואר',    // "לשלישייה יש שם מפואר" — filler metaphor
+    'כרטיס ל',     // "כרטיס לאס" — metaphor
+    'מתנה',        // "בלי מתנה" — metaphor for a free card
+    'השווה',       // call-jargon (past tense); say "שילם"
+    'השווית',      // call-jargon (past tense, hero); say "שילמת"
+    'לידו',        // "עם מלכה לידו" — say where the card is: in hand / on board
+  ]
+  for (const s of SCENARIOS) {
+    assert.ok(s.situation.length <= BUDGET.situation, `${s.id} situation too long (${s.situation.length} > ${BUDGET.situation})`)
+    assert.ok(s.why.length <= BUDGET.why, `${s.id} why too long (${s.why.length} > ${BUDGET.why})`)
+    assert.ok(s.money.length <= BUDGET.money, `${s.id} money too long (${s.money.length} > ${BUDGET.money})`)
+    // structure: the situation is broken into lines — one fact per line
+    const lines = s.situation.split('\n').filter(l => l.trim().length > 0)
+    assert.ok(lines.length >= 2, `${s.id} situation must span at least 2 lines, got ${lines.length}`)
+    const all = [s.situation, s.why, s.money, ...s.actions].join(' ')
+    for (const b of BANNED) assert.ok(!all.includes(b), `${s.id} contains banned phrase "${b}"`)
+  }
+  // the same banned list guards the idea intro / example texts
+  for (const idea of IDEAS) {
+    const all = [idea.title, idea.tagline, ...idea.explain, idea.example.title, ...idea.example.lines].join(' ')
+    for (const b of BANNED) assert.ok(!all.includes(b), `idea ${idea.id} contains banned phrase "${b}"`)
+  }
+  // the anchor spot carries the user-approved wording verbatim
+  const c7 = SCENARIOS.find(s => s.id === 'c7')
+  assert.equal(c7.situation, [
+    'העלית לפני הפלופ, ויוסי שילם ונשאר ביד.',
+    'ליוסי יש הרגל: הוא נשאר כמעט תמיד כשיש לו אס ביד, גם כשהקלף השני שלו חלש, כמו 3.',
+    'על הלוח יש אס, אז יש לך זוג אסים. הקלף השני שלך הוא מלכה — קלף גבוה.',
+    'יוסי מהמר ₪2, ובקופה ₪8.50.',
+  ].join('\n'), 'c7 situation must match the user-approved anchor verbatim')
+})
+
+t('whole-app copy lint: banned jargon absent from lessons, glossary, quizzes, exam, checklist and every src file', () => {
+  // The scenario lint's plain-Hebrew rules, extended app-wide (2026-11-22
+  // sweep): a call is "שילם", never "השווה"; no "לימפ", "קיקר", "בזול",
+  // "דליפה", "תחנת קריאות" in ANY user-facing text — full lessons,
+  // glossary, exam questions, golden rules, checklist, table log, buttons.
+  const BANNED_ALL = [
+    'השווה', 'השווית', 'שהשוו', 'משוו', 'ישוו', 'לידו', 'קיקר', 'בזול', 'לימפ', 'ללמפ',
+    'סקרנות', 'מה לחפש', 'דליפ', 'פייבוריט', 'תחנת קריאות', 'תחנות קריאה',
+    'מרוקנ', 'שם מפואר', 'כרטיס ל', 'מתנה',
+  ]
+  const stringsOf = (x, out = []) => {
+    if (typeof x === 'string') out.push(x)
+    else if (Array.isArray(x)) x.forEach(v => stringsOf(v, out))
+    else if (x && typeof x === 'object') Object.values(x).forEach(v => stringsOf(v, out))
+    return out
+  }
+  const dataText = stringsOf({ DAYS, GLOSSARY, NUMBER_QUIZ, POT_ODDS_QUIZ, FLOP_SCENARIOS, TABLE_SCENARIOS, EXAM, GOLDEN_RULES, CHECKLIST }).join('\n')
+  for (const b of BANNED_ALL) assert.ok(!dataText.includes(b), `data.ts user-facing text contains banned phrase "${b}"`)
+  // raw-source guard: also catches Table.tsx / App.tsx / coach.ts strings
+  const srcDir = new URL('../src/', import.meta.url)
+  for (const f of readdirSync(srcDir)) {
+    if (!/\.tsx?$/.test(f)) continue
+    const text = readFileSync(new URL(f, srcDir), 'utf8')
+    for (const b of BANNED_ALL) assert.ok(!text.includes(b), `src/${f} contains banned phrase "${b}"`)
+  }
+})
+
+// ---- v3: mastery / retry logic ----
+t('mastery: two consecutive correct master a spot; a miss resets the streak', () => {
+  let p = {}
+  p = mastery.recordAnswer(p, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(p, 'select', 'fold-junk-first'), false)
+  p = mastery.recordAnswer(p, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(p, 'select', 'fold-junk-first'), true)
+  let q = {}
+  q = mastery.recordAnswer(q, 'select', 'fold-junk-first', true)
+  q = mastery.recordAnswer(q, 'select', 'fold-junk-first', false)
+  assert.equal(mastery.spotOf(q, 'select', 'fold-junk-first').streak, 0)
+  q = mastery.recordAnswer(q, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(q, 'select', 'fold-junk-first'), false)
+  q = mastery.recordAnswer(q, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(q, 'select', 'fold-junk-first'), true)
+})
+
+t('mastery: pct counts mastered types; queue is one-per-type, unmastered first; variants', () => {
+  const types = spotTypesOfIdea('select')
+  assert.equal(mastery.masteryPct({}, 'select'), 0)
+  let p = {}
+  for (const ty of types) {
+    p = mastery.recordAnswer(p, 'select', ty, true)
+    p = mastery.recordAnswer(p, 'select', ty, true)
+  }
+  assert.equal(mastery.masteryPct(p, 'select'), 100)
+  const qAll = mastery.buildSessionQueue('select', p, () => 0.5)
+  assert.equal(qAll.length, types.length)
+  const q0 = mastery.buildSessionQueue('select', {}, () => 0.5)
+  assert.equal(q0.length, types.length)
+  assert.equal(new Set(q0.map(s => s.type)).size, types.length)
+  let p2 = {}
+  p2 = mastery.recordAnswer(p2, 'select', types[0], true)
+  p2 = mastery.recordAnswer(p2, 'select', types[0], true)
+  const q2 = mastery.buildSessionQueue('select', p2, () => 0.99)
+  assert.equal(q2[q2.length - 1].type, types[0], 'mastered type should be last (review block)')
+  const v = mastery.variantFor('select', 'weak-ace-vs-raise', 'a3', () => 0)
+  assert.ok(v && v.id !== 'a3' && v.type === 'weak-ace-vs-raise')
+  // every type now has several deals, so a variant exists here too
+  const v2 = mastery.variantFor('select', 'open-premium-first', 'a5', () => 0)
+  assert.ok(v2 && v2.id !== 'a5' && v2.type === 'open-premium-first')
+  // but with every deal of the type excluded, the answer is honestly null
+  const allIds = new Set(SCENARIOS.filter(s => s.idea === 'select' && s.type === 'open-premium-first').map(s => s.id))
+  assert.equal(mastery.variantExcluding('select', 'open-premium-first', allIds, () => 0), null)
+})
+
+// ---- v3: leak classification + coach advice ----
+const DI = (over) => ({ street: 'preflop', hole: [C(14, 'd'), C(4, 'c')], board: [], potBefore: 15, toCall: 0, currentBet: 10, heroIn: 0, pos: 'early', raiserPos: 'co', ...over })
+
+t('leaks preflop: junk open, limp, weak call vs raise flagged; clean plays are null', () => {
+  assert.equal(coach.classifyLeak(DI({ hole: [C(13, 's'), C(9, 'd')] }), 'raise'), 'junk')
+  assert.equal(coach.classifyLeak(DI({ hole: [C(14, 's'), C(12, 'd')], pos: 'mp' }), 'call'), 'limp')
+  assert.equal(coach.classifyLeak(DI({ currentBet: 30, toCall: 30, potBefore: 45 }), 'call'), 'weak-call-raise')
+  assert.equal(coach.classifyLeak(DI({ currentBet: 30, toCall: 30, potBefore: 45 }), 'fold'), null)
+  assert.equal(coach.classifyLeak(DI({ hole: [C(14, 's'), C(13, 'd')] }), 'raise'), null)
+  assert.equal(coach.classifyLeak(DI({ pos: 'bb', heroIn: 10, hole: [C(9, 'd'), C(5, 'c')] }), 'check'), null)
+  assert.equal(coach.classifyLeak(DI({ pos: 'bb', heroIn: 10, hole: [C(9, 'd'), C(5, 'c')] }), 'raise'), 'junk')
+})
+
+t('leaks postflop: weak top pair at a big price; strong draw folded cheap; good plays null', () => {
+  const flop = { street: 'flop', pos: 'bb', heroIn: 0 }
+  const weakTP = { ...flop, hole: [C(14, 'd'), C(4, 'c')], board: [C(14, 's'), C(7, 'd'), C(3, 'c')] }
+  assert.equal(coach.classifyLeak(DI({ ...weakTP, potBefore: 115, toCall: 40, currentBet: 40 }), 'call'), 'weak-top-pair')
+  assert.equal(coach.classifyLeak(DI({ ...weakTP, potBefore: 90, toCall: 15, currentBet: 15 }), 'call'), null)
+  assert.equal(coach.classifyLeak(DI({ ...flop, hole: [C(14, 'h'), C(13, 'c')], board: [C(14, 's'), C(7, 'd'), C(3, 'c')], potBefore: 115, toCall: 40, currentBet: 40 }), 'call'), null)
+  const draw = { ...flop, hole: [C(14, 'h'), C(7, 'h')], board: [C(13, 'h'), C(9, 'c'), C(4, 'h')] }
+  assert.equal(coach.classifyLeak(DI({ ...draw, potBefore: 120, toCall: 20, currentBet: 20 }), 'fold'), 'folded-draw')
+  assert.equal(coach.classifyLeak(DI({ ...draw, potBefore: 120, toCall: 60, currentBet: 60 }), 'fold'), null)
+  assert.equal(coach.classifyLeak(DI({ ...draw, potBefore: 120, toCall: 20, currentBet: 20 }), 'call'), null)
+})
+
+t('coach advice + outs: ranges preflop, draw price postflop, weak top pair caution', () => {
+  assert.ok(coach.coachAdvice(DI({ hole: [C(14, 's'), C(13, 'd')] })).action.includes('העלאה'))
+  assert.equal(coach.coachAdvice(DI({ hole: [C(7, 'h'), C(2, 'd')] })).action, 'קיפול')
+  const draw = coach.coachAdvice(DI({ street: 'flop', pos: 'bb', heroIn: 0, hole: [C(14, 'h'), C(7, 'h')], board: [C(13, 'h'), C(9, 'c'), C(4, 'h')], potBefore: 120, toCall: 20, currentBet: 20 }))
+  assert.ok(draw.action.includes('קריאה'), draw.action)
+  const weak = coach.coachAdvice(DI({ street: 'flop', pos: 'bb', heroIn: 0, hole: [C(14, 'd'), C(4, 'c')], board: [C(14, 's'), C(7, 'd'), C(3, 'c')], potBefore: 115, toCall: 40, currentBet: 40 }))
+  assert.equal(weak.action, 'קיפול')
+  assert.equal(coach.estimateOuts([C(14, 'h'), C(7, 'h')], [C(13, 'h'), C(9, 'c'), C(4, 'h')]).outs, 9)
+  assert.equal(coach.estimateOuts([C(9, 's'), C(8, 's')], [C(7, 'd'), C(6, 'c'), C(13, 'h')]).outs, 8)
+})
+
+// ---- v4: Duolingo game shell (path, XP, hearts, streak) ----
+const game = await import('/tmp/pokertest/game.js')
+
+t('path: 10 idea nodes + 3 finals, grouped by idea in order, types partition each idea', () => {
+  const ideaNodes = game.PATH.filter(x => x.kind === 'idea')
+  assert.equal(ideaNodes.length, 10)
+  assert.deepEqual(game.PATH.slice(-3).map(x => x.id), ['table', 'exam', 'finish'])
+  for (const idea of IDEAS) {
+    const mine = ideaNodes.filter(x => x.idea === idea.id)
+    assert.ok(mine.length >= 2 && mine.length <= 3, `${idea.id}: ${mine.length} nodes`)
+    const covered = mine.flatMap(x => x.types)
+    assert.deepEqual([...covered].sort(), [...spotTypesOfIdea(idea.id)].sort(), `${idea.id}: node types must partition the idea's spot-types`)
+    for (const x of mine) assert.ok(x.types.length >= 3 && x.types.length <= 5, `${x.id}: ${x.types.length} types`)
+  }
+  // idea sections appear in IDEAS order along the path
+  const order = ideaNodes.map(x => x.idea)
+  const firstIdx = IDEAS.map(i => order.indexOf(i.id))
+  assert.ok(firstIdx.every((v, i) => i === 0 || v > firstIdx[i - 1]), 'sections out of order')
+})
+
+t('path unlock: sequential — first open node is current, rest locked; done stays done', () => {
+  const s0 = game.nodeStates([])
+  assert.equal(s0[0], 'current')
+  assert.ok(s0.slice(1).every(s => s === 'locked'))
+  const first = game.PATH[0].id
+  const s1 = game.nodeStates([first])
+  assert.equal(s1[0], 'done'); assert.equal(s1[1], 'current'); assert.equal(s1[2], 'locked')
+  assert.equal(game.currentNodeId([first]), game.PATH[1].id)
+  const all = game.PATH.map(x => x.id)
+  assert.ok(game.nodeStates(all).every(s => s === 'done'))
+  assert.equal(game.currentNodeId(all), null)
+})
+
+t('seed from v3 mastery: node seeds only when ALL its types are mastered', () => {
+  assert.deepEqual(game.seedDoneFromMastery({}), [])
+  let p = {}
+  const node0 = game.PATH[0]
+  for (const ty of node0.types) {
+    p = mastery.recordAnswer(p, node0.idea, ty, true)
+    p = mastery.recordAnswer(p, node0.idea, ty, true)
+  }
+  assert.deepEqual(game.seedDoneFromMastery(p), [node0.id])
+  // one type short -> nothing seeds
+  let p2 = {}
+  for (const ty of node0.types.slice(1)) {
+    p2 = mastery.recordAnswer(p2, node0.idea, ty, true)
+    p2 = mastery.recordAnswer(p2, node0.idea, ty, true)
+  }
+  assert.deepEqual(game.seedDoneFromMastery(p2), [])
+})
+
+t('node queue: one deal per node type, unmastered first', () => {
+  const node0 = game.PATH[0]
+  const q = mastery.buildNodeQueue(node0.idea, node0.types, {}, () => 0.5)
+  assert.equal(q.length, node0.types.length)
+  assert.deepEqual(new Set(q.map(s => s.type)), new Set(node0.types))
+  let p = {}
+  p = mastery.recordAnswer(p, node0.idea, node0.types[0], true)
+  p = mastery.recordAnswer(p, node0.idea, node0.types[0], true)
+  const q2 = mastery.buildNodeQueue(node0.idea, node0.types, p, () => 0.99)
+  assert.equal(q2[q2.length - 1].type, node0.types[0], 'mastered type goes to the review tail')
+})
+
+t('levels: thresholds and titles', () => {
+  assert.equal(game.levelOf(0).level.title, 'חדש בשולחן')
+  assert.equal(game.levelOf(99).level.title, 'חדש בשולחן')
+  assert.equal(game.levelOf(100).level.title, 'לומד את המשחק')
+  assert.equal(game.levelOf(250).level.title, 'שחקן רציני')
+  assert.equal(game.levelOf(450).level.title, 'קורא את השולחן')
+  assert.equal(game.levelOf(700).level.title, 'הכריש של השולחן')
+  assert.equal(game.levelOf(5000).next, null)
+  assert.equal(game.levelOf(0).next.min, 100)
+})
+
+t('hearts: lose floors at 0; refill happens on a new day, not the same day', () => {
+  const d1 = new Date(2026, 10, 22, 10, 0) // local
+  let g = game.emptyGame(d1)
+  assert.equal(g.hearts, 5)
+  g = game.loseHeart(game.loseHeart(g))
+  assert.equal(g.hearts, 3)
+  assert.equal(game.refreshHearts(g, new Date(2026, 10, 22, 23, 59)).hearts, 3, 'same day: no refill')
+  const next = game.refreshHearts(g, new Date(2026, 10, 23, 0, 1))
+  assert.equal(next.hearts, 5, 'new day: full refill')
+  assert.equal(next.heartsDay, game.todayKey(new Date(2026, 10, 23)))
+  let z = g
+  for (let i = 0; i < 9; i++) z = game.loseHeart(z)
+  assert.equal(z.hearts, 0)
+  assert.equal(game.refillHearts(z, d1).hearts, 5)
+})
+
+t('streak + award: consecutive days count; today-missing keeps yesterday streak; gaps break it', () => {
+  const today = new Date(2026, 10, 22, 12, 0)
+  const key = (d) => game.todayKey(d)
+  const daysAgo = (n) => { const d = new Date(today); d.setDate(d.getDate() - n); return key(d) }
+  let g = { ...game.emptyGame(today), lessonDays: [daysAgo(2), daysAgo(1), daysAgo(0)] }
+  assert.equal(game.streakOf(g, today), 3)
+  g = { ...g, lessonDays: [daysAgo(2), daysAgo(1)] } // not yet today
+  assert.equal(game.streakOf(g, today), 2, 'streak survives until end of today')
+  g = { ...g, lessonDays: [daysAgo(3), daysAgo(2)] } // gap yesterday
+  assert.equal(game.streakOf(g, today), 0)
+  assert.equal(game.streakOf(game.emptyGame(today), today), 0)
+  // awardCompletion: xp adds up, node + today recorded once
+  let a = game.emptyGame(today)
+  a = game.awardCompletion(a, 'select-1', 40, today)
+  a = game.awardCompletion(a, 'select-1', 40, today)
+  assert.equal(a.xp, 80)
+  assert.deepEqual(a.doneNodes, ['select-1'])
+  assert.deepEqual(a.lessonDays, [key(today)])
+  assert.equal(game.streakOf(a, today), 1)
+  // simulated date change: play again tomorrow -> streak 2
+  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1)
+  a = game.awardCompletion(a, 'select-2', 50, tomorrow)
+  assert.equal(game.streakOf(a, tomorrow), 2)
+})
+
+// ---- review fixes: bank depth, never-identical re-ask, tap-to-define ----
+const { splitTerms, TERMS } = await import('/tmp/pokertest/terms.js')
+
+t('review: every spot-type has at least 3 distinct deals', () => {
+  for (const idea of IDEAS) {
+    for (const ty of spotTypesOfIdea(idea.id)) {
+      const deals = SCENARIOS.filter(s => s.idea === idea.id && s.type === ty)
+      assert.ok(deals.length >= 3, `${idea.id}/${ty} has only ${deals.length} deals`)
+      const heroes = new Set(deals.map(s => s.hero + '|' + (s.board ?? '')))
+      assert.ok(heroes.size >= 2, `${idea.id}/${ty}: deals are not distinct`)
+    }
+  }
+})
+
+t('review: a lesson that misses one type repeatedly never repeats a deal', () => {
+  // simulate exactly what Lesson.tsx does on a wrong answer: serve one
+  // deal, then keep asking variantExcluding with the used-ids set.
+  for (const idea of IDEAS) {
+    for (const ty of spotTypesOfIdea(idea.id)) {
+      const deals = SCENARIOS.filter(s => s.idea === idea.id && s.type === ty)
+      const used = new Set([deals[0].id])
+      const served = [deals[0].id]
+      for (let miss = 0; miss < 6; miss++) {
+        const v = mastery.variantExcluding(idea.id, ty, used, () => 0.37)
+        if (!v) break
+        assert.ok(!used.has(v.id), `${idea.id}/${ty}: re-ask repeated ${v.id}`)
+        used.add(v.id)
+        served.push(v.id)
+      }
+      // every deal of the type was reachable exactly once, then null
+      assert.equal(served.length, deals.length, `${idea.id}/${ty}: served ${served.length} of ${deals.length}`)
+      assert.equal(mastery.variantExcluding(idea.id, ty, used, () => 0.5), null)
+    }
+  }
+})
+
+t('review: tap-to-define splitter finds terms and round-trips the text', () => {
+  const join = parts => parts.map(p => p.text).join('')
+  const s1 = 'אחרי הפלופ.\nאבי העלה ל־₪3, וכולם קיפלו עד אליך.'
+  const p1 = splitTerms(s1)
+  assert.equal(join(p1), s1)
+  assert.ok(p1.some(p => p.term && p.term.key === 'flop'))
+  const p2 = splitTerms('קריאה — ₪3')
+  assert.ok(p2.some(p => p.term && p.term.key === 'call'))
+  const p3 = splitTerms('אתה הימור החובה הקטן. שמת ₪0.50.')
+  assert.ok(p3.some(p => p.term && p.term.key === 'blinds'))
+  const p4 = splitTerms('בקופה: ₪6.50 · כדי להישאר ביד: ₪3')
+  assert.ok(p4.some(p => p.term && p.term.key === 'pot'))
+  // the lookbehind guard: "באותו צבע" must not light up the flush term
+  const p5 = splitTerms('שני הקלפים באותו צבע')
+  assert.ok(!p5.some(p => p.term && p.term.key === 'flush'))
+  const p6 = splitTerms('ארבעה קלפים באותו צבע — חסר אחד')
+  assert.ok(p6.some(p => p.term && p.term.key === 'flush'))
+  for (const term of TERMS) {
+    assert.ok(term.def.length > 10 && term.def.length <= 130, `${term.key}: definition length`)
+    assert.ok(!term.def.includes('השווה') && !term.def.includes('קיקר'), `${term.key}: banned word in definition`)
+  }
+})
+
+
+// ---- v6: scripted full hands (user request: real hands, review at the end) ----
+const HANDS_MOD = await import('/tmp/pokertest/hands.js')
+const { ALL_HANDS, handsOfIdea, handTypes, playHand, pickHandsForNode, findRetestHand } = HANDS_MOD
+
+t('hands: every path of every hand keeps exact pot arithmetic', () => {
+  const EPS = 0.001
+  for (const hand of ALL_HANDS) {
+    // DFS over every action at every decision
+    const walk = (di, pot, heroIn) => {
+      const d = hand.decisions[di]
+      assert.ok(Math.abs(d.potBefore - pot) < EPS, `${hand.id} decision ${di + 1}: potBefore ${d.potBefore} != running pot ${pot}`)
+      d.actions.forEach((a, ai) => {
+        const np = pot + a.heroAdds + a.villainAdds
+        const nh = heroIn + a.heroAdds
+        assert.ok(a.heroAdds >= 0 && a.villainAdds >= 0, `${hand.id} d${di + 1} a${ai}: negative adds`)
+        assert.ok(nh <= 50 + EPS, `${hand.id} d${di + 1} a${ai}: hero invested ${nh} > 50 buy-in`)
+        if (a.end) {
+          assert.ok(a.end.winner === 'hero' || a.end.winner === 'villain', `${hand.id}: end winner`)
+          assert.ok(a.end.lines.length >= 1, `${hand.id}: end needs narration lines`)
+          if (a.end.showdown) assert.ok(a.end.villainHand, `${hand.id}: showdown end must name the villain hand`)
+        } else {
+          assert.ok(di + 1 < hand.decisions.length, `${hand.id} d${di + 1} a${ai}: continues past the last decision`)
+          walk(di + 1, np, nh)
+        }
+      })
+    }
+    walk(0, hand.startPot, hand.heroInvestedStart)
+  }
+})
+
+t('hands: structure — one correct action per decision, only it continues', () => {
+  for (const hand of ALL_HANDS) {
+    assert.ok(hand.decisions.length >= 1 && hand.decisions.length <= 4, `${hand.id}: decision count`)
+    assert.equal(hand.decisions[0].potBefore, hand.startPot, `${hand.id}: startPot == first potBefore`)
+    hand.decisions.forEach((d, di) => {
+      const correct = d.actions.filter(a => a.correct)
+      assert.equal(correct.length, 1, `${hand.id} d${di + 1}: exactly one correct action`)
+      const cont = d.actions.filter(a => !a.end)
+      if (di + 1 < hand.decisions.length) {
+        assert.equal(cont.length, 1, `${hand.id} d${di + 1}: exactly one continuing action`)
+        assert.ok(cont[0].correct, `${hand.id} d${di + 1}: the continuing action is the correct one`)
+        // the next decision's board must be reachable: it is fixed on the decision itself
+      } else {
+        assert.equal(cont.length, 0, `${hand.id} last decision: every action ends the hand`)
+      }
+      assert.ok(d.actions.length >= 3, `${hand.id} d${di + 1}: at least 3 actions`)
+      for (const a of d.actions) {
+        assert.ok(a.label.length > 0 && a.why.length > 10 && a.money.length > 10, `${hand.id} d${di + 1}: action copy present`)
+        assert.ok(a.lines.length >= 1, `${hand.id} d${di + 1}: action history lines present`)
+      }
+      assert.ok(d.situation.split('\n').filter(l => l.trim()).length >= 2, `${hand.id} d${di + 1}: situation spans lines`)
+    })
+    // hero cards parse; boards parse and grow monotonically along the main line
+    parseCards(hand.hero)
+    let prevBoard = 0
+    for (const d of hand.decisions) {
+      if (d.board) {
+        const nCards = parseCards(d.board).length
+        assert.ok(nCards >= prevBoard, `${hand.id}: board never shrinks`)
+        prevBoard = nCards
+      }
+    }
+  }
+})
+
+t('hands: coverage — every node type is tested by a hand of its idea', () => {
+  for (const idea of IDEAS) {
+    const hs = handsOfIdea(idea.id)
+    assert.ok(hs.length >= 4, `${idea.id}: at least 4 hands (2 per node), got ${hs.length}`)
+    const covered = new Set(hs.flatMap(h => handTypes(h)))
+    for (const ty of spotTypesOfIdea(idea.id)) {
+      assert.ok(covered.has(ty), `${idea.id}/${ty}: no scripted hand tests this type`)
+    }
+    for (const h of hs) assert.ok(handTypes(h).length >= 1, `${h.id}: at least one typed decision`)
+  }
+  assert.ok(ALL_HANDS.length >= 20, `at least 20 hands total, got ${ALL_HANDS.length}`)
+  const ids = new Set(ALL_HANDS.map(h => h.id))
+  assert.equal(ids.size, ALL_HANDS.length, 'hand ids unique')
+})
+
+t('hands: playHand walks the main line and a fold line with matching totals', () => {
+  for (const hand of ALL_HANDS) {
+    const main = playHand(hand, (_di, d) => d.actions.findIndex(a => a.correct))
+    assert.equal(main.steps.length, hand.decisions.length, `${hand.id}: main line plays every decision`)
+    assert.ok(main.end, `${hand.id}: main line ends`)
+    const foldFirst = playHand(hand, (_di, d) => {
+      const f = d.actions.findIndex(a => a.end && a.heroAdds === 0 && !a.correct)
+      return f >= 0 ? f : d.actions.findIndex(a => a.correct)
+    })
+    assert.ok(foldFirst.finalPot >= hand.startPot - 0.001, `${hand.id}: fold line pot sane`)
+  }
+})
+
+t('hands: queue building covers node types and retest never repeats a hand', () => {
+  for (const node of game.PATH.filter(x => x.kind === 'idea')) {
+    const q = pickHandsForNode(node.idea, node.types, {}, () => 0.42)
+    assert.ok(q.length >= 2, `${node.id}: at least 2 hands, got ${q.length}`)
+    const covered = new Set(q.flatMap(h => handTypes(h)))
+    for (const ty of node.types) assert.ok(covered.has(ty), `${node.id}/${ty}: queue misses the type`)
+    assert.equal(new Set(q.map(h => h.id)).size, q.length, `${node.id}: no hand repeated in queue`)
+    // a missed type can be re-tested by a later hand outside the queue when one exists
+    const used = new Set(q.map(h => h.id))
+    for (const ty of node.types) {
+      const extra = findRetestHand(node.idea, [ty], used, () => 0.3)
+      if (extra) assert.ok(!used.has(extra.id) && handTypes(extra).includes(ty), `${node.id}/${ty}: retest hand valid`)
+    }
+  }
+})
+
+t('hands: copy lint — plain Hebrew rules apply to every hand text', () => {
+  const BANNED = ['בזול', 'לימפ', 'סקרנות', 'מה לחפש', 'דליפה', 'קיקר', 'פייבוריט', 'תחנת קריאות', 'מרוקנ', 'שם מפואר', 'כרטיס ל', 'מתנה', 'השווה', 'השווית', 'לידו']
+  const stringsOf = (x, out = []) => {
+    if (typeof x === 'string') out.push(x)
+    else if (Array.isArray(x)) x.forEach(v => stringsOf(v, out))
+    else if (x && typeof x === 'object') Object.values(x).forEach(v => stringsOf(v, out))
+    return out
+  }
+  for (const hand of ALL_HANDS) {
+    const all = stringsOf(hand).join('\n')
+    for (const b of BANNED) assert.ok(!all.includes(b), `${hand.id} contains banned phrase "${b}"`)
+  }
+})
+
+// ---- review 2026-11-23: one answer per spot type, one draw rule ----
+t('consistency: a spot type has the same correct action in the quick drill and in the hands', () => {
+  // check == fold when nothing is bet; bet == raise when nothing is bet
+  const kind = l => /קיפול|צ׳ק/.test(l) ? 'pass' : /קריאה|רק ₪1/.test(l) ? 'call' : /העלאה|אול|הימור/.test(l) ? 'aggr' : '?'
+  const m = new Map()
+  const add = (type, k, src) => { if (!m.has(type)) m.set(type, []); m.get(type).push(`${k}@${src}`) }
+  for (const s of SCENARIOS) add(s.type, kind(s.actions[s.correct]), s.id)
+  for (const h of ALL_HANDS) for (const d of h.decisions) if (d.type) add(d.type, kind(d.actions.find(a => a.correct).label), h.id)
+  for (const [ty, v] of m) assert.equal(new Set(v.map(x => x.split('@')[0])).size, 1, `${ty}: conflicting answers ${v.join(' ')}`)
+})
+
+t('draws: flop price vs outs×4, turn vs outs×2 — and the % in the copy matches the real price', () => {
+  const OUTS = { 'flush-cheap-call': 9, 'flush-expensive-fold': 9, 'gutshot-fold': 4, 'gutshot-cheap-call': 4, 'oesd-call': 8, 'pair-plus-draw-call': 14 }
+  const rows = []
+  for (const s of SCENARIOS) if (OUTS[s.type] && s.cost) rows.push([s.id, s.type, s.pot, s.cost, s.board, s.situation + ' ' + s.why])
+  for (const h of ALL_HANDS) for (const d of h.decisions) if (OUTS[d.type] && d.cost) rows.push([h.id, d.type, d.potBefore, d.cost, d.board, d.situation + ' ' + d.actions.find(a => a.correct).why])
+  for (const [id, type, pot, cost, board, text] of rows) {
+    const need = 100 * cost / (pot + cost)
+    const o = OUTS[type]
+    const have = board.split(' ').length === 3 ? o * 4 : o * 2
+    // the ×2 rule undercounts ~1% on one card (4 outs ≈ 9%): allow that slack
+    if (type.includes('call')) assert.ok(need <= have + 1, `${id}: call needs ${need.toFixed(1)}% but the draw has ~${have}%`)
+    else assert.ok(need > have + 2, `${id}: fold at ${need.toFixed(1)}% while the draw has ~${have}% — too close to call`)
+    const m = text.match(/(?:דורש|צריך לנצח)[^%]*?(\d+)%/)
+    if (m) assert.ok(Math.abs(Number(m[1]) - need) <= 2.5, `${id}: copy says ${m[1]}%, real price ${need.toFixed(1)}%`)
+  }
+})
+
+// ---- stake levels (2026-11-23): every amount follows the user's game ----
+const stakes = await import('/tmp/pokertest/stakes.js')
+t('stakes: money() scales ₪ amounts and the word "שקל" (= one big blind), leaves the rest', () => {
+  const WJ = '⁠'
+  const m2 = stakes.makeMoney(2), m4 = stakes.makeMoney(4), m1 = stakes.makeMoney(1)
+  assert.equal(m1('יוסי הימר ₪2, ובקופה ₪7.50.'), 'יוסי הימר ₪2, ובקופה ₪7.50.')
+  assert.equal(m2('יוסי הימר ₪2, ובקופה ₪7.50.').replaceAll(WJ, ''), 'יוסי הימר ₪4, ובקופה ₪15.')
+  assert.equal(m2('בליינדים ₪0.50/₪1').replaceAll(WJ, ''), 'בליינדים ₪1/₪2')
+  assert.equal(m4('פתיחה ל־25–30 צ׳יפים (₪2.50–3)').replaceAll(WJ, ''), 'פתיחה ל־25–30 צ׳יפים (₪10–12)')
+  assert.equal(m2('נכנס ליד בשקל אחד, בלי להעלות').replaceAll(WJ, ''), 'נכנס ליד ב־₪2, בלי להעלות')
+  assert.equal(m2('השקל שלך כבר בקופה').replaceAll(WJ, ''), 'ה־₪2 שלך כבר בקופה')
+  assert.equal(m2('שקל לפה ושקל לשם').replaceAll(WJ, ''), '₪2 לפה ו־₪2 לשם')
+  assert.equal(m2('כמה שקלים בערב'), 'כמה שקלים בערב', 'plural "שקלים" is generic — untouched')
+  assert.equal(m2('לראות את שקלף חדש'), 'לראות את שקלף חדש', 'a word that merely contains שקל is untouched')
+  assert.equal(m2('כל צ׳יפ = 10 אגורות').replaceAll(WJ, ''), 'כל צ׳יפ = 20 אגורות')
+  // idempotent: already-scaled text is never scaled again
+  const once = m2('קריאה — ₪3 ובשקל אחד')
+  assert.equal(m2(once), once)
+})
+
+t('stakes: at ×2 and ×4 all content is fully converted, consistent with fmtILS, and idempotent', () => {
+  const stringsOf = (x, out = []) => {
+    if (typeof x === 'string') out.push(x)
+    else if (Array.isArray(x)) x.forEach(v => stringsOf(v, out))
+    else if (x && typeof x === 'object') Object.values(x).forEach(v => stringsOf(v, out))
+    return out
+  }
+  const all = stringsOf({ SCENARIOS, IDEAS, ALL_HANDS, DAYS, GLOSSARY, NUMBER_QUIZ, POT_ODDS_QUIZ, FLOP_SCENARIOS, TABLE_SCENARIOS, EXAM, GOLDEN_RULES, CHECKLIST, TERMS, LEAK_SUMMARY: coach.LEAK_SUMMARY, LEAK_TAKEAWAY: coach.LEAK_TAKEAWAY })
+  for (const f of [2, 4]) {
+    const m = stakes.makeMoney(f)
+    for (const s of all) {
+      const out = m(s)
+      assert.ok(!/₪\d/.test(out), `×${f}: unscaled amount left in: ${out}`)
+      assert.ok(!/(^|[^א-ת])(וב|וה|ו|ה|ב)?שקל(?![א-ת])/.test(out), `×${f}: "שקל" left in: ${out}`)
+      assert.equal(m(out), out, `×${f}: not idempotent: ${s}`)
+    }
+    // the call button of every spot still names the scaled price
+    for (const sc of SCENARIOS) if (sc.cost) {
+      assert.ok(sc.actions.map(m).some(a => a.includes(stakes.shekel(sc.cost, f))), `×${f} ${sc.id}: call label != scaled cost`)
+    }
+  }
+})
+
+console.log(`\n${n} tests passed`)

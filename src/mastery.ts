@@ -1,0 +1,118 @@
+// Mastery & retry-queue logic for the decision trainer (pure, testable).
+// A spot-TYPE is mastered after TWO CONSECUTIVE correct answers ("two clean
+// passes"). A wrong answer resets that type's streak to zero. Progress is
+// kept per idea, per type, and persists across sessions — so a missed spot
+// comes back this session (as a different deal of the same type when one
+// exists) and again next session, until it is mastered.
+import type { IdeaId, Scenario } from './scenarios'
+import { scenariosOfIdea, spotTypesOfIdea } from './scenarios'
+
+export interface SpotProgress {
+  streak: number // consecutive correct answers right now
+  attempts: number
+  correct: number
+  mastered: boolean
+}
+export type TrainerProgress = Partial<Record<IdeaId, Record<string, SpotProgress>>>
+
+export const TRAINER_LS_KEY = 'poker-coach-trainer-v1'
+
+export function emptySpot(): SpotProgress {
+  return { streak: 0, attempts: 0, correct: 0, mastered: false }
+}
+export function spotOf(p: TrainerProgress, idea: IdeaId, type: string): SpotProgress {
+  return p[idea]?.[type] ?? emptySpot()
+}
+export function isMastered(p: TrainerProgress, idea: IdeaId, type: string): boolean {
+  return spotOf(p, idea, type).mastered
+}
+
+// Record one answer. Returns a NEW progress object (does not mutate).
+export function recordAnswer(p: TrainerProgress, idea: IdeaId, type: string, ok: boolean): TrainerProgress {
+  const prev = spotOf(p, idea, type)
+  const streak = ok ? prev.streak + 1 : 0
+  const next: SpotProgress = {
+    streak,
+    attempts: prev.attempts + 1,
+    correct: prev.correct + (ok ? 1 : 0),
+    mastered: prev.mastered || streak >= 2,
+  }
+  return { ...p, [idea]: { ...(p[idea] ?? {}), [type]: next } }
+}
+
+// Mastery % of an idea = mastered spot-types / all spot-types in the idea.
+export function masteryPct(p: TrainerProgress, idea: IdeaId): number {
+  const types = spotTypesOfIdea(idea)
+  if (types.length === 0) return 0
+  const done = types.filter(t => isMastered(p, idea, t)).length
+  return Math.round((done / types.length) * 100)
+}
+
+function shuffleWith<T>(arr: T[], rng: () => number): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+// Build a session queue: one deal per spot-type, types NOT yet mastered
+// first (shuffled), mastered types after (as review). A type with several
+// deals contributes a random one.
+export function buildSessionQueue(idea: IdeaId, p: TrainerProgress, rng: () => number = Math.random): Scenario[] {
+  const all = scenariosOfIdea(idea)
+  const byType = new Map<string, Scenario[]>()
+  for (const s of all) {
+    const a = byType.get(s.type) ?? []
+    a.push(s); byType.set(s.type, a)
+  }
+  const fresh: Scenario[] = []
+  const review: Scenario[] = []
+  for (const [type, deals] of byType) {
+    const pick = deals[Math.floor(rng() * deals.length)]
+    ;(isMastered(p, idea, type) ? review : fresh).push(pick)
+  }
+  return [...shuffleWith(fresh, rng), ...shuffleWith(review, rng)]
+}
+
+// Build a lesson queue for ONE path node: one random deal per given
+// spot-type, unmastered types first (shuffled), mastered after (review).
+export function buildNodeQueue(idea: IdeaId, types: string[], p: TrainerProgress, rng: () => number = Math.random): Scenario[] {
+  const all = scenariosOfIdea(idea)
+  const fresh: Scenario[] = []
+  const review: Scenario[] = []
+  for (const type of types) {
+    const deals = all.filter(s => s.type === type)
+    if (deals.length === 0) continue
+    const pick = deals[Math.floor(rng() * deals.length)]
+    ;(isMastered(p, idea, type) ? review : fresh).push(pick)
+  }
+  return [...shuffleWith(fresh, rng), ...shuffleWith(review, rng)]
+}
+
+// A deal of the same spot-type whose id is NOT in the exclude set (for
+// re-asking a missed spot with new cards/numbers). Returns null when every
+// deal of the type is excluded — the caller then defers the re-ask to a
+// later lesson instead of repeating a deal the player already saw.
+export function variantExcluding(idea: IdeaId, type: string, exclude: ReadonlySet<string>, rng: () => number = Math.random): Scenario | null {
+  const deals = scenariosOfIdea(idea).filter(s => s.type === type && !exclude.has(s.id))
+  if (deals.length === 0) return null
+  return deals[Math.floor(rng() * deals.length)]
+}
+
+// A different deal of the same spot-type. Returns null when the type has
+// only the excluded deal.
+export function variantFor(idea: IdeaId, type: string, excludeId: string, rng: () => number = Math.random): Scenario | null {
+  return variantExcluding(idea, type, new Set([excludeId]), rng)
+}
+
+export function loadTrainerProgress(): TrainerProgress {
+  try {
+    const raw = localStorage.getItem(TRAINER_LS_KEY)
+    return raw ? (JSON.parse(raw) as TrainerProgress) : {}
+  } catch { return {} }
+}
+export function saveTrainerProgress(p: TrainerProgress): void {
+  try { localStorage.setItem(TRAINER_LS_KEY, JSON.stringify(p)) } catch { /* private mode */ }
+}

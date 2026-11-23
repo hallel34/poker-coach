@@ -1,0 +1,89 @@
+# Poker Coach — handoff for Claude Code
+
+A Duolingo-style poker trainer (Hebrew, RTL) for home cash games. Content is written for the
+reference game (₪50 = 500 chips, blinds 5/10 chips = ₪0.50/₪1, 50BB); the user picks his own
+stake level (₪50 / ₪100 / ₪200, all 500 chips / 50BB) and every amount follows it.
+Live: https://poker-coach-levi.surge.sh
+
+## Stack & commands
+- Vite + React + TypeScript. `npm install`, `npm run dev`, `npm run build`.
+- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 48 tests).
+- Smoke (after `npm run build`): `tests/smoke-v6.mjs` (main E2E: lesson → reviews →
+  completion, hw6, midnight hearts refill, quick drill, exam, ₪100 stake level, game date), `tests/smoke-hands.mjs`,
+  `tests/smoke.mjs` + `tests/ten-check.mjs` (these two need `python3 -m http.server 8931 -d dist`).
+  smoke-v6 reads `PW_CORE` / `CHROME` env vars for the playwright-core and browser paths.
+- `tests/legacy/` — smokes written for the pre-v6 spot-by-spot UI (`.fbanner`). They fail on
+  the current UI by design; kept only for reference. Do not "fix" the app to satisfy them.
+- Deploy: build, then `npx -y surge dist poker-coach-levi.surge.sh`.
+
+## Structure (src/)
+- `App.tsx` — shell, Duolingo path (13 nodes), XP/levels/streak/hearts, tools row.
+- `Lesson.tsx` — lesson player (full-hands mode + idea intros).
+- `hands.ts` + `hands-*.ts` — the scripted FULL HANDS (37 hands): decision trees across
+  streets. One action per decision continues the hand; other actions end it with a
+  scripted outcome. No feedback mid-hand; a review at hand end grades every decision.
+- `scenarios.ts` — the older 120-spot bank (40 types × 3 deals), now "⚡ תרגול מהיר"
+  via `Trainer.tsx`. Do not delete.
+- `mastery.ts` — per-spot-type mastery: two clean passes to master; a missed type is
+  re-asked only with unseen cards, never the same deal twice in a lesson.
+- `Table.tsx` — practice table vs bots (free play). `data.ts` — full lessons, ranges,
+  glossary, exam, Motzash checklist. `terms.ts` — tap-to-define terms. `Seats.tsx` —
+  seat diagram. `poker.ts`/`game.ts`/`coach.ts`/`quizgen.ts` — engine + generated quizzes.
+
+## Hard rules (tests enforce most of these — keep them green)
+1. **Copy style is user-approved, do not "improve" it casually:** plain Hebrew, one fact
+   per line, zero poker jargon. Banned words include: השווה (use שילם), לימפ, קיקר
+   (use הקלף השני), בזול, דליפה. A lint test scans all user-facing text.
+2. **Spot c7's situation text is locked verbatim** by a unit test (the user approved
+   that exact wording). Do not edit it.
+3a. **Stake levels (stakes.ts):** write content in the reference game's amounts only. `money()`
+   scales every "₪X" and the word "שקל" (= one big blind; plural "שקלים" is generic and left
+   alone) at runtime; `fmtILS`/`shekel()` scale numbers. Scaled amounts carry an invisible
+   U+2060 after ₪ so money() is idempotent — never strip it. New UI text with ₪ in a .tsx file
+   must go through `money()` or `shekel()`. Unit tests check ×2/×4 conversion of all content.
+3b. **Nothing personal or dated:** no fixed game night, date or "מוצ״ש". The optional game date
+   (settings) drives the badge, the checklist title and the "היום שלך" tag.
+3. **Money is always ₪** (chips only ever appear together with their ₪ value).
+   A ten is displayed "10", never "T", everywhere user-facing.
+4. Certainty is softened on purpose: reads are likelihoods ("סביר ש…"), profit claims
+   are long-run averages. Do not make outcomes sound guaranteed.
+5. **Fixed player profiles — never change, never mix:**
+   דני = השקט (רק משלם; כשהוא מעלה או מהמר — חזק). יוסי = נכנס בשקל, נשאר עם כל אס, כמעט
+   לא מעלה. רון = משלם על הכול, לא מקפל. אבי = מהמר/מעלה בגדול רק כשהוא חזק. גדי = מעלה
+   הרבה, גם עם ידיים חלשות. A new hand/spot uses the name whose profile fits.
+6. **One answer per spot type:** the quick drill (scenarios.ts) and the scripted hands
+   must agree on the correct action for the same `type` (unit test enforces).
+7. **Draw prices, one rule:** on the flop compare the price with outs×4 (two cards to
+   come), on the turn with outs×2. Fold spots must be clearly above, call spots at or
+   below; the % the copy states must match cost/(pot+cost) (unit test enforces).
+8. Hands/lessons content: cards, amounts and correct answers are data — changing copy
+   must not change them (there is an integrity diff test for the scenario bank).
+
+## State
+Hearts refill at local midnight, also while the app stays open (App.tsx interval +
+visibilitychange).
+Progress (XP, hearts, streak, mastery) persists in localStorage. No backend.
+The user's next planned step (not yet approved): unguided trial games with a few
+real players, per an external reviewer's suggestion.
+
+## Changelog 2026-11-23
+- Player profiles unified (hd5, hw7, d19 → גדי; d6 → יוסי; hw6 → דני).
+- hw6 rewritten: trips with a 3 on A-A-K → fold on the flop (matches c8/c20/c21).
+- Draw spots e2/e10/e11/hg2: bigger bets so the fold holds with two cards to come;
+  hg1/hg3/hg4/hg5/hg7: stated % corrected to the real price.
+- data.ts: "ישוו"→"ישלמו", "T נותן ברודווי" removed, ₪ added to chip amounts, exam range
+  text matches facingRaiseAction. Lint now bans "ישוו".
+- Hearts refill at midnight without reload. package-lock name fixed.
+- New: smoke-v6.mjs; stale pre-v6 smokes moved to tests/legacy/.
+
+## Changelog 2026-11-23 (later)
+- Redesign: "card room" look — leather-dark rail, felt only where cards are played, brass
+  accent, Frank Ruhl Libre + Assistant (bundled via @fontsource). No emoji, no mascot face,
+  no confetti. Card runs inside Hebrew text are bidi-isolated.
+- Generic product: stake levels (₪50/₪100/₪200), optional game date, setup card on the path,
+  "המשחק שלי" settings page. All 28/11 / מוצ״ש references removed.
+- v3 product UI: bottom tab bar (מסלול / תרגול מהיר / שולחן / כלים), continue card, path as
+  section cards with mastery rings, Tools page, line-icon set (Icons.tsx). Lesson: situation
+  card + felt table (hero cards, board, pot pill) + fixed bottom action dock (dot per action
+  type: grey fold, blue call/check, gold bet/raise); review as cards with a fixed CTA.
+  Tests updated for the tab bar (.tab-btn) and the dock (.action-dock .big-btn).

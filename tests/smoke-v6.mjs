@@ -1,0 +1,222 @@
+// V6 end-to-end smoke (2026-11-23): covers the app as it is today —
+// scripted full hands, review at hand end, lesson completion, the hw6
+// trips-with-a-3 hand (fold is correct, vs quiet Dani), the quick drill,
+// the final exam, and hearts refilling at midnight while the app is open.
+//
+// Paths: set PW_CORE (playwright-core index.mjs) and CHROME (browser
+// binary) to run outside the original workspace.
+import { spawn } from 'node:child_process'
+import assert from 'node:assert'
+import { mkdirSync } from 'node:fs'
+
+const ROOT = new URL('..', import.meta.url).pathname
+const PW_CORE = process.env.PW_CORE ?? '/home/hatch/workspace/pwtest-v5/node_modules/playwright-core/index.mjs'
+const CHROME = process.env.CHROME ?? '/home/hatch/.cache/ms-playwright/chromium_headless_shell-1194/chrome-linux/headless_shell'
+const { chromium } = await import(PW_CORE)
+const PORT = 8937
+const BASE = `http://localhost:${PORT}/`
+mkdirSync(`${ROOT}qa-shots`, { recursive: true })
+
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', 'dist'], { cwd: ROOT, stdio: 'ignore' })
+await new Promise(r => setTimeout(r, 1200))
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
+const errors = []
+const IDEA_NODES = ['select-1', 'select-2', 'raise-1', 'raise-2', 'weakace-1', 'weakace-2', 'reads-1', 'reads-2', 'draws-1', 'draws-2']
+
+async function newPage(label, { clockAt } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  if (clockAt) await ctx.clock.install({ time: clockAt })
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(12000)
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`) })
+  page.on('pageerror', e => errors.push(`${label}: ${String(e)}`))
+  await page.goto(BASE, { waitUntil: 'load' })
+  await page.waitForSelector('.pnode')
+  return { ctx, page }
+}
+const setGame = (page, patch) => page.evaluate(p => {
+  const g = JSON.parse(localStorage.getItem('poker-coach-game-v1'))
+  localStorage.setItem('poker-coach-game-v1', JSON.stringify({ ...g, ...p }))
+}, patch)
+const gameState = page => page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')))
+const heartsPill = page => page.locator('.hearts-pill b').innerText()
+
+async function enterCurrentNode(page) {
+  await page.locator('.pnode.current').click({ force: true })
+  const intro = page.getByText('התחל שיעור')
+  await page.waitForSelector('.opt-btn, .big-btn')
+  if (await intro.isVisible().catch(() => false)) await intro.click()
+  await page.waitForSelector('.opt-btn')
+}
+
+// Plays the open lesson to its end. `pick(handTitle)` returns the label of
+// the button to press, or null for "first option".
+async function playLesson(page, pick = () => null) {
+  const seen = []
+  for (let i = 0; i < 80; i++) {
+    if (await page.getByText('השיעור הושלם').isVisible().catch(() => false)) return seen
+    if (await page.locator('.review-item').count() > 0) {
+      await page.locator('.action-dock .big-btn').click()
+      await page.waitForTimeout(80)
+      continue
+    }
+    const title = await page.locator('.hand-title').innerText()
+    if (!seen.includes(title)) seen.push(title)
+    const label = pick(title)
+    if (label) await page.locator('.opt-btn', { hasText: label }).first().click()
+    else await page.locator('.opt-btn').first().click()
+    await page.waitForTimeout(80)
+  }
+  throw new Error('lesson never completed')
+}
+
+try {
+  // ---------- A. a whole lesson: hands, reviews, completion, persistence ----------
+  {
+    const { ctx, page } = await newPage('A')
+    assert.equal(await page.locator('.pnode.current').count(), 1, 'exactly one current node')
+    await setGame(page, { hearts: 99 })
+    await page.reload({ waitUntil: 'load' })
+    await enterCurrentNode(page)
+    assert.equal(await page.locator('.review-item').count(), 0, 'no review before the hand ends')
+    const hands = await playLesson(page)
+    assert.ok(hands.length >= 2, `lesson played ${hands.length} hands`)
+    await page.screenshot({ path: `${ROOT}qa-shots/v6-complete.png` })
+    const g = await gameState(page)
+    assert.ok(g.doneNodes.includes('select-1'), `select-1 done, got ${g.doneNodes}`)
+    assert.ok(g.xp > 0, 'xp awarded')
+    await page.getByText('חזרה למפה').first().click()
+    await page.reload({ waitUntil: 'load' })
+    await page.waitForSelector('.pnode.done')
+    assert.ok((await page.locator('body').innerText()).includes(`${g.xp} XP`), 'XP persists after reload')
+    console.log(`✓ A: select-1 played (${hands.length} hands), reviewed, completed, persisted`)
+    await ctx.close()
+  }
+
+  // ---------- B. hw6: trips with a 3 — fold is right, one decision, vs Dani ----------
+  {
+    const { ctx, page } = await newPage('B')
+    await setGame(page, { hearts: 99, doneNodes: IDEA_NODES.slice(0, 5) }) // weakace-2 is current
+    await page.reload({ waitUntil: 'load' })
+    await enterCurrentNode(page)
+    let checked = false
+    for (let i = 0; i < 80 && !checked; i++) {
+      if (await page.getByText('השיעור הושלם').isVisible().catch(() => false)) break
+      if (await page.locator('.review-item').count() > 0) { await page.locator('.action-dock .big-btn').click(); continue }
+      const title = await page.locator('.hand-title').innerText()
+      if (title === 'שלישיית אסים עם 3 בצד') {
+        const hist = await page.locator('.hand-history').innerText()
+        assert.ok(hist.includes('דני'), 'hw6 is played against Dani')
+        await page.locator('.opt-btn', { hasText: 'קיפול' }).click()
+        await page.waitForSelector('.review-item')
+        assert.equal(await page.locator('.review-item').count(), 1, 'hw6 has a single decision')
+        assert.equal(await page.locator('.review-item.ok').count(), 1, 'folding the trips is graded correct')
+        await page.screenshot({ path: `${ROOT}qa-shots/v6-hw6-review.png` })
+        checked = true
+        break
+      }
+      await page.locator('.opt-btn').first().click()
+    }
+    assert.ok(checked, 'hw6 never showed up in the weakace-2 lesson')
+    console.log('✓ B: hw6 — fold graded correct, single decision, villain is Dani')
+    await ctx.close()
+  }
+
+  // ---------- C. hearts refill at midnight while the app stays open ----------
+  {
+    const now = new Date()
+    const lateTonight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0)
+    const { ctx, page } = await newPage('C', { clockAt: lateTonight })
+    const today = await page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).heartsDay)
+    await setGame(page, { hearts: 0, heartsDay: today })
+    await page.reload({ waitUntil: 'load' })
+    await page.waitForSelector('.stat-pill')
+    assert.equal(await heartsPill(page), '0', 'starts the night with 0 hearts')
+    await page.clock.fastForward('03:00') // past midnight, app still open
+    await page.waitForFunction(() => document.querySelector('.hearts-pill b')?.textContent === '5')
+    assert.equal((await gameState(page)).hearts, 5, 'refill was saved')
+    console.log('✓ C: hearts refill to 5 after midnight without a reload')
+    await ctx.close()
+  }
+
+  // ---------- D. quick drill: one spot answered, feedback, next ----------
+  {
+    const { ctx, page } = await newPage('D')
+    await page.locator('.tab-btn', { hasText: 'תרגול מהיר' }).click()
+    await page.locator('.day-card').first().click()
+    await page.getByText('בוא נתאמן').click()
+    await page.waitForSelector('.opt-btn')
+    await page.locator('.opt-btn').first().click()
+    await page.getByRole('button', { name: /^הבא$|לסיכום/ }).waitFor()
+    console.log('✓ D: quick drill — spot answered, feedback and next button shown')
+    await ctx.close()
+  }
+
+  // ---------- E. final exam: 15 questions to the score screen ----------
+  {
+    const { ctx, page } = await newPage('E')
+    await setGame(page, { doneNodes: [...IDEA_NODES, 'table'] }) // exam is current
+    await page.reload({ waitUntil: 'load' })
+    await page.locator('.pnode.current').click({ force: true })
+    for (let q = 0; q < 15; q++) {
+      await page.locator('.opt-btn:not([disabled])').first().click()
+      await page.getByRole('button', { name: /^הבא$|^לסיום$/ }).click()
+    }
+    await page.waitForSelector('.score-end .big')
+    assert.match(await page.locator('.score-end .big').innerText(), /^\d+\/15$/)
+    assert.ok((await gameState(page)).doneNodes.includes('exam'), 'exam node completed')
+    console.log('✓ E: exam — 15 questions, score shown, node completed')
+    await ctx.close()
+  }
+
+  // ---------- F. stake level: ₪100 game -> every amount doubles ----------
+  {
+    const { ctx, page } = await newPage('F')
+    const clean = s => s.replaceAll('⁠', '')
+    assert.ok(await page.locator('.setup-card').isVisible(), 'setup card shown on a fresh profile')
+    await page.locator('.setup-card .stake-opt', { hasText: '₪100' }).click()
+    await page.waitForLoadState('load')
+    await page.waitForSelector('.pnode')
+    assert.equal(await page.locator('.setup-card').count(), 0, 'setup card gone after choosing')
+    assert.ok(clean(await page.locator('.logo small').innerText()).includes('כניסה ₪100 = 500 צ׳יפים · בליינדים ₪1 ו־₪2'), 'header shows the ₪100 game')
+    await enterCurrentNode(page)
+    const labels = clean((await page.locator('.opt-btn').allInnerTexts()).join(' | '))
+    assert.ok(labels.includes('העלאה ל־₪6'), `hs1 raise is ₪6 in a ₪100 game, got: ${labels}`)
+    assert.ok(labels.includes('רק ₪2, בלי להעלות'), `limp button scaled, got: ${labels}`)
+    const pot = clean(await page.locator('.felt-box .pot-line').innerText())
+    assert.ok(pot.includes('₪3'), `pot ₪1.5 doubles to ₪3, got: ${pot}`)
+    await page.screenshot({ path: `${ROOT}qa-shots/v6-stakes-100.png` })
+    console.log('✓ F: ₪100 stake level — header, buttons and pot all doubled')
+    await ctx.close()
+  }
+
+  // ---------- G. game date: badge, checklist, nothing personal hard-coded ----------
+  {
+    const { ctx, page } = await newPage('G')
+    let body = await page.locator('body').innerText()
+    assert.ok(!/28\/11|מוצ״ש|מוצאי שבת/.test(body), 'no hard-coded game night on the path')
+    assert.equal(await page.locator('.chip-badge').count(), 0, 'no date badge before a date is set')
+    await page.locator('.tab-btn', { hasText: 'כלים' }).click()
+    await page.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()
+    const d = new Date(); d.setDate(d.getDate() + 3)
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.locator('.date-input').fill(iso)
+    await page.waitForLoadState('load')
+    await page.waitForSelector('.chip-badge')
+    const badge = await page.locator('.chip-badge').innerText()
+    assert.ok(badge.includes(`${d.getDate()}/${d.getMonth() + 1}`), `badge shows the date, got: ${badge}`)
+    await page.locator('.tab-btn', { hasText: 'כלים' }).click()
+    await page.locator('.tool-btn', { hasText: 'צ׳קליסט' }).click()
+    body = await page.locator('body').innerText()
+    assert.ok(body.includes('צ׳קליסט לערב המשחק') && body.includes(`${d.getDate()}/${d.getMonth() + 1}`), 'checklist is for the chosen date')
+    assert.ok(!/28\/11|מוצ״ש|מוצאי שבת/.test(body), 'checklist has no hard-coded date')
+    console.log(`✓ G: game date ${badge} shown in badge and checklist; nothing hard-coded`)
+    await ctx.close()
+  }
+
+  assert.deepEqual(errors, [], `console errors: ${errors.join(' | ')}`)
+  console.log('SMOKE V6 OK')
+} finally {
+  await browser.close()
+  server.kill()
+}
