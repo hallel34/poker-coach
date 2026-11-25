@@ -1,3 +1,4 @@
+import RuleBox from './RuleBox'
 import { useRef, useState } from 'react'
 import type { Idea, Scenario } from './scenarios'
 import { scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
@@ -134,6 +135,7 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart }: {
             {ok ? '✓ נכון. ' : '✗ לא הפעם. '}{cur.why}
           </div>
           <div className="money-line">{cur.money}</div>
+          <RuleBox type={cur.type} />
           {!ok && <div style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 6 }}>הנקודה הזאת תחזור שוב בהמשך הסיבוב — עם קלפים אחרים.</div>}
           <button className="big-btn" style={{ marginTop: 10 }} onClick={nextBtn}>
             {idx + 1 >= queue.length ? 'לסיכום' : 'הבא'}

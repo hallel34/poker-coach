@@ -8,7 +8,11 @@ import { estimateOuts } from './coach'
 
 export interface Equity { hero: number; villain: number; tie: number } // percents, sum 100
 
-export const PREFLOP_SAMPLES = 3000
+export const PREFLOP_SAMPLES = 8000
+
+// One number for "how often you win": wins plus half the ties (the usual
+// definition in odds calculators). The TV bars keep ties separate.
+export function winShare(eq: Equity): number { return Math.round(eq.hero + eq.tie / 2) }
 
 const key = (c: CardT) => `${c.r}${c.s}`
 

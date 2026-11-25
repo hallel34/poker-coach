@@ -483,3 +483,12 @@ h1.hand-title, .hand-title { font-size: 22px; font-weight: 800; line-height: 1.2
 .demo-card.small .pcard > span:first-child { font-size: 12px; top: 3px; left: 4px; }
 .demo-card.small .pcard > span:last-child { font-size: 17px; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .eq-hero, .eq-tie, .eq-villain { transition: none; } }
+
+/* ---- the rule behind each spot ---- */
+.rule-box { margin-top: 8px; padding: 9px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); text-align: right; font-size: 14px; line-height: 1.55; }
+.rule-line { margin: 2px 0; color: var(--text-2); }
+.rule-line b, .rule-numbers b { color: var(--accent); font-weight: 700; }
+.rule-numbers { margin-top: 6px; color: var(--text-2); }
+.rule-numbers ul { margin: 2px 0 0; padding-inline-start: 18px; }
+.rule-note { font-size: 12.5px; color: var(--text-3); margin-top: 4px; }
+.rule-box .review-more { margin-top: 2px; }

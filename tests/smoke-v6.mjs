@@ -165,7 +165,10 @@ try {
     await page.waitForSelector('.opt-btn')
     await page.locator('.opt-btn').first().click()
     await page.getByRole('button', { name: /^הבא$|לסיכום/ }).waitFor()
-    console.log('✓ D: quick drill — spot answered, feedback and next button shown')
+    const box = await page.locator('.rule-box').innerText()
+    assert.ok(box.includes('הכלל:') && box.includes('מתי זה אחרת:'), 'the rule and when it changes follow the answer')
+    await page.screenshot({ path: `${ROOT}qa-shots/v9-drill-rule.png`, fullPage: true })
+    console.log('✓ D: quick drill — spot answered, feedback, the rule + when it changes, next button')
     await ctx.close()
   }
 
@@ -207,7 +210,17 @@ try {
     const pot = clean(await page.locator('.felt-box .pot-line').innerText())
     assert.ok(pot.includes('₪3'), `pot ₪1.5 doubles to ₪3, got: ${pot}`)
     await page.screenshot({ path: `${ROOT}qa-shots/v6-stakes-100.png` })
-    console.log('✓ F: ₪100 stake level — header, buttons and pot all doubled')
+    // the rule under the decision is scaled too ("מעלים ל־₪3 עם כל זוג" -> ₪6)
+    await page.locator('.opt-btn', { hasText: /העלאה ל־₪\u2060?6/ }).click()
+    for (let k = 0; k < 6 && !(await page.locator('.review-item').count()); k++) {
+      await page.locator('.opt-btn').first().click()
+      await page.waitForSelector('.opt-btn, .review-item')
+    }
+    const rule = clean(await page.locator('.review-item .rule-box').first().innerText())
+    assert.ok(rule.includes('הכלל:') && rule.includes('₪6') && !rule.includes('₪3 '), `rule scaled to the ₪100 game, got: ${rule}`)
+    await page.locator('.review-item .rule-box .review-more').first().click()
+    assert.ok(clean(await page.locator('.review-item .rule-box').first().innerText()).includes('מתי זה אחרת:'))
+    console.log('✓ F: ₪100 stake level — header, buttons, pot and the rule under each decision all doubled')
     await ctx.close()
   }
 
@@ -444,7 +457,7 @@ try {
     }
     await b.page.waitForSelector('.review-item')
     assert.equal(await b.page.locator('.review-money').count(), 0, 'review starts short')
-    await b.page.locator('.review-more').first().click()
+    await b.page.locator('.review-more', { hasText: 'עוד הסבר' }).first().click()
     assert.equal(await b.page.locator('.review-money').count(), 1, 'full explanation on tap')
     await b.page.screenshot({ path: `${ROOT}qa-shots/v7-review.png` })
     console.log(`✓ J: level question; regular player skips an idea with ${'6'} right answers (no XP), fails keep the path; beginner gets demo (${dots} steps), ${hints.length} word hint(s), folded story, short review; read-aloud button ${speakable ? 'shown' : 'hidden (no speech engine)'}`)
