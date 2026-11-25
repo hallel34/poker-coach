@@ -199,7 +199,7 @@ try {
     await page.waitForLoadState('load')
     await page.waitForSelector('.pnode')
     assert.equal(await page.locator('.setup-card').count(), 0, 'setup card gone after choosing')
-    assert.ok(clean(await page.locator('.logo small').innerText()).includes('כניסה ₪100 = 500 צ׳יפים · בליינדים ₪1 ו־₪2'), 'header shows the ₪100 game')
+    assert.ok(clean(await page.locator('.logo small').innerText()).includes('כניסה ₪100 · הימורי חובה ₪1 ו־₪2'), 'header shows the ₪100 game')
     await enterCurrentNode(page)
     const labels = clean((await page.locator('.opt-btn').allInnerTexts()).join(' | '))
     assert.ok(labels.includes('העלאה ל־₪6'), `hs1 raise is ₪6 in a ₪100 game, got: ${labels}`)
