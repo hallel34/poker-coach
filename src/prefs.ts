@@ -6,9 +6,10 @@ export interface Prefs {
   level: Level | null // null = not asked yet
   autoSpeak: boolean // read each situation aloud automatically
   termsSeen: Record<string, number> // term key -> times shown as an inline hint
+  showOdds: boolean // percentages on the table and in the review
 }
 export const PREFS_KEY = 'poker-coach-prefs-v1'
-export const DEFAULT_PREFS: Prefs = { level: null, autoSpeak: false, termsSeen: {} }
+export const DEFAULT_PREFS: Prefs = { level: null, autoSpeak: false, termsSeen: {}, showOdds: true }
 
 // How many times a term gets its inline one-line explanation, by level.
 // After that it stays tappable (the popup) but is no longer spelled out.

@@ -1026,4 +1026,41 @@ t('final exam: 15 plain spots, 3 different types from each idea, answers from th
   }
 })
 
+// ---- percentages like on TV ----
+const eqMod = await import('/tmp/pokertest/equity.js')
+const P = c => parseCards(c)
+t('equity: known match-ups, exact after the flop, stable before it', () => {
+  const aa = eqMod.equity(P('A♠ A♥'), P('K♠ K♥'), [])
+  assert.ok(aa.hero >= 80 && aa.hero <= 84, `AA v KK ${aa.hero}`)
+  assert.deepEqual(eqMod.equity(P('A♠ A♥'), P('K♠ K♥'), []), aa, 'same number every time')
+  const f = eqMod.equity(P('A♣ 4♦'), P('A♠ Q♦'), P('A♥ 7♣ 2♦'))
+  assert.equal(f.hero + f.villain + f.tie, 100)
+  assert.ok(f.villain > 75, 'weak ace vs strong ace on an ace flop')
+  const r = eqMod.equity(P('K♠ K♦'), P('Q♠ Q♦'), P('2♣ 7♥ 9♦ 3♠ 4♥'))
+  assert.deepEqual(r, { hero: 100, tie: 0, villain: 0 })
+  assert.throws(() => eqMod.equity(P('A♠ K♠'), P('A♠ Q♦'), []), /duplicate/)
+})
+
+t('table odds: the price and the chance to improve match every number the draws lessons quote', () => {
+  for (const h of ALL_HANDS.filter(x => x.idea === 'draws')) for (const d of h.decisions) {
+    if (!d.cost || !d.board) continue
+    const o = eqMod.tableOdds(P(h.hero), P(d.board), d.cost, d.potBefore)
+    const said = d.actions.flatMap(a => (a.why.match(/(\d+)%/g) ?? []).map(x => Number(x.slice(0, -1))))
+    if (!said.length) continue // this decision's text quotes no numbers
+    assert.ok(said.includes(o.price), `${h.id} ${d.street}: price ${o.price}% not in the text (${said})`)
+    if (o.improveNext !== null) assert.ok(said.includes(o.improveNext) || said.includes(o.improveRiver), `${h.id} ${d.street}: improve ${o.improveNext}/${o.improveRiver} vs ${said}`)
+  }
+  assert.equal(eqMod.tableOdds(P('A♠ K♦'), [], undefined, 1.5).price, null, 'nothing to pay -> no price')
+})
+
+t('TV percentages: the opponent cards come only from the script', () => {
+  const hw1 = ALL_HANDS.find(h => h.id === 'hw1')
+  assert.deepEqual(demo.villainOf(hw1), { name: hw1.decisions.flatMap(d => d.actions).find(a => a.end?.villainName)?.end.villainName, cards: 'A♠ Q♦' })
+  const hs1 = ALL_HANDS.find(h => h.id === 'hs1')
+  assert.equal(demo.villainOf(hs1), null, 'two different opponents in the script -> no guess')
+  const shown = hs1.decisions.flatMap(d => d.actions).find(a => a.end?.villainHand).end
+  assert.equal(demo.villainOf(hs1, shown).cards, shown.villainHand.split(' — ')[0])
+  for (const idea of IDEAS) { const d = demo.demoForIdea(idea.id); if (d.villain) eqMod.equity(P(d.hand.hero), P(d.villain.cards), []) }
+})
+
 console.log(`\n${n} tests passed`)
