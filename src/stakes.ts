@@ -130,4 +130,4 @@ export function recommendedStudyDay(now: Date = new Date()): number {
 export const label = (n: number) => `₪${Number.isInteger(n) ? n : n.toFixed(2)}`
 export const blindsLabel = (s: Stake = STAKE) => `${label(s.sb)} ו־${label(s.bb)}`
 export const STAKE_LINE = (s: Stake = STAKE) =>
-  `כניסה ${label(s.buyIn)} = 500 צ׳יפים · בליינדים ${blindsLabel(s)}`
+  `כניסה ${label(s.buyIn)} · הימורי חובה ${blindsLabel(s)}`

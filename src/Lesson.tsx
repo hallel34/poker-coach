@@ -25,9 +25,14 @@ import { demoForIdea } from './demo'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
+// A first sentence too short to explain anything ("הפעם ניצחת — במזל.")
+// takes the next one with it.
+const MIN_LEAD = 45
 function firstSentence(s: string): string {
-  const m = s.match(/^.*?[.!?](\s|$)/)
-  return (m ? m[0] : s).trim()
+  const parts = s.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) ?? [s]
+  let out = ''
+  for (const p of parts) { out += p; if (out.trim().length >= MIN_LEAD) break }
+  return out.trim()
 }
 function restOf(s: string): string {
   return s.slice(firstSentence(s).length).trim()

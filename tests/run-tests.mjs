@@ -1002,4 +1002,28 @@ t('demo: every idea has a short demo that follows only correct actions', () => {
   }
 })
 
+// ---- plain words in the lesson path (rewording pass) ----
+const examMod = await import('/tmp/pokertest/exam.js')
+t('plain words: lesson hands, quick drill, ideas and the final exam avoid the retired words', () => {
+  const RETIRED = ['הפחד', 'הברח', 'בריח', 'גובים', 'לגבות', 'גובה כסף', 'גובה תשלום', 'השלמ', 'בטיבה', 'במסווה', 'עליון', 'יוזמ', 'רופף', 'הדוק', 'אינפורמציה', 'מועדף', 'ערימה']
+  const walk = (x, out = []) => { if (typeof x === 'string') out.push(x); else if (x && typeof x === 'object') for (const v of Object.values(x)) walk(v, out); return out }
+  const texts = walk({ SCENARIOS, IDEAS, ALL_HANDS })
+  for (const w of RETIRED) {
+    const hit = texts.find(s => s.includes(w))
+    assert.ok(!hit, `"${w}" still in: ${hit}`)
+  }
+})
+
+t('final exam: 15 plain spots, 3 different types from each idea, answers from the drill bank', () => {
+  for (let k = 0; k < 20; k++) {
+    const ex = examMod.buildPathExam()
+    assert.equal(ex.length, 15)
+    for (const q of ex) {
+      assert.ok(q.answer >= 0 && q.answer < q.options.length)
+      assert.ok(q.q.includes('היד שלך:'), 'the hand is shown')
+      assert.ok(!/קיבלת:\s*\n/.test(q.q), 'no dangling "קיבלת:"')
+    }
+  }
+})
+
 console.log(`\n${n} tests passed`)

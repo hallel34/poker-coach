@@ -33,6 +33,7 @@ import type { Level, Prefs } from './prefs'
 import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
 import { canSpeak } from './speech'
 import Placement from './Placement'
+import { buildPathExam } from './exam'
 
 // Shuffle question order AND option order, so a retry is never from memory.
 function prepare(qs: QuizQ[]): QuizQ[] {
@@ -159,8 +160,8 @@ function PreflopTrainer({ onDone }: { onDone: (score: number, total: number) => 
   const plain = handPlain(sc.hand[0], sc.hand[1])
   const explain: string = sc.kind === 'open'
     ? (inOpenRange(cls, sc.pos)
-      ? `פותחים ל־30 צ׳יפים (₪3). ${plain} היא יד שמשחקים מהעמדה הזאת (${POSITION_PCT[sc.pos]}), אז לוקחים את ההובלה במקום לחכות.`
-      : `מקפלים. ${plain} חלשה מדי לעמדה הזאת — ולהיכנס רק ב־10 בלי להעלות זה לא פתרון: אתה מוותר על ההובלה ומזמין את כל השולחן פנימה.`)
+      ? `פותחים ל־30 צ׳יפים (₪3). ${plain} היא יד שמשחקים מהמקום הזה (${POSITION_PCT[sc.pos]}), אז לוקחים את ההובלה במקום לחכות.`
+      : `מקפלים. ${plain} חלשה מדי למקום הזה — ולהיכנס רק ב־10 בלי להעלות זה לא פתרון: אתה מוותר על ההובלה ומזמין את כל השולחן פנימה.`)
     : (facingRaiseAction(cls, sc.raiser) === '3bet'
       ? `מעלים מעליו ל־90 צ׳יפים (₪9) (העלאה חוזרת). ${plain} היא מהידיים הכי חזקות שיש — איתן לא רק משלמים, איתן לוקחים כסף ומכריחים אותו להחליט.`
       : facingRaiseAction(cls, sc.raiser) === 'call'
@@ -273,7 +274,7 @@ function ChecklistPage() {
   return (
     <div>
       <h1 className="page">צ׳קליסט לערב המשחק{gameDateLabel() ? ` — ${gameDateLabel()}` : ''}</h1>
-      <div className="sub">המשחק שלך: {STAKE_LINE()} (50BB).</div>
+      <div className="sub">המשחק שלך: {STAKE_LINE()}.</div>
       <h3 style={{ color: 'var(--gold)' }}>חמשת כללי הזהב</h3>
       {GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {plainify(r)}</div>)}
       <h3 style={{ color: 'var(--gold)', marginTop: 16 }}>לפני ובזמן המשחק</h3>
@@ -344,7 +345,7 @@ function StakeChoices({ onPick }: { onPick: (id: typeof STAKES[number]['id']) =>
       {STAKES.map(s => (
         <button key={s.id} className={`stake-opt${s.id === STAKE.id ? ' on' : ''}`} onClick={() => onPick(s.id)} aria-pressed={s.id === STAKE.id}>
           <b>{label(s.buyIn)}</b>
-          <span>בליינדים {blindsLabel(s)}</span>
+          <span>הימורי חובה {blindsLabel(s)}</span>
         </button>
       ))}
     </div>
@@ -389,7 +390,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
           <span>להקריא בקול כל מצב בשיעור</span>
         </label>
       )}
-      <div className="sub">כל הסכומים בשיעורים יותאמו לגובה המשחק שלך. ההחלטות והאחוזים זהים בכל הרמות: תמיד 500 צ׳יפים בכניסה, 50 ביג־בליינדים.</div>
+      <div className="sub">כל הסכומים בשיעורים יותאמו לגובה המשחק שלך. ההחלטות והאחוזים זהים בכל הרמות.</div>
       <h3 className="settings-h">כמה עולה כניסה אצלכם?</h3>
       <StakeChoices onPick={pick} />
       <h3 className="settings-h">מתי המשחק הבא?</h3>
@@ -752,7 +753,7 @@ export default function App() {
       <header className="topbar">
         <div className="logo">
           <span className="logo-mark" aria-hidden="true">♠</span>
-          <span className="logo-name">מאמן הפוקר<small>{STAKE_LINE()} · 50BB</small></span>
+          <span className="logo-name">מאמן הפוקר<small>{STAKE_LINE()}</small></span>
         </div>
         {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
       </header>
@@ -802,10 +803,10 @@ export default function App() {
       {view.kind === 'exam' && (
         <>
           <h1 className="page">מבחן מסכם</h1>
-          <div className="sub">15 שאלות מכל הרעיונות, בסדר מעורבב ובמספרים חדשים. סיום המבחן משלים את הצומת במפה.</div>
+          <div className="sub">15 מצבים מהשולחן, 3 מכל רעיון. סיום המבחן משלים את השלב במפה.</div>
           <div className="drill">
             <h3>המבחן</h3>
-            <Quiz makeQuestions={() => shuffleArr(EXAM).slice(0, 15)} onDone={() => completeNodeOnce('exam', EXAM_XP)} cta="לסיום" />
+            <Quiz makeQuestions={() => buildPathExam()} onDone={() => completeNodeOnce('exam', EXAM_XP)} cta="לסיום" />
           </div>
         </>
       )}
