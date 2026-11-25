@@ -348,7 +348,7 @@ h1.hand-title, .hand-title { font-size: 22px; font-weight: 800; line-height: 1.2
 .perfect-line { color: var(--win) !important; font-weight: 700; }
 
 /* ---------- tap-to-define ---------- */
-.term { text-decoration: underline dotted rgba(243, 241, 236, .4); text-underline-offset: 4px; cursor: pointer; }
+.term { text-decoration: underline dotted var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: pointer; color: #f0d79a; }
 .term-pop-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; justify-content: center; }
 .term-pop { width: min(560px, 100%); background: var(--surface); border-top: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); animation: slideup .22s ease; }
 .term-pop-title { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
@@ -403,3 +403,61 @@ h1.hand-title, .hand-title { font-size: 22px; font-weight: 800; line-height: 1.2
 .skills-toggle > span:first-child { flex: 1 1 auto; }
 .skills-toggle .node-chev { transform: rotate(-90deg); transition: transform .15s; }
 .skills-toggle .node-chev.open { transform: rotate(90deg); }
+
+/* ---- easier lessons: terms, less text, narration, demo, levels ---- */
+.term-hints { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.term-hint { display: block; width: 100%; text-align: right; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-md); padding: 7px 12px; color: var(--text-2); font: inherit; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
+.term-hint b { color: var(--accent); font-weight: 700; }
+.hh-toggle { display: block; margin: 4px 0 10px; padding: 6px 12px; background: none; border: 1px dashed var(--line-2); border-radius: 999px; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.situation-card { display: flex; flex-direction: column; gap: 8px; }
+.speak-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.speak-btn.on { color: var(--accent); border-color: var(--accent); }
+.review-h-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.review-h-row .speak-btn { align-self: center; }
+.review-more { margin-top: 4px; padding: 0; background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lesson-intro .page { margin-bottom: 4px; }
+.intro-tagline { color: var(--text-2); font-size: 15px; line-height: 1.55; margin: 0 0 14px; }
+.intro-h { font-size: 15px; font-weight: 700; margin: 0 2px 8px; }
+.intro-more { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 14px; margin: 12px 0; }
+.intro-more summary { cursor: pointer; font-weight: 700; color: var(--text); }
+.intro-more p { line-height: 1.6; margin: 8px 0; color: var(--text-2); }
+.intro-how { color: var(--text-3); font-size: 13.5px; margin: 0 2px 12px; }
+.demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px; }
+.demo-felt { position: relative; border-radius: var(--r-lg); padding: 12px 10px 14px; min-height: 196px; text-align: center; background: radial-gradient(90% 90% at 50% 30%, var(--felt-1) 0%, var(--felt-2) 100%); box-shadow: inset 0 0 36px rgba(0, 0, 0, .25); overflow: hidden; }
+.demo-pot { display: inline-block; padding: 3px 14px; border-radius: 999px; background: rgba(0, 0, 0, .32); color: #fff; font-size: 14px; font-weight: 700; animation: potpulse .5s ease; }
+.demo-board, .demo-hero { display: flex; justify-content: center; direction: ltr; min-height: 66px; align-items: center; margin-top: 8px; }
+.demo-empty { color: rgba(255, 255, 255, .5); font-size: 13px; }
+.demo-card .pcard { width: 44px; height: 62px; margin: 2px; }
+.demo-card .pcard > span:first-child { font-size: 14px; top: 4px; left: 5px; }
+.demo-card .pcard > span:last-child { font-size: 23px; margin-top: 10px; }
+.demo-card.board { animation: flipin .45s ease both; }
+.demo-card.hero { animation: dealin .5s ease both; }
+.demo-action { position: absolute; top: 10px; inset-inline-start: 10px; background: var(--win); color: #0f1113; font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 999px; animation: popin .35s ease both; }
+.demo-caption { min-height: 3.2em; margin: 10px 4px 6px; line-height: 1.55; font-size: 15px; animation: fadein .4s ease; }
+.demo-controls { display: flex; align-items: center; gap: 10px; }
+.demo-btn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer; }
+.demo-btn.on { color: var(--accent); border-color: var(--accent); }
+.demo-dots { flex: 1 1 auto; display: flex; justify-content: center; gap: 6px; }
+.demo-dot { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 0; background: var(--line-2); cursor: pointer; }
+.demo-dot.past { background: var(--text-3); }
+.demo-dot.on { background: var(--accent); width: 18px; border-radius: 4px; }
+@keyframes dealin { from { opacity: 0; transform: translateY(-40px) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes flipin { from { opacity: 0; transform: rotateY(90deg); } to { opacity: 1; transform: none; } }
+@keyframes popin { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@keyframes potpulse { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .demo-card, .demo-action, .demo-caption, .demo-pot { animation: none !important; } }
+.level-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.level-opt { text-align: right; background: var(--surface-2); border: 1.5px solid var(--line); border-radius: var(--r-md); padding: 11px 14px; color: var(--text); font: inherit; cursor: pointer; }
+.level-opt b { display: block; font-size: 15.5px; }
+.level-opt span { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+.level-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.toggle-row { display: flex; align-items: center; gap: 10px; margin: 14px 2px; font-size: 15px; }
+.toggle-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+.skip-card { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; margin: 0 0 12px; }
+.skip-card > div { flex: 1 1 auto; }
+.skip-title { font-weight: 700; font-size: 15px; }
+.skip-sub { color: var(--text-2); font-size: 12.5px; margin-top: 2px; line-height: 1.45; }
+.skip-btn { flex: 0 0 auto; width: auto; padding: 10px 16px; margin: 0; }
+.placement .situation-card { margin-bottom: 8px; }
+.placement-felt { margin: 6px 6px 12px; }

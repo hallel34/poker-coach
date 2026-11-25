@@ -54,6 +54,18 @@ async function enterCurrentNode(page) {
 
 // Plays the open lesson to its end. `pick(handTitle)` returns the label of
 // the button to press, or null for "first option".
+// The right button for the decision on screen, from the scripted data
+// (compiled by tests/compile-tests.mjs) — the DOM never says which is right.
+const { ALL_HANDS: SCRIPTED } = await import('/tmp/pokertest/hands.js')
+const IDEA_RAISE_TITLE = (await import('/tmp/pokertest/scenarios.js')).IDEAS.find(i => i.id === 'raise').title
+async function labelFor(page, wantCorrect = true) {
+  const title = await page.locator('.hand-title').innerText()
+  const sit = (await page.locator('.situation-card .q-text').innerText()).trim()
+  const d = SCRIPTED.find(h => h.title === title)?.decisions.find(x => x.situation.trim() === sit)
+  assert.ok(d, `decision not found: ${title} / ${sit.slice(0, 40)}`)
+  return d.actions.find(a => a.correct === wantCorrect).label
+}
+
 async function playLesson(page, pick = () => null) {
   const seen = []
   for (let i = 0; i < 80; i++) {
@@ -65,7 +77,7 @@ async function playLesson(page, pick = () => null) {
     }
     const title = await page.locator('.hand-title').innerText()
     if (!seen.includes(title)) seen.push(title)
-    const label = pick(title)
+    const label = pick(title) ?? await labelFor(page)
     if (label) await page.locator('.opt-btn', { hasText: label }).first().click()
     else await page.locator('.opt-btn').first().click()
     await page.waitForTimeout(80)
@@ -109,6 +121,7 @@ try {
       if (await page.locator('.review-item').count() > 0) { await page.locator('.action-dock .big-btn').click(); continue }
       const title = await page.locator('.hand-title').innerText()
       if (title === 'שלישיית אסים עם 3 בצד') {
+        await page.locator('.hh-toggle').click() // the story so far is folded by default
         const hist = await page.locator('.hand-history').innerText()
         assert.ok(hist.includes('דני'), 'hw6 is played against Dani')
         await page.locator('.opt-btn', { hasText: 'קיפול' }).click()
@@ -178,7 +191,10 @@ try {
   {
     const { ctx, page } = await newPage('F', { fixedRandom: 0.5 }) // first hand = hs1
     const clean = s => s.replaceAll('⁠', '')
-    assert.ok(await page.locator('.setup-card').isVisible(), 'setup card shown on a fresh profile')
+    // a fresh profile is first asked how much they play, then the stake level
+    assert.ok(await page.locator('.level-card').isVisible(), 'level question shown on a fresh profile')
+    await page.locator('.level-card .level-opt').first().click()
+    assert.ok(await page.locator('.setup-card .stake-opt').first().isVisible(), 'setup card shown after the level')
     await page.locator('.setup-card .stake-opt', { hasText: '₪100' }).click()
     await page.waitForLoadState('load')
     await page.waitForSelector('.pnode')
@@ -204,6 +220,8 @@ try {
     await page.locator('.tab-btn', { hasText: 'כלים' }).click()
     await page.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()
     const d = new Date(); d.setDate(d.getDate() + 3)
+    // never pick 28/11 itself: that is the old hard-coded date the test looks for
+    if (d.getDate() === 28 && d.getMonth() === 10) d.setDate(d.getDate() + 1)
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     await page.locator('.date-input').fill(iso)
     await page.waitForLoadState('load')
@@ -354,6 +372,82 @@ try {
     await b.page.getByRole('button', { name: 'חזרה למפה' }).click()
     assert.equal(await b.page.locator('.reinforce-tag').count(), 0)
     console.log(`✓ I: all-wrong lesson completes, next unlocks, marker + ${missedRows.length} missed types shown, both paths work, clears on mastery; good lesson -> no marker`)
+    await b.ctx.close()
+  }
+
+  // ---------- J. easier lessons: level question, placement skip, demo, term hints, folded text ----------
+  {
+    const { SCENARIOS } = await import('/tmp/pokertest/scenarios.js')
+    const answerPlacement = async (page, wantCorrect) => {
+      for (let k = 0; k < 6; k++) {
+        const sit = (await page.locator('.placement .q-text').innerText()).trim()
+        const btns = (await page.locator('.placement .opt-btn').allInnerTexts()).map(x => x.trim()).sort().join('|')
+        const s = SCENARIOS.find(x => x.situation.trim() === sit && [...x.actions].sort().join('|') === btns)
+        assert.ok(s, `placement spot not found: ${sit.slice(0, 40)}`)
+        const idx = wantCorrect ? s.correct : (s.correct + 1) % s.actions.length
+        await page.locator('.placement .opt-btn').filter({ hasText: s.actions[idx] }).first().click()
+        await page.locator('.placement .big-btn').click()
+      }
+    }
+    // a regular player skips "select" with a passed check
+    const { ctx, page } = await newPage('J')
+    assert.ok(await page.locator('.level-card').isVisible())
+    assert.equal(await page.locator('.skip-card').count(), 0, 'no skip offer before the level is known')
+    await page.screenshot({ path: `${ROOT}qa-shots/v7-level-card.png` })
+    await page.locator('.level-opt', { hasText: 'משחק באופן קבוע' }).click()
+    assert.ok((await page.locator('.skip-card').innerText()).includes('לא כל יד משחקים'))
+    await page.screenshot({ path: `${ROOT}qa-shots/v7-skip-card.png` })
+    await page.locator('.skip-btn').click()
+    await page.waitForSelector('.placement')
+    await page.screenshot({ path: `${ROOT}qa-shots/v7-placement.png` })
+    await answerPlacement(page, true)
+    await page.getByText('עברת את הבדיקה').waitFor()
+    let g = await gameState(page)
+    assert.deepEqual(g.doneNodes, ['select-1', 'select-2'], `skipped select only, got ${g.doneNodes}`)
+    assert.equal(g.xp, 0, 'a skip earns no XP')
+    await page.getByRole('button', { name: 'חזרה למפה' }).click()
+    assert.ok((await page.locator('.skip-card').innerText()).includes(IDEA_RAISE_TITLE), 'the offer moves to the next idea')
+    // a failed check skips nothing and offers the lesson
+    await page.locator('.skip-btn').click()
+    await page.waitForSelector('.placement')
+    await answerPlacement(page, false)
+    await page.getByText('כדאי לעבור את השיעורים').waitFor()
+    assert.deepEqual((await gameState(page)).doneNodes, ['select-1', 'select-2'], 'failed check changes nothing')
+    await page.getByRole('button', { name: 'להתחיל את השיעור' }).click()
+    await page.waitForSelector('.demo')
+    await ctx.close()
+
+    // a beginner: no skip offer, an animated demo, inline word hints, folded story, short review
+    const b = await newPage('J2', { fixedRandom: 0.5 })
+    await b.page.locator('.level-opt', { hasText: 'אף פעם לא שיחקתי' }).click()
+    assert.equal(await b.page.locator('.skip-card').count(), 0, 'beginners are not offered to skip')
+    await setGame(b.page, { hearts: 99 })
+    await b.page.reload({ waitUntil: 'load' })
+    await b.page.locator('.pnode.current').evaluate(el => el.click())
+    await b.page.waitForSelector('.demo')
+    const dots = await b.page.locator('.demo-dot').count()
+    assert.ok(dots >= 4, `demo has ${dots} steps`)
+    await b.page.waitForTimeout(3800)
+    const on = await b.page.locator('.demo-dot').evaluateAll(xs => xs.findIndex(x => x.classList.contains('on')))
+    assert.ok(on >= 1, 'the demo plays by itself')
+    await b.page.screenshot({ path: `${ROOT}qa-shots/v7-intro-demo.png` })
+    await b.page.getByText('התחל שיעור').click()
+    await b.page.waitForSelector('.opt-btn')
+    assert.equal(await b.page.locator('.hand-history').count(), 0, 'story folded by default')
+    const hints = await b.page.locator('.term-hint').allInnerTexts()
+    assert.ok(hints.length >= 1, 'new words explained inline')
+    const speakable = await b.page.locator('.situation-card .speak-btn').count()
+    await b.page.screenshot({ path: `${ROOT}qa-shots/v7-play-hints.png` })
+    await b.page.locator('.opt-btn', { hasText: await labelFor(b.page, false) }).first().click()
+    for (let k = 0; k < 6 && !(await b.page.locator('.review-item').count()); k++) {
+      await b.page.locator('.opt-btn', { hasText: await labelFor(b.page, true) }).first().click()
+    }
+    await b.page.waitForSelector('.review-item')
+    assert.equal(await b.page.locator('.review-money').count(), 0, 'review starts short')
+    await b.page.locator('.review-more').first().click()
+    assert.equal(await b.page.locator('.review-money').count(), 1, 'full explanation on tap')
+    await b.page.screenshot({ path: `${ROOT}qa-shots/v7-review.png` })
+    console.log(`✓ J: level question; regular player skips an idea with ${'6'} right answers (no XP), fails keep the path; beginner gets demo (${dots} steps), ${hints.length} word hint(s), folded story, short review; read-aloud button ${speakable ? 'shown' : 'hidden (no speech engine)'}`)
     await b.ctx.close()
   }
 

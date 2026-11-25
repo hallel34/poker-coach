@@ -11,36 +11,26 @@ import { spotLabel, skillStatus, STATUS_HE } from './skills'
 import type { ScriptedHand, HandDecision, HandAction } from './hands'
 import { STREET_HE, pickHandsForNode, findRetestHand, handTypes } from './hands'
 import { CardView } from './App'
-import { IdeaIntro } from './Trainer'
 import Mascot from './Mascot'
 import { IconCheck, IconX, IconClose, IconHeart } from './Icons'
 import SeatDiagram from './Seats'
 import type { TermDef } from './terms'
-import { splitTerms } from './terms'
+import { withCards, TermText } from './RichText'
+import { termsIn, TERMS } from './terms'
+import { loadPrefs, savePrefs, termsToHint, markTermsSeen } from './prefs'
+import { speak, stopSpeaking } from './speech'
+import SpeakButton from './Speak'
+import HandDemo from './HandDemo'
+import { demoForIdea } from './demo'
 
-// Card codes inside Hebrew sentences ("הפלופ: K♣ 7♦ 2♠") are isolated as
-// left-to-right runs so the bidi algorithm cannot reorder them, and red
-// suits are tinted like the cards on the felt.
-const CARD_RUN = /((?:(?:10|[2-9AKQJ])[♠♥♦♣])(?:[ ,]+(?:10|[2-9AKQJ])[♠♥♦♣])*)/
-function withCards(text: string): ReactNode {
-  const parts = text.split(CARD_RUN)
-  if (parts.length === 1) return text
-  return parts.map((s, i) => (i % 2 === 1
-    ? <bdi key={i} dir="ltr" className="card-run">{s.split(/([♥♦])/).map((x, k) => (x === '♥' || x === '♦' ? <span key={k} className="suit-red">{x}</span> : x))}</bdi>
-    : s))
+// "One fact per line" text: the first sentence carries the point; the
+// rest opens on tap.
+function firstSentence(s: string): string {
+  const m = s.match(/^.*?[.!?](\s|$)/)
+  return (m ? m[0] : s).trim()
 }
-
-// Renders plain text with the key terms tappable (dotted underline):
-// tapping opens the definition popup without leaving the lesson.
-function TermText({ text, onTerm }: { text: string; onTerm: (t: TermDef) => void }) {
-  const parts = splitTerms(text)
-  return (
-    <>
-      {parts.map((p, i) => (p.term
-        ? <span key={i} className="term" onClick={e => { e.stopPropagation(); onTerm(p.term!) }}>{p.text}</span>
-        : <span key={i}>{withCards(p.text)}</span>))}
-    </>
-  )
+function restOf(s: string): string {
+  return s.slice(firstSentence(s).length).trim()
 }
 
 function Hearts({ n }: { n: number }) {
@@ -131,6 +121,39 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   // Correctness and hand flow follow the chosen ACTION OBJECT, never its index.
   const [dealNonce, setDealNonce] = useState(0)
   const shownActions = useMemo(() => (decision ? shuffleArr(decision.actions) : []), [decision, dealNonce]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Learner prefs (level, narration, terms already explained). Read once.
+  const prefsRef = useRef(loadPrefs())
+  // New terms in this decision get a one-line explanation under the
+  // situation — a few times each, depending on the level (prefs.ts).
+  const hintKeys = useMemo(() => {
+    if (!decision) return []
+    return termsToHint(prefsRef.current, termsIn([decision.situation, ...decision.actions.map(a => a.label)]).map(x => x.key))
+  }, [decision])
+  useEffect(() => {
+    if (!hintKeys.length) return
+    prefsRef.current = markTermsSeen(prefsRef.current, hintKeys)
+    savePrefs(prefsRef.current)
+  }, [hintKeys])
+  useEffect(() => {
+    if (phase === 'play' && decision && prefsRef.current.autoSpeak) void speak(decision.situation)
+    return () => stopSpeaking()
+  }, [decision, phase])
+  // Less text on screen: the hand's story so far is folded by default,
+  // and each review line opens to its full explanation on tap.
+  const [histOpen, setHistOpen] = useState(false)
+  const [openWhy, setOpenWhy] = useState<Set<number>>(new Set())
+  useEffect(() => { setHistOpen(false); setOpenWhy(new Set()) }, [handIdx])
+  const demo = useMemo(() => demoForIdea(idea.id), [idea.id])
+  const termPopup = termPop && (
+        <div className="term-pop-backdrop" onClick={() => setTermPop(null)}>
+          <div className="term-pop" role="dialog" aria-label={termPop.label} onClick={e => e.stopPropagation()}>
+            <div className="term-pop-title">{termPop.label}</div>
+            <div className="term-pop-def">{termPop.def}</div>
+            <button className="big-btn term-pop-btn" onClick={() => setTermPop(null)}>הבנתי</button>
+          </div>
+        </div>
+      )
 
   const startHand = (idx: number, q: ScriptedHand[]) => {
     setHandIdx(idx)
@@ -238,12 +261,24 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   // ----- intro (first node of an idea only) -----
   if (phase === 'intro') {
     return shell(
-      <div>
+      <div className="lesson-intro">
         {topBar(0)}
         <h1 className="page">רעיון {idea.letter} · {idea.title}</h1>
-        <div className="sub">{idea.dayLabel} · שיעור {node.part} מתוך המפה</div>
-        <IdeaIntro idea={idea} mode="hands" />
-        <button className="big-btn" onClick={() => setPhase(heartsLeft <= 0 ? 'heartsout' : 'play')}>התחל שיעור</button>
+        <p className="intro-tagline">{idea.tagline}</p>
+        {demo && (
+          <>
+            <h3 className="intro-h">צפה ביד אחת, משוחקת נכון</h3>
+            <HandDemo demo={demo} autoSpeak={prefsRef.current.autoSpeak} />
+          </>
+        )}
+        <details className="intro-more">
+          <summary>הרעיון במילים</summary>
+          {idea.explain.map((line, i) => <p key={i}><TermText text={line} onTerm={setTermPop} /></p>)}
+          <SpeakButton text={idea.explain.join('\n')} />
+        </details>
+        <p className="intro-how">משחקים ידיים שלמות. ההסבר מגיע בסוף כל יד.</p>
+        <button className="big-btn" onClick={() => { stopSpeaking(); setPhase(heartsLeft <= 0 ? 'heartsout' : 'play') }}>התחל שיעור</button>
+        {termPopup}
       </div>,
     )
   }
@@ -336,7 +371,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             <div className="hand-result-score"><b>{good}/{records.length}</b> החלטות נכונות</div>
           </div>
 
-          <h3 className="review-h">ההחלטות שלך ביד</h3>
+          <div className="review-h-row">
+            <h3 className="review-h">ההחלטות שלך ביד</h3>
+            <SpeakButton text={records.map(r => `${r.action.correct ? 'נכון' : 'לא נכון'}: ${r.action.label}. ${firstSentence(r.action.why)}`).join('\n')} />
+          </div>
           <ol className="review-list">
             {records.map((r, i) => (
               <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
@@ -345,12 +383,19 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
                   <span className="review-pick">{r.action.label}</span>
                   <span className="street-chip">{STREET_HE[r.decision.street]}</span>
                 </div>
-                <div className="review-why">{r.action.why}</div>
-                <div className="review-money">{r.action.money}</div>
+                <div className="review-why">{firstSentence(r.action.why)}</div>
+                {openWhy.has(i) ? (
+                  <>
+                    {restOf(r.action.why) && <div className="review-why">{restOf(r.action.why)}</div>}
+                    <div className="review-money">{r.action.money}</div>
+                  </>
+                ) : (
+                  <button type="button" className="review-more" onClick={() => setOpenWhy(s => new Set(s).add(i))}>עוד הסבר</button>
+                )}
               </li>
             ))}
           </ol>
-          <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>
+          {handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
           <div className="hand-score">
             <span className="hand-score-xp">+{lastHand?.xp ?? 0} XP מהיד הזאת</span>
             {lastHand && lastHand.wrong > 0 && <span className="hand-score-hearts">ירדו {lastHand.wrong} {lastHand.wrong === 1 ? 'לב' : 'לבבות'}</span>}
@@ -390,12 +435,27 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           <span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
         </div>
         <h1 className="hand-title">{hand.title}</h1>
-        <ol className="hand-history">
-          {history.map((l, i) => <li key={i} className="hh-line">{withCards(l)}</li>)}
-        </ol>
+        {history.length > 0 && (
+          <button type="button" className="hh-toggle" aria-expanded={histOpen} onClick={() => setHistOpen(o => !o)}>
+            {histOpen ? 'להסתיר את מה שקרה עד עכשיו' : `מה קרה ביד עד עכשיו (${history.length})`}
+          </button>
+        )}
+        {histOpen && (
+          <ol className="hand-history">
+            {history.map((l, i) => <li key={i} className="hh-line">{withCards(l)}</li>)}
+          </ol>
+        )}
         <div className="situation-card">
           <div className="q-text"><TermText text={decision.situation} onTerm={setTermPop} /></div>
+          <SpeakButton text={decision.situation} />
         </div>
+        {hintKeys.length > 0 && (
+          <ul className="term-hints" aria-label="מילים חדשות">
+            {hintKeys.map(k => { const d = TERMS.find(x => x.key === k)!; return (
+              <li key={k}><button type="button" className="term-hint" onClick={() => setTermPop(d)}><b>{d.label}</b> — {d.short}</button></li>
+            ) })}
+          </ul>
+        )}
       </div>
 
       <div className="play-fixed">
@@ -426,15 +486,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         </div>
       </div>
 
-      {termPop && (
-        <div className="term-pop-backdrop" onClick={() => setTermPop(null)}>
-          <div className="term-pop" role="dialog" aria-label={termPop.label} onClick={e => e.stopPropagation()}>
-            <div className="term-pop-title">{termPop.label}</div>
-            <div className="term-pop-def">{termPop.def}</div>
-            <button className="big-btn term-pop-btn" onClick={() => setTermPop(null)}>הבנתי</button>
-          </div>
-        </div>
-      )}
+      {termPopup}
     </div>,
     true,
   )

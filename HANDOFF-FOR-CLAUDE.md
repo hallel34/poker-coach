@@ -104,3 +104,16 @@ real players, per an external reviewer's suggestion.
 4. Lesson end screen: per-spot-type breakdown first, XP as a footnote; map: "מה יושב ומה עוד לא"
    per idea. Hearts unchanged (a proposal is in the PR description only).
 Smoke helpers click path nodes through the DOM (a node can sit under the tab bar).
+
+## Changelog — branch improve/easier-onboarding
+- `prefs.ts` (key `poker-coach-prefs-v1`, no reload): level new/some/regular, autoSpeak,
+  termsSeen. `TERM_HINT_TIMES` = 3/1/0 inline word hints per level.
+- `game.ts`: `PLACEMENT_QUESTIONS = 6`, `PLACEMENT_PASS = 5`, `skippableIdea`, `skipIdea`
+  (doneNodes only, no XP/streak), `pickPlacement`. UI: `Placement.tsx`, skip card on home
+  (not for beginners).
+- `terms.ts`: every term has `short`; `termsIn`. Shown as `.term-hint` under the situation.
+- `speech.ts` + `Speak.tsx`: Web Speech API read-aloud, `speechText` converts cards/₪ to words.
+- `demo.ts` + `HandDemo.tsx`: animated replay of one hand per idea, correct line only,
+  built from hand data. Shown in the lesson intro.
+- Lesson text folded: hand story behind `.hh-toggle`, review shows first sentence + `.review-more`.
+- `RichText.tsx` now holds `withCards` / `TermText`.

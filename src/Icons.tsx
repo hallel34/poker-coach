@@ -60,3 +60,15 @@ export const IconSliders = ({ size, className }: P) => (
 export const IconPlay = ({ size = 18, className }: P) => (
   <svg {...base(size)} className={className}><path d="M16 5.5v13L6.5 12z" fill="currentColor" stroke="none" /></svg>
 )
+export const IconSpeaker = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.7 7.7 0 0 1 0 11" /></svg>
+)
+export const IconStop = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><rect x="6.5" y="6.5" width="11" height="11" rx="2" /></svg>
+)
+export const IconPause = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M9 6v12M15 6v12" /></svg>
+)
+export const IconReplay = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4.5 4.5v3.5H8" /></svg>
+)
