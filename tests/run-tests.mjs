@@ -1063,4 +1063,33 @@ t('TV percentages: the opponent cards come only from the script', () => {
   for (const idea of IDEAS) { const d = demo.demoForIdea(idea.id); if (d.villain) eqMod.equity(P(d.hand.hero), P(d.villain.cards), []) }
 })
 
+// ---- the rule behind each spot ----
+const rulesMod = await import('/tmp/pokertest/rules.js')
+t('rules: every spot-type has a rule and "when it changes", in plain words', () => {
+  const types = new Set(SCENARIOS.map(s => s.type))
+  for (const ty of types) {
+    const r = rulesMod.SPOT_RULES[ty]
+    assert.ok(r && r.rule.length > 20 && r.unless.length > 5, `${ty}: missing rule`)
+    for (const s of [r.rule, r.unless, r.numbers ?? '']) {
+      assert.ok(!/[A-Za-z]/.test(s), `${ty}: latin text: ${s}`)
+      for (const w of ['הפחד', 'בריח', 'גובים', 'השלמ', 'עליון', 'יוזמ', 'לימפ', 'קיקר', 'השווה', 'בזול']) assert.ok(!s.includes(w), `${ty}: "${w}"`)
+    }
+  }
+  assert.deepEqual(Object.keys(rulesMod.SPOT_RULES).filter(k => !types.has(k)), [])
+})
+
+t('rules: amounts follow the stake level like all other content', () => {
+  const m2 = stakes.makeMoney(2)
+  assert.ok(m2(rulesMod.SPOT_RULES['open-premium-first'].rule).includes(stakes.shekel(3, 2)), 'raise to ₪3 becomes ₪6 at the ₪100 level')
+  assert.ok(m2(rulesMod.SPOT_RULES['gutshot-cheap-call'].numbers).includes(stakes.shekel(7.5, 2)), '₪7.50 becomes ₪15')
+})
+
+t('rules: the numbers come from the engine, ties count half (matches an outside check)', () => {
+  const pct = (h, v, b) => eqMod.winShare(eqMod.equity(P(h), P(v), b ? P(b) : []))
+  assert.ok(Math.abs(pct('A♦ 4♣', 'A♠ Q♥') - 28) <= 1, 'A4 v AQ ~28%')
+  assert.ok(Math.abs(pct('A♥ 10♦', 'A♠ K♣') - 27) <= 1, 'AT v AK ~27%')
+  assert.ok(Math.abs(pct('Q♠ Q♥', 'A♣ K♦') - 57) <= 1, 'QQ v AK ~57%')
+  for (const r of Object.values(rulesMod.SPOT_RULES)) for (const x of r.matchups ?? []) eqMod.equity(P(x.hero), P(x.vs), x.board ? P(x.board) : [])
+})
+
 console.log(`\n${n} tests passed`)

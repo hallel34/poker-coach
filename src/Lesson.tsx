@@ -20,6 +20,7 @@ import { termsIn, TERMS } from './terms'
 import { loadPrefs, savePrefs, termsToHint, markTermsSeen } from './prefs'
 import { speak, stopSpeaking } from './speech'
 import SpeakButton from './Speak'
+import RuleBox from './RuleBox'
 import HandDemo from './HandDemo'
 import { demoForIdea, villainOf } from './demo'
 import { equity, tableOdds } from './equity'
@@ -402,6 +403,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
                 </div>
                 {reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
+                <RuleBox type={r.decision.type} folded />
                 {openWhy.has(i) ? (
                   <>
                     {restOf(r.action.why) && <div className="review-why">{restOf(r.action.why)}</div>}
