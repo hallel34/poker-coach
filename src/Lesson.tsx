@@ -21,7 +21,9 @@ import { loadPrefs, savePrefs, termsToHint, markTermsSeen } from './prefs'
 import { speak, stopSpeaking } from './speech'
 import SpeakButton from './Speak'
 import HandDemo from './HandDemo'
-import { demoForIdea } from './demo'
+import { demoForIdea, villainOf } from './demo'
+import { equity, tableOdds } from './equity'
+import { EquityBar } from './Odds'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -150,6 +152,15 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const [openWhy, setOpenWhy] = useState<Set<number>>(new Set())
   useEffect(() => { setHistOpen(false); setOpenWhy(new Set()) }, [handIdx])
   const demo = useMemo(() => demoForIdea(idea.id), [idea.id])
+  const showOdds = prefsRef.current.showOdds !== false
+  // TV-style percentages in the review: the opponent's real cards against
+  // yours, at the moment of each decision.
+  const reviewVillain = useMemo(() => (phase === 'review' && hand ? villainOf(hand, records[records.length - 1]?.action.end) : null), [phase, hand, records])
+  const reviewEq = useMemo(() => {
+    if (!reviewVillain || !hand || !showOdds) return []
+    const hero = parseCards(hand.hero), vil = parseCards(reviewVillain.cards)
+    return records.map(r => { try { return equity(hero, vil, r.decision.board ? parseCards(r.decision.board) : []) } catch { return null } })
+  }, [reviewVillain, hand, records, showOdds])
   const termPopup = termPop && (
         <div className="term-pop-backdrop" onClick={() => setTermPop(null)}>
           <div className="term-pop" role="dialog" aria-label={termPop.label} onClick={e => e.stopPropagation()}>
@@ -273,7 +284,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {demo && (
           <>
             <h3 className="intro-h">צפה ביד אחת, משוחקת נכון</h3>
-            <HandDemo demo={demo} autoSpeak={prefsRef.current.autoSpeak} />
+            <HandDemo demo={demo} autoSpeak={prefsRef.current.autoSpeak} showOdds={showOdds} />
           </>
         )}
         <details className="intro-more">
@@ -373,6 +384,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             {end?.showdown && end.villainHand && (
               <div className="hand-result-sub">בחשיפה: {end.villainName ? `${end.villainName} עם ` : ''}{withCards(end.villainHand)}</div>
             )}
+            {reviewVillain && !end?.showdown && showOdds && <div className="hand-result-sub">הקלפים שהיו ל{reviewVillain.name}: {withCards(reviewVillain.cards)}</div>}
             <div className="hand-result-score"><b>{good}/{records.length}</b> החלטות נכונות</div>
           </div>
 
@@ -388,6 +400,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
                   <span className="review-pick">{r.action.label}</span>
                   <span className="street-chip">{STREET_HE[r.decision.street]}</span>
                 </div>
+                {reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
                 {openWhy.has(i) ? (
                   <>
@@ -424,6 +437,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const heroCards = parseCards(hand.hero)
   const boardCards = decision.board ? parseCards(decision.board) : []
   const frac = queue.length ? (handIdx + stepIdx / Math.max(1, hand.decisions.length)) / queue.length : 0
+  const odds = showOdds ? tableOdds(heroCards, boardCards, decision.cost, decision.potBefore) : null
   const kindOf = (label: string) => (label.startsWith('קיפול') ? 'act-fold' : /העלאה|הימור|אול/.test(label) ? 'act-raise' : 'act-call')
   const heroBlock = (
     <div className="felt-hero">
@@ -480,8 +494,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         </div>
         <div className="action-dock">
           <div className="dock-meta">
-            <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b></> : 'אין הימור מולך'}</span>
-            <span className="muted">ההסבר בסוף היד</span>
+            <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
+            {odds && odds.improveNext !== null
+              ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>
+              : <span className="muted">ההסבר בסוף היד</span>}
           </div>
           {shownActions.map(a => (
             <button key={a.label} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>

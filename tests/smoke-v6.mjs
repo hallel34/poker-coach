@@ -451,6 +451,41 @@ try {
     await b.ctx.close()
   }
 
+  // ---------- K. percentages like on TV ----------
+  {
+    const { ctx, page } = await newPage('K', { fixedRandom: 0.5 })
+    await setGame(page, { hearts: 99, doneNodes: IDEA_NODES.slice(0, 8) }) // draws-1 is current
+    await page.reload({ waitUntil: 'load' })
+    await page.locator('.pnode.current').evaluate(el => el.click())
+    await page.waitForSelector('.demo')
+    assert.equal(await page.locator('.demo .eq').count(), 1, 'demo shows both hands with win bars')
+    assert.equal(await page.locator('.demo-villain .pcard').count(), 2, "the opponent's cards are face up in the demo")
+    await page.screenshot({ path: `${ROOT}qa-shots/v8-demo-odds.png` })
+    await page.getByText('התחל שיעור').click()
+    let price = false, improve = false
+    for (let k = 0; k < 6; k++) {
+      await page.waitForSelector('.opt-btn, .review-item')
+      if (await page.locator('.review-item').count()) break
+      const meta = await page.locator('.dock-meta').innerText()
+      if (meta.includes('צריך לנצח')) price = true
+      if (meta.includes('סיכוי לשפר')) { improve = true; await page.screenshot({ path: `${ROOT}qa-shots/v8-play-odds.png` }) }
+      await page.locator('.opt-btn', { hasText: await labelFor(page, true) }).first().click()
+    }
+    await page.waitForSelector('.review-item')
+    const bars = await page.locator('.review-item .eq').count()
+    assert.ok(price && improve, `table odds shown (price ${price}, improve ${improve})`)
+    assert.ok(bars >= 1, 'review shows the TV bar for each decision')
+    await page.screenshot({ path: `${ROOT}qa-shots/v8-review-odds.png`, fullPage: true })
+    // the setting turns it all off
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') || '{}'); p.showOdds = false; localStorage.setItem('poker-coach-prefs-v1', JSON.stringify(p)) })
+    await page.reload({ waitUntil: 'load' })
+    await page.locator('.pnode.current').evaluate(el => el.click())
+    await page.waitForSelector('.demo')
+    assert.equal(await page.locator('.demo .eq').count(), 0, 'no bars when the setting is off')
+    console.log(`✓ K: demo with both hands + win bar; price and chance to improve in the dock; ${bars} win bar(s) in the review; setting turns them off`)
+    await ctx.close()
+  }
+
   assert.deepEqual(errors, [], `console errors: ${errors.join(' | ')}`)
   console.log('SMOKE V6 OK')
 } finally {

@@ -12,7 +12,7 @@ export interface DemoFrame {
   action?: string // the correct button label, on action frames
 }
 
-export interface Demo { hand: ScriptedHand; frames: DemoFrame[] }
+export interface Demo { hand: ScriptedHand; frames: DemoFrame[]; villain: KnownVillain | null }
 
 const firstSentence = (s: string) => {
   const line = s.split('\n')[0]
@@ -39,7 +39,28 @@ export function demoForIdea(idea: IdeaId): Demo | null {
   for (const hand of ALL_HANDS.filter(h => h.idea === idea)) {
     const frames = demoFrames(hand)
     if (frames.length > MAX_DEMO_FRAMES) continue
-    if (!best || frames.length > best.frames.length) best = { hand, frames }
+    if (!best || frames.length > best.frames.length) {
+      const { end } = playHand(hand, (_, d) => d.actions.findIndex(a => a.correct))
+      best = { hand, frames, villain: villainOf(hand, end) }
+    }
   }
   return best
+}
+
+// The opponent's cards in a scripted hand, for the TV-style percentages:
+// the hand shown at the end of the line that was played, or — when that
+// line ended without showing — the one opponent hand the script reveals
+// in its other lines (only when there is exactly one).
+export interface KnownVillain { name: string; cards: string }
+export function villainOf(hand: ScriptedHand, endedWith?: { villainHand?: string; villainName?: string }): KnownVillain | null {
+  const cardsOf = (v: string) => v.split(' — ')[0].trim()
+  if (endedWith?.villainHand) return { name: endedWith.villainName ?? 'היריב', cards: cardsOf(endedWith.villainHand) }
+  const seen = new Map<string, string>()
+  for (const d of hand.decisions) for (const a of d.actions) {
+    const e = a.end
+    if (e?.villainHand) seen.set(cardsOf(e.villainHand), e.villainName ?? 'היריב')
+  }
+  if (seen.size !== 1) return null
+  const [[cards, name]] = [...seen]
+  return { name, cards }
 }

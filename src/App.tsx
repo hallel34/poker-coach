@@ -384,6 +384,10 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
       <h1 className="page">המשחק שלי</h1>
       <h3 className="settings-h">כמה אתה משחק?</h3>
       <LevelChoices value={prefs.level} onPick={l => onPrefs({ ...prefs, level: l })} />
+      <label className="toggle-row">
+        <input type="checkbox" checked={prefs.showOdds !== false} onChange={e => onPrefs({ ...prefs, showOdds: e.target.checked })} />
+        <span>להציג אחוזים: כמה צריך לנצח, וסיכויי הניצחון בסוף היד</span>
+      </label>
       {canSpeak() && (
         <label className="toggle-row">
           <input type="checkbox" checked={prefs.autoSpeak} onChange={e => onPrefs({ ...prefs, autoSpeak: e.target.checked })} />
