@@ -26,9 +26,13 @@ import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
   loseHeart, refillHearts, refreshHearts, awardCompletion, streakOf, levelOf,
-  EXAM_XP, TABLE_XP, FINISH_XP, currentNodeId, recordLessonResult, clearSettledReinforcement, activeReinforcement,
+  EXAM_XP, TABLE_XP, FINISH_XP, currentNodeId, skippableIdea, skipIdea, PLACEMENT_QUESTIONS, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
 import { ideaSkills, spotLabel, STATUS_HE } from './skills'
+import type { Level, Prefs } from './prefs'
+import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
+import { canSpeak } from './speech'
+import Placement from './Placement'
 
 // Shuffle question order AND option order, so a retry is never from memory.
 function prepare(qs: QuizQ[]): QuizQ[] {
@@ -347,11 +351,44 @@ function StakeChoices({ onPick }: { onPick: (id: typeof STAKES[number]['id']) =>
   )
 }
 
-function SettingsPage() {
+// "How much do you play?" — the answer sets how much the lessons explain
+// and whether a short check can skip an idea (prefs.ts, game.ts).
+function LevelChoices({ value, onPick }: { value: Level | null; onPick: (l: Level) => void }) {
+  return (
+    <div className="level-opts">
+      {(Object.keys(LEVEL_HE) as Level[]).map(l => (
+        <button key={l} className={`level-opt${value === l ? ' on' : ''}`} aria-pressed={value === l} onClick={() => onPick(l)}>
+          <b>{LEVEL_HE[l].title}</b>
+          <span>{LEVEL_HE[l].sub}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function LevelCard({ onPick }: { onPick: (l: Level) => void }) {
+  return (
+    <div className="setup-card level-card">
+      <div className="setup-title">כמה אתה משחק פוקר?</div>
+      <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
+      <LevelChoices value={null} onPick={onPick} />
+    </div>
+  )
+}
+
+function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) => void }) {
   const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true }) }
   return (
     <div>
       <h1 className="page">המשחק שלי</h1>
+      <h3 className="settings-h">כמה אתה משחק?</h3>
+      <LevelChoices value={prefs.level} onPick={l => onPrefs({ ...prefs, level: l })} />
+      {canSpeak() && (
+        <label className="toggle-row">
+          <input type="checkbox" checked={prefs.autoSpeak} onChange={e => onPrefs({ ...prefs, autoSpeak: e.target.checked })} />
+          <span>להקריא בקול כל מצב בשיעור</span>
+        </label>
+      )}
       <div className="sub">כל הסכומים בשיעורים יותאמו לגובה המשחק שלך. ההחלטות והאחוזים זהים בכל הרמות: תמיד 500 צ׳יפים בכניסה, 50 ביג־בליינדים.</div>
       <h3 className="settings-h">כמה עולה כניסה אצלכם?</h3>
       <StakeChoices onPick={pick} />
@@ -401,7 +438,10 @@ function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
   )
 }
 
-function PathHome({ game, trainerProgress, recIdea, onNode, onTool }: {
+function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPrefs, onPlacement }: {
+  prefs: Prefs
+  onPrefs: (p: Prefs) => void
+  onPlacement: (idea: IdeaId) => void
   game: GameState
   trainerProgress: TrainerProgress
   recIdea: IdeaId | null
@@ -459,7 +499,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool }: {
         </div>
       </div>
 
-      <SetupCard onMore={() => onTool('settings')} />
+      {prefs.level === null ? <LevelCard onPick={l => onPrefs({ ...prefs, level: l })} /> : <SetupCard onMore={() => onTool('settings')} />}
 
       {cur ? (
         <section className="continue-card">
@@ -480,6 +520,21 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool }: {
           <p className="cc-sub">אפשר לחזור לכל שיעור, או להתאמן בתרגול המהיר ובשולחן האימון.</p>
         </section>
       )}
+
+      {(() => {
+        const skip = skippableIdea(game.doneNodes)
+        if (!skip || prefs.level === null || prefs.level === 'new') return null
+        const it = ideaOf(skip)
+        return (
+          <section className="skip-card">
+            <div>
+              <div className="skip-title">כבר מכיר את "{it.title}"?</div>
+              <div className="skip-sub">{PLACEMENT_QUESTIONS} שאלות קצרות. מספיק לענות נכון על רובן, ומדלגים לרעיון הבא.</div>
+            </div>
+            <button className="big-btn secondary skip-btn" onClick={() => onPlacement(skip)}>לבדיקה</button>
+          </section>
+        )
+      })()}
 
       <div className="level-line">
         <span>{lvl.level.title}</span>
@@ -587,7 +642,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId } | { kind: 'settings' } | { kind: 'tools' }
+type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId }
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'path' })
@@ -604,6 +659,8 @@ export default function App() {
     }
     return loadGame()
   })
+  const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
+  const updatePrefs = (p: Prefs) => { setPrefs(p); savePrefs(p) }
   const rec = recommendedDay()
   const recIdea = recommendedIdea()
   void rec
@@ -682,12 +739,13 @@ export default function App() {
     )
   }
 
-  const tab: Tab = view.kind === 'path' || view.kind === 'exam' ? 'path'
+  const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' ? 'path'
     : view.kind === 'drill' || view.kind === 'drillIdea' ? 'drill'
       : view.kind === 'table' ? 'table' : 'tools'
   const isRoot = ['path', 'drill', 'table', 'tools'].includes(view.kind)
-  const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : view.kind === 'exam' ? { kind: 'path' } : { kind: 'tools' }
-  const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : view.kind === 'exam' ? 'המסלול' : 'כלים'
+  const toPath = view.kind === 'exam' || view.kind === 'placement'
+  const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : toPath ? { kind: 'path' } : { kind: 'tools' }
+  const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : toPath ? 'המסלול' : 'כלים'
 
   return (
     <div className="app">
@@ -705,6 +763,9 @@ export default function App() {
 
       {view.kind === 'path' && (
         <PathHome
+          prefs={prefs}
+          onPrefs={updatePrefs}
+          onPlacement={idea => setView({ kind: 'placement', idea })}
           game={game}
           trainerProgress={trainerProgress}
           recIdea={recIdea}
@@ -779,7 +840,18 @@ export default function App() {
       {view.kind === 'ranges' && <RangesPage />}
       {view.kind === 'checklist' && <ChecklistPage />}
       {view.kind === 'glossary' && <GlossaryPage />}
-      {view.kind === 'settings' && <SettingsPage />}
+      {view.kind === 'settings' && <SettingsPage prefs={prefs} onPrefs={updatePrefs} />}
+      {view.kind === 'placement' && (
+        <Placement
+          key={view.idea}
+          idea={ideaOf(view.idea)}
+          progress={trainerProgress}
+          onSave={saveTrainer}
+          onPass={() => updateGame(g => skipIdea(g, view.idea))}
+          onStartLesson={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
+          onExit={() => setView({ kind: 'path' })}
+        />
+      )}
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
     </div>

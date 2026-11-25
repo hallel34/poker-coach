@@ -37,7 +37,10 @@ try {
   await page.waitForSelector('.opt-btn')
 
   // --- hand 1 (hs1): we are inside a hand, history visible, no feedback UI
-  assert.ok(await page.locator('.hand-history').isVisible(), 'hand history visible')
+  // the story so far is folded behind a toggle (less text on screen)
+  assert.equal(await page.locator('.hand-history').count(), 0, 'history folded by default')
+  await page.locator('.hh-toggle').click()
+  assert.ok(await page.locator('.hand-history').isVisible(), 'hand history opens on tap')
   assert.equal(await page.locator('.fbanner').count(), 0, 'no feedback banner in hand mode')
   assert.equal(await page.locator('.review-item').count(), 0, 'no review mid-hand')
   await page.screenshot({ path: 'qa-shots/hands-01-play.png' })
@@ -49,6 +52,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.opt-btn').length >= 3)
   assert.equal(await page.locator('.fbanner').count(), 0, 'still no banner after a correct pick')
   assert.equal(await page.locator('.review-item').count(), 0, 'still no review after a correct pick')
+  if (!(await page.locator('.hand-history').count())) await page.locator('.hh-toggle').click()
   const hist = await page.locator('.hand-history').innerText()
   assert.ok(hist.includes('העלית ל־₪3'), 'history recorded the raise')
   await page.screenshot({ path: 'qa-shots/hands-02-midhand.png' })

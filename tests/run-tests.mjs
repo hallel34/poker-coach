@@ -933,4 +933,73 @@ t('skills: status comes from the existing mastery record', () => {
   assert.equal(skills.ideaSkills(tp, idea).length, spotTypesOfIdea(idea).length)
 })
 
+// ---- easier lessons: terms, levels, narration, demo ----
+const prefs = await import('/tmp/pokertest/prefs.js')
+const speech = await import('/tmp/pokertest/speech.js')
+const demo = await import('/tmp/pokertest/demo.js')
+const termsMod = await import('/tmp/pokertest/terms.js')
+
+t('terms: every term has a short inline definition, plain and jargon-free', () => {
+  for (const d of termsMod.TERMS) {
+    assert.ok(d.short && d.short.length >= 6 && d.short.length <= 40, `${d.key}: short "${d.short}"`)
+    assert.ok(!/[A-Za-z₪]/.test(d.short), `${d.key}: short has latin or ₪`)
+  }
+  assert.deepEqual(termsMod.termsIn(['הפלופ הגיע, ואתה מקפל', 'צ׳ק']).map(x => x.key), ['flop', 'fold', 'check'], 'found once each, in TERMS order')
+})
+
+t('terms: inline hints per level, then only on tap', () => {
+  let p = { ...prefs.DEFAULT_PREFS, level: 'new', termsSeen: {} }
+  for (let k = 0; k < prefs.TERM_HINT_TIMES.new; k++) {
+    assert.deepEqual(prefs.termsToHint(p, ['flop', 'pot', 'flop']), ['flop', 'pot'])
+    p = prefs.markTermsSeen(p, ['flop', 'pot'])
+  }
+  assert.deepEqual(prefs.termsToHint(p, ['flop', 'pot', 'call']), ['call'])
+  assert.deepEqual(prefs.termsToHint({ ...p, level: 'regular' }, ['raise']), [], 'regular players: no inline hints')
+  assert.deepEqual(prefs.termsToHint({ ...p, level: null }, ['raise']), ['raise'], 'not asked yet = beginner')
+  assert.equal(prefs.termsToHint(p, ['a1', 'a2', 'a3', 'a4', 'a5']).length, 3, 'at most 3 at once')
+})
+
+t('levels: placement picks 6 different spot-types; 5 right skips exactly that idea', () => {
+  for (const idea of IDEAS) {
+    const qs = game.pickPlacement(idea.id)
+    assert.equal(qs.length, game.PLACEMENT_QUESTIONS)
+    assert.equal(new Set(qs.map(q => q.type)).size, qs.length)
+    assert.ok(qs.every(q => q.idea === idea.id))
+  }
+  assert.equal(game.placementPassed(5), true); assert.equal(game.placementPassed(4), false)
+  assert.equal(game.placementPassed(5, 5), false, 'a short check never passes')
+  let g = game.emptyGame()
+  assert.equal(game.skippableIdea(g.doneNodes), 'select')
+  g = game.skipIdea(g, 'select')
+  const sel = game.PATH.filter(n => n.idea === 'select').map(n => n.id)
+  assert.deepEqual(g.doneNodes, sel)
+  assert.equal(g.xp, 0); assert.deepEqual(g.lessonDays, [], 'no XP, no streak day for a skip')
+  assert.equal(game.nodeStates(g.doneNodes)[sel.length], 'current')
+  assert.equal(game.skippableIdea(g.doneNodes), 'raise')
+  assert.equal(game.skipIdea(g, 'select'), g, 'skipping twice changes nothing')
+  let all = game.emptyGame(); for (const i of IDEAS) all = game.skipIdea(all, i.id)
+  assert.equal(game.skippableIdea(all.doneNodes), null, 'table/exam are never skipped')
+})
+
+t('narration: cards, shekels and dashes read as Hebrew words', () => {
+  assert.equal(speech.speechText('יש לך A♠ K♦'), 'יש לך אס עלה מלך יהלום')
+  assert.equal(speech.speechText('העלאה ל־₪3'), 'העלאה ל 3 שקלים')
+  assert.equal(speech.speechText('₪0.50 ו־₪1 ו־₪7.5'), 'חצי שקל ו שקל אחד ו 7 וחצי שקלים')
+  assert.equal(speech.speechText('10♣ — זהו\nשורה'), 'עשר תלתן, זהו. שורה')
+  assert.equal(speech.speechText('₪⁠6'), '6 שקלים', 'scaled amounts read too')
+})
+
+t('demo: every idea has a short demo that follows only correct actions', () => {
+  for (const idea of IDEAS) {
+    const d = demo.demoForIdea(idea.id)
+    assert.ok(d, `${idea.id}: no demo`)
+    assert.ok(d.frames.length >= 4 && d.frames.length <= demo.MAX_DEMO_FRAMES, `${idea.id}: ${d.frames.length} frames`)
+    const actions = d.frames.filter(f => f.action).map(f => f.action)
+    const correct = new Set(d.hand.decisions.flatMap(x => x.actions.filter(a => a.correct).map(a => a.label)))
+    assert.ok(actions.length >= 2 && actions.every(a => correct.has(a)), `${idea.id}: demo shows a wrong action`)
+    for (const f of d.frames) assert.ok(f.caption.length > 0 && f.caption.length < 140, `${idea.id}: caption length ${f.caption.length}`)
+    let prev = 0; for (const f of d.frames) { assert.ok(f.pot >= prev, 'pot never shrinks'); prev = f.pot }
+  }
+})
+
 console.log(`\n${n} tests passed`)

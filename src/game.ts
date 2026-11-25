@@ -3,7 +3,8 @@
 // Persistence: a NEW localStorage key — v3 mastery progress (mastery.ts)
 // is never touched by this module except to READ it for the one-time seed.
 import type { IdeaId } from './scenarios'
-import { IDEAS, spotTypesOfIdea } from './scenarios'
+import type { Scenario } from './scenarios'
+import { IDEAS, spotTypesOfIdea, scenariosOfIdea } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import { isMastered } from './mastery'
 
@@ -226,6 +227,40 @@ export function clearSettledReinforcement(g: GameState, tp: TrainerProgress): Ga
   const kept: Record<string, string[]> = {}
   for (const id of before) if (id in active) kept[id] = g.reinforce[id]
   return { ...g, reinforce: kept }
+}
+
+// ---------------- levels: skip an idea after a short check ----------------
+// An experienced player can pass a short check on the idea that is next on
+// the path and skip its lessons. Skipped lessons count as done (the path
+// moves on) but earn no XP and no streak day.
+export const PLACEMENT_QUESTIONS = 6
+export const PLACEMENT_PASS = 5
+
+export function placementPassed(correct: number, total: number = PLACEMENT_QUESTIONS): boolean {
+  return total >= PLACEMENT_QUESTIONS && correct >= PLACEMENT_PASS
+}
+
+// The idea a check can skip right now: the one holding the current node.
+export function skippableIdea(doneNodes: string[]): IdeaId | null {
+  const cur = PATH.find(n => !doneNodes.includes(n.id))
+  return cur && cur.kind === 'idea' ? cur.idea! : null
+}
+
+// One deal from each of PLACEMENT_QUESTIONS different spot-types of the idea.
+export function pickPlacement(idea: IdeaId, rng: () => number = Math.random): Scenario[] {
+  const types = [...spotTypesOfIdea(idea)]
+  for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [types[i], types[j]] = [types[j], types[i]] }
+  return types.slice(0, PLACEMENT_QUESTIONS).map(t => {
+    const deals = scenariosOfIdea(idea).filter(s => s.type === t)
+    return deals[Math.floor(rng() * deals.length)]
+  })
+}
+
+export function skipIdea(g: GameState, idea: IdeaId): GameState {
+  const ids = PATH.filter(n => n.kind === 'idea' && n.idea === idea).map(n => n.id)
+  const add = ids.filter(id => !g.doneNodes.includes(id))
+  if (!add.length) return g
+  return { ...g, doneNodes: [...g.doneNodes, ...add] }
 }
 
 // Consecutive days with a completed lesson, ending today — or yesterday
