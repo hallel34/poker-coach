@@ -23,9 +23,11 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-san
 const errors = []
 const IDEA_NODES = ['select-1', 'select-2', 'raise-1', 'raise-2', 'weakace-1', 'weakace-2', 'reads-1', 'reads-2', 'draws-1', 'draws-2']
 
-async function newPage(label, { clockAt } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+async function newPage(label, { clockAt, fixedRandom, viewport } = {}) {
+  const ctx = await browser.newContext({ viewport: viewport ?? { width: 390, height: 844 } })
   if (clockAt) await ctx.clock.install({ time: clockAt })
+  // deterministic lesson queue (and answer order) where a test needs a known first hand
+  if (fixedRandom !== undefined) await ctx.addInitScript(v => { Math.random = () => v }, fixedRandom)
   const page = await ctx.newPage()
   page.setDefaultTimeout(12000)
   page.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`) })
@@ -42,7 +44,8 @@ const gameState = page => page.evaluate(() => JSON.parse(localStorage.getItem('p
 const heartsPill = page => page.locator('.hearts-pill b').innerText()
 
 async function enterCurrentNode(page) {
-  await page.locator('.pnode.current').click({ force: true })
+  // a DOM click: on short desktop windows the node can sit under the tab bar
+  await page.locator('.pnode.current').evaluate(el => el.click())
   const intro = page.getByText('התחל שיעור')
   await page.waitForSelector('.opt-btn, .big-btn')
   if (await intro.isVisible().catch(() => false)) await intro.click()
@@ -85,7 +88,8 @@ try {
     const g = await gameState(page)
     assert.ok(g.doneNodes.includes('select-1'), `select-1 done, got ${g.doneNodes}`)
     assert.ok(g.xp > 0, 'xp awarded')
-    await page.getByText('חזרה למפה').first().click()
+    // first-option play is random now (shuffled), so the end screen may be
+    // the reinforcement variant — reload straight to the map either way
     await page.reload({ waitUntil: 'load' })
     await page.waitForSelector('.pnode.done')
     assert.ok((await page.locator('body').innerText()).includes(`${g.xp} XP`), 'XP persists after reload')
@@ -157,7 +161,8 @@ try {
     const { ctx, page } = await newPage('E')
     await setGame(page, { doneNodes: [...IDEA_NODES, 'table'] }) // exam is current
     await page.reload({ waitUntil: 'load' })
-    await page.locator('.pnode.current').click({ force: true })
+    // a DOM click: on short desktop windows the node can sit under the tab bar
+  await page.locator('.pnode.current').evaluate(el => el.click())
     for (let q = 0; q < 15; q++) {
       await page.locator('.opt-btn:not([disabled])').first().click()
       await page.getByRole('button', { name: /^הבא$|^לסיום$/ }).click()
@@ -171,7 +176,7 @@ try {
 
   // ---------- F. stake level: ₪100 game -> every amount doubles ----------
   {
-    const { ctx, page } = await newPage('F')
+    const { ctx, page } = await newPage('F', { fixedRandom: 0.5 }) // first hand = hs1
     const clean = s => s.replaceAll('⁠', '')
     assert.ok(await page.locator('.setup-card').isVisible(), 'setup card shown on a fresh profile')
     await page.locator('.setup-card .stake-opt', { hasText: '₪100' }).click()
@@ -212,6 +217,144 @@ try {
     assert.ok(!/28\/11|מוצ״ש|מוצאי שבת/.test(body), 'checklist has no hard-coded date')
     console.log(`✓ G: game date ${badge} shown in badge and checklist; nothing hard-coded`)
     await ctx.close()
+  }
+
+  // ---------- H. the decision's table state is never covered (Change 2) ----------
+  {
+    // every element the decision depends on must be fully inside the viewport,
+    // and the dock must start below the table — at the first preflop and the
+    // first postflop decision of hs1, in the review, and after the term popup.
+    const visible = async (page, label) => page.evaluate(lbl => {
+      const vh = window.innerHeight, vw = window.innerWidth
+      const need = ['.felt-hero-cards', '.felt-box .pot-line', '.dock-meta', '.action-dock']
+      if (document.querySelector('.seat-diagram')) need.push('.seat-diagram')
+      if (document.querySelector('.felt-board')) need.push('.felt-board')
+      const bad = []
+      for (const sel of need) {
+        const r = document.querySelector(sel)?.getBoundingClientRect()
+        if (!r) { bad.push(`${sel} missing`); continue }
+        if (r.top < -1 || r.bottom > vh + 1 || r.left < -1 || r.right > vw + 1) bad.push(`${sel} out of view (${Math.round(r.top)}..${Math.round(r.bottom)} of ${vh})`)
+      }
+      for (const b of document.querySelectorAll('.action-dock .opt-btn')) {
+        const r = b.getBoundingClientRect()
+        if (r.top < -1 || r.bottom > vh + 1) bad.push(`button "${b.textContent}" out of view`)
+      }
+      const felt = document.querySelector('.felt-box').getBoundingClientRect()
+      const dock = document.querySelector('.action-dock').getBoundingClientRect()
+      if (felt.bottom > dock.top + 1) bad.push(`dock overlaps the table by ${Math.round(felt.bottom - dock.top)}px`)
+      return bad.length ? `${lbl}: ${bad.join('; ')}` : ''
+    }, label)
+    for (const [w, h] of [[390, 844], [360, 740], [1280, 800]]) {
+      const { ctx, page } = await newPage(`H${w}`, { fixedRandom: 0.5, viewport: { width: w, height: h } })
+      await setGame(page, { hearts: 99 })
+      await page.reload({ waitUntil: 'load' })
+      await enterCurrentNode(page)
+      assert.equal(await visible(page, `${w}x${h} preflop`), '')
+      await page.screenshot({ path: `${ROOT}qa-shots/v6-layout-preflop-${w}x${h}.png` })
+      await page.locator('.opt-btn', { hasText: 'העלאה ל־₪3' }).click() // hs1 continues to the flop
+      await page.waitForSelector('.felt-board')
+      assert.equal(await visible(page, `${w}x${h} flop`), '')
+      // the term popup opens over everything and closes back to the same state
+      const term = page.locator('.situation-card .term').first()
+      if (await term.count()) {
+        await term.click(); await page.waitForSelector('.term-pop')
+        await page.getByRole('button', { name: 'הבנתי' }).click(); await page.waitForSelector('.term-pop', { state: 'detached' })
+        assert.equal(await visible(page, `${w}x${h} flop after popup`), '')
+      }
+      await page.screenshot({ path: `${ROOT}qa-shots/v6-layout-flop-${w}x${h}.png` })
+      await page.locator('.opt-btn', { hasText: 'צ׳ק' }).click() // a wrong check ends hs1
+      await page.waitForSelector('.review-item')
+      const cta = await page.locator('.action-dock .big-btn').boundingBox()
+      assert.ok(cta && cta.y >= 0 && cta.y + cta.height <= h + 1, `${w}x${h} review: continue button out of view`)
+      console.log(`✓ H ${w}x${h}: hero cards, pot, seats/board and every button visible; dock never overlaps; review CTA visible`)
+      await ctx.close()
+    }
+  }
+
+  // ---------- I. "needs reinforcement": a label, never a gate (Change 3) ----------
+  {
+    // answer from the scripted data (compiled by tests/compile-tests.mjs):
+    // the DOM never says which button is right, and the buttons are shuffled
+    const { ALL_HANDS } = await import('/tmp/pokertest/hands.js')
+    const actionsFor = async page => {
+      const title = await page.locator('.hand-title').innerText()
+      const sit = (await page.locator('.situation-card .q-text').innerText()).trim()
+      const hand = ALL_HANDS.find(h => h.title === title)
+      const d = hand.decisions.find(x => x.situation.trim() === sit)
+      assert.ok(d, `decision not found: ${title} / ${sit.slice(0, 40)}`)
+      return d.actions
+    }
+    const playAll = async (page, wantCorrect) => {
+      for (let i = 0; i < 120; i++) {
+        if (await page.locator('.complete-screen').isVisible().catch(() => false)) return
+        if (await page.locator('.review-item').count() > 0) { await page.locator('.action-dock .big-btn').click(); await page.waitForTimeout(60); continue }
+        const a = (await actionsFor(page)).find(x => x.correct === wantCorrect)
+        await page.locator('.opt-btn', { hasText: a.label }).first().click()
+        await page.waitForTimeout(60)
+      }
+      throw new Error('lesson never completed')
+    }
+
+    const { ctx, page } = await newPage('I')
+    await setGame(page, { hearts: 99 })
+    await page.reload({ waitUntil: 'load' })
+    await enterCurrentNode(page)
+    await playAll(page, false)
+    let g = await gameState(page)
+    assert.ok(g.doneNodes.includes('select-1'), 'an all-wrong lesson still completes')
+    assert.ok(g.reinforce['select-1']?.length > 0, 'label stored with the missed types')
+    const missedRows = await page.locator('.skill-row.missed .skill-name').allInnerTexts()
+    assert.ok(missedRows.length >= 1, 'missed spot-types are named on the end screen')
+    assert.ok(await page.getByRole('button', { name: 'לתרגל את הנקודות האלה עכשיו' }).isVisible())
+    assert.ok(await page.getByRole('button', { name: 'לשחק שוב את השיעור' }).isVisible())
+    await page.screenshot({ path: `${ROOT}qa-shots/v6-reinforce-end.png`, fullPage: true })
+    // path 1: continue to the next lesson — it is open
+    await page.getByRole('button', { name: /להמשיך לשיעור הבא/ }).click()
+    await page.waitForSelector('.opt-btn')
+    await page.locator('.x-btn').click()
+    await page.waitForSelector('.pnode')
+    const states = await page.locator('.pnode').evaluateAll(xs => xs.slice(0, 2).map(x => x.className))
+    assert.ok(states[0].includes('done') && states[1].includes('current'), `next node unlocked: ${states}`)
+    assert.equal(await page.locator('.node-row').first().locator('.reinforce-tag').count(), 1, 'marker on the map')
+    await page.locator('.skills-toggle').first().click()
+    assert.ok(await page.locator('.skill-list.compact .skill-row.missed').count() >= 1, 'map skills list shows what to strengthen')
+    await page.screenshot({ path: `${ROOT}qa-shots/v6-reinforce-map.png` })
+    // path 2: practice now — replay the lesson badly again, then the quick drill opens for this idea
+    await page.locator('.node-row').first().evaluate(el => el.click())
+    await page.waitForSelector('.opt-btn, .big-btn')
+    if (await page.getByText('התחל שיעור').isVisible().catch(() => false)) await page.getByText('התחל שיעור').click()
+    await playAll(page, false)
+    await page.getByRole('button', { name: 'לתרגל את הנקודות האלה עכשיו' }).click()
+    await page.waitForSelector('.tab-btn.on')
+    assert.equal(await page.locator('.tab-btn.on').innerText(), 'תרגול מהיר')
+    // the label clears once the missed types are mastered again
+    g = await gameState(page)
+    await page.evaluate(types => {
+      const tp = JSON.parse(localStorage.getItem('poker-coach-trainer-v1') || '{}')
+      tp.select = tp.select || {}
+      for (const t of types) tp.select[t] = { streak: 2, attempts: 4, correct: 2, mastered: true }
+      localStorage.setItem('poker-coach-trainer-v1', JSON.stringify(tp))
+    }, g.reinforce['select-1'])
+    await page.reload({ waitUntil: 'load' })
+    await page.waitForSelector('.pnode')
+    assert.equal(await page.locator('.node-row').first().locator('.reinforce-tag').count(), 0, 'marker cleared on mastery')
+    await ctx.close()
+
+    // above the threshold: the normal end screen, no marker
+    const b = await newPage('I2')
+    await setGame(b.page, { hearts: 99 })
+    await b.page.reload({ waitUntil: 'load' })
+    await enterCurrentNode(b.page)
+    await playAll(b.page, true)
+    assert.equal(await b.page.locator('.reinforce-intro').count(), 0)
+    assert.ok(await b.page.getByRole('button', { name: 'חזרה למפה' }).isVisible())
+    assert.ok(await b.page.locator('.skill-row').count() >= 3, 'per-type breakdown on the normal end screen')
+    await b.page.screenshot({ path: `${ROOT}qa-shots/v6-complete-good.png`, fullPage: true })
+    assert.deepEqual((await gameState(b.page)).reinforce, {})
+    await b.page.getByRole('button', { name: 'חזרה למפה' }).click()
+    assert.equal(await b.page.locator('.reinforce-tag').count(), 0)
+    console.log(`✓ I: all-wrong lesson completes, next unlocks, marker + ${missedRows.length} missed types shown, both paths work, clears on mastery; good lesson -> no marker`)
+    await b.ctx.close()
   }
 
   assert.deepEqual(errors, [], `console errors: ${errors.join(' | ')}`)

@@ -82,7 +82,7 @@ await page.evaluate(() => {
   }))
 })
 await page.reload({ waitUntil: 'networkidle' })
-await page.locator('.pnode.current').click({ force: true })
+await page.locator('.pnode.current').evaluate(el => el.click()) // DOM click: the node may sit under the tab bar
 await page.waitForTimeout(300)
 await page.getByText('שב לשולחן').click()
 await page.waitForTimeout(500)

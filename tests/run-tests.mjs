@@ -813,4 +813,124 @@ t('stakes: at ×2 and ×4 all content is fully converted, consistent with fmtILS
   }
 })
 
+// ---- lesson answers are shuffled at presentation (2026-11-23) ----
+const { shuffleArr } = await import('/tmp/pokertest/shuffle.js')
+t('shuffle: lesson actions keep every action exactly once and the same correct one', () => {
+  let seed = 7
+  const rng = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+  const firstCorrect = []
+  const positions = new Set()
+  for (let round = 0; round < 3; round++) {
+    for (const hand of ALL_HANDS) for (const d of hand.decisions) {
+      const shown = shuffleArr(d.actions, rng)
+      assert.equal(shown.length, d.actions.length, `${hand.id}: action dropped/added`)
+      assert.equal(new Set(shown).size, shown.length, `${hand.id}: duplicate action`)
+      for (const a of d.actions) assert.ok(shown.includes(a), `${hand.id}: action missing after shuffle`)
+      const before = d.actions.filter(a => a.correct)
+      const after = shown.filter(a => a.correct)
+      assert.equal(after.length, 1); assert.equal(after[0], before[0], `${hand.id}: correct action changed`)
+      const pos = shown.findIndex(a => a.correct)
+      positions.add(pos); firstCorrect.push(pos === 0)
+    }
+  }
+  // 195 rendered decisions: the correct answer must not sit in one place
+  assert.ok(firstCorrect.length >= 20)
+  assert.ok(positions.size >= 3, `correct answer only ever at positions ${[...positions]}`)
+  const share = firstCorrect.filter(Boolean).length / firstCorrect.length
+  assert.ok(share > 0.15 && share < 0.55, `correct-first share ${share.toFixed(2)} — should be near 1/3`)
+  // the data itself is untouched: correct still listed first in every scripted decision
+  for (const hand of ALL_HANDS) for (const d of hand.decisions) assert.ok(d.actions[0].correct, `${hand.id}: content reordered`)
+})
+
+// ---- Change 3: "needs reinforcement" label — never a gate ----
+const skills = await import('/tmp/pokertest/skills.js')
+
+t('reinforcement: threshold is a named constant; below it labels, at/above it clears', () => {
+  assert.equal(game.REINFORCE_BELOW, 0.6)
+  assert.equal(game.lessonNeedsReinforcement(5, 10), true) // 50%
+  assert.equal(game.lessonNeedsReinforcement(6, 10), false) // exactly 60% is fine
+  assert.equal(game.lessonNeedsReinforcement(0, 0), false) // nothing played, nothing to label
+  const node = game.PATH.find(x => x.kind === 'idea')
+  const g0 = game.emptyGame()
+  const g1 = game.recordLessonResult(g0, node.id, 1, 6, [node.types[0], node.types[0]])
+  assert.deepEqual(g1.reinforce, { [node.id]: [node.types[0]] }, 'missed types stored once each')
+  const g2 = game.recordLessonResult(g1, node.id, 5, 6, []) // replay above threshold
+  assert.deepEqual(g2.reinforce, {}, 'a good replay clears the label')
+  const g3 = game.recordLessonResult(g0, node.id, 0, 4, []) // all wrong on untyped decisions
+  assert.deepEqual(g3.reinforce[node.id], node.types, 'falls back to the lesson types')
+  assert.equal(game.recordLessonResult(g0, node.id, 4, 4, []), g0, 'no label, nothing to clear -> same object')
+})
+
+t('reinforcement: never touches doneNodes / nodeStates / xp / hearts / streak days', () => {
+  const ideaNodes = game.PATH.filter(x => x.kind === 'idea')
+  let g = game.emptyGame()
+  for (const [i, nd] of ideaNodes.entries()) {
+    g = game.awardCompletion(g, nd.id, 10)
+    const before = { done: [...g.doneNodes], states: game.nodeStates(g.doneNodes), xp: g.xp, hearts: g.hearts, days: [...g.lessonDays] }
+    for (const [c, d] of [[0, 8], [7, 8], [2, 9]]) {
+      g = game.recordLessonResult(g, nd.id, c, d, nd.types.slice(0, 1))
+      assert.deepEqual(g.doneNodes, before.done); assert.deepEqual(game.nodeStates(g.doneNodes), before.states)
+      assert.equal(g.xp, before.xp); assert.equal(g.hearts, before.hearts); assert.deepEqual(g.lessonDays, before.days)
+    }
+    // the next node is open even though this one is labelled
+    assert.equal(game.nodeStates(g.doneNodes)[game.PATH.indexOf(nd) + 1], 'current', `${nd.id}: next node must unlock`)
+    assert.ok(g.reinforce[nd.id], `${nd.id}: label kept after a low play`)
+    void i
+  }
+  const cleared = game.clearSettledReinforcement(g, {})
+  assert.equal(cleared, g, 'nothing settled -> same object')
+})
+
+t('reinforcement: label clears once the missed types are settled again (mastered + latest right)', () => {
+  const nd = game.PATH.find(x => x.kind === 'idea')
+  const [a, b] = nd.types
+  let g = game.recordLessonResult(game.emptyGame(), nd.id, 1, 5, [a, b])
+  let tp = {}
+  assert.deepEqual(game.activeReinforcement(g, tp), { [nd.id]: [a, b] })
+  tp = mastery.recordAnswer(tp, nd.idea, a, true); tp = mastery.recordAnswer(tp, nd.idea, a, true)
+  assert.deepEqual(game.activeReinforcement(g, tp), { [nd.id]: [b] }, 'a settled; b still open')
+  // a type mastered long ago but missed now is NOT settled until answered right again
+  tp = mastery.recordAnswer(tp, nd.idea, b, true); tp = mastery.recordAnswer(tp, nd.idea, b, true)
+  tp = mastery.recordAnswer(tp, nd.idea, b, false)
+  assert.ok(mastery.isMastered(tp, nd.idea, b))
+  assert.deepEqual(game.activeReinforcement(g, tp), { [nd.id]: [b] })
+  assert.equal(game.clearSettledReinforcement(g, tp), g)
+  tp = mastery.recordAnswer(tp, nd.idea, b, true)
+  assert.deepEqual(game.activeReinforcement(g, tp), {})
+  g = game.clearSettledReinforcement(g, tp)
+  assert.deepEqual(g.reinforce, {}, 'persisted cleanup drops the label')
+})
+
+t('reinforcement: old saved games without the field load fine', () => {
+  const old = { xp: 30, hearts: 4, heartsDay: game.todayKey(), doneNodes: ['select-1'], lessonDays: [] }
+  const g = { ...game.emptyGame(), ...old }
+  assert.deepEqual(g.reinforce, {})
+  assert.deepEqual(game.activeReinforcement(old, {}), {})
+})
+
+// ---- Change 4: per-spot-type skill view ----
+t('skills: every spot-type has a plain-Hebrew label (no jargon, no amounts)', () => {
+  const BANNED = ['השווה', 'השווית', 'ישוו', 'לידו', 'קיקר', 'בזול', 'לימפ', 'ללמפ', 'דליפ', 'פייבוריט', 'תחנת קריאות', 'אאוטים', 'פוט אודס', 'רווח מובטח']
+  const all = new Set(SCENARIOS.map(s => s.type))
+  for (const type of all) {
+    const l = skills.SPOT_LABEL[type]
+    assert.ok(l && l.length >= 8, `${type}: missing label`)
+    assert.ok(!/₪|\d+\.\d|[A-Za-z]/.test(l), `${type}: label has an amount or latin text: ${l}`)
+    for (const b of BANNED) assert.ok(!l.includes(b), `${type}: banned "${b}"`)
+  }
+  assert.deepEqual(Object.keys(skills.SPOT_LABEL).filter(k => !all.has(k)), [], 'labels for unknown types')
+})
+
+t('skills: status comes from the existing mastery record', () => {
+  const idea = IDEAS[0].id, type = spotTypesOfIdea(idea)[0]
+  let tp = {}
+  assert.equal(skills.skillStatus(tp, idea, type), 'new')
+  tp = mastery.recordAnswer(tp, idea, type, false); assert.equal(skills.skillStatus(tp, idea, type), 'missed')
+  tp = mastery.recordAnswer(tp, idea, type, true); assert.equal(skills.skillStatus(tp, idea, type), 'progress')
+  assert.equal(skills.skillStatus(tp, idea, type, true), 'missed', 'missed in this lesson wins until mastered again')
+  tp = mastery.recordAnswer(tp, idea, type, true); assert.equal(skills.skillStatus(tp, idea, type), 'mastered')
+  assert.equal(skills.skillStatus(tp, idea, type, true), 'mastered', 'missed earlier but two right since')
+  assert.equal(skills.ideaSkills(tp, idea).length, spotTypesOfIdea(idea).length)
+})
+
 console.log(`\n${n} tests passed`)
