@@ -15,7 +15,7 @@ export default function Mascot({ mood = 'idle', size = 64 }: { mood?: MascotMood
       ))}
       <circle cx="50" cy="50" r="31" fill="none" stroke="#ece5d6" strokeWidth="1.5" strokeDasharray="3 4" />
       <circle cx="50" cy="50" r="25" fill={inlay} />
-      <text x="50" y="58" textAnchor="middle" fontSize="22" fontFamily="'Frank Ruhl Libre', serif" fontWeight="700" fill="#1a1614">₪</text>
+      <text x="50" y="58" textAnchor="middle" fontSize="22" fontFamily="'Suez One', serif" fontWeight="400" fill="#1a1614">₪</text>
     </svg>
   )
 }

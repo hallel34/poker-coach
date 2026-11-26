@@ -117,3 +117,11 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   built from hand data. Shown in the lesson intro.
 - Lesson text folded: hand story behind `.hh-toggle`, review shows first sentence + `.review-more`.
 - `RichText.tsx` now holds `withCards` / `TermText`.
+
+## Changelog 2026-11-25 — "Midnight Salon" skin on the v3 UI (visual only)
+- Fonts: Karantina (display titles/numbers), Suez One (headings, card ranks), Heebo (text),
+  self-hosted via @fontsource. ₪ inside Suez One text comes from Heebo ("Shekel Sign" face).
+- index.css: :root tokens re-themed + a skin layer at the end of the file (gold foil, casino-chip
+  path markers, stitched emerald felt, card-stock cards with deal-in, foil pill buttons).
+  Layout and the fixed play screen sizes are untouched; no markup, copy, data or logic changed.
+- 68 tests + smoke-v6 / smoke-hands / smoke / ten-check green; no horizontal scroll at 360.
