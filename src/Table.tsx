@@ -34,6 +34,17 @@ function CardView({ c, small }: { c: CardT; small?: boolean }) {
   return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`}><span>{rk}</span><span>{sym}</span></span>
 }
 
+// A small stack of casino chips; taller for bigger amounts (1–5 chips).
+const CHIP_COLORS = ['red', 'green', 'black', 'blue', 'purple'] as const
+function ChipStack({ amount }: { amount: number }) {
+  const n = amount <= 0 ? 0 : amount <= 5 ? 1 : amount <= 15 ? 2 : amount <= 60 ? 3 : amount <= 150 ? 4 : 5
+  return (
+    <span className="chip-stack" aria-hidden="true">
+      {Array.from({ length: n }, (_, k) => <span key={k} className={`chip chip-${CHIP_COLORS[k % CHIP_COLORS.length]}`} />)}
+    </span>
+  )
+}
+
 function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
   const deck = shuffle(newDeck())
   const seats: Seat[] = stacks.map((st, i) => ({
@@ -398,27 +409,51 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   return (
     <div>
       <div className="table-wrap">
-        <div className="seats">
-          {h.seats.map((s, i) => (
-            <div key={i} className={`seat${s.isHero ? ' hero' : ''}${s.folded ? ' folded' : ''}`}>
-              <div className="nm">{s.name}{i === h.button ? <span className="dealer-btn" title="הכפתור">D</span> : null}{s.allin && !s.folded ? ' (אול־אין)' : ''}</div>
-              <div className="st">{s.stack} צ׳יפים</div>
-              <div>
-                {s.hole && (s.isHero || handOver) && !s.folded
-                  ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
-                  : s.hole && !s.folded ? <><span className="pcard small back">.</span><span className="pcard small back">.</span></>
-                  : null}
-              </div>
-              <div className="act">{h.toAct === i && !handOver ? 'פועל…' : s.last}</div>
+        {/* round table: seats around the rail in deal order (clockwise),
+            hero at the bottom; each seat's chips for this round sit on the
+            felt in front of it; board + pot in the middle */}
+        <div className="round-table">
+          <div className="rt-felt" aria-hidden="true" />
+          <div className="rt-center">
+            <div className="pot-line"><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
+            <div className="board">
+              {h.board.length > 0
+                ? h.board.map((c, k) => <CardView key={k} c={c} />)
+                : <span className="rt-preflop">— לפני הפלופ —</span>}
             </div>
-          ))}
+          </div>
+          {h.seats.map((s, i) => {
+            const ang = ((90 + i * (360 / h.seats.length)) * Math.PI) / 180
+            const cos = Math.cos(ang), sin = Math.sin(ang)
+            const acting = h.toAct === i && !handOver
+            return (
+              <Fragment key={i}>
+                <div
+                  className={`seat${s.isHero ? ' hero' : ''}${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}`}
+                  style={{ left: `${50 + 41 * cos}%`, top: `${50 + 43 * sin}%` }}
+                >
+                  <div className="seat-cards">
+                    {s.hole && (s.isHero || handOver) && !s.folded
+                      ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
+                      : s.hole && !s.folded ? <><span className="pcard small back">.</span><span className="pcard small back">.</span></>
+                      : null}
+                  </div>
+                  <div className="seat-plate">
+                    <div className="nm">{s.name}{i === h.button ? <span className="dealer-btn" title="הכפתור">D</span> : null}{s.allin && !s.folded ? ' (אול־אין)' : ''}</div>
+                    <div className="st">{s.stack} צ׳יפים</div>
+                  </div>
+                  <div className="act">{acting ? 'פועל…' : s.last}</div>
+                </div>
+                {s.cRound > 0 && (
+                  <div key={`bet-${h.handNo}-${h.street}-${i}`} className="bet-spot" style={{ left: `${50 + 22 * cos}%`, top: `${50 + 24 * sin}%` }}>
+                    <ChipStack amount={s.cRound} />
+                    <span className="bet-amt">{s.cRound}</span>
+                  </div>
+                )}
+              </Fragment>
+            )
+          })}
         </div>
-        <div className="board">
-          {h.board.length > 0
-            ? h.board.map((c, k) => <CardView key={k} c={c} />)
-            : <span style={{ color: 'var(--muted)' }}>— לפני הפלופ —</span>}
-        </div>
-        <div className="pot-line">קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
         {!handOver && <div className="status-line">{statusNodes()}</div>}
         {heroTurn && (
           <div style={{ textAlign: 'center', marginBottom: 8 }}>
