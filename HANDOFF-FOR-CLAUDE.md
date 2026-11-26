@@ -125,3 +125,10 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   path markers, stitched emerald felt, card-stock cards with deal-in, foil pill buttons).
   Layout and the fixed play screen sizes are untouched; no markup, copy, data or logic changed.
 - 68 tests + smoke-v6 / smoke-hands / smoke / ten-check green; no horizontal scroll at 360.
+
+## Changelog 2026-11-26 — round practice table
+- Table.tsx: the practice table is drawn top-down as an oval: five seats around the rail in deal
+  order (hero at the bottom), hole cards above each seat plate, this round's chips (`ChipStack`)
+  on the felt in front of each seat, board + pot (with a chip pile) in the middle, the acting seat
+  glows. Game logic and all texts unchanged. Styles: "ROUND TABLE" block at the end of index.css.
+- 68 tests + smoke-v6 / smoke-hands / smoke / ten-check green; no horizontal scroll at 360/390.

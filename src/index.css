@@ -744,3 +744,102 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 @media (prefers-reduced-motion: reduce) {
   .pnode.current, .big-btn::after, .pcard, .opt-btn.correct, .opt-btn.wrong, .feedback, .hand-result, .xp-big, .pause-screen, .chip-emblem { animation: none !important; }
 }
+
+/* =====================================================================
+   ROUND TABLE (practice table, 2026-11-26): a top-down oval table with
+   the five players sitting around the rail, cards in front of each seat,
+   this round's chips on the felt, board + pot in the middle.
+   ===================================================================== */
+.table-wrap { background: none; border: none; border-radius: 0; box-shadow: none; padding: 0; }
+.table-wrap::before { display: none; }
+.round-table { position: relative; width: 100%; max-width: 420px; aspect-ratio: 0.78; margin: 30px auto 62px; }
+.rt-felt {
+  position: absolute; inset: 6% 9%; border-radius: 50%;
+  background: radial-gradient(70% 60% at 50% 40%, #1a7a5a 0%, #0f4d39 45%, #072a1f 100%);
+  border: 13px solid #2a1a10;
+  box-shadow:
+    0 0 0 1px #6b4a2a, 0 0 0 4px #120b06, 0 0 0 5px rgba(226, 184, 95, .35),
+    inset 0 0 0 1px rgba(226, 184, 95, .35), inset 0 0 70px rgba(0, 0, 0, .55),
+    0 24px 50px -16px rgba(0, 0, 0, .95);
+}
+.rt-felt::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 1px dashed rgba(251, 231, 174, .2); }
+.rt-felt::after {
+  content: '♠'; position: absolute; left: 50%; top: 70%; transform: translate(-50%, -50%);
+  font-size: 54px; color: rgba(251, 231, 174, .06); pointer-events: none;
+}
+.rt-center { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); width: 66%; text-align: center; z-index: 1; }
+.round-table .pot-line {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 4px 12px 4px 10px; border-radius: 999px;
+  background: rgba(0, 0, 0, .42); box-shadow: inset 0 0 0 1px rgba(226, 184, 95, .3); color: var(--gold-hi); font-size: 13.5px; font-weight: 700;
+}
+.round-table .board { min-height: 0; display: flex; justify-content: center; direction: ltr; flex-wrap: nowrap; }
+.round-table .board .pcard { width: 38px; height: 54px; margin: 0 1.5px; border-radius: 6px; }
+.round-table .board .pcard > span:first-child { font-size: 13px; top: 4px; left: 5px; }
+.round-table .board .pcard > span:last-child { font-size: 21px; margin-top: 9px; }
+.rt-preflop { color: rgba(244, 236, 217, .45); font-size: 12.5px; }
+
+/* seats */
+.round-table .seat {
+  position: absolute; z-index: 2; transform: translate(-50%, -50%); width: 86px; min-width: 0; padding: 0;
+  background: none; border: none; box-shadow: none; backdrop-filter: none;
+  display: flex; flex-direction: column; align-items: center; text-align: center; transition: opacity .3s ease;
+}
+.seat-cards { display: flex; justify-content: center; direction: ltr; height: 40px; margin-bottom: -8px; position: relative; z-index: 0; }
+.seat-cards .pcard.small { width: 28px; height: 40px; margin: 0 -3px; border-radius: 4px; }
+.seat-cards .pcard.small > span:first-child { font-size: 10.5px; top: 3px; left: 3px; }
+.seat-cards .pcard.small > span:last-child { font-size: 15px; margin-top: 7px; }
+.seat-cards .pcard:first-child { rotate: -7deg; }
+.seat-cards .pcard:last-child { rotate: 7deg; }
+.seat-plate {
+  position: relative; z-index: 1; width: 100%; padding: 5px 6px 4px; border-radius: 12px;
+  background: linear-gradient(180deg, #1f2522, #0e1110);
+  border: 1px solid rgba(226, 184, 95, .35);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .9);
+}
+.round-table .seat .nm { font-size: 12.5px; font-weight: 800; line-height: 1.2; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.round-table .seat .st { font-family: var(--display); font-size: 19px; font-weight: 700; line-height: 1; color: var(--gold-hi); }
+.round-table .seat .act { min-height: 0; margin-top: 3px; font-size: 11px; line-height: 1.25; color: rgba(244, 236, 217, .75); max-width: 96px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.round-table .seat.hero { width: 104px; }
+.round-table .seat.hero .seat-cards { height: 60px; margin-bottom: -10px; }
+.round-table .seat.hero .seat-cards .pcard.small { width: 42px; height: 60px; margin: 0 -2px; border-radius: 6px; }
+.round-table .seat.hero .seat-cards .pcard.small > span:first-child { font-size: 14px; top: 4px; left: 5px; }
+.round-table .seat.hero .seat-cards .pcard.small > span:last-child { font-size: 22px; margin-top: 10px; }
+.round-table .seat.hero .seat-plate { border-color: var(--accent); background: linear-gradient(180deg, #2c2614, #12100a); }
+.round-table .seat.folded { opacity: .38; }
+.round-table .seat.acting .seat-plate { border-color: var(--gold-hi); animation: seatTurn 1.2s ease-in-out infinite; }
+@keyframes seatTurn { 0%, 100% { box-shadow: 0 0 0 0 rgba(226, 184, 95, .55), 0 6px 14px -6px rgba(0, 0, 0, .9); } 50% { box-shadow: 0 0 18px 3px rgba(226, 184, 95, .45), 0 6px 14px -6px rgba(0, 0, 0, .9); } }
+.round-table .dealer-btn { width: 16px; height: 16px; margin: 0; font-size: 9px; box-shadow: 0 1px 3px rgba(0, 0, 0, .7), inset 0 0 0 1px #c9c2b0; }
+
+/* this round's chips, on the felt in front of the seat */
+.bet-spot {
+  position: absolute; z-index: 1; transform: translate(-50%, -50%); display: flex; align-items: flex-end; gap: 4px;
+  animation: betIn .35s cubic-bezier(.2, .8, .3, 1.3) both;
+}
+@keyframes betIn { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
+.bet-amt { font-size: 11.5px; font-weight: 800; color: var(--gold-hi); background: rgba(0, 0, 0, .5); border-radius: 999px; padding: 1px 7px; line-height: 1.4; }
+.chip-stack { display: inline-flex; flex-direction: column-reverse; align-items: center; }
+.chip {
+  --c: #b3271d; display: block; width: 18px; height: 18px; border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--c) 0 4.5px, transparent 5px),
+    radial-gradient(circle, transparent 0 5.6px, rgba(255, 255, 255, .55) 6px 6.6px, transparent 7px),
+    repeating-conic-gradient(from 10deg, var(--c) 0 30deg, #f4ecd9 30deg 45deg);
+  box-shadow: 0 1.5px 0 rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(0, 0, 0, .3);
+}
+.chip + .chip { margin-bottom: -14px; }
+.chip-red { --c: #b3271d; }
+.chip-green { --c: #0f6a4a; }
+.chip-black { --c: #22201d; }
+.chip-blue { --c: #1f4fa8; }
+.chip-purple { --c: #6b2a8c; }
+.round-table .pot-line .chip-stack { margin-top: -6px; }
+
+@media (max-width: 380px) {
+  .round-table .seat { width: 78px; }
+  .round-table .seat.hero { width: 96px; }
+  .round-table .board .pcard { width: 34px; height: 49px; margin: 0 1px; }
+  .round-table .board .pcard > span:last-child { font-size: 18px; margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .bet-spot, .round-table .seat.acting .seat-plate { animation: none !important; } }
+/* action buttons carry two lines of text — rounded rectangles, not pills */
+.actions button { border-radius: var(--r-md); }
