@@ -25,7 +25,7 @@ import HandDemo from './HandDemo'
 import { demoForIdea, villainOf } from './demo'
 import { equity, tableOdds } from './equity'
 import { EquityBar } from './Odds'
-import { play } from './sound'
+import { play, soundEnabled } from './sound'
 import { CountUp } from './Journey'
 import { S } from './strings'
 
@@ -260,6 +260,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     completedRef.current = true
     onComplete(xpRef.current, { ...statsRef.current, missedTypes: [...missedRef.current] })
     play('win')
+    buzz([30, 40, 60])
     setPhase('complete')
   }
 
@@ -383,8 +384,11 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           </>
         ) : (
           <>
-            <button className="big-btn" onClick={onExit}>חזרה למפה</button>
-            <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>שחק שוב את השיעור</button>
+            {nextTitle
+              ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
+              : <button className="big-btn" onClick={onExit}>חזרה למפה</button>}
+            {nextTitle && <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למפה</button>}
+            <button className="link-btn muted replay-link" onClick={restart}>שחק שוב את השיעור</button>
           </>
         )}
       </div>,
@@ -556,4 +560,15 @@ function Confetti() {
       ))}
     </div>
   )
+}
+
+// A short haptic tap where supported (guards navigator.vibrate; never under
+// reduced motion; follows the sound setting so "quiet" means quiet).
+function buzz(pattern: number[]): void {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (!soundEnabled()) return
+    navigator.vibrate(pattern)
+  } catch { /* unsupported */ }
 }

@@ -19,6 +19,7 @@ export const S = {
   },
   nav: { back: 'חזרה' },
   complete: {
+    next: (title: string) => `לשיעור הבא: ${title}`,
     streakMilestone: (n: number) => `${n} ימים ברצף!`,
     streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
   },

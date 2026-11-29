@@ -1698,3 +1698,6 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .debug-panel ol { margin: 6px 0 0; padding-inline-start: 18px; }
 .dbg-head { display: flex; gap: 8px; align-items: center; }
 .dbg-head button { margin-inline-start: auto; background: #234; color: #cfe; border: 1px solid #3a6; border-radius: 6px; padding: 4px 10px; min-height: 32px; }
+/* T2: lesson complete — the next lesson is the primary action */
+.next-lesson-cta { font-size: 17.5px; }
+.replay-link { display: block; margin: 10px auto 0; }
