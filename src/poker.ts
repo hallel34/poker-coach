@@ -67,6 +67,8 @@ export const PAIR_HE: Record<number, string> = {
   9: 'זוג תשיעיות', 8: 'זוג שמיניות', 7: 'זוג שביעיות', 6: 'זוג שישיות',
   5: 'זוג חמישיות', 4: 'זוג רביעיות', 3: 'זוג שלישיות', 2: 'זוג שניות',
 }
+// The plural rank names of the pair table ("שמיניות", "מלכים"): for trips, two pair, full house.
+export const PLURAL_HE: Record<number, string> = Object.fromEntries(Object.entries(PAIR_HE).map(([r, v]) => [r, v.replace(/^זוג /, '')]))
 // "אס ו־4, לא באותו צבע" / "זוג שמיניות" / "מלך ומלכה, באותו צבע"
 export function handPlain(c1: CardT, c2: CardT): string {
   if (c1.r === c2.r) return PAIR_HE[c1.r]
@@ -312,10 +314,10 @@ export function describeScore(score: number[], hole: CardT[], board: CardT[]): s
     return score[1] === 5 ? `${cat} — הנמוך ביותר: אס, 2, 3, 4, 5` : `${cat} עד ${RANK_HE[score[1]]}`
   }
   if (score[0] === 1) return PAIR_HE[score[1]]
-  if (score[0] === 3) return `שלישיית ${RANK_HE[score[1]]}ים`
-  if (score[0] === 7) return `רביעיית ${RANK_HE[score[1]]}ים`
-  if (score[0] === 6) return `פול האוס — שלישיית ${RANK_HE[score[1]]}ים וזוג ${RANK_HE[score[2]]}ים`
-  if (score[0] === 2) return `שני זוגות — ${RANK_HE[score[1]]}ים ו־${RANK_HE[score[2]]}ים`
+  if (score[0] === 3) return `שלישיית ${PLURAL_HE[score[1]]}`
+  if (score[0] === 7) return `רביעיית ${PLURAL_HE[score[1]]}`
+  if (score[0] === 6) return `פול האוס — שלישיית ${PLURAL_HE[score[1]]} וזוג ${PLURAL_HE[score[2]]}`
+  if (score[0] === 2) return `שני זוגות — ${PLURAL_HE[score[1]]} ו${PLURAL_HE[score[2]]}`
   void hole; void board
   return cat
 }

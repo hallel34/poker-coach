@@ -1235,4 +1235,18 @@ t('bots: they stay in hands like a home game and follow their fixed profiles', (
   assert.equal(botsMod.botDecide(tp, rnd), 'check'); assert.equal(botsMod.botDecide({ ...tp, name: 'אבי' }, rnd), 'bet')
 })
 
+const poker = await import('/tmp/pokertest/poker.mjs')
+t('hand names read as Hebrew: plural rank names, never a digit glued to "ים"', () => {
+  const C2 = (r, s) => ({ r, s })
+  const d = (hole, board) => poker.describeScore(poker.evaluate7([...hole, ...board]), hole, board)
+  assert.equal(d([C2(8, 's'), C2(6, 'h')], [C2(8, 'd'), C2(6, 'c'), C2(2, 's')]), 'שני זוגות — שמיניות ושישיות')
+  assert.equal(d([C2(10, 's'), C2(10, 'h')], [C2(10, 'd'), C2(6, 'c'), C2(2, 's')]), 'שלישיית עשיריות')
+  assert.equal(d([C2(12, 's'), C2(12, 'h')], [C2(12, 'd'), C2(2, 'c'), C2(2, 's')]), 'פול האוס — שלישיית מלכות וזוג שניות')
+  assert.equal(d([C2(14, 's'), C2(14, 'h')], [C2(14, 'd'), C2(14, 'c'), C2(2, 's')]), 'רביעיית אסים')
+  for (let r = 2; r <= 14; r++) for (let q = 2; q <= 14; q++) if (r !== q) {
+    const txt = d([C2(r, 's'), C2(q, 'h')], [C2(r, 'd'), C2(q, 'c'), C2(r === 3 || q === 3 ? 4 : 3, 's')])
+    assert.ok(!/\dים/.test(txt), `glued plural: ${txt}`)
+  }
+})
+
 console.log(`\n${n} tests passed`)
