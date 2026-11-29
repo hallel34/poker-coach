@@ -1105,4 +1105,85 @@ t('cheat sheet: every equity on the page matches the engine, and the pot-price e
   assert.ok(text.includes(`${pct}%`) && text.includes(`₪${pot + bet + bet}`), 'price example states the real numbers')
 })
 
+// ---- journey layer: spaced repetition, quests, weekly, achievements, migration ----
+const jm = await import('/tmp/pokertest/journey.js')
+const D = (s) => new Date(s + 'T10:00:00')
+const spotTypes = spotTypesOfIdea
+t('journey: Leitner boxes — right moves up, wrong drops to 0, due after the box interval', () => {
+  const now = D('2026-12-01').getTime(), day = 86400000
+  let m = jm.applyAnswerMem(undefined, true, now)
+  assert.equal(m.box, 1); assert.ok(!jm.isDue(m, now)); assert.ok(jm.isDue(m, now + day))
+  m = jm.applyAnswerMem(m, true, now); assert.equal(m.box, 2); assert.ok(!jm.isDue(m, now + day))
+  m = jm.applyAnswerMem(m, false, now); assert.equal(m.box, 0); assert.equal(m.wrong, 1); assert.ok(jm.isDue(m, now))
+  for (let i = 0; i < 9; i++) m = jm.applyAnswerMem(m, true, now)
+  assert.equal(m.box, jm.BOX_DAYS.length - 1, 'box caps at the last interval')
+})
+t('journey: mastery diffs become answers; settled types do not count as meaningful', () => {
+  const j = jm.emptyJourney()
+  const prev = { select: { 'fold-junk-first': { streak: 2, attempts: 2, correct: 2, mastered: true } } }
+  const next = { select: { 'fold-junk-first': { streak: 3, attempts: 3, correct: 3, mastered: true }, 'open-pair-late': { streak: 0, attempts: 1, correct: 0, mastered: false } } }
+  const a = jm.answersBetween(prev, next, j, D('2026-12-01').getTime())
+  assert.equal(a.length, 2)
+  const settled = a.find(x => x.type === 'fold-junk-first'), fresh = a.find(x => x.type === 'open-pair-late')
+  assert.ok(settled.ok && !settled.meaningful, 'a right answer on a mastered, not-due type trains but does not farm quests')
+  assert.ok(!fresh.ok && fresh.meaningful)
+})
+t('journey: daily quests count learning, reward once, and reset at local midnight', () => {
+  let j = jm.emptyJourney()
+  const day1 = D('2026-12-01')
+  assert.equal(jm.questsFor(day1).length, 3)
+  const ans = Array.from({ length: 5 }, () => ({ idea: 'select', type: 'open-pair-late', ok: true, meaningful: true, due: false }))
+  j = jm.recordAnswers(j, ans, day1)
+  j = jm.recordLesson(j, 'שיעור 1', 4, 4, day1); j = jm.recordLesson(j, 'שיעור 2', 2, 4, day1)
+  const q = jm.questProgress(j, day1)
+  assert.ok(q.find(x => x.quest.id === 'correct').done && q.find(x => x.quest.id === 'lessons').done)
+  j = { ...j, quests: { day: '2026-12-01', done: ['correct'] } }
+  assert.ok(jm.questProgress(j, day1).find(x => x.quest.id === 'correct').claimed)
+  const q2 = jm.questProgress(j, D('2026-12-02'))
+  assert.ok(q2.every(x => !x.claimed && x.value === 0), 'a new day starts every quest from zero')
+  assert.equal(j.counters.perfect, 1); assert.equal(j.counters.lessons, 2)
+})
+t('journey: weekly challenge counts distinct types of the week idea and resets weekly', () => {
+  const d = D('2026-12-02'), idea = jm.weekIdea(d)
+  const types = spotTypes(idea).slice(0, 5)
+  let j = jm.emptyJourney()
+  j = jm.recordAnswers(j, [...types, types[0]].map(type => ({ idea, type, ok: true, meaningful: true, due: false })), d)
+  const w = jm.weeklyChallenge(j, d)
+  assert.equal(w.idea, idea); assert.equal(w.value, jm.WEEK_TARGET); assert.ok(w.done)
+  assert.equal(jm.weeklyChallenge(j, new Date(d.getTime() + 7 * 86400000)).value, 0, 'next week starts over')
+  assert.equal(jm.weekKey(D('2026-12-02')), jm.weekKey(D('2026-11-29')), 'weeks start on Sunday')
+})
+t('journey: achievements unlock from real progress, once', () => {
+  const g = { ...game.emptyGame(), doneNodes: [] }
+  let j = jm.recordLesson(jm.emptyJourney(), 'שיעור', 3, 3, D('2026-12-01'))
+  const ids = jm.newlyUnlocked({ j, g, tp: {}, now: D('2026-12-01') }).map(a => a.id)
+  assert.ok(ids.includes('first-lesson') && ids.includes('perfect'))
+  j = { ...j, unlocked: Object.fromEntries(ids.map(i => [i, '2026-12-01'])) }
+  assert.equal(jm.newlyUnlocked({ j, g, tp: {}, now: D('2026-12-01') }).length, 0)
+  assert.ok(jm.owned(j).cardBack.includes('ruby'), 'perfect lesson unlocks a card back')
+  for (const a of jm.ACHIEVEMENTS) assert.ok(a.title && a.desc && a.icon && a.xp > 0, `${a.id} complete`)
+})
+t('journey: upgrade seeds from existing mastery; malformed storage is rejected safely', () => {
+  const tp = { select: { 'fold-junk-first': { streak: 2, attempts: 3, correct: 2, mastered: true } } }
+  const g = { ...game.emptyGame(), doneNodes: ['select-1', 'table'] }
+  const j = jm.seedJourney(g, tp, D('2026-12-01').getTime())
+  assert.equal(j.counters.dec, 3); assert.equal(j.counters.ok, 2); assert.equal(j.counters.lessons, 1)
+  assert.equal(j.skills['select/fold-junk-first'].box, 2)
+  assert.equal(jm.sanitizeJourney(null), null); assert.equal(jm.sanitizeJourney({ v: 9 }), null)
+  const fixed = jm.sanitizeJourney({ v: 1, counters: { ok: 'x' }, look: { felt: 'navy' } })
+  assert.equal(fixed.counters.ok, 0); assert.equal(fixed.look.felt, 'navy'); assert.equal(fixed.look.cardBack, 'midnight')
+})
+t('journey: coaching is deterministic — weakest by accuracy, recommendation by due reviews', () => {
+  const now = D('2026-12-10').getTime(), old = now - 20 * 86400000
+  const j = jm.emptyJourney()
+  const sel = spotTypes('select'), dr = spotTypes('draws')
+  j.skills[`select/${sel[0]}`] = { last: now, box: 3, seen: 6, ok: 6, wrong: 0 }
+  j.skills[`draws/${dr[0]}`] = { last: old, box: 0, seen: 6, ok: 2, wrong: 4 }
+  j.skills[`draws/${dr[1]}`] = { last: old, box: 1, seen: 2, ok: 1, wrong: 1 }
+  const c = jm.coaching(j, new Date(now))
+  assert.equal(c.strongest.idea, 'select'); assert.equal(c.weakest.idea, 'draws'); assert.equal(c.recommended.idea, 'draws')
+  assert.deepEqual(jm.dueTypes(j, 'draws', now), [dr[0], dr[1]], 'most-missed due type first')
+  assert.equal(jm.rankOf({}).title, 'מתחיל')
+})
+
 console.log(`\n${n} tests passed`)
