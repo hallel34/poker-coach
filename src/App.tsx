@@ -65,8 +65,10 @@ function loadProgress(): Progress {
 export function CardView({ c }: { c: CardT }) {
   const red = c.s === 'h' || c.s === 'd'
   const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
-  return <span className={`pcard${red ? ' red' : ''}`}><span>{rankDisplay(c.r)}</span><span>{sym}</span></span>
+  return <span className={`pcard${red ? ' red' : ''}`} role="img" aria-label={cardName(c)}><span aria-hidden="true">{rankDisplay(c.r)}</span><span aria-hidden="true">{sym}</span></span>
 }
+// "אס פיק", "10 לב" — the accessible name of a card
+export function cardName(c: CardT): string { return `${RANK_HE[c.r]} ${S.cards.suit[c.s]}` }
 
 function recommendedDay(): number {
   return recommendedStudyDay()

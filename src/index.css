@@ -1676,3 +1676,20 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
   .home-path { grid-area: path; }
 }
 @media (min-width: 1200px) { .ach-grid { grid-template-columns: repeat(4, 1fr); } }
+
+/* ---- P1 #14: accessibility — AA text contrast, 48px touch targets ---- */
+:root { --text-3: #9a9384; }
+.link-btn, .hint-btn, .review-more, .hh-toggle, .speak-btn, .skills-toggle, .gt-chipbtn, .pos-tabs button, .back-btn { min-height: 44px; }
+.link-btn, .review-more { padding-block: 10px; }
+.icon-btn, .gt-sound, .demo-btn { min-width: 44px; min-height: 44px; }
+.x-btn { min-width: 44px; min-height: 44px; }
+.tab-btn { min-height: 56px; }
+.check-item input, .toggle-row input { width: 24px; height: 24px; }
+/* #14: path chips are 44px touch targets (rings scaled to match) */
+.pnode { width: 44px; height: 44px; }
+.pnode, .pnode.done, .pnode.current, .pnode.locked, .pnode.open {
+  background:
+    radial-gradient(circle, var(--chip-in) 0 12px, transparent 12.5px),
+    radial-gradient(circle, transparent 0 14px, rgba(255, 255, 255, .45) 14.5px 15.3px, transparent 15.8px),
+    repeating-conic-gradient(from 7deg, var(--chip) 0 30deg, var(--chip-edge) 30deg 45deg);
+}

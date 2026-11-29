@@ -37,7 +37,7 @@ function CardView({ c, small }: { c: CardT; small?: boolean }) {
   const red = c.s === 'h' || c.s === 'd'
   const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
   const rk = rankDisplay(c.r) // a ten shows as "10", never "T"
-  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`} dir="ltr"><span>{rk}</span><span className="pc-suit" aria-hidden="true">{sym}</span><span>{sym}</span></span>
+  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`} dir="ltr" role="img" aria-label={`${RANK_HE[c.r]} ${S.cards.suit[c.s]}`}><span aria-hidden="true">{rk}</span><span className="pc-suit" aria-hidden="true">{sym}</span><span aria-hidden="true">{sym}</span></span>
 }
 
 // A small pile of round poker chips (seen from above, slightly fanned):
@@ -548,7 +548,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
                   <div className="gt-oppcards" dir="ltr">
                     {s.hole && !s.folded && (handOver
                       ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
-                      : <><span className="pcard small back" /><span className="pcard small back" /></>)}
+                      : <><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /></>)}
                   </div>
                   <div className="gt-hud">
                     <div className="gt-avatar" style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }}>{s.name.slice(0, 1)}</div>

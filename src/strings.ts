@@ -29,5 +29,6 @@ export const S = {
   },
   cards: {
     suit: { s: 'פיק', h: 'לב', d: 'יהלום', c: 'תלתן' } as Record<'s' | 'h' | 'd' | 'c', string>,
+    faceDown: 'קלף הפוך',
   },
 } as const
