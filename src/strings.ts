@@ -10,6 +10,9 @@ export const S = {
   table: {
     sit: 'שב לשולחן',
     sitAgain: 'חזור לשולחן',
+    more: 'עוד',
+    less: 'פחות',
+    infoArea: 'מה קרה ביד — אפשר לגלול',
   },
   date: {
     placeholder: 'יי/חח/שששש',

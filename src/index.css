@@ -1732,3 +1732,21 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
   .player-card .stat-pill { grid-template-columns: auto 1fr; column-gap: 5px; }
   .stat-sub { font-size: 11.5px; }
 }
+
+/* ---- T4: table — nothing clipped; status and coach lines expand on tap ---- */
+.gt-info { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; scroll-padding-bottom: 8px; }
+.game-screen.over .gt-table-area { flex: 1 1 auto; min-height: min(330px, 44vh); }
+.game-screen.over .gt-info { flex: 1 1 auto; min-height: 140px; }
+.game-screen.over .gt-info::after { content: ''; position: sticky; bottom: -6px; display: block; height: 14px; margin-top: -14px; background: linear-gradient(transparent, rgba(10, 12, 11, .9)); pointer-events: none; }
+.gt-statusbar .status-line, .gt-coach { position: relative; padding-bottom: 20px; }
+.gt-coach { display: block; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.gt-coach .gt-status-text { -webkit-line-clamp: 3; }
+.gt-coach.open .gt-status-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.gt-more { position: absolute; bottom: 3px; inset-inline-end: 10px; font-size: 12px; font-weight: 800; color: var(--gold-hi); }
+@media (max-height: 700px) { .game-screen.over .gt-table-area { min-height: min(280px, 42vh); } }
+@media (max-height: 700px) {
+  .game-screen.over .gt-table-area { min-height: 318px; }
+  .game-screen.over .gt-info { min-height: 112px; }
+  .gt-top .gt-title { font-size: 16px; }
+}
+.gt-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
