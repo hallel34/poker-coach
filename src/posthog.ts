@@ -45,14 +45,47 @@ export function toPosthog(e: TrackedEvent): { event: string; properties: Record<
   return { event: e.name, properties: { ...e.props } }
 }
 
+// The id every event is sent under. It is ours (random, made on first consent),
+// shown in "המשחק שלי" so a tester can copy it into a deletion request. It
+// survives withdrawing consent, so a past tester can still ask for deletion.
+export const ANON_ID_KEY = 'poker-coach-anon-id-v1'
+export function getAnonId(): string | null {
+  try { const v = localStorage.getItem(ANON_ID_KEY); return v && /^[0-9a-f-]{20,40}$/.test(v) ? v : null } catch { return null }
+}
+export function ensureAnonId(): string {
+  const have = getAnonId()
+  if (have) return have
+  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16))
+  try { localStorage.setItem(ANON_ID_KEY, id) } catch { /* private mode: id lives for this session only */ }
+  return id
+}
+
 let started = false
+let paused = false
 export async function startPosthogIfAllowed(): Promise<boolean> {
   const key = env('VITE_POSTHOG_KEY')
-  if (started || !key || getConsent() !== 'yes') return false
-  started = true
+  if (!key || getConsent() !== 'yes') return false
+  // events that happen while the library loads are queued, then sent in order
+  const queue: TrackedEvent[] = []
+  configureAnalytics({ enabled: true, sinks: [e => { queue.push(e) }] })
   const { default: posthog } = await import('posthog-js')
+  if (getConsent() !== 'yes') { configureAnalytics({ enabled: false }); return false } // withdrawn meanwhile
+  const sink: Sink = e => { const m = toPosthog(e); if (m) posthog.capture(m.event, m.properties) }
+  const flush = () => { for (const e of queue.splice(0)) sink(e) }
+  if (started) {
+    // consent given again after a withdrawal in the same session
+    if (paused) { posthog.opt_in_capturing(); paused = false }
+    configureAnalytics({ enabled: true, sinks: [sink] })
+    flush()
+    return true
+  }
+  started = true
+  const id = ensureAnonId()
   posthog.init(key, {
     api_host: env('VITE_POSTHOG_HOST') ?? 'https://eu.i.posthog.com',
+    bootstrap: { distinctID: id, isIdentifiedID: false },
     autocapture: false,
     capture_pageview: false,
     capture_pageleave: false,
@@ -78,17 +111,20 @@ export async function startPosthogIfAllowed(): Promise<boolean> {
     // PostHog adds many device/browser fields by default; keep only OS + browser family
     property_denylist: DENIED_PROPS,
   } as Parameters<typeof posthog.init>[1])
-  const sink: Sink = e => { const m = toPosthog(e); if (m) posthog.capture(m.event, m.properties) }
+  // ask PostHog not to add a location from the IP (the project's GeoIP
+  // transformation must ALSO be off — owner checks this on a real event)
+  posthog.register({ $geoip_disable: true })
   configureAnalytics({ enabled: true, sinks: [sink] })
+  flush()
   return true
 }
 
-// Withdrawing consent stops sending at once (and opts out in PostHog).
+// Withdrawing consent stops sending at once (and opts out in PostHog). The id
+// is kept so the tester can still ask for deletion of what was already sent.
 export async function stopPosthog(): Promise<void> {
   configureAnalytics({ enabled: false })
   if (!started) return
   const { default: posthog } = await import('posthog-js')
   posthog.opt_out_capturing()
-  posthog.reset()
-  started = false
+  paused = true
 }

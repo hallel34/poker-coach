@@ -28,7 +28,7 @@ const plain = spawn('python3', ['-m', 'http.server', String(PLAIN), '-d', 'dist'
 await new Promise(r => setTimeout(r, 1200))
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const ALLOWED_DOLLAR = new Set(['$os', '$browser', '$lib', '$lib_version', '$insert_id', '$time', '$sdk_dist_channel', '$initialization_time', '$configured_session_timeout_ms', '$device_id', '$sdk_debug_extensions_init_method', '$sdk_debug_extensions_init_time_ms', '$config_defaults', '$session_id', '$window_id', '$recording_status', '$sdk_debug_retry_queue_size', '$lib_custom_api_host', '$is_identified', '$process_person_profile', '$lib_rate_limit_remaining_tokens'])
-const OURS = new Set(['returning', 'node', 'idea', 'correct', 'decisions', 'spot_type', 'source', 'distinct_id', 'token'])
+const OURS = new Set(['returning', 'node', 'idea', 'correct', 'decisions', 'spot_type', 'source', 'distinct_id', 'token', '$geoip_disable'])
 
 try {
   // a real-browser profile, so PostHog's own bot filter does not drop the test events
@@ -71,16 +71,28 @@ try {
   }
   assert.ok(!sent.some(s => s.path.startsWith('OTHER')), `requests to other hosts: ${sent.filter(s => s.path.startsWith('OTHER')).map(s => s.path)}`)
   assert.ok(!sent.some(s => /\$snapshot|\$autocapture|\$pageview/.test(s.body)), 'no recording, autocapture or pageview')
-  console.log(`✓ consent: nothing before "מסכים"; after it only ${names.join(', ')} with agreed props`)
+  const shownId = await page.evaluate(() => localStorage.getItem('poker-coach-anon-id-v1'))
+  assert.ok(shownId && events.every(e => e.properties.distinct_id === shownId), 'every event is sent under the id the app shows')
+  assert.ok(events.every(e => e.properties.$geoip_disable === true), 'location enrichment is turned off on every event')
+  console.log(`✓ consent: nothing before "מסכים"; after it only ${names.join(', ')} with agreed props, under the shown id, $geoip_disable on`)
+  const before = sent.length
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' })
+  // the reload's app_open (consent still on) goes out in PostHog's next batch; let it land first
+  for (let i = 0; i < 30 && sent.length === before; i++) await page.waitForTimeout(500)
   await page.locator('.tab-btn', { hasText: 'כלים' }).click()
   await page.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()
+  assert.equal(await page.locator('#anon-id').innerText(), shownId, 'settings show the same id')
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.locator('.aid-copy').click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), shownId, 'copy puts the id on the clipboard')
   await page.locator('.toggle-row', { hasText: 'נתוני שימוש' }).locator('input').uncheck()
+  assert.equal(await page.locator('#anon-id').innerText(), shownId, 'the id stays visible after withdrawing (for a deletion request)')
   const n = sent.length
   await page.locator('.tab-btn', { hasText: 'מסלול' }).click()
   await page.locator('.pnode.current').evaluate(el => el.click())
   await page.waitForTimeout(4000)
-  assert.equal(sent.length, n, 'nothing sent after withdrawing consent')
+  const after = sent.slice(n).map(x => { try { const b = JSON.parse(x.body); return (Array.isArray(b) ? b : (b.batch ?? [b])).map(e => e.event).join(',') } catch { return x.path } })
+  assert.equal(sent.length, n, `nothing sent after withdrawing consent, got: ${after.join(' | ')}`)
   console.log('✓ withdrawing consent in settings stops sending')
   await ctx.close()
   // the normal build (no key) never asks

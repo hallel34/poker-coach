@@ -43,7 +43,7 @@ import { play, setSoundEnabled } from './sound'
 import { IconUser, IconCalendar } from './Icons'
 import { S } from './strings'
 import { track, recentEvents, analyticsEnabled } from './analytics'
-import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog } from './posthog'
+import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
 
@@ -482,12 +482,32 @@ function ConsentCard() {
 }
 function ConsentSetting() {
   const [on, setOn] = useState(() => getConsent() === 'yes')
+  const [id, setId] = useState(() => getAnonId())
+  const [copied, setCopied] = useState(false)
   if (!posthogConfigured()) return null
+  const copy = async () => {
+    if (!id) return
+    try { await navigator.clipboard.writeText(id) } catch {
+      const r = document.createRange(); const el = document.getElementById('anon-id'); if (el) { r.selectNodeContents(el); const sel = getSelection(); sel?.removeAllRanges(); sel?.addRange(r) }
+    }
+    setCopied(true); window.setTimeout(() => setCopied(false), 2000)
+  }
   return (
-    <label className="toggle-row">
-      <input type="checkbox" checked={on} onChange={e => { const v = e.target.checked; setOn(v); setConsent(v ? 'yes' : 'no'); if (v) void startPosthogIfAllowed(); else void stopPosthog() }} />
-      <span>{S.consent.setting}</span>
-    </label>
+    <>
+      <label className="toggle-row">
+        <input type="checkbox" checked={on} onChange={e => { const v = e.target.checked; setOn(v); setConsent(v ? 'yes' : 'no'); if (v) void startPosthogIfAllowed().then(() => setId(getAnonId())); else void stopPosthog() }} />
+        <span>{S.consent.setting}</span>
+      </label>
+      <div className="anon-id-box">
+        <div className="aid-title">{S.consent.idTitle}</div>
+        {id ? (
+          <>
+            <div className="aid-row"><code id="anon-id" dir="ltr">{id}</code><button className="big-btn secondary aid-copy" onClick={copy}>{copied ? S.consent.copied : S.consent.copy}</button></div>
+            <div className="aid-help">{S.consent.idHelp}</div>
+          </>
+        ) : <div className="aid-help">{S.consent.noId}</div>}
+      </div>
+    </>
   )
 }
 

@@ -1303,6 +1303,10 @@ t('posthog sink: only the four agreed events, only our props; never configured i
   for (const k of ['$raw_user_agent', '$current_url', '$screen_width', '$timezone', '$browser_language']) assert.ok(ph.DENIED_PROPS.includes(k), `${k} is blocked`)
   assert.equal(ph.posthogConfigured(), false, 'no key in tests')
   assert.equal(ph.getConsent(), null, 'nobody has consented by default')
+  assert.equal(ph.getAnonId(), null, 'no deletion id before consent')
+  const id = ph.ensureAnonId()
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, 'a random v4 uuid')
+  assert.notEqual(ph.ensureAnonId(), '', 'always returns an id, even without storage')
 })
 
 console.log(`\n${n} tests passed`)
