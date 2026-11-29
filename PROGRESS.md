@@ -19,10 +19,23 @@
 - Acceptance: `tests/smoke-p0.mjs` (Playwright 390x844) onboarding + lesson 1 checks all five.
   It fails on the previous build and passes now.
 
-## Tests
-81 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0 — all green.
+## Stage 2 — P1 polish ✅ (2026-11-29)
+6. Onboarding: step dots ("שלב 1/2 מתוך 2"), back from the stake step, the earlier answer shown and changeable.
+7. RTL: percent figures isolated as LTR (`<bdi>`) wherever lesson/drill/quiz/checklist text renders.
+8. Seat map: the button (D) and both blinds marked on the felt.
+9. Table tab: one intro; CTA "שב לשולחן" (new) / "חזור לשולחן" (returning).
+10. Game date: dd/mm/yyyy, right-aligned, calendar button; invalid dates refused.
+11. Back: Android/browser back goes one level up (History API); on-screen back uses the same history.
+12. Lesson end: light confetti, sound (by setting), XP count-up, streak milestone at 3/7/14/30.
+13. Tablet/wide: two-column home from 820px; wider pages from 768px.
+14. Accessibility: AA contrast for muted text, 44px+ touch targets (incl. path chips), card names ("אס פיק").
+- New UI text goes through `src/strings.ts` (one strings file; approved copy moves there gradually).
+- Acceptance: `tests/smoke-p1.mjs` checks 6–14.
 
-## Next: Stage 2 (P1 polish) — in code, no outside accounts needed.
+## Tests
+81 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1 — all green.
+
+## Next: Stage 3 (infrastructure) — blocked on accounts/decisions below.
 
 ## Needs you (manual / decisions) — before Stage 3+
 - Firebase project (Analytics, Crashlytics, Auth, Firestore, Remote Config): create it and share the web
