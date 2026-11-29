@@ -1155,3 +1155,9 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 }
 /* the left-hand seat shows its cards on its outer side, away from the board */
 .gt-seat.edge-l .gt-oppcards { inset-inline-start: auto; inset-inline-end: 30px; }
+
+/* the table keeps its room: the info area (status, coach, hint, result) shrinks
+   and scrolls inside itself instead of squeezing the table */
+.gt-table-area { flex: 1 0 auto; min-height: min(480px, 57vh); margin-top: 14px; }
+.gt-info { flex: 0 1 auto; min-height: 0; max-height: none; }
+@media (max-height: 780px) { .gt-table-area { min-height: min(400px, 54vh); } }

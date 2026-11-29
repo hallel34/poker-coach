@@ -449,7 +449,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   // bottom, then clockwise (deal order) left, top-left, top-right, right.
   const SEAT = [{ x: 50, y: 93 }, { x: 10, y: 57 }, { x: 24, y: 13 }, { x: 76, y: 13 }, { x: 90, y: 57 }]
   const BET = [{ x: 50, y: 63 }, { x: 29, y: 55 }, { x: 35, y: 31 }, { x: 65, y: 31 }, { x: 71, y: 55 }]
-  const DEALER = [{ x: 64, y: 68 }, { x: 24, y: 70 }, { x: 40, y: 22 }, { x: 60, y: 22 }, { x: 76, y: 70 }]
+  const DEALER = [{ x: 71, y: 66 }, { x: 24, y: 70 }, { x: 40, y: 22 }, { x: 60, y: 22 }, { x: 76, y: 70 }]
   const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
   const pos = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
   const POS_SHORT: Record<Position, string> = { early: 'ראשון', mp: 'אמצע', co: 'לפני הכפתור', btn: 'כפתור', sb: 'חובה קטן', bb: 'חובה גדול' }
