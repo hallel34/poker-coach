@@ -1,46 +1,66 @@
-# POKIO — brand system
+# POKIO — brand system (implements brand guide v2)
 
 **POKIO** · *PLAY SMART. THINK DEEP.* · *Learn Poker. Level Up.*
-A premium, gamified poker trainer for beginners and regular players: smart,
-friendly, competitive, never childish. Training only, on play money.
+Premium, gamified poker training for beginners and regular players. Training only, play money.
+Sources from the owner (approved direction 2026-11-29) are in `design/source/`
+(brand guide v2, screen concepts v2, Spade pose sheet, emblem render).
+
+## Logo — two tiers
+| tier | what | where |
+|---|---|---|
+| Dimensional emblem | the render (obsidian, gold rim, emerald gem) — `src/assets/emblem*.webp`, `public/brand/emblem.webp` | intro, loading screen, loader, app icons, OG image, share cards |
+| Simplified mark | original geometric SVG: two lobes + apex + stem, inner emerald diamond, gold rim — `PokioMark` (`src/brand.ts`) | header, favicon, UI, ≤ 32 px, table watermark |
+- Wordmark: POKIO in **Outfit 800**, uppercase, tracking 10%, as **outlines**
+  (`src/wordmark.ts`, made by `scripts/make-wordmark.py`) — never a font glyph or emoji.
+- Tagline: Outfit 700, gold, letter-spaced. On ivory below 18 px the tagline uses a darker gold (AA).
+- Dark surfaces: emblem/mark + ivory wordmark. Light surfaces: green wordmark.
+- Components: `PokioLogo` (horizontal / stacked / icon, `tone`, `tagline`), `PokioMark`,
+  `PokioWordmark`, `PokioEmblem`, `PokioLoader`. Brand sheet: open the app with `#brand`.
 
 ## Colour
-| token | hex | use |
+| | hex | use |
 |---|---|---|
-| Poker Green | `#073B2E` | the environment: page background, felt, app icon tile |
-| Royal Gold | `#D9AD55` | XP, achievements, rewards, milestones, progress, the primary button |
-| Midnight | `#171B1B` | cards and panels, the table rail, ink on light backgrounds |
-| Ivory | `#F2EFE7` | reading text on dark |
-Muted text `#B7C4BC` / `#93A69C`. Every text/background pair is ≥ 4.5:1 (AA);
-tests/smoke-p1.mjs computes the ratios from the live CSS tokens.
-
-## Logo (`src/Brand.tsx`, geometry in `src/brand.ts`)
-- **Symbol**: a geometric spade (two round lobes, a sharp crown, tapered stem) with
-  a gold *level-up chevron* cut into the body. Reads at 16–32 px.
-- **Wordmark**: P O K I O as monoline geometry (no font); the last O is a gold
-  *progress ring* with a gap at the top.
-- Variants: `PokioLogo` horizontal (icon tile + wordmark) or `variant="icon"`;
-  `tone="dark"` (ivory ink, for dark backgrounds) / `tone="light"` (midnight ink).
-  `PokioSymbol`, `PokioWordmark`, `PokioIcon` for custom layouts. Never a font
-  glyph or emoji. Brand sheet: open the app with `#brand`.
-- App icons, favicon, OG image and the loading screen are generated from the same
-  geometry: `node tests/compile-tests.mjs && node scripts/make-icons.mjs` (PW_CORE/CHROME).
-
-## Spade — the mascot
-A premium black spade, emerald eyes, gold bow tie. Moods: idle, cheer, think, wow,
-sad, wave. Used **only** on: onboarding (wave), the coach's empty state (think),
-achievement toasts (cheer), the daily challenge result, lesson complete / hearts out
-/ placement result. Not on every screen.
+| Poker Green | `#073B2E` | environment, primary surfaces, felt |
+| Royal Gold | `#D9AD55` | XP, rewards, milestones, key progress — earned, never decoration |
+| Midnight | `#171B1B` | emblem body, cards/panels, text on light |
+| Ivory | `#F2EFE7` | text on dark, light surfaces |
+| Emerald *(supporting)* | `#2BB27A` | correct answers, the inner gem, success |
+All text pairs ≥ 4.5:1 (smoke-p1 computes it from the live tokens).
 
 ## Type
-Rubik 600/800 — headings, big numbers, card ranks, Latin brand labels.
-Heebo 400/700/800 — reading text. Two families, self-hosted woff2 subsets
-(`scripts/subset-fonts.py`). Tabular figures for amounts and counters. ₪ always from Heebo.
+Outfit 700/800 (Latin headings, numbers, wordmark, brand labels) + Heebo 400/700/800
+(Hebrew, full RTL). Two families, subset woff2 (`scripts/subset-fonts.py`). Tabular figures.
 
-## Names in the product
-POKIO Journey (the path) · Daily Quests · Poker Challenges (weekly + daily) ·
-Hall of Fame (achievements) · POKIO Coach (what to improve today) · POKIO League
-(the skill-rank ladder in the profile — it is *not* a ranking against other
-players; there are no accounts) · Player Card (the player header / profile).
-Shown as small Latin labels above the Hebrew section titles; the Hebrew title
-remains the heading. Storage keys keep the old `poker-coach-*` names so progress survives.
+## Spade — the character
+The owner's 3D renders, cut out on transparency by `scripts/make-brand-assets.py`
+(6 poses × 120/200/320 px WebP; the browser picks by size and screen density).
+| pose | used for |
+|---|---|
+| wave | onboarding (step 1) |
+| celebrate | the correct moment (daily challenge; a drill point that becomes "יושבת"); lesson complete |
+| thumbs | encouragement (placement not passed, a wrong daily answer) |
+| think | the coach's empty state |
+| crown | achievements |
+| rest | hearts out (come back after midnight) |
+Never on every screen, never next to the poker table. The mark has no face.
+
+## Motion (§05)
+- Intro 7.5 s (first launch only, skippable, `#intro` replays): emblem push-in, gold light sweep, POKIO reveal, underline draw, taglines.
+- Correct 3.5 s: Spade pops (ease-out-back), emerald glow, gold particles, "נכון!" + gold XP pill. Never blocks taps.
+- Achievement 4 s: rotating gold rays, crown pose, coins, "הישג חדש!" + underline draw. Tap closes.
+- Loader 2.5 s loop: emblem bob, breathing emerald glow, shimmering gold line.
+- `prefers-reduced-motion`: end frame only.
+
+## Names
+In the product: POKIO Journey (the path), Daily Quests, Poker Challenges (weekly + daily),
+POKIO Coach. **Reserved** until the features exist: POKIO League, Hall of Fame.
+**Player Card**: proposal, waiting for the owner's confirmation — not shown.
+Storage keys keep `poker-coach-*` so progress survives the rename.
+
+## Regenerating
+```
+python3 scripts/make-brand-assets.py      # Spade poses + emblem from design/source
+python3 scripts/make-wordmark.py          # POKIO outlines from Outfit 800
+python3 scripts/subset-fonts.py           # Heebo + Outfit subsets
+node tests/compile-tests.mjs && PW_CORE=… CHROME=… node scripts/make-icons.mjs   # icons, OG, loading screen
+```

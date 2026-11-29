@@ -2,7 +2,6 @@ import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, S
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { IconPath, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconClock } from './Icons'
-import { DAYS } from './data'
 import type { CardT } from './poker'
 import { RANK_HE, rankDisplay } from './poker'
 import { IDEAS, ideaOf } from './scenarios'
@@ -32,7 +31,8 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
-import { BrandSheet, PokioLogo, PokioSymbol, Eyebrow, Spade } from './Brand'
+import { BrandSheet, PokioLogo, PokioLoader, Eyebrow, Spade } from './Brand'
+import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
 const Table = lazy(() => import('./Table'))
@@ -41,8 +41,33 @@ const Trainer = lazy(() => import('./Trainer'))
 const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
   RangesPage: lazy(() => import('./Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => import('./Tools').then(m => ({ default: m.ChecklistPage }))),
-  GlossaryPage: lazy(() => import('./Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => import('./Tools').then(m => ({ default: m.CheatSheetPage }))) }
-function ScreenLoading() { return <div className="screen-loading" role="status"><PokioSymbol size={44} />טוען…</div> }
+  GlossaryPage: lazy(() => import('./Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => import('./Tools').then(m => ({ default: m.CheatSheetPage }))),
+  LessonsPage: lazy(() => import('./Tools').then(m => ({ default: m.LessonsPage }))) }
+// the journey ring (concept v2): stages done out of all stages
+function JourneyRing({ done, total }: { done: number; total: number }) {
+  const r = 34, c = 2 * Math.PI * r, pct = total ? done / total : 0
+  return (
+    <div className="jc-ring" role="img" aria-label={`${done} מתוך ${total} שלבים`}>
+      <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+        <circle cx="44" cy="44" r={r} className="jc-track" />
+        <circle cx="44" cy="44" r={r} className="jc-fill" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} transform="rotate(-90 44 44)" />
+      </svg>
+      <span className="jc-num"><b>{done}/{total}</b><small>שלבים</small></span>
+    </div>
+  )
+}
+
+// XP toward the next level (concept v2: a gold bar under the header on home)
+function XpBar({ xp }: { xp: number }) {
+  const lvl = levelOf(xp)
+  const pct = lvl.next ? Math.round((100 * lvl.intoLevel) / lvl.span) : 100
+  return (
+    <div className="xp-bar" role="progressbar" aria-label="נקודות ניסיון לרמה הבאה" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <span className="xp-fill" style={{ width: `${Math.max(pct, 6)}%` }}><b>{lvl.next ? `${xp}/${lvl.next.min} XP` : `${xp} XP`}</b></span>
+    </div>
+  )
+}
+function ScreenLoading() { return <div className="screen-loading"><PokioLoader /></div> }
 
 
 const LS_KEY = 'poker-coach-progress-v1'
@@ -114,7 +139,7 @@ function LevelCard({ onPick, value = null }: { onPick: (l: Level) => void; value
     <div className="setup-card level-card">
       <StepDots n={1} of={2} />
       <div className="mascot-row ob-hello">
-        <Spade mood="wave" size={56} />
+        <Spade pose="wave" size={84} eager />
         <div>
           <div className="setup-title">ברוך הבא ל־POKIO. כמה אתה משחק פוקר?</div>
           <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
@@ -319,6 +344,9 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
   const curIdea = cur?.kind === 'idea' ? ideaOf(cur.idea!) : null
   const ideaNodes = (id: IdeaId) => PATH.filter(n => n.kind === 'idea' && n.idea === id)
   const doneCount = game.doneNodes.length
+  // the four ideas shown on the journey card: the current one, one before it, the rest after
+  const curIdeaIdx = curIdea ? IDEAS.findIndex(i => i.id === curIdea.id) : IDEAS.length - 1
+  const journeyFrom = Math.max(0, Math.min(IDEAS.length - 4, curIdeaIdx - 1))
   const lvlPct = lvl.next ? Math.round(100 * lvl.intoLevel / lvl.span) : 100
 
   const renderNode = (node: PathNode, n: number) => {
@@ -355,19 +383,33 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
       <div className="home-grid">
       <div className="home-hero">
       {cur ? (
-        <section className="continue-card">
-          <div className="cc-top">
-            <span className="cc-eyebrow">{curIdea ? `רעיון ${curIdea.letter} · ${curIdea.dayLabel}` : 'הגמר'}</span>
-            <span className="cc-count">{doneCount}/{PATH.length} שלבים</span>
+        <section className="continue-card journey-card">
+          <div className="jc-top">
+            <div className="jc-text">
+              <h2 className="cc-title">המסע שלך</h2>
+              <p className="jc-sub">שלב {doneCount + 1} מתוך {PATH.length} · {curIdea ? curIdea.title : cur.title}</p>
+              <ul className="jc-steps">
+                {IDEAS.map((idea, i) => {
+                  const nodes = ideaNodes(idea.id)
+                  const all = nodes.every(n => game.doneNodes.includes(n.id))
+                  const isCur = curIdea?.id === idea.id
+                  return { idea, i, all, isCur }
+                }).slice(journeyFrom, journeyFrom + 4).map(x => (
+                  <li key={x.idea.id} className={x.all ? 'done' : x.isCur ? 'current' : 'next'}>
+                    <span className="jc-dot" aria-hidden="true">{x.all ? <IconCheck size={13} /> : x.idea.letter}</span>
+                    <span className="jc-name">{x.idea.title}</span>
+                    <span className="sr-only">{x.all ? ' — הושלם' : x.isCur ? ' — עכשיו' : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <JourneyRing done={doneCount} total={PATH.length} />
           </div>
-          <h2 className="cc-title">{curIdea ? curIdea.title : cur.title}</h2>
-          <p className="cc-sub">{curIdea ? `${cur.title} מתוך ${ideaNodes(curIdea.id).length} · ידיים מלאות, הסבר בסוף כל יד` : 'משחק אימון, מבחן מסכם והצ׳קליסט לערב המשחק'}</p>
           <div className="cc-meta">
             <span><IconClock size={15} />{cur.types ? `כ־${Math.max(3, Math.round(cur.types.length * 1.5))} דקות` : 'כ־5 דקות'}</span>
             <span><IconBolt size={15} />{cur.types ? `עד +${cur.types.length * 10 + 10} XP` : '+20 XP'}</span>
-            <span className="cc-pct">{Math.round(100 * doneCount / PATH.length)}% מהמסלול</span>
+            <span className="cc-next">הבא: {cur.title}</span>
           </div>
-          <div className="cc-progress"><span style={{ width: `${Math.round(100 * doneCount / PATH.length)}%` }} /></div>
           <button className="big-btn continue-btn" onClick={() => onNode(cur)}>
             <IconPlay size={16} />{doneCount === 0 ? 'התחל את השיעור הראשון' : `המשך: ${cur.title}`}
           </button>
@@ -536,6 +578,7 @@ export default function App() {
 }
 
 function PokioApp() {
+  const [intro, setIntro] = useState(introWanted)
   const [view, setView] = useState<View>({ kind: 'path' })
   // Android / browser back: every inner screen adds one history entry; back
   // goes one level up (backOf). Root tabs leave the app as usual.
@@ -742,6 +785,7 @@ function PokioApp() {
 
   return (
     <main className={`app${view.kind === 'path' || view.kind === 'profile' ? ' wide' : ''}`}>
+      {intro && <Intro onDone={() => setIntro(false)} />}
       <header className="topbar">
         <div className="logo">
           <PokioLogo size={40} />
@@ -752,6 +796,7 @@ function PokioApp() {
           {view.kind !== 'profile' && <button className="icon-btn" onClick={() => setView({ kind: 'profile' })} aria-label="הפרופיל שלי"><IconUser size={20} /></button>}
         </div>
       </header>
+      {view.kind === 'path' && <XpBar xp={game.xp} />}
 
       {!atRoot && view.kind !== 'drillIdea' && (
         <button className="back-btn" onClick={() => goBack(backTo)}><IconChevron size={16} className="flip" />{backLabel}</button>
@@ -780,27 +825,7 @@ function PokioApp() {
       )}
       {view.kind === 'tools' && <ToolsPage onTool={v => { track('tool_open', { tool: v }); setView({ kind: v }) }} />}
 
-      {view.kind === 'lessons' && (
-        <>
-          <h1 className="page">השיעורים המלאים</h1>
-          <div className="sub">התוכנית המקורית של ששת הימים — למי שרוצה לקרוא את ההסברים המלאים מאחורי הרעיונות. האימון עצמו נמצא במסך הבית.</div>
-          <div className="day-list">
-            {DAYS.map(d => {
-              const best = progress.drills[`day${d.n}`]
-              const done = best && best.score >= best.total * 0.7
-              return (
-                <button key={d.n} className={`day-card${done ? ' done' : ''}`} onClick={() => setView({ kind: 'day', n: d.n })}>
-                  <div className="day-num">{done ? '✓' : d.n}</div>
-                  <div>
-                    <div className="t">{d.title}{d.n === rec && <span className="rec-tag">היום שלך</span>}</div>
-                    <div className="s">{d.dateLabel} · {d.minutes} · {d.drillTitle}{best ? ` · שיא: ${best.score}/${best.total}` : ''}</div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </>
-      )}
+      {view.kind === 'lessons' && <Suspense fallback={<ScreenLoading />}><Tools.LessonsPage progress={progress} rec={rec} onDay={n => setView({ kind: 'day', n })} /></Suspense>}
 
       {view.kind === 'day' && <Suspense fallback={<ScreenLoading />}><Tools.DayView n={view.n} progress={progress} save={save} /></Suspense>}
       {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><Suspense fallback={<ScreenLoading />}><Table returning={journey.counters.hands > 0} onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></Suspense></>)}

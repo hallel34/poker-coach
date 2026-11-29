@@ -13,6 +13,7 @@ import type { IdeaId } from './scenarios'
 import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
 import { Eyebrow, Spade } from './Brand'
+import { AchievementBurst } from './Motion'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
 import { todayKey } from './game'
@@ -68,7 +69,6 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
       <button className="pc-id" onClick={onProfile} aria-label="הפרופיל שלי">
         <PlayerAvatar avatar={j.look.avatar} pct={pct} />
         <span className="pc-text">
-          <span className="brand-eyebrow pc-eyebrow" lang="en">Player Card</span>
           <span className="pc-rank">{rank.title}</span>
           <span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${lvl.next.min - game.xp} XP לרמה הבאה` : 'רמה אחרונה'}</span>
         </span>
@@ -98,7 +98,7 @@ export function CoachCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) 
       <section className="home-card coach-card">
         <Eyebrow>POKIO Coach</Eyebrow>
         <div className="mascot-row">
-          <Spade mood="think" size={52} />
+          <Spade pose="think" size={84} />
           <div>
             <h3 className="hc-h">מה כדאי לך לשפר היום?</h3>
             <p className="hc-sub">אחרי כמה החלטות ראשונות יופיעו כאן החוזקה שלך, הנקודה החלשה והתרגיל שמתאים לך היום.</p>
@@ -288,16 +288,18 @@ export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: 
   const cur = items[0]
   useEffect(() => {
     if (!cur) return
-    const t = window.setTimeout(() => onDone(cur.id), cur.kind === 'ach' ? 3600 : 2600)
+    if (cur.kind === 'ach') return // the achievement moment closes itself (4 s) or on tap
+    const t = window.setTimeout(() => onDone(cur.id), 2600)
     return () => window.clearTimeout(t)
   }, [cur?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null
+  if (cur.kind === 'ach') return <AchievementBurst key={cur.id} title={cur.title} sub={cur.sub} xp={cur.xp} onDone={() => onDone(cur.id)} />
   return (
     <div className="celebrate-wrap" aria-live="polite">
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
-        {cur.kind === 'ach' ? <Spade mood="cheer" size={54} className="cel-spade" /> : <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>}
+        <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
         <span className="cel-text">
-          <span className="cel-kicker">{cur.kind === 'ach' ? 'Hall of Fame · הישג חדש' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
+          <span className="cel-kicker">{cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
           <b>{cur.title}</b>
           {cur.sub && <span className="cel-sub">{cur.sub}</span>}
         </span>
@@ -329,7 +331,6 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       <section className="profile-hero">
         <PlayerAvatar avatar={j.look.avatar} pct={pct} size={84} />
         <div>
-          <Eyebrow>Player Card</Eyebrow>
           <h1 className="page">{rank.title}</h1>
           <div className="sub">{lvl.level.title} · {game.xp} XP{lvl.next ? ` · עוד ${lvl.next.min - game.xp} XP לרמה הבאה` : ''}</div>
           <div className="rank-line">דרגת מיומנות: {rank.done}/{rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
@@ -344,7 +345,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         <div><b>{rank.done}/{rank.total}</b><span>נקודות יושבות</span></div>
         <div><b>{j.counters.hands}</b><span>ידיים בשולחן</span></div>
       </div>
-      <div className="section-head"><Eyebrow>POKIO League</Eyebrow><h2 className="settings-h">הדרגה שלך</h2></div>
+      <h2 className="settings-h">הדרגה שלך</h2>
       <ol className="league" aria-label="דרגות המיומנות">
         {[...RANKS, { min: rank.total, title: 'מאסטר POKIO' }].map((r, i, all) => {
           const reached = rank.done >= r.min && (i < all.length - 1 || rank.done === rank.total)
@@ -392,7 +393,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       <div className="cb-legend"><span><i className="lg-dec" />החלטות</span><span><i className="lg-acc" />מתוכן נכונות</span></div>
       </>}
 
-      <div className="section-head"><Eyebrow>Hall of Fame</Eyebrow><h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2></div>
+      <h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2>
       <div className="ach-grid">
         {ACHIEVEMENTS.map(a => {
           const got = !!j.unlocked[a.id]

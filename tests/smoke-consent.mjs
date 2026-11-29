@@ -33,7 +33,7 @@ const OURS = new Set(['returning', 'node', 'idea', 'correct', 'decisions', 'spot
 try {
   // a real-browser profile, so PostHog's own bot filter does not drop the test events
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' })
-  await ctx.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); Object.defineProperty(navigator, 'userAgentData', { get: () => undefined }) })
+  await ctx.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); Object.defineProperty(navigator, 'userAgentData', { get: () => undefined }); localStorage.setItem('poker-coach-intro-v1', 'seen') })
   const sent = []
   await ctx.route('https://posthog.invalid/**', async r => {
     const buf = r.request().postDataBuffer()
