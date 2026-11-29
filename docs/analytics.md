@@ -37,7 +37,16 @@ and "זה לא אנונימי לגמרי" — never "לא נאסף מידע אי
 
 ## Owner steps before turning it on
 1. Create a PostHog Cloud project, **EU region** (`https://eu.i.posthog.com`); free tier is 1M events/month.
-2. Project settings: turn on **"Discard client IP data"**; set data retention to the minimum needed.
+   No other analytics service is added.
+2. Project settings: turn on **"Discard client IP data"**; turn off the GeoIP transformation if present
+   (the app also sends `$geoip_disable: true`). Note: on the free plan retention is fixed at 1 year — see
+   `docs/data-deletion.md` for the manual 30-day plan.
 3. Approve and publish the privacy policy (`docs/privacy-draft.md`) at a public URL, linked in the app.
 4. Build with `VITE_POSTHOG_KEY=<project key>` (and `VITE_POSTHOG_HOST` if not EU default). Never commit the key.
-5. Check events in PostHog with one test device before inviting testers.
+5. Check events in PostHog with one test device before inviting testers — the checklist in
+   `docs/data-deletion.md` (no IP, no location, only 4 events, deletion works end to end).
+6. Keep collection OFF (no key in the production build) until that checklist passes.
+
+## Deletion id
+Every event is sent under our own random id (`poker-coach-anon-id-v1`, made on first consent, passed to
+PostHog as the bootstrap distinct id). "המשחק שלי" shows it with a copy button; it stays after withdrawing.

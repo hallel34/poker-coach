@@ -57,6 +57,17 @@ Owner's answers (29/11): reviewer = an experienced player who can explain decisi
 - Content: everything marked **unverified**; `docs/content-review-batch1.md` = 8 flagged + 15 sample.
 - `docs/phase2-experiment.md` — the test plan.
 
+### Update after the owner's second round (29/11, 19:17) — still nothing enabled
+- Deletion id: our own random id, shown and copyable in "המשחק שלי", kept after withdrawing; every event is
+  sent under it (PostHog bootstrap distinct id). Location enrichment off on every event (`$geoip_disable`).
+- Events from the moment of consent are queued until the library loads (none lost); withdrawing pauses
+  sending, re-consent resumes.
+- `scripts/posthog-delete.mjs` (dry run by default) + `docs/data-deletion.md`: the documented PostHog route
+  for profile-less events, the free-plan retention limit (1 year, not adjustable), the 30-day proposal as a
+  manual step, and the real-event checklist that must pass before anything is promised.
+- `docs/consent-copy.md`: the full consent-card and settings text for approval; invitation/reminder are
+  placeholders (the owner's drafts were not in the material received).
+
 ## Needs you before Phase 2 can start
 1. A content reviewer for batch 1.
 2. PostHog EU project + "Discard client IP data" + retention; then the key for a test build (never in git).
