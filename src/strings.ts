@@ -3,6 +3,7 @@
 // Content (lessons, hands, spots, rules) stays in its data modules.
 export const S = {
   onboarding: {
+    waitNote: 'שאר הכרטיסים (משימות, אתגר השבוע והמסלול) נפתחים אחרי שתי השאלות.',
     step: (n: number, of: number) => `שלב ${n} מתוך ${of}`,
     back: 'חזרה',
     changeLevel: 'לשנות את התשובה הקודמת',

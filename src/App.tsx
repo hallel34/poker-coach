@@ -236,8 +236,9 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
   )
 }
 
-function SetupCard({ onMore, onBack }: { onMore: () => void; onBack?: () => void }) {
-  const [hidden, setHidden] = useState(SETTINGS.dismissedSetup)
+function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: () => void; onDone: () => void }) {
+  const [hidden, setHiddenState] = useState(SETTINGS.dismissedSetup)
+  const setHidden = (v: boolean) => { setHiddenState(v); if (v) onDone() }
   if (hidden) return null
   const pick = (id: typeof STAKES[number]['id']) => {
     if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true })
@@ -290,6 +291,12 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 }) {
   const [lockMsg, setLockMsg] = useState(false)
   const [openSkills, setOpenSkills] = useState<IdeaId | null>(null)
+  // Brief task 5: on a NEW profile, the home cards wait (dimmed, not clickable)
+  // until both onboarding questions are answered. The main "start" button stays
+  // live (T3: the first lesson is one tap away). Profiles with progress: no change.
+  const [setupDone, setSetupDone] = useState(SETTINGS.dismissedSetup)
+  const hasHistory = game.doneNodes.length > 0 || game.xp > 0 || Object.keys(trainerProgress).length > 0 || Object.keys(journey.skills ?? {}).length > 0
+  const onboarding = (prefs.level === null || !setupDone) && !hasHistory
   const [editLevel, setEditLevel] = useState(false)
   const states = nodeStates(game.doneNodes)
   const reinf = activeReinforcement(game, trainerProgress)
@@ -367,7 +374,8 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
       {/* onboarding questions sit under the main action (T3): the CTA stays above the fold */}
       {prefs.level === null || editLevel
         ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
-        : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} />}
+        : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
+      {onboarding && <p className="ob-wait-note">{S.onboarding.waitNote}</p>}
 
       {(() => {
         const skip = skippableIdea(game.doneNodes)
@@ -392,13 +400,13 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
       </div>
 
-      <aside className="home-side">
+      <aside className={`home-side${onboarding ? ' ob-wait' : ''}`} {...(onboarding ? { inert: true } : {})}>
         <CoachCard j={journey} onDrill={onDrill} />
         <QuestsCard j={journey} />
         <WeeklyCard j={journey} onDrill={onDrill} />
       </aside>
 
-      <div className="home-path">
+      <div className={`home-path${onboarding ? ' ob-wait' : ''}`} {...(onboarding ? { inert: true } : {})}>
       {lockMsg && <div className="lock-msg">השיעור הזה נפתח אחרי שמסיימים את השיעור שלפניו.</div>}
 
       <h3 className="section-h">המסלול</h3>

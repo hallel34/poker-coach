@@ -1792,3 +1792,6 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .aid-copy { flex: 0 0 auto; width: auto; padding: 10px 14px; min-height: 44px; }
 .aid-help { margin-top: 6px; font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
 .screen-loading { min-height: 40vh; display: grid; place-items: center; color: var(--text-2); }
+/* onboarding (brief task 5): home cards wait, dimmed and not clickable, until both questions are answered */
+.ob-wait { opacity: .32; filter: grayscale(.7); pointer-events: none; user-select: none; transition: opacity .3s ease, filter .3s ease; }
+.ob-wait-note { margin: 10px 4px 0; font-size: 14px; color: var(--text-2); text-align: center; }
