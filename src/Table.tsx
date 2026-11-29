@@ -251,6 +251,8 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   const [handsPlayed, setHandsPlayed] = useState(0)
   const [hint, setHint] = useState<{ sig: string; action: string; why: string } | null>(null)
   const [seated, setSeated] = useState(false)
+  // display only: each seat's chips before this hand's blinds, to light up the winner(s)
+  const handStart = useRef<{ hand: number; stacks: number[] }>({ hand: -1, stacks: [] })
   const [showLog, setShowLog] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -327,6 +329,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   const toCall = h.currentBet - hero.cRound
   const pot = totalPot(h)
   const heroPos = posOf(0, h.button)
+  if (handStart.current.hand !== h.handNo) handStart.current = { hand: h.handNo, stacks: h.seats.map(x => x.stack + x.cRound) }
 
   const coachFor = (kind: string): string => {
     if (h.street !== 'preflop') return ''
@@ -449,6 +452,8 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   const DEALER = [{ x: 64, y: 68 }, { x: 24, y: 70 }, { x: 40, y: 22 }, { x: 60, y: 22 }, { x: 76, y: 70 }]
   const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
   const pos = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
+  const POS_SHORT: Record<Position, string> = { early: 'ראשון', mp: 'אמצע', co: 'לפני הכפתור', btn: 'כפתור', sb: 'חובה קטן', bb: 'חובה גדול' }
+  const isWinner = (i: number) => handOver && h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity)
   const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null
 
   return (
@@ -464,10 +469,9 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
 
         <div className="gt-center">
           <div className="pot-line"><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
-          <div className="board">
-            {h.board.length > 0
-              ? h.board.map((c, k) => <CardView key={k} c={c} />)
-              : <span className="rt-preflop">— לפני הפלופ —</span>}
+          <div className="board" dir="ltr">
+            {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}
+            {Array.from({ length: 5 - h.board.length }, (_, k) => <span key={`slot-${k}`} className="card-slot" aria-hidden="true" />)}
           </div>
         </div>
 
@@ -483,12 +487,14 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
               )}
               {i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור">D</span>}
               {!s.isHero && (
-                <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={pos(SEAT[i])}>
-                  {(acting || s.last) && <div className="gt-tag">{acting ? 'חושב…' : s.last}</div>}
+                <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={pos(SEAT[i])}>
+                  {isWinner(i)
+                    ? <div className="gt-tag gt-win">זוכה</div>
+                    : (acting || s.last) && <div className="gt-tag">{acting ? 'חושב…' : s.last}</div>}
                   <div className="gt-avatar" style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }}>
                     {s.name.slice(0, 1)}
                     {s.hole && !s.folded && (
-                      <div className="gt-oppcards">
+                      <div className="gt-oppcards" dir="ltr">
                         {handOver
                           ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
                           : <><span className="pcard small back">.</span><span className="pcard small back">.</span></>}
@@ -498,6 +504,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
                   <div className="gt-plate">
                     <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
                     <span className="st">{s.stack} צ׳יפים</span>
+                    <span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
                   </div>
                 </div>
               )}
@@ -506,8 +513,9 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
         })}
 
         {/* you */}
-        <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}`}>
-          <div className="gt-hero-cards">
+        <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
+          {isWinner(0) && <div className="gt-tag gt-win gt-hero-win">זוכה</div>}
+          <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
           </div>
           <div className="gt-hero-row">
@@ -515,6 +523,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
             <div className="gt-plate">
               <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
               <span className="st">{hero.stack} צ׳יפים</span>
+              <span className="gt-pos">{POS_SHORT[heroPos]}</span>
             </div>
           </div>
         </div>

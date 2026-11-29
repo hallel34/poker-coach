@@ -18,9 +18,14 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
   return (
     <div className="seat-diagram" aria-label="מפת מקומות בשולחן">
       <svg viewBox="0 0 320 188" width="100%" role="img">
-        <defs><radialGradient id="feltg" cx="50%" cy="40%" r="70%"><stop offset="0%" stopColor="#23705a" /><stop offset="100%" stopColor="#164a3b" /></radialGradient></defs>
-        <ellipse cx="160" cy="94" rx="128" ry="66" fill="url(#feltg)" stroke="#2a2f35" strokeWidth="8" />
-        <ellipse cx="160" cy="94" rx="122" ry="60" fill="none" stroke="#ffffff" strokeOpacity="0.08" strokeWidth="1" />
+        <defs>
+          <radialGradient id="feltg" cx="50%" cy="38%" r="72%"><stop offset="0%" stopColor="#2f8a62" /><stop offset="55%" stopColor="#1d6447" /><stop offset="100%" stopColor="#0c3727" /></radialGradient>
+          <linearGradient id="railg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3a2a1c" /><stop offset="100%" stopColor="#160f09" /></linearGradient>
+          <filter id="seatsh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000" floodOpacity="0.55" /></filter>
+        </defs>
+        <ellipse cx="160" cy="94" rx="128" ry="66" fill="url(#railg)" />
+        <ellipse cx="160" cy="94" rx="120" ry="58" fill="url(#feltg)" stroke="#e2b85f" strokeOpacity="0.45" strokeWidth="1.2" />
+        <ellipse cx="160" cy="94" rx="96" ry="40" fill="none" stroke="#fbe7ae" strokeOpacity="0.18" strokeWidth="1" strokeDasharray="3 4" />
         {[0, 1, 2, 3, 4, 5, 6].map(seat => {
           const { x, y } = slotPos(seat)
           const isHero = seat === seats.hero
@@ -29,6 +34,7 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
           return (
             <g key={seat}>
               <circle
+                filter="url(#seatsh)"
                 cx={x} cy={y} r={isHero ? 17 : 14}
                 fill={isHero ? '#e2b65c' : isVillain ? '#ef5a50' : '#16463a'}
                 stroke={isHero ? '#fff4d6' : isVillain ? '#ffd9d6' : '#ffffff26'}
