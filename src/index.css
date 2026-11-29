@@ -1155,3 +1155,180 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 }
 /* the left-hand seat shows its cards on its outer side, away from the board */
 .gt-seat.edge-l .gt-oppcards { inset-inline-start: auto; inset-inline-end: 30px; }
+
+/* the table keeps its room: the info area (status, coach, hint, result) shrinks
+   and scrolls inside itself instead of squeezing the table */
+.gt-table-area { flex: 1 0 auto; min-height: min(480px, 57vh); margin-top: 14px; }
+.gt-info { flex: 0 1 auto; min-height: 0; max-height: none; }
+@media (max-height: 780px) { .gt-table-area { min-height: min(400px, 54vh); } }
+
+/* =====================================================================
+   TABLE v3 (2026-11-29): no overlaps, dark action badges, round chips,
+   real-proportion board slots, one compact status bar. Overrides the
+   earlier game-screen rules above; lesson screens untouched.
+   ===================================================================== */
+/* rail & felt: real depth */
+.gt-table {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, 0) 18%),
+    linear-gradient(180deg, #33231a 0%, #1f150e 50%, #120b06 100%);
+}
+.gt-felt {
+  inset: 16px;
+  box-shadow: inset 0 8px 24px rgba(0, 0, 0, .75), inset 0 -6px 18px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 2.5px rgba(226, 184, 95, .2);
+  background:
+    var(--felt-noise),
+    radial-gradient(55% 45% at 50% 42%, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, 0) 65%),
+    radial-gradient(75% 65% at 50% 44%, #2f9468 0%, #1c6a4a 40%, #0f4430 76%, #082a1e 100%);
+}
+.gt-felt::after { inset: 22% 14%; border: 1px solid rgba(255, 255, 255, .1); box-shadow: none; }
+
+/* board slots: real card proportions */
+.card-slot {
+  width: 46px; height: auto; aspect-ratio: 2.5 / 3.5; border-radius: 7px;
+  background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .12); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35);
+}
+.gt-center .board .pcard { width: 46px; height: auto; aspect-ratio: 2.5 / 3.5; border-radius: 7px; }
+
+/* cards: ivory stock; corner index + big centre suit on your cards */
+.pcard { background: linear-gradient(170deg, #fffefa 0%, #fbf7ee 55%, #f1eadb 100%); }
+.pc-suit { display: none; }
+.gt-hero-cards .pcard > span.pc-suit { display: block; position: absolute; top: 25px; left: 8px; font-size: 13px; line-height: 1; margin: 0; }
+.gt-hero-cards .pcard > span:first-child { font-family: var(--sans); font-weight: 800; letter-spacing: -.03em; }
+.gt-hero-cards .pcard > span:last-child { font-size: 38px; margin-top: 16px; }
+.gt-hero-cards .pcard:first-child { rotate: -4deg; }
+.gt-hero-cards .pcard:last-child { rotate: 4deg; }
+.gt-hero-cards .pcard { margin: 0 -2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .3), inset 0 0 0 2px #fff, 0 2px 3px rgba(0, 0, 0, .3), 0 14px 26px -8px rgba(0, 0, 0, .85); }
+/* card backs: clean, modern, dark */
+.pcard.back {
+  background-color: #17202b;
+  background-image:
+    linear-gradient(135deg, rgba(226, 184, 95, .14) 25%, transparent 25%, transparent 50%, rgba(226, 184, 95, .14) 50%, rgba(226, 184, 95, .14) 75%, transparent 75%),
+    linear-gradient(160deg, #22303f, #111821);
+  background-size: 8px 8px, auto;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .45), inset 0 0 0 2px #f4f1ea, inset 0 0 0 3px rgba(0, 0, 0, .35), 0 5px 10px -3px rgba(0, 0, 0, .7);
+}
+
+/* opponents: cards fanned ABOVE the HUD, HUD, then the action badge */
+.gt-seat { width: auto; gap: 0; }
+.gt-oppcards { position: relative; inset: auto; top: auto; display: flex; justify-content: center; height: 34px; margin-bottom: -9px; z-index: 0; }
+.gt-oppcards .pcard.small { width: 25px; height: 35px; margin: 0 -2px; }
+.gt-oppcards .pcard:first-child { rotate: -6deg; }
+.gt-oppcards .pcard:last-child { rotate: 6deg; }
+.gt-seat.edge-l .gt-oppcards { inset-inline-start: auto; inset-inline-end: auto; }
+.gt-hud {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 5px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(34, 40, 37, .98), rgba(10, 12, 11, .98));
+  border: 1px solid rgba(226, 184, 95, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 18px -8px rgba(0, 0, 0, .95);
+}
+.gt-hud .gt-avatar { width: 34px; height: 34px; font-size: 16px; flex: 0 0 auto; box-shadow: 0 0 0 2px #0b0d0c, inset 0 -4px 8px rgba(0, 0, 0, .35), inset 0 3px 6px rgba(255, 255, 255, .2); }
+.gt-plate {
+  margin: 0; min-width: 0; padding: 0; border: none; background: none; box-shadow: none; border-radius: 0;
+  display: grid; grid-template-columns: auto auto; column-gap: 6px; row-gap: 1px; align-items: center; justify-items: start;
+}
+.gt-plate .nm { grid-column: 1; grid-row: 1; font-size: 13.5px; line-height: 1.15; }
+.gt-plate .gt-pos { grid-column: 2; grid-row: 1; margin: 0; font-size: 9.5px; line-height: 1.55; padding: 0 6px; }
+.gt-plate .st { grid-column: 1 / span 2; grid-row: 2; font-size: 12.5px; line-height: 1.2; }
+.gt-seat.winner .gt-plate, .gt-hero.winner .gt-plate { background: none; box-shadow: none; }
+.gt-seat.winner .gt-hud { border-color: #f2c96a; background: linear-gradient(180deg, #4a3a14, #1c1508); box-shadow: 0 0 22px -2px rgba(242, 201, 106, .6); }
+.gt-seat.winner .gt-avatar { box-shadow: 0 0 0 2px #0b0d0c, 0 0 0 3.5px #f2c96a, 0 0 16px 3px rgba(242, 201, 106, .55); }
+.gt-seat.acting .gt-hud { border-color: #ffe6a6; box-shadow: 0 0 0 1px rgba(255, 230, 166, .5), 0 0 18px 2px rgba(226, 184, 95, .35); }
+.gt-seat.acting .gt-avatar::after { inset: -5px; }
+
+/* action badges: dark pills, coloured hairline by action, full text */
+.gt-tag { display: none; }
+.gt-badge {
+  margin-top: 5px; max-width: 132px; padding: 3px 10px; border-radius: 999px; text-align: center;
+  background: rgba(8, 10, 9, .78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 1px solid rgba(150, 158, 152, .55); color: #eef0ec;
+  font-family: var(--sans); font-size: 11.5px; font-weight: 700; line-height: 1.3; white-space: normal;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .45);
+}
+.gt-badge.k-call { border-color: #5aa9e6; color: #d7ecff; }
+.gt-badge.k-raise { border-color: #e2b85f; color: #ffe9b8; }
+.gt-badge.k-allin { border-color: #ef5f50; color: #ffd6d1; }
+.gt-badge.k-fold { border-color: rgba(239, 95, 80, .45); color: #c9c2bb; }
+.gt-badge.k-blind, .gt-badge.k-check { border-color: rgba(160, 168, 162, .5); color: #dfe3df; }
+.gt-badge.k-think { border-color: #ffe6a6; color: #ffe6a6; }
+.gt-badge.k-win { border: none; background: linear-gradient(180deg, #ffe7a3, #e2b24f); color: #2a1c02; font-weight: 800; animation: winPop .5s cubic-bezier(.2, .8, .3, 1.4) both; }
+
+/* you: cards above, plate below — separated */
+.gt-hero { gap: 0; }
+.gt-hero .gt-badge { margin: 0 0 6px; }
+.gt-hero-cards { height: 90px; margin-bottom: 8px; }
+.gt-hero-cards .pcard { width: 64px; height: auto; aspect-ratio: 2.5 / 3.5; }
+.gt-hero-row { display: flex; align-items: center; gap: 10px; margin-top: 0; }
+.gt-hero .gt-plate {
+  padding: 5px 12px; border-radius: 12px; column-gap: 8px;
+  background: linear-gradient(180deg, #2d2714, #12100a); border: 1px solid var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 8px 16px -6px rgba(0, 0, 0, .9);
+}
+.gt-hero.winner .gt-plate { border-color: #f2c96a; background: linear-gradient(180deg, #4a3a14, #1c1508); box-shadow: 0 0 22px -2px rgba(242, 201, 106, .6); }
+.gt-hero .gt-pos { display: inline-block; }
+
+/* chips: round poker tokens, coloured by size, with a dark amount tag */
+.chip-pile { display: inline-flex; flex-direction: column-reverse; align-items: center; }
+.chip-token {
+  --c: #c0392b; --e: #7a1d14;
+  display: block; width: 20px; height: 20px; border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--c) 0 5.6px, #f6efe0 6px 6.9px, var(--c) 7.3px 7.7px, transparent 8.1px),
+    repeating-conic-gradient(from 8deg, var(--c) 0 30deg, #f6efe0 30deg 45deg);
+  box-shadow: 0 1.5px 0 var(--e), 0 3px 5px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(0, 0, 0, .28);
+}
+.chip-token + .chip-token { margin-bottom: -16px; }
+.chip-token.chip-red { --c: #c0392b; --e: #7a1d14; }
+.chip-token.chip-blue { --c: #2160c4; --e: #123a7a; }
+.chip-token.chip-green { --c: #189163; --e: #0b4f34; }
+.chip-token.chip-gold { --c: #d9a441; --e: #7d5716; }
+.hero-stacks { gap: 4px; align-items: flex-end; }
+.gt-bet { align-items: center; gap: 4px; }
+.bet-amt { font-size: 12.5px; padding: 1px 8px; }
+
+/* pot: dark glass capsule */
+.gt-center .pot-line {
+  align-items: center; gap: 7px; padding: 6px 14px 6px 10px;
+  background: rgba(8, 12, 10, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px rgba(226, 184, 95, .6), inset 0 1px 0 rgba(255, 255, 255, .1), 0 8px 20px rgba(0, 0, 0, .45);
+}
+
+/* one compact status bar + the coach button */
+.gt-info { padding-top: 6px; }
+.gt-statusbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.gt-statusbar .status-line {
+  flex: 1 1 auto; min-width: 0; margin: 0; padding: 8px 12px; text-align: start; cursor: pointer;
+  font-family: var(--sans); font-size: 13.5px; font-weight: 500; line-height: 1.45; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  background: linear-gradient(180deg, rgba(30, 36, 33, .95), rgba(16, 19, 17, .95)); border: 1px solid rgba(226, 184, 95, .22); border-radius: 12px;
+}
+.gt-statusbar .status-line.open { -webkit-line-clamp: unset; display: block; }
+.gt-seatpos { font-weight: 700; color: var(--gold-hi); }
+.gt-statusbar .hint-btn { flex: 0 0 auto; align-self: center; padding: 9px 12px; font-size: 13px; line-height: 1.2; max-width: 92px; white-space: normal; text-align: center; }
+.gt-info .feedback, .gt-info .hint-panel { font-size: 13.5px; padding: 8px 12px; }
+
+/* action bar: premium tactile buttons */
+.gt-dock { padding-top: 10px; }
+.gt-dock-top { display: none; }
+.gt-dock .actions button {
+  border-radius: 14px; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 15.5px; font-weight: 800; letter-spacing: .01em;
+}
+.gt-dock .actions .btn-cap { display: block; margin: 0; font-size: 10.5px; font-weight: 600; opacity: .78; letter-spacing: 0; }
+.gt-dock .actions button.fold { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 0 #3e0e0a, 0 8px 16px -6px rgba(0, 0, 0, .7); }
+.gt-dock .actions button.check { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 0 #111513, 0 8px 16px -6px rgba(0, 0, 0, .7); }
+.gt-dock .actions button.call { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 0 #0a3324, 0 8px 16px -6px rgba(0, 0, 0, .7); }
+.gt-dock .actions button.raise { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 0 #6f4f1c, 0 8px 18px -6px rgba(226, 184, 95, .45); }
+.gt-dock .actions button:active { transform: translateY(3px) scale(.985); }
+
+@media (max-height: 780px) {
+  .gt-hero-cards { height: 70px; margin-bottom: 6px; }
+  .gt-hero-cards .pcard { width: 50px; height: auto; }
+  .gt-hero-cards .pcard > span:last-child { font-size: 28px; margin-top: 12px; }
+  .gt-hero-cards .pcard > span.pc-suit { top: 21px; left: 6px; font-size: 11px; }
+  .gt-center .board .pcard, .card-slot { width: 40px; }
+  .gt-hud .gt-avatar { width: 30px; height: 30px; font-size: 14px; }
+  .gt-dock .actions button { min-height: 54px; }
+}
+@media (max-width: 380px) { .gt-plate .nm { font-size: 13px; } .gt-badge { max-width: 116px; font-size: 11px; } .gt-hud { padding: 3px 8px 3px 4px; gap: 5px; } }
+@media (prefers-reduced-motion: reduce) { .gt-badge.k-win { animation: none !important; } }

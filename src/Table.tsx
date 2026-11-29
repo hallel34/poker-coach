@@ -31,27 +31,38 @@ function CardView({ c, small }: { c: CardT; small?: boolean }) {
   const red = c.s === 'h' || c.s === 'd'
   const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
   const rk = rankDisplay(c.r) // a ten shows as "10", never "T"
-  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`}><span>{rk}</span><span>{sym}</span></span>
+  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`} dir="ltr"><span>{rk}</span><span className="pc-suit" aria-hidden="true">{sym}</span><span>{sym}</span></span>
 }
 
-// A stack of casino chips seen from the side (an upright cylinder);
-// taller for bigger amounts (1–6 chips).
+// A small pile of round poker chips (seen from above, slightly fanned):
+// 1–3 chips, coloured by size — red / blue / green / gold.
+function chipColor(amount: number): string {
+  return amount <= 10 ? 'red' : amount <= 30 ? 'blue' : amount <= 100 ? 'green' : 'gold'
+}
 function ChipStack({ amount, color }: { amount: number; color?: string }) {
-  const n = amount <= 0 ? 0 : amount <= 5 ? 1 : amount <= 15 ? 2 : amount <= 40 ? 3 : amount <= 100 ? 4 : amount <= 250 ? 5 : 6
+  const n = amount <= 0 ? 0 : amount <= 10 ? 1 : amount <= 60 ? 2 : 3
   if (n === 0) return null
-  const c = color ?? (amount <= 5 ? 'red' : amount <= 15 ? 'blue' : amount <= 60 ? 'green' : 'black')
-  return <span className={`chip-stack chip-${c}`} style={{ ['--n' as string]: n }} aria-hidden="true" />
+  const c = color ?? chipColor(amount)
+  return (
+    <span className="chip-pile" aria-hidden="true">
+      {Array.from({ length: n }, (_, k) => <span key={k} className={`chip-token chip-${c}`} />)}
+    </span>
+  )
 }
 
 // Your chips in front of you, split by colour like a real rack:
 // black 100, green 25, blue 10, red 5 (heights capped for the picture).
-const DENOMS: { v: number; c: string }[] = [{ v: 100, c: 'black' }, { v: 25, c: 'green' }, { v: 10, c: 'blue' }, { v: 5, c: 'red' }]
+const DENOMS: { v: number; c: string }[] = [{ v: 100, c: 'gold' }, { v: 25, c: 'green' }, { v: 10, c: 'blue' }, { v: 5, c: 'red' }]
 function HeroStacks({ chips }: { chips: number }) {
   let left = chips
   const stacks = DENOMS.map(d => { const k = Math.floor(left / d.v); left -= k * d.v; return { ...d, k } }).filter(d => d.k > 0)
   return (
     <span className="hero-stacks" aria-hidden="true">
-      {stacks.map(d => <span key={d.v} className={`chip-stack chip-${d.c}`} style={{ ['--n' as string]: Math.min(10, d.k) }} />)}
+      {stacks.map(d => (
+        <span key={d.v} className="chip-pile">
+          {Array.from({ length: Math.min(4, d.k) }, (_, k) => <span key={k} className={`chip-token chip-${d.c}`} />)}
+        </span>
+      ))}
     </span>
   )
 }
@@ -254,6 +265,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   // display only: each seat's chips before this hand's blinds, to light up the winner(s)
   const handStart = useRef<{ hand: number; stacks: number[] }>({ hand: -1, stacks: [] })
   const [showLog, setShowLog] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const start = () => {
@@ -447,12 +459,13 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
 
   // fixed seat geometry for a 5-handed table seen in portrait: you at the
   // bottom, then clockwise (deal order) left, top-left, top-right, right.
-  const SEAT = [{ x: 50, y: 93 }, { x: 10, y: 57 }, { x: 24, y: 13 }, { x: 76, y: 13 }, { x: 90, y: 57 }]
-  const BET = [{ x: 50, y: 63 }, { x: 29, y: 55 }, { x: 35, y: 31 }, { x: 65, y: 31 }, { x: 71, y: 55 }]
-  const DEALER = [{ x: 64, y: 68 }, { x: 24, y: 70 }, { x: 40, y: 22 }, { x: 60, y: 22 }, { x: 76, y: 70 }]
+  const SEAT = [{ x: 50, y: 93 }, { x: 18, y: 60 }, { x: 28, y: 11 }, { x: 72, y: 11 }, { x: 82, y: 60 }]
+  const BET = [{ x: 50, y: 66 }, { x: 34, y: 73 }, { x: 33, y: 30 }, { x: 67, y: 30 }, { x: 66, y: 73 }]
+  const DEALER = [{ x: 66, y: 68 }, { x: 22, y: 80 }, { x: 42, y: 25 }, { x: 58, y: 25 }, { x: 78, y: 80 }]
   const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
   const pos = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
   const POS_SHORT: Record<Position, string> = { early: 'ראשון', mp: 'אמצע', co: 'לפני הכפתור', btn: 'כפתור', sb: 'חובה קטן', bb: 'חובה גדול' }
+  const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : t.includes('שילם') ? 'call' : 'check'
   const isWinner = (i: number) => handOver && h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity)
   const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null
 
@@ -488,53 +501,57 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
               {i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור">D</span>}
               {!s.isHero && (
                 <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={pos(SEAT[i])}>
+                  <div className="gt-oppcards" dir="ltr">
+                    {s.hole && !s.folded && (handOver
+                      ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
+                      : <><span className="pcard small back" /><span className="pcard small back" /></>)}
+                  </div>
+                  <div className="gt-hud">
+                    <div className="gt-avatar" style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }}>{s.name.slice(0, 1)}</div>
+                    <div className="gt-plate">
+                      <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
+                      <span className="st">{s.stack} צ׳יפים</span>
+                      <span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
+                    </div>
+                  </div>
                   {isWinner(i)
-                    ? <div className="gt-tag gt-win">זוכה</div>
-                    : (acting || s.last) && <div className="gt-tag">{acting ? 'חושב…' : s.last}</div>}
-                  <div className="gt-avatar" style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }}>
-                    {s.name.slice(0, 1)}
-                    {s.hole && !s.folded && (
-                      <div className="gt-oppcards" dir="ltr">
-                        {handOver
-                          ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
-                          : <><span className="pcard small back">.</span><span className="pcard small back">.</span></>}
-                      </div>
-                    )}
-                  </div>
-                  <div className="gt-plate">
-                    <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
-                    <span className="st">{s.stack} צ׳יפים</span>
-                    <span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
-                  </div>
+                    ? <div className="gt-badge k-win">זוכה</div>
+                    : acting ? <div className="gt-badge k-think">חושב…</div>
+                    : s.last ? <div className={`gt-badge k-${actKind(s.last)}`}>{s.last}</div> : null}
                 </div>
               )}
             </Fragment>
           )
         })}
 
-        {/* you */}
+        {/* you: cards above, your plate below (never overlapping), chips beside it */}
         <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
-          {isWinner(0) && <div className="gt-tag gt-win gt-hero-win">זוכה</div>}
+          {isWinner(0) && <div className="gt-badge k-win">זוכה</div>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
           </div>
           <div className="gt-hero-row">
-            <HeroStacks chips={hero.stack} />
             <div className="gt-plate">
               <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
               <span className="st">{hero.stack} צ׳יפים</span>
               <span className="gt-pos">{POS_SHORT[heroPos]}</span>
             </div>
+            <HeroStacks chips={hero.stack} />
           </div>
         </div>
       </div>
 
       <div className="gt-info">
-        {!handOver && <div className="status-line">{statusNodes()}</div>}
-        {h.coach && <div className="feedback">{money(h.coach)}</div>}
+        {!handOver && (
+          <div className="gt-statusbar">
+            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}>{heroTurn && <b className="gt-seatpos">אתה יושב ב: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</button>
+            {heroTurn && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
+          </div>
+        )}
         {heroTurn && hint && hint.sig === hintSig && (
           <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
         )}
+        {h.coach && <div className="feedback">{money(h.coach)}</div>}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
@@ -542,12 +559,6 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
       </div>
 
       <div className="gt-dock">
-        {heroTurn && (
-          <div className="gt-dock-top">
-            <span className="pos-badge">אתה יושב ב: {POSITION_HE[heroPos]} · היד שלך: {handPlain(hero.hole![0], hero.hole![1])}{toCall > 0 ? ` · להשלים: עוד ${toCall}` : ''}</span>
-            <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>
-          </div>
-        )}
         {heroTurn && (
           <div className="actions">
             {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול<small className="btn-cap">לוותר על היד הזאת</small></button>}
