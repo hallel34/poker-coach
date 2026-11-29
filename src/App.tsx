@@ -755,6 +755,32 @@ type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'les
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'path' })
+  // Android / browser back: every inner screen adds one history entry; back
+  // goes one level up (backOf). Root tabs leave the app as usual.
+  const pushed = useRef(0)
+  const fromPop = useRef(false)
+  const skipPop = useRef(0)
+  const isRoot = (k: View['kind']) => k === 'path' || k === 'drill' || k === 'table' || k === 'tools'
+  const backOf = (v: View): View => v.kind === 'day' ? { kind: 'lessons' }
+    : v.kind === 'drillIdea' ? { kind: 'drill' }
+      : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' ? { kind: 'path' }
+        : isRoot(v.kind) ? v : { kind: 'tools' }
+  const viewKey = JSON.stringify(view)
+  useEffect(() => {
+    if (fromPop.current) { fromPop.current = false; return }
+    if (!isRoot(view.kind)) { history.pushState({ pc: pushed.current + 1 }, ''); pushed.current++ }
+    else if (pushed.current > 0) { skipPop.current++; history.go(-pushed.current); pushed.current = 0 }
+  }, [viewKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onPop = () => {
+      if (skipPop.current > 0) { skipPop.current--; return }
+      pushed.current = Math.max(0, pushed.current - 1)
+      setView(v => { const b = backOf(v); if (b !== v) fromPop.current = true; return b })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const goBack = (fallback: View) => { if (pushed.current > 0) history.back(); else setView(fallback) }
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [trainerProgress, setTrainerProgress] = useState<TrainerProgress>(loadTrainerProgress)
   const [game, setGame] = useState<GameState>(() => {
@@ -905,7 +931,7 @@ export default function App() {
   const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' ? 'path'
     : view.kind === 'drill' || view.kind === 'drillIdea' ? 'drill'
       : view.kind === 'table' ? 'table' : 'tools'
-  const isRoot = ['path', 'drill', 'table', 'tools'].includes(view.kind)
+  const atRoot = isRoot(view.kind)
   const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile'
   const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : toPath ? { kind: 'path' } : { kind: 'tools' }
   const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : toPath ? 'המסלול' : 'כלים'
@@ -923,8 +949,8 @@ export default function App() {
         </div>
       </header>
 
-      {!isRoot && view.kind !== 'drillIdea' && (
-        <button className="back-btn" onClick={() => setView(backTo)}><IconChevron size={16} className="flip" />{backLabel}</button>
+      {!atRoot && view.kind !== 'drillIdea' && (
+        <button className="back-btn" onClick={() => goBack(backTo)}><IconChevron size={16} className="flip" />{backLabel}</button>
       )}
 
       {view.kind === 'path' && (
