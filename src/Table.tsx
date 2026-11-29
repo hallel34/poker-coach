@@ -10,6 +10,8 @@ import {
 import type { DecisionInput, LeakType } from './coach'
 import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds } from './equity'
+import { play } from './sound'
+import { IconSpeaker, IconMute } from './Icons'
 
 const BOT_NAMES = ['דני', 'אבי', 'יוסי', 'רון']
 const OPEN_TO = 30
@@ -283,7 +285,7 @@ function botDecide(h: HSB, idx: number): 'fold' | 'call' | 'raise' | 'check' | '
   return 'fold'
 }
 
-export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) {
+export default function Table({ onHandDone, sound }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void } } = {}) {
   const [h, setH] = useState<HSB | null>(null)
   const handDoneFired = useRef(0)
   const [rebuys, setRebuys] = useState(0)
@@ -319,6 +321,25 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = prev }
   }, [seated, h])
+
+  // Sounds follow what changed on the table (presentation only).
+  const sndRef = useRef<{ hand: number; board: number; pot: number; acts: string; over: boolean }>({ hand: -1, board: 0, pot: 0, acts: '', over: false })
+  useEffect(() => {
+    if (!h || !seated) return
+    const r = sndRef.current
+    const pot = totalPot(h)
+    const acts = h.seats.map(x => x.last).join('|')
+    const over = h.street === 'done' || h.street === 'showdown'
+    if (r.hand !== h.handNo) play('deal')
+    else if (h.board.length > r.board) play('deal')
+    else if (over && !r.over) { if (h.seats[0].stack > (handStart.current.stacks[0] ?? Infinity)) play('win') }
+    else if (acts !== r.acts) {
+      const changed = h.seats.find((x, i) => x.last && x.last !== r.acts.split('|')[i])
+      const t = changed?.last ?? ''
+      play(t.includes('קיפל') ? 'fold' : t.includes('צ׳ק') ? 'check' : pot > r.pot ? 'chip' : 'tap')
+    }
+    sndRef.current = { hand: h.handNo, board: h.board.length, pot, acts, over }
+  }, [h, seated])
 
   // Notify the parent once per finished hand (the map's table node).
   useEffect(() => {
@@ -509,14 +530,15 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
       <div className="gt-top">
         <button className="x-btn" onClick={() => setSeated(false)} aria-label="יציאה מהשולחן">✕</button>
         <div className="gt-title">שולחן אימון <span>· יד {h.handNo}</span></div>
+        {sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
         <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
       </div>
 
       <div className="table-wrap gt-table-area">
         <div className="gt-table" aria-hidden="true"><div className="gt-felt"><span className="gt-mark">♠</span></div></div>
 
-        <div className="gt-center">
-          <div className="pot-line"><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
+        <div className="gt-center" key={`c-${h.handNo}`}>
+          <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
           <div className="board" dir="ltr">
             {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}
             {Array.from({ length: 5 - h.board.length }, (_, k) => <span key={`slot-${k}`} className="card-slot" aria-hidden="true" />)}
@@ -552,7 +574,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
                   {isWinner(i)
                     ? <div className="gt-badge k-win">זוכה</div>
                     : acting ? <div className="gt-badge k-think">חושב…</div>
-                    : s.last ? <div className={`gt-badge k-${actKind(s.last)}`}>{s.last}</div> : null}
+                    : s.last ? <div key={s.last} className={`gt-badge k-${actKind(s.last)}`}>{s.last}</div> : null}
                 </div>
               )}
             </Fragment>

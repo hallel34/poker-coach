@@ -13,14 +13,23 @@ import { CardView } from './App'
 // same type when one exists); a spot answered correctly once gets one more
 // deal at the end of the queue, so two clean passes can finish in one
 // sitting. Mastery itself persists across sessions (mastery.ts).
-function Session({ idea, progressRef, applyAnswer, onExit, onRestart }: {
+function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes }: {
+  focusTypes?: string[]
   idea: Idea
   progressRef: React.RefObject<TrainerProgress>
   applyAnswer: (type: string, ok: boolean) => TrainerProgress
   onExit: () => void
   onRestart: () => void
 }) {
-  const [queue, setQueue] = useState<Scenario[]>(() => buildSessionQueue(idea.id, progressRef.current ?? {}))
+  // A "review" visit (from the home's adaptive review) puts the spot-types
+  // that are due first, most-missed first; the rest of the session is the
+  // usual queue. Grading and mastery are unchanged.
+  const [queue, setQueue] = useState<Scenario[]>(() => {
+    const q = buildSessionQueue(idea.id, progressRef.current ?? {})
+    if (!focusTypes?.length) return q
+    const rank = (s: Scenario) => { const i = focusTypes.indexOf(s.type); return i < 0 ? focusTypes.length : i }
+    return [...q].sort((a, b) => rank(a) - rank(b))
+  })
   const [idx, setIdx] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
   const [stats, setStats] = useState({ attempts: 0, correct: 0 })
@@ -191,13 +200,14 @@ function typeLabel(sample: Scenario): string {
 }
 
 // ---------- idea screen: short explanation, then the trainer ----------
-export default function Trainer({ idea, progress, onSave, onBack }: {
+export default function Trainer({ idea, progress, onSave, onBack, focusTypes }: {
+  focusTypes?: string[]
   idea: Idea
   progress: TrainerProgress
   onSave: (p: TrainerProgress) => void
   onBack: () => void
 }) {
-  const [phase, setPhase] = useState<'intro' | 'session'>('intro')
+  const [phase, setPhase] = useState<'intro' | 'session'>(focusTypes?.length ? 'session' : 'intro')
   const [sessionKey, setSessionKey] = useState(0)
   const progressRef = useRef(progress)
   const [, force] = useState(0)
@@ -235,6 +245,7 @@ export default function Trainer({ idea, progress, onSave, onBack }: {
           applyAnswer={applyAnswer}
           onExit={onBack}
           onRestart={() => setSessionKey(k => k + 1)}
+          focusTypes={focusTypes}
         />
       )}
     </div>

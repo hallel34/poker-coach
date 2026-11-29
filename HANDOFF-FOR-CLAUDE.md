@@ -7,10 +7,11 @@ Live: https://poker-coach-levi.surge.sh
 
 ## Stack & commands
 - Vite + React + TypeScript. `npm install`, `npm run dev`, `npm run build`.
-- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 69 tests).
+- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 77 tests).
 - Smoke (after `npm run build`): `tests/smoke-v6.mjs` (main E2E: lesson → reviews →
   completion, hw6, midnight hearts refill, quick drill, exam, ₪100 stake level, game date), `tests/smoke-hands.mjs`,
-  `tests/smoke.mjs` + `tests/ten-check.mjs` (these two need `python3 -m http.server 8931 -d dist`).
+  `tests/smoke.mjs` + `tests/ten-check.mjs` (these two need `python3 -m http.server 8931 -d dist`),
+  `tests/smoke-journey.mjs` (quests, achievements, persistence, profile, adaptive review, layouts).
   smoke-v6 reads `PW_CORE` / `CHROME` env vars for the playwright-core and browser paths.
 - `tests/legacy/` — smokes written for the pre-v6 spot-by-spot UI (`.fbanner`). They fail on
   the current UI by design; kept only for reference. Do not "fix" the app to satisfy them.
@@ -194,3 +195,31 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   hand/street/opponents in a ref (no hook after the early return).
 - Action buttons are compact (46px, caption hidden on short screens); status text clamps via
   `.gt-status-text`. 69 tests + all smoke tests green.
+
+## Changelog 2026-11-29 — the learning journey (progression layer)
+Audit first: `docs/audit-2026-11-29.md` (state model + what must not break).
+- `journey.ts` (pure, unit-tested; key `poker-coach-journey-v1`, seeded from existing mastery on
+  first run, malformed data rebuilt). It LISTENS only: App `saveTrainer` diffs mastery snapshots into
+  answers (`answersBetween`), plus lesson-finished / table-hand / exam events. Grading, hearts,
+  path unlock and lesson XP are unchanged.
+  - Spaced repetition: Leitner boxes per spot-type, intervals 0/1/2/4/8/16 days; right = up one box,
+    wrong = box 0. `coaching()` = strongest/weakest idea by accuracy (≥4 answers), recommended drill =
+    idea with most due types (ties: more mistakes). Deterministic; explained on the card. No "AI".
+  - Daily quests (3: two fixed + one rotating), reset at local midnight. Only "meaningful" right
+    answers count (type not mastered, or due) — no farming. Weekly challenge: 4 distinct types of the
+    week's idea (rotates, week starts Sunday), +50 XP.
+  - 14 achievements; rewards are cosmetic only (card backs, felt, avatars → `data-cardback` /
+    `data-felt` on <html>). Skill rank (`rankOf`) = mastered spot-types, not XP.
+  - Skip-check (placement) answers update review memory only — a skip still earns no XP.
+  - Rewards are granted once (journey records it; a ref guards a double effect run) and the XP goes
+    into game.xp in the same app session.
+- `Journey.tsx`: PlayerHeader (keeps .stat-pill / .hearts-pill), CoachCard, QuestsCard, WeeklyCard,
+  ProfilePage (stats, charts, achievements, customization, sound, activity), Celebrations (top toast,
+  pointer-events none), `reviewNote`.
+- Home: player header → continue card (duration, XP preview, %) → side column (coach, quests, weekly)
+  → path (per-idea colour identity, per-node "x/y יושבות" + XP preview). ≥1024px: two columns.
+- Lesson: a "החלטה נכונה · +10 XP" flash when the right action continues a hand (only the right
+  action continues, so nothing is revealed); review shows the spot-type and when it comes back.
+  Optional props only (`reviewNote`); Trainer gets optional `focusTypes` (due types first).
+- `sound.ts`: synthesized Web Audio sfx, armed on the first user gesture, on/off in journey + the
+  table top bar + profile. Table: sounds per event, pot bump, badge pop.

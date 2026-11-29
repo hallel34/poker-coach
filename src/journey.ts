@@ -181,11 +181,17 @@ export function answersBetween(prev: TrainerProgress, next: TrainerProgress, j: 
 // Today's quest counters live alongside the day stats so they reset at midnight.
 export type DayQuest = DayStat & { mok?: number; dok?: number; perf?: number }
 
-export function recordAnswers(j0: Journey, answers: Answer[], d: Date = new Date()): Journey {
+// checkOnly: answers from the skip check (placement). They update the review
+// memory only — no counters, quests or weekly progress, so a skip earns no XP.
+export function recordAnswers(j0: Journey, answers: Answer[], d: Date = new Date(), checkOnly = false): Journey {
   if (!answers.length) return j0
   const now = d.getTime()
   let j = rollPeriods(j0, d)
   const skills = { ...j.skills }
+  if (checkOnly) {
+    for (const a of answers) { const k = skillKey(a.idea, a.type); skills[k] = applyAnswerMem(skills[k], a.ok, now) }
+    return { ...j, skills }
+  }
   let ok = 0, mok = 0, dok = 0
   const weekTypes = new Set(j.week.types)
   const wIdea = weekIdea(d)

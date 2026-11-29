@@ -1143,6 +1143,13 @@ t('journey: daily quests count learning, reward once, and reset at local midnigh
   assert.ok(q2.every(x => !x.claimed && x.value === 0), 'a new day starts every quest from zero')
   assert.equal(j.counters.perfect, 1); assert.equal(j.counters.lessons, 2)
 })
+t('journey: skip-check answers update review memory only (a skip earns no quest progress)', () => {
+  const d = D('2026-12-01')
+  const ans = Array.from({ length: 6 }, (_, i) => ({ idea: 'select', type: spotTypes('select')[i], ok: true, meaningful: true, due: false }))
+  const j = jm.recordAnswers(jm.emptyJourney(), ans, d, true)
+  assert.equal(j.counters.ok, 0); assert.ok(jm.questProgress(j, d).every(q => q.value === 0))
+  assert.equal(j.week.types.length, 0); assert.equal(Object.keys(j.skills).length, 6)
+})
 t('journey: weekly challenge counts distinct types of the week idea and resets weekly', () => {
   const d = D('2026-12-02'), idea = jm.weekIdea(d)
   const types = spotTypes(idea).slice(0, 5)
