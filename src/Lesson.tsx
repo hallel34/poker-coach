@@ -96,6 +96,11 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   // a short "right decision" flash when the hand continues (only the right
   // action continues a scripted hand, so this reveals nothing new)
   const [flash, setFlash] = useState(0)
+  useEffect(() => {
+    if (!flash) return
+    const t = window.setTimeout(() => setFlash(0), 1500)
+    return () => window.clearTimeout(t)
+  }, [flash])
   const [phase, setPhase] = useState<'intro' | 'play' | 'review' | 'heartsout' | 'complete'>(
     hearts <= 0 ? 'heartsout' : firstNode ? 'intro' : 'play',
   )
@@ -178,6 +183,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       )
 
   const startHand = (idx: number, q: ScriptedHand[]) => {
+    setFlash(0)
     setHandIdx(idx)
     setStepIdx(0)
     setRecords([])
@@ -238,6 +244,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     setRecords(recs)
     play(action.correct ? 'correct' : 'wrong')
     if (action.correct && !action.end) setFlash(f => f + 1)
+    // a fresh decision starts with nothing focused or pressed
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     const lines = [...history, ...action.lines, ...(action.end ? action.end.lines : [])]
     setHistory(lines)
     if (action.end) finalizeHand(recs)
@@ -514,7 +522,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
               : <span className="muted">ההסבר בסוף היד</span>}
           </div>
           {shownActions.map(a => (
-            <button key={a.label} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
+            <button key={`${handIdx}-${stepIdx}-${a.label}`} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
               <span className="act-dot" aria-hidden="true" />{a.label}
             </button>
           ))}

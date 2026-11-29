@@ -22,7 +22,7 @@ import Trainer from './Trainer'
 import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { loadTrainerProgress, saveTrainerProgress, masteryPct, spotOf } from './mastery'
+import { loadTrainerProgress, saveTrainerProgress, masteryPct } from './mastery'
 import { spotTypesOfIdea } from './scenarios'
 import type { GameState, PathNode } from './game'
 import {
@@ -30,7 +30,7 @@ import {
   loseHeart, refillHearts, refreshHearts, awardCompletion, levelOf, todayKey,
   EXAM_XP, TABLE_XP, FINISH_XP, currentNodeId, skippableIdea, skipIdea, PLACEMENT_QUESTIONS, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
-import { ideaSkills, spotLabel, STATUS_HE } from './skills'
+import { ideaSkills, spotLabel, STATUS_HE, typesProgress, progressLabel } from './skills'
 import type { Level, Prefs } from './prefs'
 import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
 import { canSpeak } from './speech'
@@ -502,7 +502,11 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
   const lvlPct = lvl.next ? Math.round(100 * lvl.intoLevel / lvl.span) : 100
 
   const renderNode = (node: PathNode, n: number) => {
-    const st = states[PATH.indexOf(node)]
+    // The practice table is always open (it is open from the tab bar too):
+    // before its turn on the path it is shown as "open", with a hint.
+    const st0 = states[PATH.indexOf(node)]
+    const freeTable = node.kind === 'table' && st0 === 'locked'
+    const st = freeTable ? 'open' : st0
     const open = () => (st === 'locked' ? tapLocked() : onNode(node))
     return (
       <div key={node.id} className={`node-row ${st}`} onClick={open} role="presentation">
@@ -512,8 +516,8 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
         <div className="node-text">
           <div className="node-label">{node.title}</div>
           <div className="node-status">
-            {st === 'done' ? 'הושלם' : st === 'current' ? 'הבא בתור' : 'נעול'}
-            {node.types && st !== 'locked' && <span className="node-mastery">{node.types.filter(t => spotOf(trainerProgress, node.idea!, t).mastered).length}/{node.types.length} יושבות</span>}
+            {st === 'done' ? 'הושלם' : st === 'current' ? 'הבא בתור' : st === 'open' ? 'פתוח · מומלץ אחרי יום 3' : 'נעול'}
+            {node.types && st !== 'locked' && <span className="node-mastery">{progressLabel(typesProgress(trainerProgress, node.idea!, node.types))}</span>}
             {st === 'current' && <span className="node-reward">+{node.types ? node.types.length * 10 + 10 : 20} XP</span>}
             {reinf[node.id] && <span className="reinforce-tag">כדאי לחזק</span>}
           </div>
@@ -590,16 +594,16 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
       <h3 className="section-h">המסלול</h3>
       {IDEAS.map(idea => {
-        const pct = masteryPct(trainerProgress, idea.id)
         const types = spotTypesOfIdea(idea.id)
-        const mastered = types.filter(t => spotOf(trainerProgress, idea.id, t).mastered).length
+        const prog = typesProgress(trainerProgress, idea.id, types)
+        const pct = prog.pct
         return (
           <section key={idea.id} className="path-section" data-idea={idea.id}>
             <div className="section-banner">
               <div className="sb-letter" aria-hidden="true">{idea.letter}</div>
               <div className="sb-main">
                 <div className="sb-title">{idea.title}</div>
-                <div className="sb-sub">{idea.dayLabel} · {mastered}/{types.length} נקודות יושבות{idea.id === recIdea && <span className="rec-tag">היום שלך</span>}</div>
+                <div className="sb-sub">{idea.dayLabel} · {progressLabel(prog)}{idea.id === recIdea && <span className="rec-tag">היום שלך</span>}</div>
               </div>
               <Ring pct={pct} />
             </div>

@@ -1625,3 +1625,10 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .gt-odds-tag { white-space: normal; max-width: min(118px, calc(50vw - 72px)); }
 .ot-hand { line-height: 1.3; }
 .gt-odds-tag { width: max-content; }
+
+/* P0: answer buttons are neutral until chosen — the action colour lives only in the dot */
+.action-dock .opt-btn.act-raise, .action-dock .opt-btn.act-call, .action-dock .opt-btn {
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); border-color: var(--hair);
+}
+.pnode.open { --chip: #1c5a43; --chip-edge: #cfe8d9; --chip-in: #134232; color: #eafff3; }
+.node-row.open .node-status { color: var(--text-2); }

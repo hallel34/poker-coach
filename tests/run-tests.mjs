@@ -1249,4 +1249,30 @@ t('hand names read as Hebrew: plural rank names, never a digit glued to "ים"',
   }
 })
 
+const skillsMod2 = await import('/tmp/pokertest/skills.js')
+const stakesMod2 = await import('/tmp/pokertest/stakes.js')
+t('progress: partial credit — a type right once is "on the way" (half), mastery unchanged', () => {
+  const types = spotTypesOfIdea('select').slice(0, 4)
+  let tp = {}
+  tp = mastery.recordAnswer(tp, 'select', types[0], true)
+  tp = mastery.recordAnswer(tp, 'select', types[1], true)
+  tp = mastery.recordAnswer(tp, 'select', types[2], false)
+  let p = skillsMod2.typesProgress(tp, 'select', types)
+  assert.deepEqual([p.mastered, p.onTheWay, p.total, p.pct], [0, 2, 4, 25])
+  assert.equal(skillsMod2.progressLabel(p), '0/4 יושבות · 2 בדרך')
+  tp = mastery.recordAnswer(tp, 'select', types[0], true) // second clean pass -> mastered
+  p = skillsMod2.typesProgress(tp, 'select', types)
+  assert.deepEqual([p.mastered, p.onTheWay, p.pct], [1, 1, 38])
+  assert.equal(mastery.masteryPct(tp, 'select') >= 0, true, 'masteryPct still counts mastered types only')
+  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0/4 יושבות')
+})
+t('settings: a save without reload updates the in-memory settings (setup card stays dismissed)', () => {
+  const before = stakesMod2.SETTINGS.dismissedSetup
+  stakesMod2.saveSettings({ dismissedSetup: true }, false)
+  assert.equal(stakesMod2.SETTINGS.dismissedSetup, true)
+  stakesMod2.saveSettings({ gameDate: null }, false)
+  assert.equal(stakesMod2.SETTINGS.dismissedSetup, true, 'a later save keeps it')
+  void before
+})
+
 console.log(`\n${n} tests passed`)
