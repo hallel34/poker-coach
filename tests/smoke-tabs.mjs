@@ -17,13 +17,23 @@ try {
   for (const [tab, sel] of [['תרגול מהיר', 'h1.page'], ['שולחן', 'text=שב לשולחן'], ['כלים', '.tool-list']]) {
     await page.locator('.tab-btn', { hasText: tab }).click(); await page.locator(sel).first().waitFor({ timeout: 8000 }); await noScroll(tab)
   }
-  const tools = await page.locator('.tool-btn').allInnerTexts()
+  const tools = await page.locator('button.tool-btn').allInnerTexts()
   for (const name of tools) {
     await page.locator('.tab-btn', { hasText: 'כלים' }).click(); await page.locator('.tool-list').waitFor()
-    await page.locator('.tool-btn', { hasText: name.split('\n')[0] }).click()
+    await page.locator('button.tool-btn', { hasText: name.split('\n')[0] }).click()
     await page.waitForFunction(() => !document.querySelector('.screen-loading') && !document.querySelector('.tool-list'), null, { timeout: 8000 })
     await noScroll(name.split('\n')[0])
   }
+  // PokerNash card (brief task 6): opens in a new tab, the app stays where it was
+  await page.locator('.tab-btn', { hasText: 'כלים' }).click(); await page.locator('.tool-list').waitFor()
+  const nash = page.locator('a.tool-ext')
+  assert.equal(await nash.getAttribute('href'), 'https://pokernash.surge.sh')
+  assert.equal(await nash.getAttribute('target'), '_blank'); assert.match(await nash.getAttribute('rel'), /noopener/)
+  await page.context().route('https://pokernash.surge.sh/**', r => r.fulfill({ status: 200, body: 'ok' }))
+  const [popup] = await Promise.all([page.waitForEvent('popup'), nash.click()])
+  await popup.close()
+  assert.ok(await page.locator('.tool-list').isVisible(), 'the app stays on the tools screen')
+  console.log('✓ PokerNash link opens in a new tab; the app keeps its state')
   await page.locator('.tab-btn', { hasText: 'מסלול' }).click(); await page.locator('.pnode').first().waitFor()
   assert.deepEqual(errors, [], 'no console errors')
   console.log(`✓ 4 tabs + ${tools.length} tool screens open at 320 px, no console errors, no horizontal scroll`)

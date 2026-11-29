@@ -1795,3 +1795,5 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 /* onboarding (brief task 5): home cards wait, dimmed and not clickable, until both questions are answered */
 .ob-wait { opacity: .32; filter: grayscale(.7); pointer-events: none; user-select: none; transition: opacity .3s ease, filter .3s ease; }
 .ob-wait-note { margin: 10px 4px 0; font-size: 14px; color: var(--text-2); text-align: center; }
+a.tool-btn { text-decoration: none; color: inherit; }
+.tool-ext-tag { margin-inline-start: auto; color: var(--text-2); font-size: 18px; padding-inline: 4px; }

@@ -485,6 +485,13 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
             <IconChevron size={18} className="node-chev" />
           </button>
         ))}
+        {/* brief task 6: the owner's companion app for running the home game (chip count + settle-up). Opens outside the app. */}
+        <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
+          <span className="tool-ic"><IconCards /></span>
+          <span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span><span className="tool-sub">{S.tools.nashSub}</span></span>
+          <span className="tool-ext-tag" aria-hidden="true">↗</span>
+          <span className="sr-only">{S.tools.opensOutside}</span>
+        </a>
       </div>
       <div className="foot">{money('האימון הוא על כסף דמיוני. במשחק האמיתי: תקציב מקסימום 3 כניסות (₪150), הוחלט מראש — ואין הבטחה לרווח, רק פחות טעויות.')}</div>
     </div>

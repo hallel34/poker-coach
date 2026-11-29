@@ -2,6 +2,11 @@
 // version). Existing approved copy moves here gradually, word for word.
 // Content (lessons, hands, spots, rules) stays in its data modules.
 export const S = {
+  tools: {
+    nashTitle: 'מנהלים את ערב המשחק?',
+    nashSub: 'PokerNash סופר צ׳יפים ומחשב התחשבנות מדויקת',
+    opensOutside: '(נפתח בכרטיסייה חדשה)',
+  },
   onboarding: {
     waitNote: 'שאר הכרטיסים (משימות, אתגר השבוע והמסלול) נפתחים אחרי שתי השאלות.',
     step: (n: number, of: number) => `שלב ${n} מתוך ${of}`,
