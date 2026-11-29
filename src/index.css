@@ -1778,3 +1778,4 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .felt-box .seat-caption, .stake-opt span, .reinforce-tag, .cg-k { font-size: 12px; }
 @media (max-width: 380px) { .ot-hand { font-size: 12px; } }
 @media (max-width: 340px) { .stat-sub { font-size: 12px; } }
+.consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .consent-card .hc-sub { margin-bottom: 12px; }

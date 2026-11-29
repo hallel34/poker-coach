@@ -1294,4 +1294,15 @@ t('analytics: off by default (and in tests); on, it keeps only whitelisted id-li
   an.configureAnalytics({ enabled: false })
 })
 
+const ph = await import('/tmp/pokertest/posthog.js')
+t('posthog sink: only the four agreed events, only our props; never configured in tests; no consent by default', () => {
+  assert.deepEqual([...ph.SENT_EVENTS].sort(), ['app_open', 'decision_answered', 'lesson_complete', 'lesson_start'])
+  assert.equal(ph.toPosthog({ name: 'tool_open', props: { tool: 'glossary' }, t: 0 }), null, 'other events are not sent')
+  assert.equal(ph.toPosthog({ name: 'heart_lost', props: { hearts_left: 2 }, t: 0 }), null)
+  assert.deepEqual(ph.toPosthog({ name: 'decision_answered', props: { correct: true, idea: 'select' }, t: 0 }), { event: 'decision_answered', properties: { correct: true, idea: 'select' } })
+  for (const k of ['$raw_user_agent', '$current_url', '$screen_width', '$timezone', '$browser_language']) assert.ok(ph.DENIED_PROPS.includes(k), `${k} is blocked`)
+  assert.equal(ph.posthogConfigured(), false, 'no key in tests')
+  assert.equal(ph.getConsent(), null, 'nobody has consented by default')
+})
+
 console.log(`\n${n} tests passed`)
