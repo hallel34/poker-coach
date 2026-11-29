@@ -6,12 +6,19 @@ import { splitTerms } from './terms'
 // left-to-right runs so the bidi algorithm cannot reorder them, and red
 // suits are tinted like the cards on the felt.
 const CARD_RUN = /((?:(?:10|[2-9AKQJ])[♠♥♦♣])(?:[ ,]+(?:10|[2-9AKQJ])[♠♥♦♣])*)/
+// Percent figures ("14%", "~35%", "20–25%") are isolated as LTR too, so
+// "(כ־14%)" never flips inside Hebrew. Elements, not invisible characters:
+// the visible text (and innerText) stays exactly the same.
+const PCT_RUN = /(~?\d[\d.,]*(?:[–-]\d[\d.,]*)?%)/
+function withPercents(text: string, keyBase: string): ReactNode[] {
+  return text.split(PCT_RUN).map((s, i) => (i % 2 === 1 ? <bdi key={`${keyBase}p${i}`} dir="ltr">{s}</bdi> : s))
+}
 export function withCards(text: string): ReactNode {
   const parts = text.split(CARD_RUN)
-  if (parts.length === 1) return text
+  if (parts.length === 1) return PCT_RUN.test(text) ? withPercents(text, 't') : text
   return parts.map((s, i) => (i % 2 === 1
     ? <bdi key={i} dir="ltr" className="card-run">{s.split(/([♥♦])/).map((x, k) => (x === '♥' || x === '♦' ? <span key={k} className="suit-red">{x}</span> : x))}</bdi>
-    : s))
+    : <span key={i}>{withPercents(s, String(i))}</span>))
 }
 
 // Renders plain text with the key terms tappable (dotted underline):

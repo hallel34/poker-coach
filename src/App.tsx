@@ -118,17 +118,17 @@ function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => QuizQ[]; on
   return (
     <div>
       <div className="progress-line">שאלה {i + 1} מתוך {questions.length} · ניקוד: {score}{variant ? ' · שאלת תרגול נוספת — אותו רעיון, מספרים חדשים' : ''}</div>
-      <div className="q-text">{quizDisplay(cur, cur.q)}</div>
+      <div className="q-text">{withCards(quizDisplay(cur, cur.q))}</div>
       {cur.options.map((op, k) => (
         <button key={k} className={`opt-btn${curPicked !== null && k === cur.answer ? ' correct' : ''}${curPicked === k && k !== cur.answer ? ' wrong' : ''}`}
           disabled={curPicked !== null}
           onClick={() => { setCurPicked(k); if (!variant && k === cur.answer) { scoreRef.current += 1; setScore(scoreRef.current) } }}>
-          {quizDisplay(cur, op)}
+          {withCards(quizDisplay(cur, op))}
         </button>
       ))}
       {curPicked !== null && (
         <>
-          <div className={`feedback ${curPicked === cur.answer ? 'good' : 'bad'}`}>{curPicked === cur.answer ? '✓ נכון. ' : '✗ לא הפעם. '}{quizDisplay(cur, cur.why)}</div>
+          <div className={`feedback ${curPicked === cur.answer ? 'good' : 'bad'}`}>{curPicked === cur.answer ? '✓ נכון. ' : '✗ לא הפעם. '}{withCards(quizDisplay(cur, cur.why))}</div>
           {!variant && curPicked !== cur.answer && cur.templateId && (
             <button className="big-btn secondary" style={{ marginTop: 10 }} onClick={() => { const v = freshVariant(cur.templateId!); if (v) { setVariant(prepare([v])[0]); setVariantPicked(null) } }}>
               עוד אחד כזה — אותו רעיון, מספרים חדשים
@@ -285,12 +285,12 @@ function ChecklistPage() {
       <h1 className="page">צ׳קליסט לערב המשחק{gameDateLabel() ? ` — ${gameDateLabel()}` : ''}</h1>
       <div className="sub">המשחק שלך: {STAKE_LINE()}.</div>
       <h3 style={{ color: 'var(--gold)' }}>חמשת כללי הזהב</h3>
-      {GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {plainify(r)}</div>)}
+      {GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {withCards(plainify(r))}</div>)}
       <h3 style={{ color: 'var(--gold)', marginTop: 16 }}>לפני ובזמן המשחק</h3>
       {CHECKLIST.map((c, i) => (
         <label key={i} className="check-item">
           <input type="checkbox" checked={!!checks[i]} onChange={() => toggle(i)} />
-          <span>{plainify(c)}</span>
+          <span>{withCards(plainify(c))}</span>
         </label>
       ))}
     </div>
@@ -309,7 +309,7 @@ function DayView({ n, progress, save }: { n: number; progress: Progress; save: (
       {day.lesson.map((s, i) => (
         <div key={i} className="lesson">
           <h3>{s.h}</h3>
-          {s.body.map((p, k) => <p key={k}>{plainify(p)}</p>)}
+          {s.body.map((p, k) => <p key={k}>{withCards(plainify(p))}</p>)}
         </div>
       ))}
       <div className="drill">
