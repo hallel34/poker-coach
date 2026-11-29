@@ -1701,3 +1701,34 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 /* T2: lesson complete — the next lesson is the primary action */
 .next-lesson-cta { font-size: 17.5px; }
 .replay-link { display: block; margin: 10px auto 0; }
+
+/* ---- T3: home — one hero CTA above the fold (390x844 and 320x640) ---- */
+.stat-sub { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+.app { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+.tabbar { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-height: 760px) {
+  .topbar { padding: 4px 0 10px; margin-bottom: 4px; }
+  .topbar::after { display: none; }
+  .logo-mark { width: 34px; height: 34px; }
+  .logo-name { font-size: 26px; }
+  .player-card { padding: 8px 10px; margin-bottom: 10px; }
+  .pc-id { padding-bottom: 8px; gap: 10px; }
+  .pc-id .p-avatar { width: 44px !important; height: 44px !important; }
+  .pc-id .p-avatar svg { width: 44px; height: 44px; }
+  .pc-rank { font-size: 17px; }
+  .pc-level { display: none; }
+  .player-card .stat-pill { padding: 6px 8px; }
+  .player-card .stat-pill b { font-size: 22px; }
+  .continue-card { padding: 14px 14px 14px; }
+  .cc-title { font-size: 20px; margin: 4px 0 2px; }
+  .cc-sub { display: none; }
+  .cc-meta { margin: 4px 0 10px; }
+  .cc-progress { margin-bottom: 12px; }
+  .continue-btn { min-height: 50px; padding: 12px; }
+}
+@media (max-width: 340px) {
+  .logo-name small { display: none; }
+  .pc-profile { padding: 6px 8px; font-size: 12px; }
+  .player-card .stat-pill { grid-template-columns: auto 1fr; column-gap: 5px; }
+  .stat-sub { font-size: 11.5px; }
+}

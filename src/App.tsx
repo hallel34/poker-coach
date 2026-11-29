@@ -593,10 +593,6 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
       <div className="home-grid">
       <div className="home-hero">
-      {prefs.level === null || editLevel
-        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
-        : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} />}
-
       {cur ? (
         <section className="continue-card">
           <div className="cc-top">
@@ -621,6 +617,11 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
           <p className="cc-sub">אפשר לחזור לכל שיעור, או להתאמן בתרגול המהיר ובשולחן האימון.</p>
         </section>
       )}
+
+      {/* onboarding questions sit under the main action (T3): the CTA stays above the fold */}
+      {prefs.level === null || editLevel
+        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
+        : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} />}
 
       {(() => {
         const skip = skippableIdea(game.doneNodes)
