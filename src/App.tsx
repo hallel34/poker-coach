@@ -933,7 +933,7 @@ export default function App() {
       )}
 
       {view.kind === 'day' && <DayView n={view.n} progress={progress} save={save} />}
-      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><div className="sub">כסף דמיוני, החלטות אמיתיות. שורת הסבר פשוטה מעל הכפתורים תמיד אומרת מה קורה עכשיו. נתקעת? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק הזה — בכל רחוב, בלי עונש. בסוף כל יד יש שיעור קצר, ומתחת לשולחן מצטבר סיכום הטעויות של הסשן.</div><Table onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></>)}
+      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><Table returning={journey.counters.hands > 0} onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></>)}
       {view.kind === 'exam' && (
         <>
           <h1 className="page">מבחן מסכם</h1>
