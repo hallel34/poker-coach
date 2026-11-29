@@ -173,3 +173,15 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   the acting seat, grayscale fold, tactile action buttons. Lesson screens get paint only (no size
   changes — smoke-v6 H passes at 390x844, 360x740, 1280x800). Short-screen (≤780px) compact rules
   for the game screen.
+
+## Changelog 2026-11-29 — table v3 (no overlaps, badges, chips, one status bar)
+- Table.tsx (display only): each opponent is cards (fanned ±6°) ABOVE a HUD pill (avatar + name,
+  position, stack), then a dark action badge (`.gt-badge k-call|raise|blind|check|fold|allin|think|win`,
+  full text, no ellipsis). Hero: cards above, plate below, never overlapping. Chips are round tokens
+  (`.chip-pile` / `.chip-token`, red ≤10, blue ≤30, green ≤100, gold above). Board slots have card
+  proportions. The two info boxes are one status bar (`button.status-line`, 2 lines, tap to expand; the
+  seat explanation from POSITION_HE leads it) next to "מה המאמן אומר?". Table cards render
+  rank / corner suit (`.pc-suit`, shown on hero cards) / big suit — the FIRST span stays the rank only
+  (ten-check reads it).
+- Styles: "TABLE v3" block at the end of index.css. Lesson screens unchanged.
+- 69 tests + all smoke tests green (smoke-v6 H at 390x844, 360x740, 1280x800).
