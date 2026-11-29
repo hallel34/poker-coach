@@ -4,13 +4,15 @@ import type { ReactNode } from 'react'
 import type { CardT, Position } from './poker'
 import {
   describeScore, evaluate7, compareScores, handClass, handPlain,
-  inOpenRange, facingRaiseAction, newDeck, shuffle, preflopStrength, strength01,
+  inOpenRange, facingRaiseAction, newDeck, shuffle,
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
 import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds } from './equity'
 import { play } from './sound'
+import type { BotAction, BotView } from './bots'
+import { botDecide as decideBot } from './bots'
 import { IconSpeaker, IconMute } from './Icons'
 
 const BOT_NAMES = ['דני', 'אבי', 'יוסי', 'רון']
@@ -244,45 +246,15 @@ function showdown(h: HSB): HSB {
   return h
 }
 
-function botDecide(h: HSB, idx: number): 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove' {
+// Bots play their fixed profiles (bots.ts); they see only their own cards.
+function botDecide(h: HSB, idx: number): BotAction {
   const s = h.seats[idx]
-  const loose = 0.9 + Math.random() * 0.25 // home-game looseness
-  const toCall = h.currentBet - s.cRound
-  if (h.street === 'preflop') {
-    const str = preflopStrength(s.hole![0], s.hole![1]) * loose
-    if (toCall === 0 || (idx === (h.button + 2) % 5 && h.currentBet === 10)) {
-      // BB with no raise: check or raise
-      if (str > 0.62) return 'raise'
-      return toCall === 0 ? 'check' : 'call'
-    }
-    if (h.currentBet <= 10) {
-      if (str > 0.6) return 'raise'
-      if (str > 0.38 && Math.random() < 0.5) return 'call' // limp sometimes
-      return 'fold'
-    }
-    if (h.currentBet <= 30) {
-      if (str > 0.86) return 'raise'
-      if (str > 0.52) return 'call'
-      return 'fold'
-    }
-    // facing 90+
-    if (str > 0.8) return 'call'
-    return 'fold'
-  }
-  // postflop
-  const cards = [...s.hole!, ...h.board]
-  const str = strength01(evaluate7(cards)) * loose
-  const pot = totalPot(h)
-  if (toCall === 0) {
-    if (str > 0.82 && pot > 150) return 'shove'
-    if (str > 0.5) return 'bet'
-    if (str > 0.34 && Math.random() < 0.3) return 'bet' // occasional bluff-ish c-bet
-    return 'check'
-  }
-  if (str > 0.85) return s.stack <= toCall * 3 ? 'shove' : 'call'
-  if (str > 0.42) return 'call'
-  if (str > 0.3 && toCall <= pot * 0.25) return 'call'
-  return 'fold'
+  return decideBot({
+    name: s.name, hole: s.hole!, stack: s.stack,
+    toCall: h.currentBet - s.cRound, currentBet: h.currentBet,
+    street: h.street as BotView['street'], board: h.board, pot: totalPot(h),
+    isBigBlind: idx === (h.button + 2) % 5,
+  })
 }
 
 export default function Table({ onHandDone, sound }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void } } = {}) {
@@ -520,7 +492,7 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
   const DEALER = [{ x: 66, y: 68 }, { x: 30, y: 82 }, { x: 42, y: 25 }, { x: 58, y: 25 }, { x: 70, y: 82 }]
   const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
   const pos = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
-  const POS_SHORT: Record<Position, string> = { early: 'ראשון', mp: 'אמצע', co: 'לפני הכפתור', btn: 'כפתור', sb: 'חובה קטן', bb: 'חובה גדול' }
+  const POS_SHORT: Record<Position, string> = { early: 'ראשון לדבר', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
   const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : t.includes('שילם') ? 'call' : 'check'
   const isWinner = (i: number) => handOver && h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity)
   const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null

@@ -7,7 +7,7 @@ Live: https://poker-coach-levi.surge.sh
 
 ## Stack & commands
 - Vite + React + TypeScript. `npm install`, `npm run dev`, `npm run build`.
-- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 77 tests).
+- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 78 tests).
 - Smoke (after `npm run build`): `tests/smoke-v6.mjs` (main E2E: lesson → reviews →
   completion, hw6, midnight hearts refill, quick drill, exam, ₪100 stake level, game date), `tests/smoke-hands.mjs`,
   `tests/smoke.mjs` + `tests/ten-check.mjs` (these two need `python3 -m http.server 8931 -d dist`),
@@ -223,3 +223,11 @@ Audit first: `docs/audit-2026-11-29.md` (state model + what must not break).
   Optional props only (`reviewNote`); Trainer gets optional `focusTypes` (due types first).
 - `sound.ts`: synthesized Web Audio sfx, armed on the first user gesture, on/off in journey + the
   table top bar + profile. Table: sounds per event, pot bump, badge pop.
+
+## Changelog 2026-11-29 — practice-table bots follow the fixed profiles
+- `bots.ts` (pure, unit-tested): one style per fixed profile (דני quiet — pays, bets only trips+;
+  יוסי — limps, stays with any ace, almost never raises; רון — pays almost everything; אבי — raises
+  and bets only when strong). After the flop bots think in made-hand categories: two pair+ never
+  folds to a bet; a real pair pays (top pair only for דני/אבי). The old shared rule folded ~59% of
+  hands to one big blind and folded every pair (and two pair) to any bet over a quarter pot.
+- Seat badges use the app's own words: הכפתור / סמול בליינד / ביג בליינד / ראשון לדבר / אמצע.
