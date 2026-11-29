@@ -11,10 +11,11 @@ import { masteryPct } from './mastery'
 import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
 import { dailySpot, DAILY_XP } from './daily'
+import type { ShareInput } from './share'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
 import { todayKey } from './game'
-import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy } from './Icons'
+import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy, IconShare } from './Icons'
 
 const AVATAR_SYM: Record<Avatar, string> = { spade: '♠', heart: '♥', diamond: '♦', club: '♣' }
 const CARDBACK_HE: Record<CardBack, string> = { midnight: 'חצות', ruby: 'אודם', emerald: 'אזמרגד', gold: 'זהב' }
@@ -142,7 +143,7 @@ export function QuestsCard({ j }: { j: Journey }) {
 }
 
 // ---------- E. weekly challenge ----------
-export function WeeklyCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) => void }) {
+export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea: IdeaId) => void; onShare?: () => ShareInput }) {
   const w = weeklyChallenge(j)
   const idea = ideaOf(w.idea)
   return (
@@ -155,6 +156,7 @@ export function WeeklyCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId)
       </div>
       {!w.done && <button className="big-btn secondary" onClick={() => onDrill(w.idea)}>לתרגול הרעיון</button>}
       {w.done && <p className="wk-done"><IconCheck size={16} />האתגר הושלם. אתגר חדש ביום ראשון.</p>}
+      {w.done && onShare && <ShareButton make={onShare} className="link-btn share-link" />}
     </section>
   )
 }
@@ -244,6 +246,27 @@ export function GoalCard({ j, goal, onGoal }: { j: Journey; goal: DailyGoal | nu
       </div>
       {p.done && <p className="wk-done"><IconCheck size={16} />עמדת ביעד של היום. יעד חדש מתחיל בחצות.</p>}
     </section>
+  )
+}
+
+// "שתף" (brief task 1): makes the PNG card on demand and shares it, or saves it
+// where sharing files is not supported.
+export function ShareButton({ make, className = 'big-btn secondary share-btn' }: { make: () => ShareInput; className?: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'downloaded' | 'error'>('idle')
+  const go = async () => {
+    setState('busy')
+    try {
+      const { shareOrDownload } = await import('./share')
+      const r = await shareOrDownload(make())
+      setState(r === 'downloaded' ? 'downloaded' : 'idle')
+    } catch { setState('error') }
+  }
+  return (
+    <>
+      <button className={className} onClick={go} disabled={state === 'busy'}><IconShare size={17} />{state === 'busy' ? 'מכין תמונה…' : 'שתף את ההישג'}</button>
+      {state === 'downloaded' && <p className="share-note" role="status">התמונה נשמרה במכשיר — אפשר לשלוח אותה בוואטסאפ.</p>}
+      {state === 'error' && <p className="share-note" role="status">לא הצלחנו להכין את התמונה. אפשר לנסות שוב.</p>}
+    </>
   )
 }
 

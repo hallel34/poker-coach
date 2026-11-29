@@ -26,7 +26,8 @@ import { demoForIdea, villainOf } from './demo'
 import { equity, tableOdds } from './equity'
 import { EquityBar } from './Odds'
 import { play, soundEnabled } from './sound'
-import { CountUp } from './Journey'
+import { CountUp, ShareButton } from './Journey'
+import type { ShareInput } from './share'
 import { S } from './strings'
 
 // "One fact per line" text: the first sentence carries the point; the
@@ -73,9 +74,10 @@ export interface LessonResult {
   missedTypes: string[] // spot-types answered wrong at least once in this play
 }
 
-export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle, reviewNote, streakMilestone = null }: {
+export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle, reviewNote, streakMilestone = null, onShare }: {
   reviewNote?: (type: string) => string | null
   streakMilestone?: number | null
+  onShare?: () => ShareInput // brief task 1: share card for this lesson (App knows XP, streak, level)
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -375,6 +377,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           ))}
         </ul>
         {xp > 0 && <div className="xp-line">+<CountUp value={xp} /> XP</div>}
+        {onShare && <ShareButton make={onShare} />}
 
         {reinforce ? (
           <>

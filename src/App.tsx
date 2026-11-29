@@ -408,7 +408,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
         <DailyCard j={journey} onOpen={onDaily} />
         <CoachCard j={journey} onDrill={onDrill} />
         <QuestsCard j={journey} />
-        <WeeklyCard j={journey} onDrill={onDrill} />
+        <WeeklyCard j={journey} onDrill={onDrill} onShare={() => ({ kind: 'week', ideaTitle: ideaOf(weeklyChallenge(journey).idea).title, xp: game.xp, streak: streakOf(game) })} />
       </aside>
 
       <div className={`home-path${onboarding ? ' ob-wait' : ''}`} {...(onboarding ? { inert: true } : {})}>
@@ -672,7 +672,9 @@ export default function App() {
     })
   }
 
+  const lessonStartXp = useRef(0) // level-up check for the share card
   const openNode = (node: PathNode) => {
+    lessonStartXp.current = game.xp
     if (node.kind === 'idea') track('lesson_start', { node: node.id, idea: node.idea })
     if (node.kind === 'idea') setView({ kind: 'lesson', nodeId: node.id })
     else if (node.kind === 'table') setView({ kind: 'table' })
@@ -700,6 +702,13 @@ export default function App() {
         onRefillHearts={() => updateGame(g => refillHearts(g))}
         onComplete={(gain, r) => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
+        onShare={() => {
+          const st = streakOf(game)
+          const leveled = levelOf(game.xp).level.title !== levelOf(lessonStartXp.current).level.title
+          return leveled ? { kind: 'level', levelTitle: levelOf(game.xp).level.title, xp: game.xp, streak: st }
+            : (st === 7 || st === 30) && (journey.days[todayKey()]?.lessons ?? 0) === 1 ? { kind: 'streak', xp: game.xp, streak: st }
+              : { kind: 'lesson', lessonTitle: node.title, ideaTitle: ideaOf(node.idea!).title, xp: game.xp, streak: st }
+        }}
         streakMilestone={(() => { const st = streakOf(game); return [3, 7, 14, 30].includes(st) && (journey.days[todayKey()]?.lessons ?? 0) === 1 ? st : null })()}
         onExit={() => setView({ kind: 'path' })}
         onPractice={() => setView({ kind: 'drillIdea', idea: node.idea! })}
@@ -869,6 +878,7 @@ export default function App() {
 function DebugPanel() {
   const [open, setOpen] = useState(() => typeof location !== 'undefined' && location.hash === '#debug')
   const [events, setEvents] = useState<TrackedEvent[]>([])
+  const [shareUrls, setShareUrls] = useState<string[]>([])
   useEffect(() => {
     const onHash = () => setOpen(location.hash === '#debug')
     window.addEventListener('hashchange', onHash)
@@ -884,6 +894,19 @@ function DebugPanel() {
   return (
     <div className="debug-panel" dir="ltr" role="log" aria-label="analytics debug">
       <div className="dbg-head"><b>analytics {analyticsEnabled() ? 'ON (debug)' : 'OFF'}</b> · {events.length} events<button onClick={() => { location.hash = '' }}>close</button></div>
+      <button className="dbg-share-btn" onClick={async () => {
+        // dev check (brief task 1): render the share card for every kind
+        const { shareCardBlob } = await import('./share')
+        const kinds = [
+          { kind: 'lesson', lessonTitle: 'שיעור 2', ideaTitle: 'לא כל יד משחקים', xp: 140, streak: 3 },
+          { kind: 'streak', xp: 520, streak: 7 },
+          { kind: 'week', ideaTitle: 'מתי שווה לשלם על הקלף הבא', xp: 800, streak: 12 },
+          { kind: 'level', levelTitle: 'שחקן חושב', xp: 1000, streak: 30 },
+        ] as const
+        const urls = await Promise.all(kinds.map(async k => URL.createObjectURL(await shareCardBlob({ ...k }))))
+        setShareUrls(urls)
+      }}>share cards</button>
+      {shareUrls.length > 0 && <div className="dbg-share">{shareUrls.map(u => <img key={u} src={u} alt="share card" />)}</div>}
       <ol>{events.slice().reverse().map((e, i) => <li key={i}><code>{new Date(e.t).toLocaleTimeString('en-GB')}</code> <b>{e.name}</b> {JSON.stringify(e.props)}</li>)}</ol>
     </div>
   )

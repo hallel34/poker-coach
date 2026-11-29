@@ -1825,3 +1825,9 @@ button.stat-pill { font: inherit; color: inherit; text-align: start; cursor: poi
 .goal-card.done .ring-fill { stroke: #6fd39b; }
 .goal-card .wk-done { margin-top: 10px; }
 .daily-card.done, .goal-card.done { border-color: rgba(111, 211, 155, .35); }
+/* share (brief task 1) */
+.share-btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+.share-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; }
+.share-note { margin: 6px 0 0; font-size: 13.5px; color: var(--text-2); text-align: center; }
+.dbg-share { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+.dbg-share img { width: 100%; height: auto; border-radius: 6px; }

@@ -1426,6 +1426,30 @@ t('daily goal progress: lesson / 30 XP / 10 answers from the day stats; month gr
   assert.deepEqual(dec[0].slice(0, 3), [null, null, '2026-12-01'])
 })
 
+const shareM = await import('/tmp/pokertest/share.js')
+t('share card words: every kind has a plain-Hebrew headline, XP and streak, and nothing personal', () => {
+  const base = { xp: 140, streak: 3 }
+  const all = [
+    shareM.shareLines({ kind: 'lesson', lessonTitle: 'שיעור 2', ideaTitle: 'לא כל יד משחקים', ...base }),
+    shareM.shareLines({ kind: 'streak', xp: 500, streak: 7 }),
+    shareM.shareLines({ kind: 'week', ideaTitle: 'מתי שווה לשלם על הקלף הבא', ...base }),
+    shareM.shareLines({ kind: 'level', levelTitle: 'שחקן חושב', ...base }),
+  ]
+  assert.equal(all[0].headline, 'סיימתי את שיעור 2'); assert.equal(all[0].detail, 'לא כל יד משחקים')
+  assert.equal(all[1].headline, '7 ימים ברצף של אימון')
+  assert.equal(all[2].headline, 'השלמתי את אתגר השבוע')
+  assert.equal(all[3].headline, 'עליתי רמה: שחקן חושב')
+  for (const l of all) {
+    assert.ok(l.headline && l.tag && l.stats.length === 2 && /^\d+ XP$/.test(l.stats[0]))
+    const words = [l.tag, l.headline, l.detail, ...l.stats].join(' ')
+    for (const banned of ['השווה', 'קיקר', 'לימפ', 'אקוויטי', 'EV', 'תדירויות', '@', '/20', 'כסף אמיתי']) assert.ok(!words.includes(banned), `"${banned}" on a share card`)
+  }
+  assert.equal(shareM.shareLines({ kind: 'lesson', xp: 0, streak: 0 }).stats[1], 'מתחילים רצף')
+  assert.equal(shareM.shareLines({ kind: 'streak', xp: 9, streak: 1 }).headline, 'יום אחד ברצף של אימון')
+  const msg = shareM.shareMessage({ kind: 'lesson', lessonTitle: 'שיעור 2', ideaTitle: 'לא כל יד משחקים', ...base }, 'https://example.test')
+  assert.ok(msg.includes('כסף דמיוני') && msg.endsWith('https://example.test'))
+})
+
 // ---- practice table: scripted hands with exact amounts (deterministic: cards are set by hand) ----
 // A "known bug" check fails loudly once the bug is fixed, so it is turned into a normal test then.
 let knownBugs = 0

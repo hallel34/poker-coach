@@ -69,8 +69,12 @@ try {
 
   // back to the map
   await page.locator('.x-btn').first().click().catch(() => {})
-  await page.locator('.pnode, button:has-text("חזרה למפה")').first().waitFor()
-  if (!(await page.locator('.pnode').count())) await page.getByRole('button', { name: 'חזרה למפה' }).click()
+  // the end screen has "חזרה למפה" unless the lesson asks to reinforce (then: practice / replay / next) — go home either way
+  await page.locator('.pnode, .complete-screen').first().waitFor()
+  if (!(await page.locator('.pnode').count())) {
+    const home = page.getByRole('button', { name: 'חזרה למפה' })
+    if (await home.count()) await home.first().click(); else await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' })
+  }
   await page.waitForSelector('.pnode.done')
   // (1) the stake card stays gone, also after a reload
   assert.equal(await page.locator('.setup-card').count(), 0, 'stake card came back after lesson 1')
