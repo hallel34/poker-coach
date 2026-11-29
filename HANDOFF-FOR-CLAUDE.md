@@ -185,3 +185,12 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   (ten-check reads it).
 - Styles: "TABLE v3" block at the end of index.css. Lesson screens unchanged.
 - 69 tests + all smoke tests green (smoke-v6 H at 390x844, 360x740, 1280x800).
+
+## Changelog 2026-11-29 — practice table: percentages + compact buttons
+- Table.tsx: an odds line above the action buttons (`.dock-meta.gt-odds`): the price and "צריך לנצח X%"
+  from `tableOdds` (same function and wording as the lessons' dock-meta), "סיכוי לשפר" when drawing,
+  and "סיכוי לנצח מול ידיים מקריות" — `winVsRandom()`, a seeded 700-run sample against random hands
+  of everyone still in (ties count half). It never reads the bots' real cards; cached per
+  hand/street/opponents in a ref (no hook after the early return).
+- Action buttons are compact (46px, caption hidden on short screens); status text clamps via
+  `.gt-status-text`. 69 tests + all smoke tests green.

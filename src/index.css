@@ -1332,3 +1332,18 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 }
 @media (max-width: 380px) { .gt-plate .nm { font-size: 13px; } .gt-badge { max-width: 116px; font-size: 11px; } .gt-hud { padding: 3px 8px 3px 4px; gap: 5px; } }
 @media (prefers-reduced-motion: reduce) { .gt-badge.k-win { animation: none !important; } }
+
+/* practice table: the lesson-style odds line above the buttons, and a compact action bar */
+.gt-odds { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin: 0 2px 8px; font-size: 13px; color: var(--text-2); }
+.gt-odds b { color: var(--gold-hi); direction: ltr; unicode-bidi: isolate; }
+.gt-odds .odds-improve b { color: #7cc4ff; }
+.gt-dock { padding: 8px 10px 10px; }
+.gt-dock .actions { gap: 6px; }
+.gt-dock .actions button { min-height: 46px; padding: 6px 4px; gap: 1px; font-size: 14.5px; border-radius: 12px; }
+.gt-dock .actions .btn-cap { font-size: 10px; opacity: .72; }
+.gt-statusbar .hint-btn { max-width: none; white-space: nowrap; padding: 7px 12px; font-size: 12.5px; border-radius: 999px; }
+@media (max-height: 780px) { .gt-dock .actions button { min-height: 42px; } .gt-dock .actions .btn-cap { display: none; } }
+.gt-statusbar .status-line { display: block; overflow: visible; -webkit-line-clamp: unset; }
+.gt-status-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gt-statusbar .status-line.open .gt-status-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.gt-odds .gt-win-pct b { color: #8fe0b4; }
