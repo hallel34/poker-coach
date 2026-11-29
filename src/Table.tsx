@@ -9,6 +9,7 @@ import {
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
 import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
+import { tableOdds } from './equity'
 
 const BOT_NAMES = ['דני', 'אבי', 'יוסי', 'רון']
 const OPEN_TO = 30
@@ -65,6 +66,34 @@ function HeroStacks({ chips }: { chips: number }) {
       ))}
     </span>
   )
+}
+
+// Display only: how often your hand wins against RANDOM hands of everyone
+// still in (ties count half, like the lessons' win bars). Never looks at the
+// bots' real cards. A seeded sampler keeps the number steady between renders.
+function winVsRandom(hole: CardT[], board: CardT[], opponents: number, iters = 700): number {
+  if (opponents < 1) return 100
+  const key = (c: CardT) => c.r * 4 + 'shdc'.indexOf(c.s)
+  const used = new Set([...hole, ...board].map(key))
+  const rest = newDeck().filter(c => !used.has(key(c)))
+  let seed = [...hole, ...board].reduce((a, c) => (a * 31 + key(c) + 7) >>> 0, 2166136261)
+  const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
+  let score = 0
+  const need = 5 - board.length
+  for (let it = 0; it < iters; it++) {
+    const d = rest.slice()
+    const take = () => d.splice(Math.floor(rnd() * d.length), 1)[0]
+    const full = [...board]
+    for (let k = 0; k < need; k++) full.push(take())
+    const mine = evaluate7([...hole, ...full])
+    let lose = false, ties = 0
+    for (let o = 0; o < opponents && !lose; o++) {
+      const c = compareScores(mine, evaluate7([take(), take(), ...full]))
+      if (c < 0) lose = true; else if (c === 0) ties++
+    }
+    if (!lose) score += ties > 0 ? 1 / (ties + 1) : 1
+  }
+  return Math.round((score / iters) * 100)
 }
 
 function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
@@ -264,6 +293,8 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   const [seated, setSeated] = useState(false)
   // display only: each seat's chips before this hand's blinds, to light up the winner(s)
   const handStart = useRef<{ hand: number; stacks: number[] }>({ hand: -1, stacks: [] })
+  // display only: cached win-vs-random estimate for the current hand/street
+  const winCache = useRef<{ key: string; pct: number | null }>({ key: '', pct: null })
   const [showLog, setShowLog] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -341,6 +372,10 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   const toCall = h.currentBet - hero.cRound
   const pot = totalPot(h)
   const heroPos = posOf(0, h.button)
+  const oppsIn = h.seats.filter(x => !x.isHero && !x.folded).length
+  const winKey = `${h.handNo}|${h.board.length}|${oppsIn}|${hero.folded}`
+  if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn) : null }
+  const winPct = winCache.current.pct
   if (handStart.current.hand !== h.handNo) handStart.current = { hand: h.handNo, stacks: h.seats.map(x => x.stack + x.cRound) }
 
   const coachFor = (kind: string): string => {
@@ -461,7 +496,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   // bottom, then clockwise (deal order) left, top-left, top-right, right.
   const SEAT = [{ x: 50, y: 93 }, { x: 18, y: 60 }, { x: 28, y: 11 }, { x: 72, y: 11 }, { x: 82, y: 60 }]
   const BET = [{ x: 50, y: 66 }, { x: 34, y: 73 }, { x: 33, y: 30 }, { x: 67, y: 30 }, { x: 66, y: 73 }]
-  const DEALER = [{ x: 66, y: 68 }, { x: 22, y: 80 }, { x: 42, y: 25 }, { x: 58, y: 25 }, { x: 78, y: 80 }]
+  const DEALER = [{ x: 66, y: 68 }, { x: 30, y: 82 }, { x: 42, y: 25 }, { x: 58, y: 25 }, { x: 70, y: 82 }]
   const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
   const pos = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
   const POS_SHORT: Record<Position, string> = { early: 'ראשון', mp: 'אמצע', co: 'לפני הכפתור', btn: 'כפתור', sb: 'חובה קטן', bb: 'חובה גדול' }
@@ -544,7 +579,7 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
       <div className="gt-info">
         {!handOver && (
           <div className="gt-statusbar">
-            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}>{heroTurn && <b className="gt-seatpos">אתה יושב ב: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</button>
+            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">אתה יושב ב: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span></button>
             {heroTurn && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
           </div>
         )}
@@ -559,6 +594,16 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
       </div>
 
       <div className="gt-dock">
+        {heroTurn && hero.hole && (() => {
+          const odds = tableOdds(hero.hole, h.board, toCall > 0 ? toCall : undefined, pot)
+          return (
+            <div className="dock-meta gt-odds">
+              <span>{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
+              {winPct !== null && <span className="gt-win-pct">סיכוי לנצח מול ידיים מקריות: <b>{winPct}%</b></span>}
+              {odds.improveNext !== null && <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>}
+            </div>
+          )
+        })()}
         {heroTurn && (
           <div className="actions">
             {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול<small className="btn-cap">לוותר על היד הזאת</small></button>}
