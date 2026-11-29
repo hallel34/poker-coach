@@ -72,3 +72,36 @@ export const IconPause = ({ size, className }: P) => (
 export const IconReplay = ({ size, className }: P) => (
   <svg {...base(size)} className={className}><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4.5 4.5v3.5H8" /></svg>
 )
+export const IconStar = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z" /></svg>
+)
+export const IconEye = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
+)
+export const IconPercent = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M18.5 5.5l-13 13" /><circle cx="7" cy="7" r="2.3" /><circle cx="17" cy="17" r="2.3" /></svg>
+)
+export const IconTrophy = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M7.5 4.5h9v4.5a4.5 4.5 0 0 1-9 0z" /><path d="M7.5 6.5H4.5v1.2A3.3 3.3 0 0 0 7.8 11M16.5 6.5h3v1.2A3.3 3.3 0 0 1 16.2 11M12 13.5v3.5M8.5 20h7M9.5 17h5" /></svg>
+)
+export const IconUser = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
+)
+export const IconClock = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+)
+export const IconGift = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><rect x="4" y="9" width="16" height="11" rx="1.5" /><path d="M3 9h18M12 9v11M12 9C10 9 7.5 8 7.5 6.2S9.6 4 12 9c2.4-5 4.5-4.6 4.5-2.8S14 9 12 9z" /></svg>
+)
+export const IconMute = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></svg>
+)
+// Achievement / reward icon by name (one place, so data stays plain strings)
+export function AchIcon({ name, size = 22 }: { name: string; size?: number }) {
+  const m: Record<string, (p: P) => React.JSX.Element> = {
+    play: IconPlay, cards: IconCards, star: IconStar, flame: IconFlame, check: IconCheck, target: IconTarget,
+    bolt: IconBolt, eye: IconEye, percent: IconPercent, book: IconBook, trophy: IconTrophy,
+  }
+  const C = m[name] ?? IconStar
+  return <C size={size} />
+}

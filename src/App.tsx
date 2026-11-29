@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { shuffleArr } from './shuffle'
 import { CHEAT_SHEET, CHEAT_CREDIT, CHEAT_DISCLAIMER } from './cheatsheet'
 import { withCards } from './RichText'
-import { IconPath, IconTarget, IconCards, IconGrid, IconFlame, IconBolt, IconHeart, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay } from './Icons'
+import { IconPath, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconClock } from './Icons'
 import {
   DAYS, POT_ODDS_QUIZ, TABLE_SCENARIOS, FLOP_SCENARIOS, EXAM,
   GOLDEN_RULES, CHECKLIST, POSITIONS_ORDER, GLOSSARY,
@@ -27,7 +27,7 @@ import { spotTypesOfIdea } from './scenarios'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
-  loseHeart, refillHearts, refreshHearts, awardCompletion, streakOf, levelOf,
+  loseHeart, refillHearts, refreshHearts, awardCompletion, levelOf, todayKey,
   EXAM_XP, TABLE_XP, FINISH_XP, currentNodeId, skippableIdea, skipIdea, PLACEMENT_QUESTIONS, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
 import { ideaSkills, spotLabel, STATUS_HE } from './skills'
@@ -35,6 +35,12 @@ import type { Level, Prefs } from './prefs'
 import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
 import { canSpeak } from './speech'
 import Placement from './Placement'
+import type { Journey } from './journey'
+import { loadJourney, saveJourney, answersBetween, recordAnswers, recordLesson, recordHand, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
+import type { Celebration } from './Journey'
+import { PlayerHeader, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
+import { play, setSoundEnabled } from './sound'
+import { IconUser } from './Icons'
 import { buildPathExam } from './exam'
 
 // Shuffle question order AND option order, so a retry is never from memory.
@@ -466,7 +472,10 @@ function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
   )
 }
 
-function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPrefs, onPlacement }: {
+function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPrefs, onPlacement, journey, onProfile, onDrill }: {
+  journey: Journey
+  onProfile: () => void
+  onDrill: (idea: IdeaId) => void
   prefs: Prefs
   onPrefs: (p: Prefs) => void
   onPlacement: (idea: IdeaId) => void
@@ -480,7 +489,6 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
   const [openSkills, setOpenSkills] = useState<IdeaId | null>(null)
   const states = nodeStates(game.doneNodes)
   const reinf = activeReinforcement(game, trainerProgress)
-  const streak = streakOf(game)
   const lvl = levelOf(game.xp)
   const tapLocked = () => {
     setLockMsg(true)
@@ -505,6 +513,8 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
           <div className="node-label">{node.title}</div>
           <div className="node-status">
             {st === 'done' ? 'הושלם' : st === 'current' ? 'הבא בתור' : 'נעול'}
+            {node.types && st !== 'locked' && <span className="node-mastery">{node.types.filter(t => spotOf(trainerProgress, node.idea!, t).mastered).length}/{node.types.length} יושבות</span>}
+            {st === 'current' && <span className="node-reward">+{node.types ? node.types.length * 10 + 10 : 20} XP</span>}
             {reinf[node.id] && <span className="reinforce-tag">כדאי לחזק</span>}
           </div>
         </div>
@@ -515,18 +525,10 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
   return (
     <>
-      <div className="stats-bar">
-        <div className="stat-pill" title="ימים ברצף עם שיעור שהושלם">
-          <IconFlame size={18} className="ic-flame" /><b>{streak}</b><span className="stat-sub">ימים ברצף</span>
-        </div>
-        <div className="stat-pill" title="נקודות ניסיון">
-          <IconBolt size={18} className="ic-xp" /><b>{game.xp} XP</b><span className="stat-sub">{lvl.level.title}</span>
-        </div>
-        <div className="stat-pill hearts-pill" title="לבבות — מתמלאים שוב בחצות">
-          <IconHeart size={18} className="ic-heart" /><b>{game.hearts}</b><span className="stat-sub">לבבות</span>
-        </div>
-      </div>
+      <PlayerHeader game={game} tp={trainerProgress} j={journey} onProfile={onProfile} />
 
+      <div className="home-grid">
+      <div className="home-hero">
       {prefs.level === null ? <LevelCard onPick={l => onPrefs({ ...prefs, level: l })} /> : <SetupCard onMore={() => onTool('settings')} />}
 
       {cur ? (
@@ -537,6 +539,11 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
           </div>
           <h2 className="cc-title">{curIdea ? curIdea.title : cur.title}</h2>
           <p className="cc-sub">{curIdea ? `${cur.title} מתוך ${ideaNodes(curIdea.id).length} · ידיים מלאות, הסבר בסוף כל יד` : 'משחק אימון, מבחן מסכם והצ׳קליסט לערב המשחק'}</p>
+          <div className="cc-meta">
+            <span><IconClock size={15} />{cur.types ? `כ־${Math.max(3, Math.round(cur.types.length * 1.5))} דקות` : 'כ־5 דקות'}</span>
+            <span><IconBolt size={15} />{cur.types ? `עד +${cur.types.length * 10 + 10} XP` : '+20 XP'}</span>
+            <span className="cc-pct">{Math.round(100 * doneCount / PATH.length)}% מהמסלול</span>
+          </div>
           <div className="cc-progress"><span style={{ width: `${Math.round(100 * doneCount / PATH.length)}%` }} /></div>
           <button className="big-btn continue-btn" onClick={() => onNode(cur)}>
             <IconPlay size={16} />{doneCount === 0 ? 'התחל את השיעור הראשון' : `המשך: ${cur.title}`}
@@ -570,6 +577,15 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
         <span className="muted">{lvl.next ? `עוד ${lvl.next.min - game.xp} XP` : 'רמה אחרונה'}</span>
       </div>
 
+      </div>
+
+      <aside className="home-side">
+        <CoachCard j={journey} onDrill={onDrill} />
+        <QuestsCard j={journey} />
+        <WeeklyCard j={journey} onDrill={onDrill} />
+      </aside>
+
+      <div className="home-path">
       {lockMsg && <div className="lock-msg">השיעור הזה נפתח אחרי שמסיימים את השיעור שלפניו.</div>}
 
       <h3 className="section-h">המסלול</h3>
@@ -578,7 +594,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
         const types = spotTypesOfIdea(idea.id)
         const mastered = types.filter(t => spotOf(trainerProgress, idea.id, t).mastered).length
         return (
-          <section key={idea.id} className="path-section">
+          <section key={idea.id} className="path-section" data-idea={idea.id}>
             <div className="section-banner">
               <div className="sb-letter" aria-hidden="true">{idea.letter}</div>
               <div className="sb-main">
@@ -622,6 +638,8 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
           {PATH.filter(n => n.kind !== 'idea').map((n, k) => renderNode(n, k + 1))}
         </div>
       </section>
+      </div>
+      </div>
     </>
   )
 }
@@ -671,7 +689,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId }
+type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId }
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'path' })
@@ -688,6 +706,53 @@ export default function App() {
     }
     return loadGame()
   })
+  const [journey, setJourney] = useState<Journey>(() => loadJourney(game, trainerProgress))
+  const updateJourney = (fn: (j: Journey) => Journey) => {
+    setJourney(prev => {
+      const next = fn(prev)
+      if (next !== prev) saveJourney(next)
+      return next
+    })
+  }
+  const tpRef = useRef(trainerProgress)
+  const [celebs, setCelebs] = useState<Celebration[]>([])
+  const awarded = useRef<Set<string>>(new Set())
+  useEffect(() => { setSoundEnabled(journey.sound) }, [journey.sound])
+  useEffect(() => {
+    const el = document.documentElement
+    el.dataset.cardback = journey.look.cardBack
+    el.dataset.felt = journey.look.felt
+  }, [journey.look.cardBack, journey.look.felt])
+  // Rewards: achievements, finished daily quests and the weekly challenge.
+  // Each reward is granted once (the journey records it; the ref guards a
+  // double effect run before that state lands).
+  useEffect(() => {
+    const now = new Date()
+    const gain: Celebration[] = []
+    const newAch = newlyUnlocked({ j: journey, g: game, tp: trainerProgress, now }).filter(a => !awarded.current.has(`ach:${a.id}`))
+    const qs = questProgress(journey, now).filter(q => q.done && !q.claimed && !awarded.current.has(`q:${now.toDateString()}:${q.quest.id}`))
+    const w = weeklyChallenge(journey, now)
+    const weekNew = w.done && !w.claimed && !awarded.current.has(`w:${journey.week.key}`)
+    if (!newAch.length && !qs.length && !weekNew) return
+    let xp = 0
+    for (const a of newAch) { awarded.current.add(`ach:${a.id}`); xp += a.xp; gain.push(achCelebration(a)) }
+    for (const q of qs) { awarded.current.add(`q:${now.toDateString()}:${q.quest.id}`); xp += q.quest.xp; gain.push({ id: `q:${q.quest.id}`, kind: 'quest', title: q.quest.title, sub: '', xp: q.quest.xp, icon: 'check' }) }
+    if (weekNew) { awarded.current.add(`w:${journey.week.key}`); xp += WEEK_XP; gain.push({ id: `w:${journey.week.key}`, kind: 'week', title: ideaOf(w.idea).title, sub: 'אתגר השבוע הושלם', xp: WEEK_XP, icon: 'trophy' }) }
+    updateJourney(j => {
+      let n = j
+      for (const a of newAch) if (!n.unlocked[a.id]) n = log({ ...n, unlocked: { ...n.unlocked, [a.id]: todayKey(now) } }, `הישג חדש: ${a.title}`)
+      if (qs.length) {
+        const key = todayKey(now)
+        const done = n.quests.day === key ? n.quests.done : []
+        n = { ...n, quests: { day: key, done: [...new Set([...done, ...qs.map(q => q.quest.id)])] } }
+      }
+      if (weekNew) n = log({ ...n, week: { ...n.week, done: true } }, `אתגר השבוע הושלם: ${ideaOf(w.idea).title}`)
+      return n
+    })
+    updateGame(g => ({ ...g, xp: g.xp + xp }))
+    setCelebs(c => [...c, ...gain])
+    play(newAch.length ? 'unlock' : 'correct')
+  }, [journey, game, trainerProgress]) // eslint-disable-line react-hooks/exhaustive-deps
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
   const updatePrefs = (p: Prefs) => { setPrefs(p); savePrefs(p) }
   const rec = recommendedDay()
@@ -715,7 +780,10 @@ export default function App() {
   const completeNodeOnce = (nodeId: string, xpGain: number) =>
     updateGame(g => (g.doneNodes.includes(nodeId) ? g : awardCompletion(g, nodeId, xpGain)))
 
-  const saveTrainer = (p: TrainerProgress) => {
+  const saveTrainer = (p: TrainerProgress, checkOnly = false) => {
+    const prev = tpRef.current
+    tpRef.current = p
+    updateJourney(j => recordAnswers(j, answersBetween(prev, p, j), new Date(), checkOnly))
     setTrainerProgress(p)
     saveTrainerProgress(p)
     updateGame(g => clearSettledReinforcement(g, p))
@@ -750,6 +818,7 @@ export default function App() {
   if (view.kind === 'lesson') {
     const node = nodeById(view.nodeId)
     return (
+      <>
       <Lesson
         key={node.id}
         node={node}
@@ -759,31 +828,37 @@ export default function App() {
         hearts={game.hearts}
         onLoseHeart={() => updateGame(g => loseHeart(g))}
         onRefillHearts={() => updateGame(g => refillHearts(g))}
-        onComplete={(gain, r) => updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes))}
+        onComplete={(gain, r) => { updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
+        reviewNote={type => reviewNote(journey, node.idea!, type)}
         onExit={() => setView({ kind: 'path' })}
         onPractice={() => setView({ kind: 'drillIdea', idea: node.idea! })}
         onNext={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
         nextTitle={nextNode()?.title ?? null}
       />
+      <Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
+      </>
     )
   }
 
-  const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' ? 'path'
+  const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' ? 'path'
     : view.kind === 'drill' || view.kind === 'drillIdea' ? 'drill'
       : view.kind === 'table' ? 'table' : 'tools'
   const isRoot = ['path', 'drill', 'table', 'tools'].includes(view.kind)
-  const toPath = view.kind === 'exam' || view.kind === 'placement'
+  const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile'
   const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : toPath ? { kind: 'path' } : { kind: 'tools' }
   const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : toPath ? 'המסלול' : 'כלים'
 
   return (
-    <div className="app">
+    <div className={`app${view.kind === 'path' || view.kind === 'profile' ? ' wide' : ''}`}>
       <header className="topbar">
         <div className="logo">
           <span className="logo-mark" aria-hidden="true">♠</span>
           <span className="logo-name">מאמן הפוקר<small>{STAKE_LINE()}</small></span>
         </div>
-        {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
+        <div className="topbar-end">
+          {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
+          {view.kind !== 'profile' && <button className="icon-btn" onClick={() => setView({ kind: 'profile' })} aria-label="הפרופיל שלי"><IconUser size={20} /></button>}
+        </div>
       </header>
 
       {!isRoot && view.kind !== 'drillIdea' && (
@@ -800,7 +875,15 @@ export default function App() {
           recIdea={recIdea}
           onNode={openNode}
           onTool={v => setView({ kind: v })}
+          journey={journey}
+          onProfile={() => setView({ kind: 'profile' })}
+          onDrill={idea => setView({ kind: 'drillIdea', idea, focus: dueTypes(journey, idea) })}
         />
+      )}
+      {view.kind === 'profile' && (
+        <ProfilePage game={game} tp={trainerProgress} j={journey}
+          onLook={look => updateJourney(j => ({ ...j, look }))}
+          onSound={on => updateJourney(j => ({ ...j, sound: on }))} />
       )}
       {view.kind === 'tools' && <ToolsPage onTool={v => setView({ kind: v })} />}
 
@@ -827,7 +910,7 @@ export default function App() {
       )}
 
       {view.kind === 'day' && <DayView n={view.n} progress={progress} save={save} />}
-      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><div className="sub">כסף דמיוני, החלטות אמיתיות. שורת הסבר פשוטה מעל הכפתורים תמיד אומרת מה קורה עכשיו. נתקעת? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק הזה — בכל רחוב, בלי עונש. בסוף כל יד יש שיעור קצר, ומתחת לשולחן מצטבר סיכום הטעויות של הסשן.</div><Table onHandDone={() => completeNodeOnce('table', TABLE_XP)} /></>)}
+      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><div className="sub">כסף דמיוני, החלטות אמיתיות. שורת הסבר פשוטה מעל הכפתורים תמיד אומרת מה קורה עכשיו. נתקעת? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק הזה — בכל רחוב, בלי עונש. בסוף כל יד יש שיעור קצר, ומתחת לשולחן מצטבר סיכום הטעויות של הסשן.</div><Table onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></>)}
       {view.kind === 'exam' && (
         <>
           <h1 className="page">מבחן מסכם</h1>
@@ -860,6 +943,8 @@ export default function App() {
       )}
       {view.kind === 'drillIdea' && (
         <Trainer
+          key={`${view.idea}|${(view.focus ?? []).join(',')}`}
+          focusTypes={view.focus}
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
           onSave={saveTrainer}
@@ -876,7 +961,7 @@ export default function App() {
           key={view.idea}
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
-          onSave={saveTrainer}
+          onSave={p => saveTrainer(p, true)}
           onPass={() => updateGame(g => skipIdea(g, view.idea))}
           onStartLesson={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
           onExit={() => setView({ kind: 'path' })}
@@ -884,6 +969,7 @@ export default function App() {
       )}
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
+      <Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
     </div>
   )
 }

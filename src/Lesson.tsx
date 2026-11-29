@@ -25,6 +25,7 @@ import HandDemo from './HandDemo'
 import { demoForIdea, villainOf } from './demo'
 import { equity, tableOdds } from './equity'
 import { EquityBar } from './Odds'
+import { play } from './sound'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -70,7 +71,8 @@ export interface LessonResult {
   missedTypes: string[] // spot-types answered wrong at least once in this play
 }
 
-export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle }: {
+export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle, reviewNote }: {
+  reviewNote?: (type: string) => string | null
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -91,6 +93,9 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const [stepIdx, setStepIdx] = useState(0)
   const [history, setHistory] = useState<string[]>(() => queue[0]?.intro ?? [])
   const [records, setRecords] = useState<PlayedRecord[]>([])
+  // a short "right decision" flash when the hand continues (only the right
+  // action continues a scripted hand, so this reveals nothing new)
+  const [flash, setFlash] = useState(0)
   const [phase, setPhase] = useState<'intro' | 'play' | 'review' | 'heartsout' | 'complete'>(
     hearts <= 0 ? 'heartsout' : firstNode ? 'intro' : 'play',
   )
@@ -231,6 +236,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     if (phase !== 'play' || !hand || !decision) return
     const recs = [...records, { decision, action }]
     setRecords(recs)
+    play(action.correct ? 'correct' : 'wrong')
+    if (action.correct && !action.end) setFlash(f => f + 1)
     const lines = [...history, ...action.lines, ...(action.end ? action.end.lines : [])]
     setHistory(lines)
     if (action.end) finalizeHand(recs)
@@ -403,6 +410,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
                 </div>
                 {reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
+                {r.decision.type && <div className={`review-skill ${r.action.correct ? 'ok' : 'bad'}`}>
+                  <span>הנקודה: {spotLabel(r.decision.type)}</span>
+                  {!r.action.correct && reviewNote?.(r.decision.type) && <span className="review-next">{reviewNote(r.decision.type)}</span>}
+                </div>}
                 <RuleBox type={r.decision.type} folded />
                 {openWhy.has(i) ? (
                   <>
@@ -450,6 +461,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   return shell(
     <div className="lesson-play play-layout">
       {topBar(frac)}
+      {flash > 0 && <div key={flash} className="decision-flash" aria-live="polite"><IconCheck size={18} />החלטה נכונה · +{XP_PER_CORRECT} XP</div>}
       <div className="play-scroll" ref={playScrollRef}>
         <div className="hand-meta">
           <span className="street-pill">{STREET_HE[decision.street]}</span>
