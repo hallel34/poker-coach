@@ -1092,4 +1092,17 @@ t('rules: the numbers come from the engine, ties count half (matches an outside 
   for (const r of Object.values(rulesMod.SPOT_RULES)) for (const x of r.matchups ?? []) eqMod.equity(P(x.hero), P(x.vs), x.board ? P(x.board) : [])
 })
 
+const cs = await import('/tmp/pokertest/cheatsheet.js')
+t('cheat sheet: every equity on the page matches the engine, and the pot-price example is cost/(pot+cost)', () => {
+  const text = JSON.stringify(cs.CHEAT_SHEET)
+  for (const c of cs.CHEAT_CLAIMS) {
+    const got = eqMod.winShare(eqMod.equity(P(c.hero), P(c.vs), c.board ? P(c.board) : []))
+    assert.ok(Math.abs(got - c.pct) <= 2, `${c.hero} v ${c.vs} ${c.board ?? ''}: page says ${c.pct}%, engine ${got}%`)
+    assert.ok(text.includes(`${c.pct}%`), `${c.pct}% is not stated on the page`)
+  }
+  const { pot, bet, pct } = cs.CHEAT_PRICE
+  assert.equal(Math.round((bet / (pot + bet + bet)) * 100), pct, 'price = call / (pot + bet + call)')
+  assert.ok(text.includes(`${pct}%`) && text.includes(`₪${pot + bet + bet}`), 'price example states the real numbers')
+})
+
 console.log(`\n${n} tests passed`)
