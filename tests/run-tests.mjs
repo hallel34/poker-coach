@@ -1193,4 +1193,46 @@ t('journey: coaching is deterministic — weakest by accuracy, recommendation by
   assert.equal(jm.rankOf({}).title, 'מתחיל')
 })
 
+// ---- practice-table bots: fixed profiles, not fold-everything ----
+const botsMod = await import('/tmp/pokertest/bots.js')
+const { newDeck: nd } = await import('/tmp/pokertest/poker.mjs')
+t('bots: they stay in hands like a home game and follow their fixed profiles', () => {
+  let seed = 7
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  const deal = () => { const d = nd(); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [d[i], d[j]] = [d[j], d[i]] } return d }
+  const N = 3000
+  const stay = { 'דני': 0, 'יוסי': 0, 'רון': 0, 'אבי': 0 }, raise = { ...stay }
+  const payPair = { ...stay }, pairs = { ...stay }
+  for (let i = 0; i < N; i++) {
+    for (const name of Object.keys(stay)) {
+      const d = deal()
+      const v = { name, hole: [d[0], d[1]], stack: 500, toCall: 10, currentBet: 10, street: 'preflop', board: [], pot: 15, isBigBlind: false }
+      const a = botsMod.botDecide(v, rnd)
+      if (a !== 'fold') stay[name]++
+      if (a === 'raise') raise[name]++
+      // after the flop, facing a half-pot bet with a real pair (hole card pairs the board)
+      const board = [d[2], d[3], d[4]]
+      if (board.some(c => c.r === d[0].r) && d[1].r !== d[0].r) {
+        pairs[name]++
+        if (botsMod.botDecide({ ...v, street: 'flop', board, toCall: 20, currentBet: 20, pot: 60 }, rnd) !== 'fold') payPair[name]++
+      }
+    }
+  }
+  const pct = (o, k) => o[k] / N
+  assert.ok(pct(stay, 'רון') > 0.85, `Ron pays almost everything before the flop (${pct(stay, 'רון')})`)
+  assert.ok(pct(stay, 'יוסי') > 0.45, `Yossi limps a lot (${pct(stay, 'יוסי')})`)
+  for (const k of Object.keys(stay)) assert.ok(pct(stay, k) > 0.3, `${k} plays more than 30% of hands for a shekel (${pct(stay, k)})`)
+  assert.ok(pct(raise, 'יוסי') < 0.06, 'Yossi almost never raises')
+  assert.ok(pct(raise, 'אבי') > pct(raise, 'דני'), 'Avi raises more than quiet Dani')
+  assert.equal(payPair['רון'], pairs['רון'], 'Ron pays a half-pot bet with any real pair')
+  assert.equal(payPair['יוסי'], pairs['יוסי'], 'Yossi pays with any real pair')
+  assert.ok(payPair['דני'] < pairs['דני'], 'Dani lets go of weak pairs')
+  // two pair or better never folds to a bet
+  const two = { name: 'דני', hole: [{ r: 13, s: 's' }, { r: 9, s: 'h' }], stack: 500, toCall: 40, currentBet: 40, street: 'flop', board: [{ r: 13, s: 'd' }, { r: 9, s: 'c' }, { r: 4, s: 's' }], pot: 120, isBigBlind: false }
+  assert.notEqual(botsMod.botDecide(two, rnd), 'fold')
+  // Dani (quiet) does not lead with one pair; Avi does with top pair
+  const tp = { ...two, hole: [{ r: 13, s: 's' }, { r: 7, s: 'h' }], toCall: 0, currentBet: 0, pot: 60 }
+  assert.equal(botsMod.botDecide(tp, rnd), 'check'); assert.equal(botsMod.botDecide({ ...tp, name: 'אבי' }, rnd), 'bet')
+})
+
 console.log(`\n${n} tests passed`)
