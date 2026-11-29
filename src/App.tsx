@@ -27,7 +27,7 @@ import { spotTypesOfIdea } from './scenarios'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
-  loseHeart, refillHearts, refreshHearts, awardCompletion, levelOf, todayKey,
+  loseHeart, refillHearts, refreshHearts, awardCompletion, levelOf, todayKey, streakOf,
   EXAM_XP, TABLE_XP, FINISH_XP, currentNodeId, skippableIdea, skipIdea, PLACEMENT_QUESTIONS, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
 import { ideaSkills, spotLabel, STATUS_HE, typesProgress, progressLabel } from './skills'
@@ -918,6 +918,7 @@ export default function App() {
         onRefillHearts={() => updateGame(g => refillHearts(g))}
         onComplete={(gain, r) => { updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
+        streakMilestone={(() => { const st = streakOf(game); return [3, 7, 14, 30].includes(st) && (journey.days[todayKey()]?.lessons ?? 0) === 1 ? st : null })()}
         onExit={() => setView({ kind: 'path' })}
         onPractice={() => setView({ kind: 'drillIdea', idea: node.idea! })}
         onNext={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}

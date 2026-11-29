@@ -26,6 +26,8 @@ import { demoForIdea, villainOf } from './demo'
 import { equity, tableOdds } from './equity'
 import { EquityBar } from './Odds'
 import { play } from './sound'
+import { CountUp } from './Journey'
+import { S } from './strings'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -71,8 +73,9 @@ export interface LessonResult {
   missedTypes: string[] // spot-types answered wrong at least once in this play
 }
 
-export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle, reviewNote }: {
+export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle, reviewNote, streakMilestone = null }: {
   reviewNote?: (type: string) => string | null
+  streakMilestone?: number | null
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -256,6 +259,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     if (completedRef.current) return
     completedRef.current = true
     onComplete(xpRef.current, { ...statsRef.current, missedTypes: [...missedRef.current] })
+    play('win')
     setPhase('complete')
   }
 
@@ -341,8 +345,15 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     const toStrengthen = rows.filter(r => r.status === 'missed')
     return shell(
       <div className="pause-screen complete-screen">
+        {!reinforce && <Confetti />}
         <Mascot mood="cheer" size={56} />
         <h2>השיעור הושלם</h2>
+        {streakMilestone && (
+          <div className="streak-milestone" role="status">
+            <span className="sm-flame" aria-hidden="true">{streakMilestone}</span>
+            <span><b>{S.complete.streakMilestone(streakMilestone)}</b><span>{S.complete.streakSub}</span></span>
+          </div>
+        )}
         <p className="complete-line">
           <b>{stats.correct}/{stats.decisions}</b> החלטות נכונות
           {nextTitle && ' · השיעור הבא פתוח'}
@@ -362,7 +373,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             </li>
           ))}
         </ul>
-        {xp > 0 && <div className="xp-line">+{xp} XP</div>}
+        {xp > 0 && <div className="xp-line">+<CountUp value={xp} /> XP</div>}
 
         {reinforce ? (
           <>
@@ -532,5 +543,17 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       {termPopup}
     </div>,
     true,
+  )
+}
+
+// A light, short confetti burst (CSS only, ~20 pieces; off under reduced motion).
+function Confetti() {
+  const colors = ['#e2b85f', '#4cc78a', '#ef5f50', '#5aa9e6', '#fbe7ae']
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: 20 }, (_, i) => (
+        <i key={i} style={{ left: `${(i * 37) % 100}%`, background: colors[i % colors.length], animationDelay: `${(i % 7) * 0.06}s`, ['--dx' as string]: `${((i * 53) % 60) - 30}px`, ['--rot' as string]: `${(i * 71) % 360}deg` }} />
+      ))}
+    </div>
   )
 }

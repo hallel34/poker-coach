@@ -1649,3 +1649,14 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .date-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; inset-inline-start: 0; bottom: 0; }
 .date-hint { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); }
 .date-hint.bad { color: #ffb4ab; }
+
+/* ---- P1: lesson-complete celebration ---- */
+.complete-screen { position: relative; }
+.confetti { position: absolute; inset: 0 0 auto 0; height: 320px; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 7px; height: 12px; border-radius: 2px; opacity: 0; animation: confettiFall 1.6s cubic-bezier(.25, .7, .4, 1) forwards; }
+@keyframes confettiFall { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--dx), 300px) rotate(var(--rot)); } }
+.streak-milestone { display: flex; align-items: center; gap: 12px; margin: 6px auto 12px; padding: 10px 14px; max-width: 360px; border-radius: 16px; text-align: start; background: linear-gradient(180deg, rgba(255, 138, 61, .16), rgba(255, 138, 61, .04)); border: 1px solid rgba(255, 138, 61, .5); animation: popIn .5s var(--ease-pop) .2s both; }
+.streak-milestone > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-2); }
+.streak-milestone b { font-size: 16px; color: #ffcf9e; }
+.sm-flame { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 28px; color: #2a1102; background: radial-gradient(circle at 40% 30%, #ffd08a, #ff8a3d 70%); box-shadow: 0 0 22px rgba(255, 138, 61, .6); animation: flameFlicker 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .streak-milestone, .sm-flame { animation: none !important; } }
