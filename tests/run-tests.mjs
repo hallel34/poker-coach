@@ -1347,6 +1347,21 @@ t('practice table: 2,000 seeded hands — chips are conserved, no negative stack
   } finally { Math.random = realRandom }
 })
 
+t('quick drill counter: the total is fixed at the start; re-asks show as a repeat and never change it (regression, P2-2)', () => {
+  const orig = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])
+  const before = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+  assert.deepEqual(mastery.roundCounter(before, 0, orig), { kind: 'point', n: 1, of: 8 })
+  // a wrong answer on "a" inserts a re-ask 3 places later, a right answer adds a "one more" deal at the end
+  const after = ['a', 'b', 'c', 'a2', 'd', 'e', 'f', 'g', 'h', 'b2']
+  const shown = after.map((_, i) => mastery.roundCounter(after, i, orig))
+  assert.deepEqual(shown[0], { kind: 'point', n: 1, of: 8 }, 'still "1 of 8" after the round grew')
+  assert.deepEqual(shown[3], { kind: 'repeat' })
+  assert.deepEqual(shown[4], { kind: 'point', n: 4, of: 8 })
+  assert.deepEqual(shown[8], { kind: 'point', n: 8, of: 8 })
+  assert.deepEqual(shown[9], { kind: 'repeat' })
+  assert.ok(shown.every(c => c.kind === 'repeat' || c.of === 8), 'the total never changes')
+})
+
 // ---- practice table: scripted hands with exact amounts (deterministic: cards are set by hand) ----
 // A "known bug" check fails loudly once the bug is fixed, so it is turned into a normal test then.
 let knownBugs = 0

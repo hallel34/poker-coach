@@ -116,3 +116,12 @@ export function loadTrainerProgress(): TrainerProgress {
 export function saveTrainerProgress(p: TrainerProgress): void {
   try { localStorage.setItem(TRAINER_LS_KEY, JSON.stringify(p)) } catch { /* private mode */ }
 }
+
+// Quick-drill counter: "נקודה n מתוך N" counts only the round's fixed points
+// (N is set when the round starts); re-asks and "one more right" deals are
+// shown as a repeat and never change N. Pure, unit-tested (preview report P2-2).
+export type RoundCounter = { kind: 'point'; n: number; of: number } | { kind: 'repeat' }
+export function roundCounter(queueIds: string[], idx: number, originalIds: ReadonlySet<string>): RoundCounter {
+  if (!originalIds.has(queueIds[idx])) return { kind: 'repeat' }
+  return { kind: 'point', n: queueIds.slice(0, idx + 1).filter(id => originalIds.has(id)).length, of: originalIds.size }
+}

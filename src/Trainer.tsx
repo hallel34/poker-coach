@@ -5,7 +5,7 @@ import type { Idea, Scenario } from './scenarios'
 import { scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import {
-  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf,
+  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf, roundCounter,
 } from './mastery'
 import { CardView } from './App'
 
@@ -42,9 +42,9 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
   // deals are added to the queue but are not new points, so the counter shows
   // the original points only and marks the extra deals as a repeat.
   const originals = useRef<Set<string>>(new Set(queue.map(s => s.id)))
-  const baseCount = originals.current.size
   const done = idx >= queue.length
   const cur = queue[idx]
+  const counter = roundCounter(queue.map(x => x.id), idx, originals.current)
 
   const answer = (k: number) => {
     if (picked !== null || !cur) return
@@ -120,8 +120,8 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
   return (
     <div>
       <div className="progress-line">
-        {originals.current.has(cur.id)
-          ? <>נקודה {queue.slice(0, idx + 1).filter(x => originals.current.has(x.id)).length} מתוך {baseCount}</>
+        {counter.kind === 'point'
+          ? <>נקודה {counter.n} מתוך {counter.of}</>
           : <>חזרה על נקודה — אותו רעיון, קלפים אחרים</>} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
       </div>
       <div className="q-text">{withCards(cur.situation)}</div>
