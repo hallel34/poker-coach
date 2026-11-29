@@ -41,6 +41,7 @@ import type { Celebration } from './Journey'
 import { PlayerHeader, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
 import { IconUser } from './Icons'
+import { S } from './strings'
 import { buildPathExam } from './exam'
 
 // Shuffle question order AND option order, so a retry is never from memory.
@@ -396,12 +397,23 @@ function LevelChoices({ value, onPick }: { value: Level | null; onPick: (l: Leve
   )
 }
 
-function LevelCard({ onPick }: { onPick: (l: Level) => void }) {
+// Onboarding: two short steps on the home (level, then stake) with progress
+// dots; the stake step can go back to change the level answer.
+function StepDots({ n, of }: { n: number; of: number }) {
+  return (
+    <div className="ob-dots" role="img" aria-label={S.onboarding.step(n, of)}>
+      {Array.from({ length: of }, (_, i) => <span key={i} className={i < n ? 'on' : ''} />)}
+      <span className="ob-step">{S.onboarding.step(n, of)}</span>
+    </div>
+  )
+}
+function LevelCard({ onPick, value = null }: { onPick: (l: Level) => void; value?: Level | null }) {
   return (
     <div className="setup-card level-card">
+      <StepDots n={1} of={2} />
       <div className="setup-title">כמה אתה משחק פוקר?</div>
       <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
-      <LevelChoices value={null} onPick={onPick} />
+      <LevelChoices value={value} onPick={onPick} />
     </div>
   )
 }
@@ -437,7 +449,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
   )
 }
 
-function SetupCard({ onMore }: { onMore: () => void }) {
+function SetupCard({ onMore, onBack }: { onMore: () => void; onBack?: () => void }) {
   const [hidden, setHidden] = useState(SETTINGS.dismissedSetup)
   if (hidden) return null
   const pick = (id: typeof STAKES[number]['id']) => {
@@ -446,6 +458,10 @@ function SetupCard({ onMore }: { onMore: () => void }) {
   }
   return (
     <div className="setup-card">
+      <div className="ob-head">
+        {onBack && <button className="link-btn ob-back" onClick={onBack} aria-label={S.onboarding.changeLevel}><IconChevron size={16} className="flip" />{S.onboarding.back}</button>}
+        <StepDots n={2} of={2} />
+      </div>
       <div className="setup-title">כמה עולה כניסה אצלכם?</div>
       <div className="setup-sub">כל הסכומים בשיעורים יותאמו למשחק שלך.</div>
       <StakeChoices onPick={pick} />
@@ -487,6 +503,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 }) {
   const [lockMsg, setLockMsg] = useState(false)
   const [openSkills, setOpenSkills] = useState<IdeaId | null>(null)
+  const [editLevel, setEditLevel] = useState(false)
   const states = nodeStates(game.doneNodes)
   const reinf = activeReinforcement(game, trainerProgress)
   const lvl = levelOf(game.xp)
@@ -533,7 +550,9 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
       <div className="home-grid">
       <div className="home-hero">
-      {prefs.level === null ? <LevelCard onPick={l => onPrefs({ ...prefs, level: l })} /> : <SetupCard onMore={() => onTool('settings')} />}
+      {prefs.level === null || editLevel
+        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); onPrefs({ ...prefs, level: l }) }} />
+        : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} />}
 
       {cur ? (
         <section className="continue-card">

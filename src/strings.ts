@@ -1,0 +1,33 @@
+// One place for UI strings added from 2026-11-29 on (preparing an English
+// version). Existing approved copy moves here gradually, word for word.
+// Content (lessons, hands, spots, rules) stays in its data modules.
+export const S = {
+  onboarding: {
+    step: (n: number, of: number) => `שלב ${n} מתוך ${of}`,
+    back: 'חזרה',
+    changeLevel: 'לשנות את התשובה הקודמת',
+  },
+  table: {
+    sit: 'שב לשולחן',
+    sitAgain: 'חזור לשולחן',
+  },
+  date: {
+    placeholder: 'יי/חח/שששש',
+    hint: 'בפורמט יום/חודש/שנה, למשל 05/12/2026',
+    pick: 'בחירה מלוח שנה',
+    invalid: 'התאריך לא תקין. כותבים יום/חודש/שנה.',
+  },
+  nav: { back: 'חזרה' },
+  complete: {
+    streakMilestone: (n: number) => `${n} ימים ברצף!`,
+    streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
+  },
+  seats: {
+    button: 'כפתור (D) — האחרון לדבר אחרי הפלופ',
+    sb: 'סמול בליינד',
+    bb: 'ביג בליינד',
+  },
+  cards: {
+    suit: { s: 'פיק', h: 'לב', d: 'יהלום', c: 'תלתן' } as Record<'s' | 'h' | 'd' | 'c', string>,
+  },
+} as const
