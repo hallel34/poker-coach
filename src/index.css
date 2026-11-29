@@ -1600,3 +1600,28 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
   .continue-btn, .stat-pill.hot .ic-flame, .celebrate, .cel-icon, .decision-flash, .gt-center, .gt-center .pot-line, .gt-badge, .cb-acc, .cw-bar > span, .quest.done .q-mark { animation: none !important; }
 }
 .chart-empty { padding: 14px; border-radius: 18px; background: var(--surface); border: 1px dashed var(--line-2); margin-top: 0; }
+
+/* practice table: your hand + win chance beside your cards, hand names at showdown */
+.gt-hero-cards { position: relative; }
+.gt-odds-tag {
+  position: absolute; top: 50%; right: calc(100% + 8px); transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; border-radius: 12px; white-space: nowrap;
+  background: rgba(8, 10, 9, .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 1px solid rgba(226, 184, 95, .45); box-shadow: 0 6px 16px rgba(0, 0, 0, .5);
+  font-family: var(--sans); animation: popIn .3s var(--ease-pop) both;
+}
+.ot-hand { font-size: 12.5px; font-weight: 700; color: #f4ecd9; }
+.ot-pct { font-size: 11.5px; color: var(--text-2); }
+.ot-pct b { font-size: 17px; font-weight: 800; color: #8fe0b4; direction: ltr; unicode-bidi: isolate; }
+.gt-opp-hand {
+  margin-bottom: 4px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: rgba(8, 10, 9, .85); border: 1px solid rgba(226, 184, 95, .4);
+  font-size: 11px; font-weight: 700; color: #ffe9b8; animation: popIn .3s var(--ease-pop) both;
+}
+.gt-seat.winner .gt-opp-hand { background: linear-gradient(180deg, #ffe7a3, #e2b24f); color: #2a1c02; border-color: transparent; }
+.gt-center .pot-line.won { color: #1d1405; background: linear-gradient(180deg, #ffe7a3, #e2b24f); box-shadow: 0 0 22px rgba(242, 201, 106, .5); }
+@media (max-width: 380px) { .gt-odds-tag { padding: 5px 8px; } .ot-hand { font-size: 11.5px; } .ot-pct b { font-size: 15px; } }
+.gt-badge.k-hand { border-color: rgba(226, 184, 95, .55); color: #ffe9b8; }
+.gt-odds-tag { white-space: normal; max-width: min(118px, calc(50vw - 72px)); }
+.ot-hand { line-height: 1.3; }
+.gt-odds-tag { width: max-content; }

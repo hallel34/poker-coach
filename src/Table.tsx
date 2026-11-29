@@ -100,6 +100,18 @@ function winVsRandom(hole: CardT[], board: CardT[], opponents: number, iters = 7
   return Math.round((score / iters) * 100)
 }
 
+const chipsILS = (c: number) => `${c} (${shekel(c / 10)})`
+// "דני" / "דני ואבי" / "דני, אבי ויוסי"
+const namesHe = (ns: string[]) => ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} ו${ns[ns.length - 1]}`
+// The result line: right person and number ("זכית" for you, "זכו" for two).
+function resultLine(names: string[], pot: number, how: string): string {
+  const amount = `${pot} צ׳יפים (${shekel(pot / 10)})`
+  if (names.length === 1) return names[0] === 'אתה' ? `זכית בקופה: ${amount}${how}` : `${names[0]} זכה בקופה: ${amount}${how}`
+  const you = names.includes('אתה')
+  const others = names.filter(n => n !== 'אתה')
+  return you ? `אתה ו${namesHe(others)} מתחלקים בקופה: ${amount}${how}` : `${namesHe(names)} מתחלקים בקופה: ${amount}${how}`
+}
+
 function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
   const deck = shuffle(newDeck())
   const seats: Seat[] = stacks.map((st, i) => ({
@@ -116,13 +128,13 @@ function newHand(prev: HS | null, stacks: number[], button: number, handNo: numb
     const a = Math.min(amt, s.stack)
     s.stack -= a; s.cRound += a
     if (s.stack === 0) s.allin = true
-    s.last = `שם הימור חובה של ${a}`
+    s.last = `הימור חובה ${chipsILS(a)}`
   }
   post(sb, 5); post(bb, 10)
   return {
     seats, button, board: [], deck: deck.slice(10),
     currentBet: 10, raises: 0, toAct: (button + 3) % 5, street: 'preflop',
-    log: [`יד ${handNo} — שני שחקנים שמים הימור חובה של 5 ו־10. האחרון לדבר (הכפתור): ${seats[button].name}`],
+    log: [`יד ${handNo}: הימורי חובה של ${chipsILS(5)} ו־${chipsILS(10)}. הכפתור (האחרון לדבר): ${seats[button].name}.`],
     coach: '', result: '', handNo,
   }
 }
@@ -149,11 +161,11 @@ function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'ch
   const h: HSB = JSON.parse(JSON.stringify(h0)) as HSB
   const s = h.seats[idx]
   const pot = totalPot(h)
-  if (kind === 'fold') { s.folded = true; s.last = 'קיפל ויצא מהיד' }
-  if (kind === 'check') { s.last = 'עשה צ׳ק — דילג, לא שם כסף' }
+  if (kind === 'fold') { s.folded = true; s.last = 'קיפל' }
+  if (kind === 'check') { s.last = 'צ׳ק' }
   if (kind === 'call') {
     const a = Math.min(h.currentBet - s.cRound, s.stack)
-    s.stack -= a; s.cRound += a; s.last = `שילם — שם עוד ${a} ונשאר ביד`
+    s.stack -= a; s.cRound += a; s.last = `שילם ${chipsILS(a)}`
     if (s.stack === 0) s.allin = true
   }
   if (kind === 'raise' || kind === 'bet') {
@@ -164,7 +176,7 @@ function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'ch
     s.stack -= a; s.cRound += a
     h.currentBet = s.cRound; h.raises++
     h.seats.forEach(x => { if (!x.folded && !x.allin) x.acted = false })
-    s.last = h.street === 'preflop' ? `העלה ל־${s.cRound}` : `הימר ${a}`
+    s.last = h.street === 'preflop' ? `העלה ל־${chipsILS(s.cRound)}` : `הימר ${chipsILS(a)}`
     if (s.stack === 0) s.allin = true
   }
   if (kind === 'shove') {
@@ -174,7 +186,7 @@ function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'ch
       h.currentBet = s.cRound; h.raises++
       h.seats.forEach(x => { if (!x.folded && !x.allin && x !== s) x.acted = false })
     }
-    s.last = `דחף הכול פנימה (אול־אין) — ${s.cRound} בסך הכול`
+    s.last = `אול־אין — ${chipsILS(s.cRound)}`
   }
   s.acted = true
   if (coachLine) {
@@ -194,7 +206,7 @@ function progress(h: HSB, lastIdx: number): HSB {
     w.stack += pot
     h.banked = 0; h.seats.forEach(s => { s.cRound = 0 })
     h.street = 'done'; h.toAct = null
-    h.result = `${w.name} לקח את הקופה — ${pot} צ׳יפים — כי כולם קיפלו`
+    h.result = resultLine([w.name], pot, ', כי כל השאר קיפלו.')
     h.log = [...h.log, h.result]
     return h
   }
@@ -241,8 +253,8 @@ function showdown(h: HSB): HSB {
   h.banked = 0
   h.street = 'showdown'; h.toAct = null
   const desc = describeScore(best!, winners[0].s.hole!, h.board)
-  h.result = winners.map(w => w.s.name).join(' ו') + ` זכה בקופה של ${pot} צ׳יפים עם ${desc}`
-  h.log = [...h.log, `מראים קלפים: ${h.result}`]
+  h.result = resultLine(winners.map(w => w.s.name), pot, `, עם ${desc}.`)
+  h.log = [...h.log, `חושפים קלפים. ${h.result}`]
   return h
 }
 
@@ -353,7 +365,7 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
       <div>
         <div className="drill">
           <h3>שולחן אימון — 5 שחקנים</h3>
-          <p className="q-text">הימורי חובה 5/10, ערימות של 500, ארבעה שחקנים ממוחשבים בסגנון שולחן ביתי: משלמים הרבה, נכנסים רק ב־10 בלי להעלות, ומתעוררים רק עם ידיים חזקות. מעל כפתורי הפעולה תמיד יש שורת הסבר פשוטה: מה קרה, מה יש לך, ומה כל כפתור עושה עכשיו. נתקעת בהחלטה? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק — בכל רחוב, גם אחרי הפלופ. ובסוף הסשן תראה אילו טעויות חזרו אצלך שוב ושוב.</p>
+          <p className="q-text">הימורי חובה של 5 ו־10 צ׳יפים ({shekel(0.5)} ו־{shekel(1)}), ולכל אחד 500 צ׳יפים ({shekel(50)}). מולך דני, אבי, יוסי ורון, וכל אחד משחק לפי הסגנון שלו מהשיעורים: רון משלם על הכול, יוסי נכנס עם כל אס, דני שקט, ואבי מהמר בגדול רק כשהוא חזק. מעל כפתורי הפעולה תמיד יש שורת הסבר פשוטה: מה קרה, מה יש לך, ומה כל כפתור עושה עכשיו. נתקעת בהחלטה? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק — בכל רחוב, גם אחרי הפלופ. ובסוף הסשן תראה אילו טעויות חזרו אצלך שוב ושוב.</p>
           <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h ? 'חזרה לשולחן' : 'שב לשולחן'}</button>
         </div>
         {h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
@@ -379,12 +391,12 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
     if (heroPos === 'bb' && h.currentBet <= 10) {
       const strong = inOpenRange(cls, 'bb')
       if (kind === 'check') return strong
-        ? `✓ מאמן: צ׳ק בסדר גמור — כבר שמת 10 ואתה רואה פלופ בחינם; עם ${plain} אפשר גם להעלות, אבל לא חייבים.`
-        : `✓ מאמן: צ׳ק נכון — כבר שמת 10, אז עם ${plain} פשוט רואים פלופ בחינם ולא שמים עוד כסף על יד בינונית.`
+        ? `✓ מאמן: צ׳ק בסדר גמור — כבר שמת 10 צ׳יפים (₪1) ואתה רואה פלופ בחינם; עם ${plain} אפשר גם להעלות, אבל לא חייבים.`
+        : `✓ מאמן: צ׳ק נכון — כבר שמת 10 צ׳יפים (₪1), אז עם ${plain} פשוט רואים פלופ בחינם ולא שמים עוד כסף על יד בינונית.`
       if (kind === 'raise') return strong
         ? `✓ מאמן: העלאה טובה — ${plain} חזקה מספיק כדי לקחת את ההובלה גם ממקום ההימור החובה הגדול.`
         : `✗ מאמן: חבל על הכסף — עם ${plain} ממקום ההימור החובה הגדול לא מעלים; צ׳ק היה נותן לך פלופ בחינם.`
-      if (kind === 'fold') return `✗ מאמן: לא מקפלים כאן — כבר שמת 10 ואף אחד לא העלה, אז צ׳ק נותן לך פלופ בחינם.`
+      if (kind === 'fold') return `✗ מאמן: לא מקפלים כאן — כבר שמת 10 צ׳יפים (₪1) ואף אחד לא העלה, אז צ׳ק נותן לך פלופ בחינם.`
       return ''
     }
     if (h.currentBet <= 10) {
@@ -477,17 +489,17 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
       }
     }
     const stillIn = h.seats.filter(s => !s.isHero && !s.folded).map(s => s.name)
-    if (stillIn.length > 0) parts.push(`עוד במשחק: ${stillIn.join(', ')}. `)
+    if (stillIn.length > 0) parts.push(`עוד ביד: ${namesHe(stillIn)}. `)
     const raised = h.seats.filter(s => !s.isHero && !s.folded && (s.last.includes('העלה') || s.last.includes('הימר')))
-    if (raised.length > 0) parts.push(`${raised.map(s => s.name).join(', ')} הימר/העלה בסיבוב הזה. `)
-    if (heroTurn) parts.push(toCall > 0 ? `עכשיו תורך — כדי להישאר ביד צריך להשלים עוד ${toCall} צ׳יפים.` : 'עכשיו תורך — אף אחד לא הימר, אז אפשר לדלג (צ׳ק) בחינם.')
+    if (raised.length > 0) parts.push(`${namesHe(raised.map(s => s.name))} ${raised.length > 1 ? 'הימרו או העלו' : raised[0].last.includes('העלה') ? 'העלה' : 'הימר'} בסיבוב הזה. `)
+    if (heroTurn) parts.push(toCall > 0 ? `עכשיו תורך: כדי להישאר ביד צריך לשים עוד ${toCall} צ׳יפים (${shekel(toCall / 10)}).` : 'עכשיו תורך: אף אחד לא הימר, אז אפשר לעשות צ׳ק בחינם.')
     else if (h.toAct !== null) parts.push(`עכשיו תורו של ${h.seats[h.toAct].name}.`)
     return parts
   }
 
   // fixed seat geometry for a 5-handed table seen in portrait: you at the
   // bottom, then clockwise (deal order) left, top-left, top-right, right.
-  const SEAT = [{ x: 50, y: 93 }, { x: 18, y: 60 }, { x: 28, y: 11 }, { x: 72, y: 11 }, { x: 82, y: 60 }]
+  const SEAT = [{ x: 50, y: 93 }, { x: 16, y: 66 }, { x: 28, y: 11 }, { x: 72, y: 11 }, { x: 84, y: 66 }]
   const BET = [{ x: 50, y: 66 }, { x: 34, y: 73 }, { x: 33, y: 30 }, { x: 67, y: 30 }, { x: 66, y: 73 }]
   const DEALER = [{ x: 66, y: 68 }, { x: 30, y: 82 }, { x: 42, y: 25 }, { x: 58, y: 25 }, { x: 70, y: 82 }]
   const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
@@ -510,7 +522,9 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
         <div className="gt-table" aria-hidden="true"><div className="gt-felt"><span className="gt-mark">♠</span></div></div>
 
         <div className="gt-center" key={`c-${h.handNo}`}>
-          <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
+          {handOver && pot === 0
+            ? <div className="pot-line won">{(() => { const w = h.seats.map((x, i) => (isWinner(i) ? x.name : '')).filter(Boolean); return w.length === 1 && w[0] === 'אתה' ? 'הקופה שלך' : w.length ? `הקופה עברה ל${namesHe(w.map(n => (n === 'אתה' ? 'ך' : n)))}` : 'היד נגמרה' })()}</div>
+            : <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>}
           <div className="board" dir="ltr">
             {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}
             {Array.from({ length: 5 - h.board.length }, (_, k) => <span key={`slot-${k}`} className="card-slot" aria-hidden="true" />)}
@@ -543,7 +557,9 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
                       <span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
                     </div>
                   </div>
-                  {isWinner(i)
+                  {h.street === 'showdown' && s.hole && !s.folded
+                    ? <div className={`gt-badge ${isWinner(i) ? 'k-win' : 'k-hand'}`}>{isWinner(i) ? 'זוכה · ' : ''}{describeScore(evaluate7([...s.hole, ...h.board]), s.hole, h.board)}</div>
+                    : isWinner(i)
                     ? <div className="gt-badge k-win">זוכה</div>
                     : acting ? <div className="gt-badge k-think">חושב…</div>
                     : s.last ? <div key={s.last} className={`gt-badge k-${actKind(s.last)}`}>{s.last}</div> : null}
@@ -558,6 +574,12 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
           {isWinner(0) && <div className="gt-badge k-win">זוכה</div>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
+            {hero.hole && !hero.folded && (
+              <span className="gt-odds-tag" dir="rtl">
+                <span className="ot-hand">{h.board.length ? describeScore(evaluate7([...hero.hole, ...h.board]), hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
+                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח</span>}
+              </span>
+            )}
           </div>
           <div className="gt-hero-row">
             <div className="gt-plate">
@@ -593,7 +615,6 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
           return (
             <div className="dock-meta gt-odds">
               <span>{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-              {winPct !== null && <span className="gt-win-pct">סיכוי לנצח מול ידיים מקריות: <b>{winPct}%</b></span>}
               {odds.improveNext !== null && <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>}
             </div>
           )

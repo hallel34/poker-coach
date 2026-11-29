@@ -7,7 +7,7 @@ Live: https://poker-coach-levi.surge.sh
 
 ## Stack & commands
 - Vite + React + TypeScript. `npm install`, `npm run dev`, `npm run build`.
-- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 78 tests).
+- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 79 tests).
 - Smoke (after `npm run build`): `tests/smoke-v6.mjs` (main E2E: lesson → reviews →
   completion, hw6, midnight hearts refill, quick drill, exam, ₪100 stake level, game date), `tests/smoke-hands.mjs`,
   `tests/smoke.mjs` + `tests/ten-check.mjs` (these two need `python3 -m http.server 8931 -d dist`),
@@ -231,3 +231,14 @@ Audit first: `docs/audit-2026-11-29.md` (state model + what must not break).
   folds to a bet; a real pair pays (top pair only for דני/אבי). The old shared rule folded ~59% of
   hands to one big blind and folded every pair (and two pair) to any bet over a quarter pot.
 - Seat badges use the app's own words: הכפתור / סמול בליינד / ביג בליינד / ראשון לדבר / אמצע.
+
+## Changelog 2026-11-29 — practice-table copy pass + odds by the cards
+- `describeScore` uses `PLURAL_HE` (from PAIR_HE): "שני זוגות — שמיניות ושישיות", "שלישיית עשיריות",
+  "פול האוס — שלישיית מלכות וזוג שניות" (was "8ים ו־6ים"). Unit test guards it.
+- Table copy: result lines by person/number (`resultLine`: "זכית", "דני זכה", "...מתחלקים"), every chip
+  amount with its ₪ (`chipsILS`), short action badges ("שילם 10 (₪1)", "העלה ל־30 (₪3)", "צ׳ק", "קיפל",
+  "אול־אין — …"), status line "דני העלה / דני ואבי הימרו או העלו", intro names the four players.
+  Keywords that code reads (חובה/קיפל/צ׳ק/שילם/העלה/הימר/אול־אין) are kept.
+- Odds by the cards: a tag beside your cards with your made hand and win chance vs random hands of the
+  players still in (never their real cards). At showdown each revealed seat's badge shows its hand
+  ("זוכה · …" for the winner); after the hand the pot shows who took it instead of "קופה: 0".
