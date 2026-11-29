@@ -1362,6 +1362,70 @@ t('quick drill counter: the total is fixed at the start; re-asks show as a repea
   assert.ok(shown.every(c => c.kind === 'repeat' || c.of === 8), 'the total never changes')
 })
 
+// ---- daily challenge (brief task 3) ----
+const daily = await import('/tmp/pokertest/daily.js')
+t('daily challenge: same date → same point on every device; a new date → a new point; flagged content never used', () => {
+  assert.equal(daily.dailySpot('2026-11-29').id, daily.dailySpot('2026-11-29').id)
+  assert.equal(daily.hash32('daily:2026-11-29'), daily.hash32('daily:2026-11-29'))
+  const ids = []
+  for (let k = 0; k < 60; k++) { const d = new Date(2026, 10, 1 + k); const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; ids.push(daily.dailySpot(key)) }
+  assert.ok(new Set(ids.map(x => x.id)).size >= 40, `60 days give varied points (${new Set(ids.map(x => x.id)).size} distinct)`)
+  let sameAsYesterday = 0; for (let k = 1; k < ids.length; k++) if (ids[k].id === ids[k - 1].id) sameAsYesterday++
+  assert.ok(sameAsYesterday <= 1, 'after midnight the point changes')
+  const bank = daily.dailyBank()
+  assert.ok(bank.length > 100 && bank.every(x => !['trips-weak-kicker', 'raise-over-limpers'].includes(x.type) && !['c8', 'c20', 'c21'].includes(x.id)), 'held content is out of the bank')
+  assert.equal(new Set(bank.map(x => x.id)).size, bank.length)
+})
+t('daily challenge: XP once on the first right answer; wrong answers count as tries only; resets the next day', () => {
+  const d1 = new Date(2026, 10, 29, 10), d1late = new Date(2026, 10, 29, 23, 59), d2 = new Date(2026, 10, 30, 0, 1)
+  let j = jm.emptyJourney()
+  let r = jm.recordDaily(j, false, d1); j = r.j
+  assert.equal(r.first, false); assert.deepEqual(jm.dailyOf(j, d1), { done: false, tries: 1 })
+  r = jm.recordDaily(j, true, d1); j = r.j
+  assert.equal(r.first, true, 'first right answer gives the XP'); assert.deepEqual(jm.dailyOf(j, d1late), { done: true, tries: 2 })
+  r = jm.recordDaily(j, true, d1late); j = r.j
+  assert.equal(r.first, false, 'never twice the same day')
+  assert.deepEqual(jm.dailyOf(j, d2), { done: false, tries: 0 }, 'new day after local midnight')
+  assert.equal(jm.recordDaily(j, true, d2).first, true)
+})
+t('journey migration: a save from before the daily challenge/goal loads with empty defaults, nothing lost', () => {
+  const old = { v: 1, days: { '2026-11-28': { dec: 5, ok: 4, lessons: 1, hands: 0 } }, skills: { 'select/x': { last: 1, box: 2, seen: 3, ok: 2, wrong: 1 } }, counters: { lessons: 2, perfect: 1, hands: 0, dec: 5, ok: 4 }, unlocked: { first: '2026-11-28' }, quests: { day: '2026-11-28', done: ['q1'] }, week: { key: '2026-11-23', types: ['a'], done: false }, activity: [], look: { cardBack: 'ruby', felt: 'navy', avatar: 'heart' }, sound: false }
+  const j = jm.sanitizeJourney(JSON.parse(JSON.stringify(old)))
+  assert.deepEqual(j.daily, { day: '', done: false, tries: 0 })
+  assert.deepEqual(j.days['2026-11-28'], old.days['2026-11-28']); assert.deepEqual(j.skills, old.skills); assert.deepEqual(j.counters, old.counters)
+  assert.equal(j.look.cardBack, 'ruby'); assert.equal(j.sound, false)
+  const k = jm.recordXp(j, 25, new Date(2026, 10, 28, 12))
+  assert.equal(k.days['2026-11-28'].xp, 25); assert.equal(k.days['2026-11-28'].dec, 5, 'other day stats kept')
+  assert.equal(jm.recordXp(k, 0).days, k.days, 'no gain, no change')
+})
+
+{
+  const prefsM = await import('/tmp/pokertest/prefs.js')
+  const store = {}
+  globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) }, removeItem: k => { delete store[k] } }
+  store[prefsM.PREFS_KEY] = JSON.stringify({ level: 'some', autoSpeak: true, termsSeen: { pot: 2 }, showOdds: false })
+  let p = prefsM.loadPrefs()
+  assert.equal(p.dailyGoal, null); assert.equal(p.level, 'some'); assert.equal(p.autoSpeak, true); assert.deepEqual(p.termsSeen, { pot: 2 }); assert.equal(p.showOdds, false)
+  store[prefsM.PREFS_KEY] = JSON.stringify({ ...p, dailyGoal: 'xp30' }); assert.equal(prefsM.loadPrefs().dailyGoal, 'xp30')
+  store[prefsM.PREFS_KEY] = JSON.stringify({ ...p, dailyGoal: 'run-a-marathon' }); assert.equal(prefsM.loadPrefs().dailyGoal, null)
+  delete globalThis.localStorage
+  n++; console.log('✓ prefs migration: saves from before the daily goal load with dailyGoal = null; a bad value is dropped; other prefs kept')
+}
+t('daily goal progress: lesson / 30 XP / 10 answers from the day stats; month grid starts on Sunday', () => {
+  const d = new Date(2026, 10, 29, 12)
+  let j = jm.emptyJourney()
+  assert.deepEqual(jm.goalProgress('xp30', j, d), { value: 0, target: 30, done: false })
+  j = jm.recordXp(j, 20, d); j = jm.recordXp(j, 15, d)
+  assert.deepEqual(jm.goalProgress('xp30', j, d), { value: 30, target: 30, done: true })
+  assert.equal(jm.goalProgress('xp30', j, new Date(2026, 10, 30, 0, 5)).value, 0, 'resets at local midnight')
+  j = { ...j, days: { ...j.days, ['2026-11-29']: { ...j.days['2026-11-29'], lessons: 1, dec: 7 } } }
+  assert.equal(jm.goalProgress('lesson', j, d).done, true); assert.deepEqual(jm.goalProgress('answers10', j, d), { value: 7, target: 10, done: false })
+  const g = jm.monthGrid(2026, 10) // November 2026 starts on a Sunday
+  assert.equal(g[0][0], '2026-11-01'); assert.equal(g.flat().filter(Boolean).length, 30); assert.ok(g.every(w => w.length === 7))
+  const dec = jm.monthGrid(2026, 11) // December 2026 starts on a Tuesday
+  assert.deepEqual(dec[0].slice(0, 3), [null, null, '2026-12-01'])
+})
+
 // ---- practice table: scripted hands with exact amounts (deterministic: cards are set by hand) ----
 // A "known bug" check fails loudly once the bug is fixed, so it is turned into a normal test then.
 let knownBugs = 0

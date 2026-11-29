@@ -3,13 +3,17 @@
 // achievement/quest celebrations. Data and rules live in journey.ts.
 import { useEffect, useState } from 'react'
 import type { Journey, CardBack, Felt, Avatar, Achievement } from './journey'
-import { ACHIEVEMENTS, questProgress, weeklyChallenge, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
+import { ACHIEVEMENTS, questProgress, weeklyChallenge, dailyOf, goalProgress, GOAL_HE, monthGrid, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
 import type { GameState } from './game'
 import { levelOf, streakOf } from './game'
 import type { TrainerProgress } from './mastery'
 import { masteryPct } from './mastery'
 import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
+import { dailySpot, DAILY_XP } from './daily'
+import type { DailyGoal } from './prefs'
+import { DAILY_GOALS } from './prefs'
+import { todayKey } from './game'
 import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy } from './Icons'
 
 const AVATAR_SYM: Record<Avatar, string> = { spade: '♠', heart: '♥', diamond: '♦', club: '♣' }
@@ -55,8 +59,10 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
   const pct = lvl.next ? Math.round((100 * lvl.intoLevel) / lvl.span) : 100
   const rank = rankOf(tp)
   const streak = streakOf(game)
+  const [cal, setCal] = useState(false)
   return (
     <section className="player-card">
+      {cal && <StreakCalendar days={game.lessonDays} streak={streak} onClose={() => setCal(false)} />}
       <button className="pc-id" onClick={onProfile} aria-label="הפרופיל שלי">
         <PlayerAvatar avatar={j.look.avatar} pct={pct} />
         <span className="pc-text">
@@ -66,9 +72,9 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
         <span className="pc-profile"><IconUser size={18} />פרופיל</span>
       </button>
       <div className="stats-bar">
-        <div className={`stat-pill${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם">
+        <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" onClick={() => setCal(true)}>
           <IconFlame size={18} className="ic-flame" /><b>{streak}</b><span className="stat-sub">ימים ברצף</span>
-        </div>
+        </button>
         <div className="stat-pill" title="נקודות ניסיון">
           <IconBolt size={18} className="ic-xp" /><b><CountUp value={game.xp} /> XP</b><span className="stat-sub">{lvl.level.title}</span>
         </div>
@@ -149,6 +155,94 @@ export function WeeklyCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId)
       </div>
       {!w.done && <button className="big-btn secondary" onClick={() => onDrill(w.idea)}>לתרגול הרעיון</button>}
       {w.done && <p className="wk-done"><IconCheck size={16} />האתגר הושלם. אתגר חדש ביום ראשון.</p>}
+    </section>
+  )
+}
+
+// Daily challenge card (brief task 3): one point a day, the same for everyone.
+export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
+  const d = dailyOf(j)
+  const spot = dailySpot(todayKey())
+  const idea = ideaOf(spot.idea)
+  return (
+    <section className={`home-card daily-card${d.done ? ' done' : ''}`}>
+      <div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span><span className="wk-xp">+{DAILY_XP} XP</span></div>
+      <h3 className="wk-title">{idea.title}</h3>
+      {!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
+      {!d.done && <button className="big-btn secondary daily-go" onClick={onOpen}>לאתגר של היום</button>}
+      {d.done && <p className="wk-done"><IconCheck size={16} />הושלם. אתגר חדש מחר, אחרי חצות.</p>}
+    </section>
+  )
+}
+
+// ---------- streak calendar (brief task 2): days with a finished lesson ----------
+const MONTHS_HE = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+const WEEKDAYS_HE = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
+export function StreakCalendar({ days, streak, onClose }: { days: string[]; streak: number; onClose: () => void }) {
+  const now = new Date()
+  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
+  const active = new Set(days)
+  const today = todayKey(now)
+  const shift = (k: number) => setYm(({ y, m }) => { const d = new Date(y, m + k, 1); return { y: d.getFullYear(), m: d.getMonth() } })
+  const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth()
+  const inMonth = monthGrid(ym.y, ym.m).flat().filter((k): k is string => !!k && active.has(k)).length
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+  return (
+    <div className="cal-backdrop" onClick={onClose} role="presentation">
+      <div className="cal-sheet" role="dialog" aria-modal="true" aria-label="לוח הרצף" onClick={e => e.stopPropagation()}>
+        <div className="cal-head">
+          <button className="cal-nav" onClick={() => shift(-1)} aria-label="החודש הקודם">›</button>
+          <div className="cal-title">{MONTHS_HE[ym.m]} {ym.y}</div>
+          <button className="cal-nav" onClick={() => shift(1)} disabled={isCurrent} aria-label="החודש הבא">‹</button>
+        </div>
+        <div className="cal-grid" role="grid">
+          {WEEKDAYS_HE.map(w => <div key={w} className="cal-wd" role="columnheader">{w}</div>)}
+          {monthGrid(ym.y, ym.m).flat().map((k, i) => k
+            ? <div key={k} role="gridcell" className={`cal-day${active.has(k) ? ' on' : ''}${k === today ? ' today' : ''}`} aria-label={`${Number(k.slice(8))} ${MONTHS_HE[ym.m]}${active.has(k) ? ' — שיעור הושלם' : ''}${k === today ? ' (היום)' : ''}`}>{Number(k.slice(8))}</div>
+            : <div key={`x${i}`} className="cal-day empty" aria-hidden="true" />)}
+        </div>
+        <p className="cal-sum"><IconFlame size={16} /> רצף נוכחי: {streak} {streak === 1 ? 'יום' : 'ימים'} · החודש: {inMonth} {inMonth === 1 ? 'יום' : 'ימים'} עם שיעור</p>
+        <button className="big-btn secondary" onClick={onClose}>סגירה</button>
+      </div>
+    </div>
+  )
+}
+
+// ---------- my goal for today (brief task 2) ----------
+// "לצבור 30 XP": keep "30 XP" in reading order inside Hebrew text
+const isoXp = (t: string) => t.split(/(\d+ XP)/).map((part, i) => (i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part))
+export function GoalCard({ j, goal, onGoal }: { j: Journey; goal: DailyGoal | null; onGoal: (g: DailyGoal | null) => void }) {
+  if (!goal) {
+    return (
+      <section className="home-card goal-card">
+        <h3 className="hc-h">היעד שלי להיום</h3>
+        <p className="hc-sub">יעד קטן ביום בונה הרגל. בוחרים פעם אחת, ומתחלף רק אם תרצה.</p>
+        <div className="goal-opts">
+          {DAILY_GOALS.map(g => <button key={g} className="goal-opt" onClick={() => onGoal(g)}>{isoXp(GOAL_HE[g].title)}</button>)}
+        </div>
+      </section>
+    )
+  }
+  const p = goalProgress(goal, j)
+  const pct = Math.round((100 * p.value) / p.target)
+  const r = 19, c = 2 * Math.PI * r
+  return (
+    <section className={`home-card goal-card${p.done ? ' done' : ''}`}>
+      <div className="goal-row">
+        <svg width="48" height="48" viewBox="0 0 48 48" className="ring goal-ring" role="img" aria-label={`${p.value} מתוך ${p.target}`}>
+          <circle cx="24" cy="24" r={r} className="ring-track" />
+          <circle cx="24" cy="24" r={r} className="ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform="rotate(-90 24 24)" />
+        </svg>
+        <div className="goal-text">
+          <div className="hc-h goal-h">היעד שלי להיום</div>
+          <div className="hc-sub">{isoXp(GOAL_HE[goal].title)} · <bdi dir="ltr">{p.value}/{p.target}</bdi></div>
+        </div>
+        <button className="link-btn goal-change" onClick={() => onGoal(null)}>לשנות</button>
+      </div>
+      {p.done && <p className="wk-done"><IconCheck size={16} />עמדת ביעד של היום. יעד חדש מתחיל בחצות.</p>}
     </section>
   )
 }

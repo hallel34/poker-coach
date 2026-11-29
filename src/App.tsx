@@ -22,9 +22,9 @@ import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
 import { canSpeak } from './speech'
 import Placement from './Placement'
 import type { Journey } from './journey'
-import { loadJourney, saveJourney, answersBetween, recordAnswers, recordLesson, recordHand, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
+import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
 import type { Celebration } from './Journey'
-import { PlayerHeader, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
+import { PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
 import { IconUser, IconCalendar } from './Icons'
 import { S } from './strings'
@@ -32,10 +32,12 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
+import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
 const Table = lazy(() => import('./Table'))
 const Lesson = lazy(() => import('./Lesson'))
 const Trainer = lazy(() => import('./Trainer'))
+const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
   RangesPage: lazy(() => import('./Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => import('./Tools').then(m => ({ default: m.ChecklistPage }))),
   GlossaryPage: lazy(() => import('./Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => import('./Tools').then(m => ({ default: m.CheatSheetPage }))) }
@@ -276,8 +278,9 @@ function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
   )
 }
 
-function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPrefs, onPlacement, journey, onProfile, onDrill }: {
+function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPrefs, onPlacement, journey, onProfile, onDrill, onDaily }: {
   journey: Journey
+  onDaily: () => void
   onProfile: () => void
   onDrill: (idea: IdeaId) => void
   prefs: Prefs
@@ -401,6 +404,8 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
       </div>
 
       <aside className={`home-side${onboarding ? ' ob-wait' : ''}`} {...(onboarding ? { inert: true } : {})}>
+        <GoalCard j={journey} goal={prefs.dailyGoal} onGoal={g => onPrefs({ ...prefs, dailyGoal: g })} />
+        <DailyCard j={journey} onOpen={onDaily} />
         <CoachCard j={journey} onDrill={onDrill} />
         <QuestsCard j={journey} />
         <WeeklyCard j={journey} onDrill={onDrill} />
@@ -517,7 +522,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId }
+type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' }
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'path' })
@@ -529,7 +534,7 @@ export default function App() {
   const isRoot = (k: View['kind']) => k === 'path' || k === 'drill' || k === 'table' || k === 'tools'
   const backOf = (v: View): View => v.kind === 'day' ? { kind: 'lessons' }
     : v.kind === 'drillIdea' ? { kind: 'drill' }
-      : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' ? { kind: 'path' }
+      : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' || v.kind === 'daily' ? { kind: 'path' }
         : isRoot(v.kind) ? v : { kind: 'tools' }
   const viewKey = JSON.stringify(view)
   useEffect(() => {
@@ -614,6 +619,13 @@ export default function App() {
   const recIdea = recommendedIdea()
   void rec
 
+  // XP earned per day (daily goal): every XP gain, whatever its source, is added to today
+  const seenXp = useRef(game.xp)
+  useEffect(() => {
+    const gain = game.xp - seenXp.current
+    seenXp.current = game.xp
+    if (gain > 0) updateJourney(j => recordXp(j, gain))
+  }, [game.xp]) // eslint-disable-line react-hooks/exhaustive-deps
   const updateGame = (fn: (g: GameState) => GameState) => {
     setGame(prev => {
       const next = fn(prev)
@@ -700,11 +712,11 @@ export default function App() {
     )
   }
 
-  const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' ? 'path'
+  const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily' ? 'path'
     : view.kind === 'drill' || view.kind === 'drillIdea' ? 'drill'
       : view.kind === 'table' ? 'table' : 'tools'
   const atRoot = isRoot(view.kind)
-  const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile'
+  const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily'
   const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : toPath ? { kind: 'path' } : { kind: 'tools' }
   const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : toPath ? 'המסלול' : 'כלים'
 
@@ -738,6 +750,7 @@ export default function App() {
           journey={journey}
           onProfile={() => setView({ kind: 'profile' })}
           onDrill={idea => setView({ kind: 'drillIdea', idea, focus: dueTypes(journey, idea) })}
+          onDaily={() => setView({ kind: 'daily' })}
         />
       )}
       {view.kind === 'profile' && (
@@ -801,6 +814,20 @@ export default function App() {
           </div>
         </>
       )}
+      {view.kind === 'daily' && (() => {
+        const spot = dailySpot(todayKey())
+        return (
+          <Suspense fallback={<ScreenLoading />}>
+            <DailyChallenge key={spot.id} spot={spot} idea={ideaOf(spot.idea)} done={dailyOf(journey).done}
+              onAnswer={ok => {
+                const r = recordDaily(journey, ok)
+                updateJourney(() => r.j)
+                if (r.first) { updateGame(g => ({ ...g, xp: g.xp + DAILY_XP })); play('correct') }
+              }}
+              onExit={() => setView({ kind: 'path' })} />
+          </Suspense>
+        )
+      })()}
       {view.kind === 'drillIdea' && (
         <Suspense fallback={<ScreenLoading />}>
         <Trainer

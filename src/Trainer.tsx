@@ -8,6 +8,7 @@ import {
   buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf, roundCounter,
 } from './mastery'
 import { CardView } from './App'
+import { DAILY_XP } from './daily'
 
 // ---------- one training session over an idea's spots ----------
 // Missed spots are re-inserted a few spots later (a different deal of the
@@ -255,6 +256,57 @@ export default function Trainer({ idea, progress, onSave, onBack, focusTypes }: 
           onRestart={() => setSessionKey(k => k + 1)}
           focusTypes={focusTypes}
         />
+      )}
+    </div>
+  )
+}
+
+// ---------- daily challenge (brief task 3): one point, same for everyone today ----------
+// A wrong answer costs nothing (no heart): read why, try again. The XP is given
+// once, on the first right answer of the day.
+export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
+  spot: Scenario; idea: Idea; done: boolean; onAnswer: (ok: boolean) => void; onExit: () => void
+}) {
+  const [picked, setPicked] = useState<number | null>(null)
+  const heroCards = parseCards(spot.hero)
+  const boardCards = spot.board ? parseCards(spot.board) : []
+  const ok = picked !== null && picked === spot.correct
+  return (
+    <div className="daily-screen">
+      <div className="progress-line">אתגר היום · {idea.title}{done ? ' · הושלם היום' : ` · +${DAILY_XP} XP בתשובה נכונה`}</div>
+      <div className="q-text">{withCards(spot.situation)}</div>
+      <div style={{ textAlign: 'center', margin: '4px 0' }}>
+        <div style={{ color: 'var(--muted)', fontSize: 13 }}>היד שלך</div>
+        {heroCards.map((c, k) => <CardView key={k} c={c} />)}
+      </div>
+      {boardCards.length > 0 && (
+        <div style={{ textAlign: 'center', margin: '4px 0' }}>
+          <div style={{ color: 'var(--muted)', fontSize: 13 }}>על הלוח</div>
+          {boardCards.map((c, k) => <CardView key={k} c={c} />)}
+        </div>
+      )}
+      <div className="pot-line" style={{ fontSize: 16 }}>
+        בקופה: {fmtILS(spot.pot)}{spot.cost ? ` · כדי להישאר ביד: ${fmtILS(spot.cost)}` : ''}
+      </div>
+      {spot.actions.map((a, k) => (
+        <button key={k}
+          className={`opt-btn${picked !== null && ok && k === spot.correct ? ' correct' : ''}${picked === k && k !== spot.correct ? ' wrong' : ''}`}
+          disabled={picked !== null}
+          onClick={() => { setPicked(k); onAnswer(k === spot.correct) }}>
+          {a}
+        </button>
+      ))}
+      {picked !== null && (
+        <>
+          <div className={`feedback ${ok ? 'good' : 'bad'}`}>
+            {ok ? <>✓ נכון. {withCards(spot.why)}</> : <>✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם.</>}
+          </div>
+          {ok && <RuleBox type={spot.type} />}
+          {ok
+            ? <button className="big-btn" style={{ marginTop: 10 }} onClick={onExit}>חזרה למסלול</button>
+            : <button className="big-btn" style={{ marginTop: 10 }} onClick={() => setPicked(null)}>לנסות שוב</button>}
+          {ok && <p className="muted" style={{ textAlign: 'center', fontSize: 14 }}>אתגר חדש מחר, אחרי חצות.</p>}
+        </>
       )}
     </div>
   )

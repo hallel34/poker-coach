@@ -69,6 +69,7 @@ try {
 
   // back to the map
   await page.locator('.x-btn').first().click().catch(() => {})
+  await page.locator('.pnode, button:has-text("חזרה למפה")').first().waitFor()
   if (!(await page.locator('.pnode').count())) await page.getByRole('button', { name: 'חזרה למפה' }).click()
   await page.waitForSelector('.pnode.done')
   // (1) the stake card stays gone, also after a reload

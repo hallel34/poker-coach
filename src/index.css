@@ -1797,3 +1797,31 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .ob-wait-note { margin: 10px 4px 0; font-size: 14px; color: var(--text-2); text-align: center; }
 a.tool-btn { text-decoration: none; color: inherit; }
 .tool-ext-tag { margin-inline-start: auto; color: var(--text-2); font-size: 18px; padding-inline: 4px; }
+/* streak button + calendar (brief task 2) */
+button.stat-pill { font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.streak-btn:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.cal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .6); display: grid; place-items: end center; padding: 16px; }
+.cal-sheet { width: min(420px, 100%); background: linear-gradient(180deg, var(--surface-2), var(--surface)); border: 1px solid var(--hair); border-radius: 22px; padding: 16px; box-shadow: var(--shadow-1); }
+@media (min-width: 700px) { .cal-backdrop { place-items: center; } }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-title { font-family: var(--serif); font-size: 20px; color: var(--gold-hi); }
+.cal-nav { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 24px; line-height: 1; }
+.cal-nav:disabled { opacity: .3; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; font-size: 12px; color: var(--text-3); padding: 2px 0 4px; }
+.cal-day { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.cal-day.on { background: var(--accent); color: var(--accent-ink); font-weight: 800; }
+.cal-day.today { box-shadow: 0 0 0 2px var(--gold-hi); color: var(--text); font-weight: 800; }
+.cal-day.empty { visibility: hidden; }
+.cal-sum { display: flex; align-items: center; gap: 6px; justify-content: center; margin: 12px 0; color: var(--text-2); font-size: 14px; }
+/* my goal for today */
+.goal-opts { display: grid; gap: 8px; }
+.goal-opt { min-height: 48px; text-align: start; background: var(--surface-2); border: 1.5px solid var(--line); border-radius: var(--r-md); padding: 10px 14px; color: var(--text); font: inherit; font-weight: 700; }
+.goal-row { display: flex; align-items: center; gap: 12px; }
+.goal-text { flex: 1; min-width: 0; }
+.goal-h { margin: 0 0 2px; }
+.goal-text .hc-sub { margin: 0; }
+.goal-change { min-height: 44px; padding-inline: 8px; }
+.goal-card.done .ring-fill { stroke: #6fd39b; }
+.goal-card .wk-done { margin-top: 10px; }
+.daily-card.done, .goal-card.done { border-color: rgba(111, 211, 155, .35); }

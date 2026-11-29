@@ -12,6 +12,7 @@ import type { TrainerProgress } from './mastery'
 import { spotOf } from './mastery'
 import type { GameState } from './game'
 import { PATH, todayKey, streakOf } from './game'
+import type { DailyGoal } from './prefs'
 
 export const JOURNEY_KEY = 'poker-coach-journey-v1'
 const DAY_MS = 86_400_000
@@ -40,7 +41,7 @@ export function applyAnswerMem(m: SkillMem | undefined, ok: boolean, now: number
 }
 
 // ---------------- state ----------------
-export interface DayStat { dec: number; ok: number; lessons: number; hands: number }
+export interface DayStat { dec: number; ok: number; lessons: number; hands: number; xp?: number } // xp: added 2026-11-29 (daily goal)
 export interface Activity { t: number; text: string }
 export type CardBack = 'midnight' | 'ruby' | 'emerald' | 'gold'
 export type Felt = 'emerald' | 'navy' | 'burgundy'
@@ -56,6 +57,7 @@ export interface Journey {
   activity: Activity[]
   look: { cardBack: CardBack; felt: Felt; avatar: Avatar }
   sound: boolean
+  daily: { day: string; done: boolean; tries: number } // daily challenge (added 2026-11-29)
 }
 
 export function emptyJourney(): Journey {
@@ -64,6 +66,7 @@ export function emptyJourney(): Journey {
     counters: { lessons: 0, perfect: 0, hands: 0, dec: 0, ok: 0 },
     unlocked: {}, quests: { day: '', done: [] }, week: { key: '', types: [], done: false },
     activity: [], look: { cardBack: 'midnight', felt: 'emerald', avatar: 'spade' }, sound: true,
+    daily: { day: '', done: false, tries: 0 },
   }
 }
 
@@ -103,6 +106,8 @@ export function sanitizeJourney(raw: unknown): Journey | null {
     activity: Array.isArray(r.activity) ? r.activity.slice(0, 30) : [],
     look,
     sound: r.sound !== false,
+    // older saves have no daily challenge yet: start empty (migration, unit-tested)
+    daily: { day: String(r.daily?.day ?? ''), done: !!r.daily?.done, tries: num(r.daily?.tries) },
   }
 }
 
@@ -136,6 +141,7 @@ function bumpDay(j: Journey, d: Date, f: Partial<DayStat>): Record<string, DaySt
   const k = todayKey(d)
   const cur = j.days[k] ?? { dec: 0, ok: 0, lessons: 0, hands: 0 }
   const next: DayStat = { ...cur, dec: cur.dec + (f.dec ?? 0), ok: cur.ok + (f.ok ?? 0), lessons: cur.lessons + (f.lessons ?? 0), hands: cur.hands + (f.hands ?? 0) }
+  if (f.xp) next.xp = (cur.xp ?? 0) + f.xp
   const days = { ...j.days, [k]: next }
   const keys = Object.keys(days).sort()
   for (const old of keys.slice(0, Math.max(0, keys.length - 120))) delete days[old]
@@ -373,4 +379,46 @@ export function weeklySeries(j: Journey, weeks = 6, d: Date = new Date()): { lab
     out.push({ label: w === 0 ? 'השבוע' : w === 1 ? 'שבוע שעבר' : `לפני ${w} שבועות`, dec, ok, acc: dec ? Math.round((ok / dec) * 100) : null })
   }
   return out
+}
+
+// ---------------- daily challenge + XP per day (brief tasks 2 and 3) ----------------
+export function dailyOf(j: Journey, d: Date = new Date()): { done: boolean; tries: number } {
+  return j.daily.day === todayKey(d) ? { done: j.daily.done, tries: j.daily.tries } : { done: false, tries: 0 }
+}
+// One answer to today's challenge. `first` = this answer completes it (the XP is given once).
+export function recordDaily(j: Journey, ok: boolean, d: Date = new Date()): { j: Journey; first: boolean } {
+  const cur = dailyOf(j, d)
+  const first = ok && !cur.done
+  return { j: { ...j, daily: { day: todayKey(d), done: cur.done || ok, tries: cur.tries + 1 } }, first }
+}
+// XP earned today, for the daily goal. Fed by every XP gain (App watches game.xp).
+export function recordXp(j: Journey, gain: number, d: Date = new Date()): Journey {
+  if (!(gain > 0)) return j
+  return { ...j, days: bumpDay(j, d, { xp: gain }) }
+}
+
+// Daily goal (brief task 2): progress comes from the same day stats the rest of
+// the app records — lessons finished, XP earned (every source), answers given.
+export const GOAL_HE: Record<DailyGoal, { title: string; target: number; unit: string }> = {
+  lesson: { title: 'לסיים שיעור אחד', target: 1, unit: 'שיעורים' },
+  xp30: { title: 'לצבור 30 XP', target: 30, unit: 'XP' },
+  answers10: { title: 'לענות על 10 שאלות תרגול', target: 10, unit: 'תשובות' },
+}
+export function goalProgress(goal: DailyGoal, j: Journey, d: Date = new Date()): { value: number; target: number; done: boolean } {
+  const day = j.days[todayKey(d)]
+  const target = GOAL_HE[goal].target
+  const raw = goal === 'lesson' ? (day?.lessons ?? 0) : goal === 'xp30' ? (day?.xp ?? 0) : (day?.dec ?? 0)
+  return { value: Math.min(raw, target), target, done: raw >= target }
+}
+
+// Month grid for the streak calendar: weeks Sunday→Saturday, null = outside the month.
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const first = new Date(year, month, 1)
+  const days = new Date(year, month + 1, 0).getDate()
+  const cells: (string | null)[] = Array.from({ length: first.getDay() }, () => null)
+  for (let dd = 1; dd <= days; dd++) cells.push(todayKey(new Date(year, month, dd)))
+  while (cells.length % 7) cells.push(null)
+  const weeks: (string | null)[][] = []
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
+  return weeks
 }
