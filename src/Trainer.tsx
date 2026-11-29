@@ -38,6 +38,11 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
   const completionGiven = useRef<Set<string>>(new Set())
   // Deals already served in this session: a re-ask never repeats one.
   const usedIds = useRef<Set<string>>(new Set(queue.map(s => s.id)))
+  // The round's points are fixed at the start; re-asks and "one more right"
+  // deals are added to the queue but are not new points, so the counter shows
+  // the original points only and marks the extra deals as a repeat.
+  const originals = useRef<Set<string>>(new Set(queue.map(s => s.id)))
+  const baseCount = originals.current.size
   const done = idx >= queue.length
   const cur = queue[idx]
 
@@ -115,7 +120,9 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
   return (
     <div>
       <div className="progress-line">
-        נקודה {idx + 1} מתוך {queue.length} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
+        {originals.current.has(cur.id)
+          ? <>נקודה {queue.slice(0, idx + 1).filter(x => originals.current.has(x.id)).length} מתוך {baseCount}</>
+          : <>חזרה על נקודה — אותו רעיון, קלפים אחרים</>} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
       </div>
       <div className="q-text">{withCards(cur.situation)}</div>
       <div style={{ textAlign: 'center', margin: '4px 0' }}>
