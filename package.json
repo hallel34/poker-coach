@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "content-review": "node tests/compile-tests.mjs && node scripts/content-review.mjs",
-    "budget": "node tests/budget.mjs"
+    "budget": "node tests/budget.mjs",
+    "test": "node tests/compile-tests.mjs && node tests/run-tests.mjs"
   },
   "dependencies": {
     "posthog-js": "1.447.6",

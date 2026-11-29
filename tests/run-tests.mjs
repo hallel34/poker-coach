@@ -1347,4 +1347,77 @@ t('practice table: 2,000 seeded hands — chips are conserved, no negative stack
   } finally { Math.random = realRandom }
 })
 
-console.log(`\n${n} tests passed`)
+// ---- practice table: scripted hands with exact amounts (deterministic: cards are set by hand) ----
+// A "known bug" check fails loudly once the bug is fixed, so it is turned into a normal test then.
+let knownBugs = 0
+const known = (name, fn) => {
+  let broke = null
+  try { fn() } catch (e) { broke = e }
+  if (!broke) throw new Error(`known bug "${name}" no longer happens — make it a normal test`)
+  knownBugs++; console.log(`⚠ KNOWN BUG (reported, not fixed): ${name} — ${broke.message.split('\n')[0]}`)
+}
+function scriptedTable(stacks, holes, board) {
+  const h = te.newHand(null, stacks, 0, 1); h.banked = 0 // button = seat 0 (hero), SB = 1, BB = 2, first to act = 3
+  holes.forEach((c, i) => { if (c) h.seats[i].hole = parseCards(c) })
+  h.deck = parseCards(board)
+  return h
+}
+const stacksOf = h => h.seats.map(x => x.stack)
+const run = (h, steps) => { for (const [i, kind] of steps) { assert.equal(h.toAct, i, `expected seat ${i} to act, got ${h.toAct}`); h = te.applyAction(h, i, kind) } return h }
+
+t('practice table: everyone folds to the big blind — it wins exactly the blinds', () => {
+  let h = scriptedTable([500, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣')
+  h = run(h, [[3, 'fold'], [4, 'fold'], [0, 'fold'], [1, 'fold']])
+  assert.equal(h.street, 'done')
+  assert.deepEqual(stacksOf(h), [500, 495, 505, 500, 500])
+})
+
+t('practice table: pot = sum of all bets on every street, and the winner gets exactly that pot', () => {
+  let h = scriptedTable([500, 500, 500, 500, 500], [null, null, 'A♠ A♥', '7♣ 2♦', 'Q♦ 8♦'], 'K♣ 9♦ 4♠ 3♥ J♣')
+  h = run(h, [[3, 'raise'], [4, 'call'], [0, 'fold'], [1, 'fold'], [2, 'call']])
+  assert.equal(h.street, 'flop'); assert.equal(te.totalPot(h), 5 + 30 * 3, 'preflop: 5 + 30 + 30 + 30')
+  h = run(h, [[2, 'bet'], [3, 'call'], [4, 'fold']]) // bet = half the pot, rounded down: 47
+  assert.equal(h.street, 'turn'); assert.equal(te.totalPot(h), 95 + 47 * 2)
+  h = run(h, [[2, 'check'], [3, 'check']])
+  assert.equal(h.street, 'river'); assert.equal(te.totalPot(h), 189)
+  h = run(h, [[2, 'check'], [3, 'check']])
+  assert.equal(h.street, 'showdown')
+  assert.deepEqual(stacksOf(h), [500, 495, 500 - 77 + 189, 500 - 77, 470], 'big blind wins 189 with the aces')
+})
+
+t('practice table: split pot — two equal best hands share it, the odd chip goes to one of them', () => {
+  let h = scriptedTable([500, 500, 500, 500, 500], [null, null, 'A♠ 5♥', 'A♦ 6♣', null], 'K♣ Q♦ J♠ 10♥ 2♣')
+  h = run(h, [[3, 'call'], [4, 'fold'], [0, 'fold'], [1, 'fold'], [2, 'check']]) // pot 25
+  h = run(h, [[2, 'check'], [3, 'check'], [2, 'check'], [3, 'check'], [2, 'check'], [3, 'check']])
+  assert.equal(h.street, 'showdown')
+  const [bb, utg] = [h.seats[2].stack, h.seats[3].stack]
+  assert.equal(bb + utg, 490 + 490 + 25); assert.ok(Math.abs(bb - utg) === 1, `split 12/13, got ${bb - 490}/${utg - 490}`)
+})
+
+t('practice table: all-in with equal stacks — board runs out, the winner takes all 1,005 chips', () => {
+  let h = scriptedTable([500, 500, 500, 500, 500], ['A♠ A♥', null, '7♣ 2♦', null, null], 'K♣ 9♦ 4♠ 3♥ J♣')
+  h = run(h, [[3, 'fold'], [4, 'fold'], [0, 'shove'], [1, 'fold'], [2, 'call']])
+  assert.equal(h.street, 'showdown'); assert.equal(h.board.length, 5)
+  assert.deepEqual(stacksOf(h), [1005, 495, 0, 500, 500])
+})
+
+known('practice table: a short all-in can win only what it covered (side pot)', () => {
+  // the hero is all-in for 100 with the best hand; two bots keep betting each other with 400 more
+  let h = scriptedTable([100, 500, 500, 500, 500], ['A♠ A♥', null, null, 'K♦ K♥', 'Q♠ Q♣'], '2♣ 7♦ 9♠ 3♥ 4♣')
+  h = run(h, [[3, 'call'], [4, 'call'], [0, 'shove'], [1, 'fold'], [2, 'fold'], [3, 'call'], [4, 'call']])
+  assert.equal(te.totalPot(h), 315, 'main pot: 5 + 10 + 100 × 3')
+  h = run(h, [[3, 'shove'], [4, 'call']])
+  assert.equal(h.street, 'showdown')
+  assert.equal(h.seats[0].stack, 315, `hero should win the main pot 315 only, got ${h.seats[0].stack}`)
+  assert.equal(h.seats[3].stack, 800, 'kings win the 800 side pot from the queens')
+})
+
+known('practice table: a "raise" facing an all-in bigger than the 3-bet size puts in at least the amount to call', () => {
+  let h = scriptedTable([200, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣')
+  h = run(h, [[3, 'fold'], [4, 'fold'], [0, 'shove'], [1, 'fold']])
+  assert.equal(h.currentBet, 200)
+  h = te.applyAction(h, 2, 'raise')
+  assert.ok(h.seats[2].stack <= 300, `the big blind put in only ${500 - h.seats[2].stack} against a 200 all-in, and the hand went on`)
+})
+
+console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
