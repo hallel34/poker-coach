@@ -702,8 +702,6 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .actions button { border-radius: 999px; background: var(--foil-btn); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 3px 0 #6f4f1c; }
 .actions button.fold { background: transparent; border: 1px solid rgba(244, 236, 217, .25); box-shadow: none; }
 .actions button.check { background: var(--surface-3); box-shadow: 0 3px 0 #050606; }
-.seat-diagram svg ellipse:first-of-type { fill: #0c3f2f; stroke: #2a1a10; }
-.seat-diagram svg ellipse:nth-of-type(2) { stroke: #fbe7ae; stroke-opacity: .3; stroke-dasharray: 3 4; }
 .seat-diagram svg text { font-family: var(--sans); }
 .grid13 .cell.in { background: linear-gradient(180deg, #1a7556, #0f4d39); }
 .grid13 .cell.pair { box-shadow: inset 0 0 0 1px var(--accent); }
@@ -940,3 +938,220 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 @media (prefers-reduced-motion: reduce) { .gt-bet, .gt-seat.acting .gt-avatar { animation: none !important; } }
 /* action buttons carry two lines of text — rounded rectangles, not pills */
 .actions button { border-radius: var(--r-md); }
+
+/* =====================================================================
+   PREMIUM POLISH (2026-11-29) — paint only for the lesson screens (no
+   size/padding/margin changes there: smoke-v6 H checks that layout);
+   the practice game screen also gets board slots, seat badges and the
+   winner state. Fonts: Heebo for text and numbers, Suez One/Karantina
+   for display.
+   ===================================================================== */
+:root {
+  --felt-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+}
+
+/* ---- cards: crisp stock, layered depth, geometric backs ---- */
+.pcard {
+  background: linear-gradient(165deg, #ffffff 0%, #fbf8f1 45%, #efe8d8 100%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, .28),
+    inset 0 0 0 2.5px #fff, inset 0 0 0 3.5px rgba(168, 124, 50, .2),
+    0 1px 1px rgba(0, 0, 0, .25), 0 4px 8px -2px rgba(0, 0, 0, .45), 0 14px 24px -10px rgba(0, 0, 0, .7);
+}
+.pcard.red { color: #c3261b; }
+.pcard.back {
+  background-color: #7a1712;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(251, 231, 174, .55) 0 2px, transparent 2.5px),
+    repeating-linear-gradient(45deg, transparent 0 4px, rgba(251, 231, 174, .2) 4px 5px),
+    repeating-linear-gradient(-45deg, transparent 0 4px, rgba(251, 231, 174, .2) 4px 5px),
+    linear-gradient(160deg, #9a2219, #5e100c);
+  background-size: 10px 10px, auto, auto, auto;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), inset 0 0 0 2px #fbf7ee, inset 0 0 0 3.5px rgba(122, 23, 18, .9), 0 6px 12px -4px rgba(0, 0, 0, .7);
+}
+
+/* ---- game screen: ambient light behind the table ---- */
+.game-screen {
+  background:
+    radial-gradient(70% 45% at 50% 40%, rgba(64, 160, 112, .22) 0%, rgba(64, 160, 112, 0) 70%),
+    radial-gradient(120% 70% at 50% 35%, #18241e 0%, #0b100e 60%, #050706 100%);
+}
+.gt-table-area::before {
+  content: ''; position: absolute; inset: 4% -6% 0 -6%; pointer-events: none;
+  background: radial-gradient(55% 48% at 50% 48%, rgba(255, 236, 190, .1), rgba(255, 236, 190, 0) 70%);
+}
+
+/* ---- rail: dark padded leather, stitched, deep inner shadow ---- */
+.gt-table {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, #3b2717 0%, #24170d 55%, #140c06 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, .14), inset 0 -4px 8px rgba(0, 0, 0, .7),
+    0 0 0 1.5px #0a0705, 0 0 0 3px rgba(226, 184, 95, .55), 0 0 0 4.5px #0a0705,
+    0 36px 70px -14px rgba(0, 0, 0, .95), 0 0 60px -10px rgba(64, 160, 112, .18);
+}
+.gt-table::before {
+  content: ''; position: absolute; inset: 5px; border-radius: inherit; pointer-events: none;
+  border: 1px dashed rgba(255, 226, 170, .2);
+}
+.gt-felt {
+  background:
+    var(--felt-noise),
+    radial-gradient(60% 50% at 50% 40%, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(70% 60% at 50% 42%, #34966a 0%, #1f6a4b 42%, #114431 78%, #0a2e21 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(0, 0, 0, .5), inset 0 0 0 3px rgba(226, 184, 95, .22),
+    inset 0 14px 28px rgba(0, 0, 0, .55), inset 0 -12px 26px rgba(0, 0, 0, .45);
+}
+.gt-felt::after {
+  content: ''; position: absolute; inset: 20% 13%; border-radius: 999px; pointer-events: none;
+  border: 1px solid rgba(251, 231, 174, .2);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .12);
+}
+.gt-mark { font-family: var(--serif); color: rgba(255, 255, 255, .045); text-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
+
+/* ---- community board: five slots, cards flip in ---- */
+.gt-center .board { gap: 5px; }
+.card-slot {
+  display: inline-block; width: 46px; height: 65px; border-radius: 6px; flex: 0 0 auto;
+  border: 1.5px dashed rgba(251, 231, 174, .28); background: rgba(0, 0, 0, .14);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .3);
+}
+.gt-center .board .pcard { animation: boardFlip .5s cubic-bezier(.2, .7, .2, 1) both; transform-origin: 50% 50%; }
+.gt-center .board .pcard:nth-child(2) { animation-delay: .08s; }
+.gt-center .board .pcard:nth-child(3) { animation-delay: .16s; }
+@keyframes boardFlip {
+  0% { opacity: 0; transform: perspective(400px) rotateY(90deg) scale(.92); filter: brightness(.6); }
+  60% { opacity: 1; transform: perspective(400px) rotateY(-8deg) scale(1.03); filter: brightness(1.05); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+/* ---- pot: a luxury capsule ---- */
+.gt-center .pot-line {
+  padding: 6px 14px 6px 12px; gap: 7px;
+  background: linear-gradient(180deg, rgba(20, 24, 22, .92), rgba(6, 8, 7, .92));
+  box-shadow: inset 0 0 0 1px rgba(226, 184, 95, .6), inset 0 1px 0 rgba(255, 255, 255, .08), 0 6px 18px rgba(0, 0, 0, .55), 0 0 20px -6px rgba(226, 184, 95, .45);
+  color: #ffe9b8; letter-spacing: .01em;
+}
+
+/* ---- seat HUD ---- */
+.gt-plate {
+  background: linear-gradient(180deg, rgba(36, 42, 39, .97), rgba(10, 12, 11, .97));
+  border: 1px solid rgba(226, 184, 95, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 18px -8px rgba(0, 0, 0, .95);
+}
+.gt-plate .st { font-variant-numeric: tabular-nums; }
+.gt-pos {
+  margin-top: 3px; padding: 0 7px; border-radius: 999px; font-family: var(--sans); font-size: 10.5px; font-weight: 800;
+  line-height: 1.6; color: #1d1405; background: linear-gradient(180deg, #f6dc98, #d2a24e); white-space: nowrap;
+}
+.gt-avatar { box-shadow: 0 0 0 3px #0b0d0c, 0 0 0 4.5px rgba(226, 184, 95, .55), inset 0 -6px 10px rgba(0, 0, 0, .35), inset 0 4px 8px rgba(255, 255, 255, .2), 0 10px 18px rgba(0, 0, 0, .7); }
+/* acting: a slowly turning gold halo */
+.gt-seat.acting .gt-avatar::after, .gt-hero.acting .gt-plate::after {
+  content: ''; position: absolute; inset: -7px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(255, 226, 150, 0) 0 55%, rgba(255, 226, 150, .95) 80%, rgba(255, 226, 150, 0) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: haloSpin 1.6s linear infinite;
+}
+.gt-hero.acting .gt-plate::after { inset: -4px; border-radius: 14px; -webkit-mask: none; mask: none; background: none; box-shadow: 0 0 0 1.5px rgba(255, 226, 150, .9), 0 0 16px 2px rgba(226, 184, 95, .45); animation: heroPulse 1.4s ease-in-out infinite; }
+@keyframes haloSpin { to { transform: rotate(1turn); } }
+@keyframes heroPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.gt-seat.acting .gt-plate { border-color: #ffe6a6; }
+/* folded: fades back elegantly */
+.gt-seat.folded { opacity: .38; filter: grayscale(.75); transition: opacity .4s ease, filter .4s ease; }
+/* winner: gold */
+.gt-seat.winner .gt-avatar { box-shadow: 0 0 0 3px #0b0d0c, 0 0 0 5px #f2c96a, 0 0 26px 6px rgba(242, 201, 106, .55), 0 10px 18px rgba(0, 0, 0, .7); }
+.gt-seat.winner .gt-plate, .gt-hero.winner .gt-plate { border-color: #f2c96a; background: linear-gradient(180deg, #4a3a14, #1c1508); box-shadow: 0 0 22px -2px rgba(242, 201, 106, .6); }
+.gt-tag.gt-win {
+  background: linear-gradient(180deg, #ffe7a3, #e2b24f); color: #2a1c02; font-size: 12.5px; letter-spacing: .02em;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .25), 0 6px 16px rgba(242, 201, 106, .45); animation: winPop .5s cubic-bezier(.2, .8, .3, 1.4) both;
+}
+.gt-hero-win { position: relative; bottom: auto; left: auto; transform: none; margin-bottom: 4px; }
+@keyframes winPop { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.gt-tag { box-shadow: 0 0 0 1px rgba(0, 0, 0, .25), 0 6px 14px rgba(0, 0, 0, .5); }
+
+/* ---- dealer button: a raised 3D token ---- */
+.gt-dealer {
+  width: 24px; height: 24px; font-family: var(--serif); font-weight: 400; font-size: 12px; color: #1a1612;
+  background: radial-gradient(circle at 40% 32%, #ffffff 0%, #f1ece0 45%, #cfc7b4 100%);
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px rgba(0, 0, 0, .18), 0 2px 0 #8c8576, 0 3px 0 #6e6859, 0 6px 10px rgba(0, 0, 0, .6);
+}
+
+/* ---- bets on the felt ---- */
+.bet-amt { background: linear-gradient(180deg, rgba(20, 24, 22, .95), rgba(6, 8, 7, .95)); box-shadow: inset 0 0 0 1px rgba(226, 184, 95, .4), 0 3px 8px rgba(0, 0, 0, .5); color: #ffe9b8; }
+
+/* ---- your cards: raised, slight fan, lift on touch ---- */
+.gt-hero-cards .pcard { transition: translate .18s ease, box-shadow .18s ease; box-shadow: 0 0 0 1px rgba(0, 0, 0, .3), inset 0 0 0 2.5px #fff, inset 0 0 0 3.5px rgba(168, 124, 50, .22), 0 16px 28px -8px rgba(0, 0, 0, .85), 0 4px 8px rgba(0, 0, 0, .4); }
+.gt-hero-cards .pcard:hover, .gt-hero-cards .pcard:active { translate: 0 -8px; }
+
+/* ---- action bar: tactile, clear colour hierarchy ---- */
+.gt-dock { background: linear-gradient(180deg, rgba(26, 31, 28, .98), rgba(8, 10, 9, .99)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 -14px 34px rgba(0, 0, 0, .6); }
+.gt-dock .actions button { position: relative; overflow: hidden; transition: transform .08s ease, box-shadow .08s ease, filter .15s ease; }
+.gt-dock .actions button::after { content: ''; position: absolute; inset: 0 0 50% 0; background: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0)); pointer-events: none; }
+.gt-dock .actions button.fold { background: linear-gradient(180deg, #a3362b, #6b1b14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 0 #3e0e0a, 0 8px 16px -6px rgba(0, 0, 0, .7); }
+.gt-dock .actions button.check { background: linear-gradient(180deg, #46524b, #262d29); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 0 #111513, 0 8px 16px -6px rgba(0, 0, 0, .7); }
+.gt-dock .actions button.call { background: linear-gradient(180deg, #23915f, #125a3d); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 0 #0a3324, 0 8px 16px -6px rgba(0, 0, 0, .7); }
+.gt-dock .actions button.raise { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 4px 0 #6f4f1c, 0 8px 18px -6px rgba(226, 184, 95, .45); }
+.gt-dock .actions button.allin { box-shadow: inset 0 0 0 1.5px #c9973f, 0 4px 0 #000, 0 8px 16px -6px rgba(0, 0, 0, .7); }
+.gt-dock .actions button:active { transform: translateY(3px); filter: brightness(.95); }
+.gt-dock .actions button.fold:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 0 #3e0e0a; }
+.gt-dock .actions button.check:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 0 #111513; }
+.gt-dock .actions button.call:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 0 #0a3324; }
+.gt-dock .actions button.raise:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 0 #6f4f1c; }
+.gt-dock .actions button.allin:active { box-shadow: inset 0 0 0 1.5px #c9973f, 0 1px 0 #000; }
+.gt-dock .hint-btn { background: rgba(226, 184, 95, .08); }
+.gt-info .status-line { background: linear-gradient(180deg, rgba(30, 36, 33, .95), rgba(16, 19, 17, .95)); border-color: rgba(226, 184, 95, .22); }
+
+/* ---- lesson table & coach parts: same materials, paint only ---- */
+.felt-box, .demo-felt {
+  background:
+    var(--felt-noise),
+    radial-gradient(60% 50% at 50% 35%, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(90% 90% at 50% 30%, #2f8a62 0%, #1d6447 45%, #0f3e2c 85%, #0a2e21 100%);
+}
+.felt-box { box-shadow: 0 0 0 1.5px #0a0705, 0 0 0 3px rgba(226, 184, 95, .5), 0 0 0 7px #24170d, 0 0 0 8.5px rgba(0, 0, 0, .8), inset 0 12px 26px rgba(0, 0, 0, .45), inset 0 -10px 24px rgba(0, 0, 0, .35), 0 20px 40px -16px rgba(0, 0, 0, .95); }
+.felt-box .pot-line, .demo-pot { background: linear-gradient(180deg, rgba(20, 24, 22, .92), rgba(6, 8, 7, .92)); box-shadow: inset 0 0 0 1px rgba(226, 184, 95, .55), 0 4px 12px rgba(0, 0, 0, .45); color: #ffe9b8; }
+.action-dock .opt-btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 3px 0 rgba(0, 0, 0, .55), 0 8px 16px -10px rgba(0, 0, 0, .8); transition: transform .08s ease, box-shadow .08s ease, border-color .2s ease; }
+.action-dock .opt-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 0 rgba(0, 0, 0, .55); }
+.action-dock .opt-btn.act-raise { background: linear-gradient(180deg, rgba(226, 184, 95, .16), rgba(226, 184, 95, .05)), linear-gradient(180deg, var(--surface-3), var(--surface-2)); border-color: rgba(226, 184, 95, .5); }
+.action-dock .opt-btn.act-call { background: linear-gradient(180deg, rgba(90, 169, 230, .13), rgba(90, 169, 230, .04)), linear-gradient(180deg, var(--surface-3), var(--surface-2)); border-color: rgba(90, 169, 230, .42); }
+.act-dot { box-shadow: 0 0 8px currentColor; }
+.act-raise .act-dot { box-shadow: 0 0 8px rgba(226, 184, 95, .8); }
+.act-call .act-dot { box-shadow: 0 0 8px rgba(90, 169, 230, .8); }
+.eq-track { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+.eq-villain { background: linear-gradient(180deg, #d0685f, #a8443c); }
+.eq-tie { background: linear-gradient(180deg, #8a857a, #5f5b53); }
+.rule-box { background: linear-gradient(180deg, rgba(226, 184, 95, .07), rgba(226, 184, 95, .02)), var(--surface-2); border-color: rgba(226, 184, 95, .3); }
+.rule-line b, .rule-numbers b { color: var(--gold-hi); }
+
+@media (max-width: 380px) { .card-slot { width: 42px; height: 60px; } }
+@media (prefers-reduced-motion: reduce) {
+  .gt-center .board .pcard, .gt-seat.acting .gt-avatar::after, .gt-hero.acting .gt-plate::after, .gt-tag.gt-win { animation: none !important; }
+  .gt-hero-cards .pcard { transition: none; }
+}
+
+/* short phones (e.g. 360x740): give the table the room — compact hero, info and dock */
+@media (max-height: 780px) {
+  .gt-top { padding-top: 4px; padding-bottom: 0; }
+  .gt-table-area { margin-top: 14px; }
+  .gt-hero-cards { height: 62px; }
+  .gt-hero-cards .pcard { width: 44px; height: 62px; margin: 0 -3px; }
+  .gt-hero-cards .pcard > span:first-child { font-size: 15px; top: 4px; left: 5px; }
+  .gt-hero-cards .pcard > span:last-child { font-size: 25px; margin-top: 10px; }
+  .gt-hero .gt-plate { padding: 2px 9px 3px; }
+  .gt-hero .gt-pos { display: none; }
+  .gt-center { top: 42%; gap: 6px; }
+  .gt-center .board .pcard, .card-slot { width: 38px; height: 54px; }
+  .gt-center .board .pcard > span:first-child { font-size: 13px; top: 3px; left: 4px; }
+  .gt-center .board .pcard > span:last-child { font-size: 21px; margin-top: 9px; }
+  .gt-avatar { width: 42px; height: 42px; font-size: 18px; }
+  .gt-info { max-height: 17vh; }
+  .gt-dock { padding-top: 6px; padding-bottom: 8px; }
+  .gt-dock-top { margin-bottom: 6px; }
+  .gt-dock-top .pos-badge { -webkit-line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+  .gt-dock .actions button { min-height: 52px; }
+}
+/* the left-hand seat shows its cards on its outer side, away from the board */
+.gt-seat.edge-l .gt-oppcards { inset-inline-start: auto; inset-inline-end: 30px; }

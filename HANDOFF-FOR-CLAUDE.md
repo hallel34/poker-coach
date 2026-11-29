@@ -162,3 +162,14 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
 - Smoke selectors kept: `.actions button` texts, `.status-line`, "יד הבאה"/"קנייה חוזרת".
   Copy unchanged; new UI labels only (היסטוריה, חזרה לשולחן, חושב…, חזרה למשחק).
 - Styles: "GAME SCREEN" block in index.css (replaces SEATED TABLE). 69 tests + all smoke tests green.
+
+## Changelog 2026-11-29 — premium polish (table + lesson materials)
+- Table.tsx (display only): 5 board slots (`.card-slot`) for cards not yet dealt, board cards flip in;
+  a short Hebrew position badge per seat (`.gt-pos`, from `posOf`; plain words, no BTN/SB jargon);
+  winner highlight (`.winner` + "זוכה" tag) from a display-only ref of each seat's chips at hand start.
+- Seats.tsx: diagram gets a leather rail, gradient felt, inner line and seat shadows (colours only).
+- index.css "PREMIUM POLISH" block: card stock + geometric backs, leather rail with stitching and deep
+  inset, felt noise + inner betting line, ambient light, pot capsule, 3D dealer token, turning halo for
+  the acting seat, grayscale fold, tactile action buttons. Lesson screens get paint only (no size
+  changes — smoke-v6 H passes at 390x844, 360x740, 1280x800). Short-screen (≤780px) compact rules
+  for the game screen.
