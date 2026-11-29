@@ -13,7 +13,7 @@ FS = os.path.join(ROOT, 'node_modules', '@fontsource')
 OUT = os.path.join(ROOT, 'src', 'fonts')
 FACES = [  # (family dir, file prefix, weight)
     ('heebo', 'heebo', 400), ('heebo', 'heebo', 700), ('heebo', 'heebo', 800),
-    ('suez-one', 'suez-one', 400),  # two families only (perf budget, 2026-11-29)
+    ('rubik', 'rubik', 600), ('rubik', 'rubik', 800),  # POKIO brand (2026-11-29): Rubik headings + Heebo text — two families
 ]
 # every character in the source + the ranges any text can need
 chars = set()

@@ -14,7 +14,8 @@ export interface ShareInput {
 }
 export interface ShareLines { tag: string; headline: string; detail: string; stats: string[] }
 
-const APP_NAME = 'מאמן הפוקר'
+import { BRAND, SYMBOL_BODY, SYMBOL_STEM, SYMBOL_CHEVRON, SYMBOL_CHEVRON_WIDTH, WORDMARK, WORD_STROKE, WORD_W, WORD_H } from './brand'
+const APP_NAME = BRAND.name
 const days = (n: number) => (n === 1 ? 'יום אחד' : `${n} ימים`)
 
 // Pure: the words on the card (unit-tested for every kind).
@@ -29,11 +30,25 @@ export function shareLines(c: ShareInput): ShareLines {
 }
 export function shareMessage(c: ShareInput, url: string): string {
   const l = shareLines(c)
-  return `${l.headline}${l.detail ? ` — ${l.detail}` : ''} · ${APP_NAME}: אימון פוקר בעברית, על כסף דמיוני. ${url}`
+  return `${l.headline}${l.detail ? ` — ${l.detail}` : ''} · ${APP_NAME} — Play smart. Think deep. לומדים פוקר בעברית, על כסף דמיוני. ${url}`
 }
 
-const C = { bg: '#0a0c0b', surface: '#131715', gold: '#e2b85f', goldHi: '#fbe7ae', goldDeep: '#a87c32', text: '#f4ecd9', text2: '#aaa290', felt: '#16694d', felt2: '#072a1f' }
+const C = { bg: BRAND.green, deep: '#04231B', surface: BRAND.midnight, gold: BRAND.gold, goldHi: '#F0D28C', text: BRAND.ivory, text2: '#B7C4BC' }
 export const SIZE = 1080
+
+// symbol (64-unit box) + wordmark (161×40), centred on (cx, cy); w = total width
+function drawLockup(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number) {
+  const symH = w * 0.36, gap = w * 0.06, wordH = symH * 0.62, wordW = wordH * WORD_W / WORD_H
+  const total = symH + gap + wordW, x0 = cx - total / 2
+  ctx.save(); ctx.translate(x0, cy - symH / 2); ctx.scale(symH / 64, symH / 64)
+  ctx.fillStyle = C.text; ctx.fill(new Path2D(SYMBOL_BODY)); ctx.fill(new Path2D(SYMBOL_STEM))
+  ctx.strokeStyle = C.gold; ctx.lineWidth = SYMBOL_CHEVRON_WIDTH; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(SYMBOL_CHEVRON))
+  ctx.restore()
+  ctx.save(); ctx.translate(x0 + symH + gap, cy - wordH / 2); ctx.scale(wordH / WORD_H, wordH / WORD_H)
+  ctx.lineWidth = WORD_STROKE; ctx.lineJoin = 'miter'
+  for (const l of WORDMARK) { ctx.strokeStyle = l.gold ? C.gold : C.text; ctx.lineCap = l.gold ? 'round' : 'butt'; ctx.stroke(new Path2D(l.d)) }
+  ctx.restore()
+}
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
   const words = text.split(' '), lines: string[] = []
@@ -48,36 +63,35 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[
 
 export async function renderShareCard(c: ShareInput): Promise<HTMLCanvasElement> {
   const l = shareLines(c)
-  try { await Promise.all(['800 80px Heebo', '700 40px Heebo', '400 80px "Suez One"'].map(f => document.fonts.load(f))) } catch { /* system fonts */ }
+  try { await Promise.all(['800 80px Heebo', '700 40px Heebo', '400 28px Heebo', '800 76px Rubik', '600 28px Rubik'].map(f => document.fonts.load(f))) } catch { /* system fonts */ }
   const cv = document.createElement('canvas')
   cv.width = SIZE; cv.height = SIZE
   const ctx = cv.getContext('2d')!
   ctx.direction = 'rtl'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  // background: lacquer black with a felt glow and a gold frame
-  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, SIZE, SIZE)
-  const glow = ctx.createRadialGradient(SIZE / 2, SIZE * 0.42, 40, SIZE / 2, SIZE * 0.42, SIZE * 0.7)
-  glow.addColorStop(0, 'rgba(22,105,77,.55)'); glow.addColorStop(1, 'rgba(7,42,31,0)')
+  // background: Poker Green with a soft light from the top and a gold frame
+  const bg = ctx.createLinearGradient(0, 0, 0, SIZE)
+  bg.addColorStop(0, '#0A4535'); bg.addColorStop(.55, C.bg); bg.addColorStop(1, C.deep)
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, SIZE, SIZE)
+  const glow = ctx.createRadialGradient(SIZE / 2, 0, 40, SIZE / 2, 0, SIZE * 0.75)
+  glow.addColorStop(0, 'rgba(217,173,85,.18)'); glow.addColorStop(1, 'rgba(217,173,85,0)')
   ctx.fillStyle = glow; ctx.fillRect(0, 0, SIZE, SIZE)
   ctx.strokeStyle = C.gold; ctx.lineWidth = 6
   ctx.beginPath(); ctx.roundRect(36, 36, SIZE - 72, SIZE - 72, 48); ctx.stroke()
-  ctx.strokeStyle = 'rgba(226,184,95,.25)'; ctx.lineWidth = 2
+  ctx.strokeStyle = 'rgba(217,173,85,.25)'; ctx.lineWidth = 2
   ctx.beginPath(); ctx.roundRect(54, 54, SIZE - 108, SIZE - 108, 36); ctx.stroke()
-  // app name + chip
+  // POKIO lockup: symbol + wordmark, drawn from the same geometry as the app logo
   const cx = SIZE / 2
-  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(cx, 190, 62, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(cx, 190, 46, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = C.goldHi; ctx.font = '700 56px Heebo, sans-serif'; ctx.fillText('♠', cx, 193)
-  ctx.fillStyle = C.goldHi; ctx.font = '400 64px "Suez One", serif'; ctx.fillText(APP_NAME, cx, 305)
+  drawLockup(ctx, cx, 205, 300)
   // tag pill
   ctx.font = '700 36px Heebo, sans-serif'
   const tw = ctx.measureText(l.tag).width + 64
-  ctx.fillStyle = 'rgba(226,184,95,.14)'; ctx.strokeStyle = 'rgba(226,184,95,.5)'; ctx.lineWidth = 2
+  ctx.fillStyle = 'rgba(217,173,85,.14)'; ctx.strokeStyle = 'rgba(217,173,85,.5)'; ctx.lineWidth = 2
   ctx.beginPath(); ctx.roundRect(cx - tw / 2, 375, tw, 64, 32); ctx.fill(); ctx.stroke()
   ctx.fillStyle = C.gold; ctx.fillText(l.tag, cx, 408)
   // headline (up to 2 lines) + detail
-  ctx.fillStyle = C.text; ctx.font = '800 78px Heebo, sans-serif'
+  ctx.fillStyle = C.text; ctx.font = '800 76px Rubik, Heebo, sans-serif'
   const head = wrap(ctx, l.headline, SIZE - 220).slice(0, 2)
   let y = head.length > 1 ? 530 : 570
   for (const line of head) { ctx.fillText(line, cx, y); y += 96 }
@@ -98,7 +112,11 @@ export async function renderShareCard(c: ShareInput): Promise<HTMLCanvasElement>
     ctx.direction = 'rtl'
   })
   ctx.fillStyle = C.text2; ctx.font = '400 30px Heebo, sans-serif'
-  ctx.fillText('אימון פוקר בעברית · על כסף דמיוני', cx, 975)
+  ctx.direction = 'ltr'; ctx.fillStyle = C.gold; ctx.font = '600 28px Rubik, Heebo, sans-serif'
+  const ls = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
+  ls.letterSpacing = '6px'; ctx.fillText(BRAND.tagline, cx, 955); ls.letterSpacing = '0px'
+  ctx.direction = 'rtl'; ctx.fillStyle = C.text2; ctx.font = '400 28px Heebo, sans-serif'
+  ctx.fillText('לומדים פוקר בעברית · על כסף דמיוני', cx, 1000)
   return cv
 }
 

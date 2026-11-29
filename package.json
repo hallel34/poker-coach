@@ -19,8 +19,7 @@
   },
   "devDependencies": {
     "@fontsource/heebo": "^5.3.0",
-    "@fontsource/karantina": "^5.3.0",
-    "@fontsource/suez-one": "^5.3.0",
+    "@fontsource/rubik": "^5.3.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

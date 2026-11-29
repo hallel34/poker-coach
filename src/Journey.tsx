@@ -3,7 +3,7 @@
 // achievement/quest celebrations. Data and rules live in journey.ts.
 import { useEffect, useState } from 'react'
 import type { Journey, CardBack, Felt, Avatar, Achievement } from './journey'
-import { ACHIEVEMENTS, questProgress, weeklyChallenge, dailyOf, goalProgress, GOAL_HE, monthGrid, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
+import { ACHIEVEMENTS, RANKS, questProgress, weeklyChallenge, dailyOf, goalProgress, GOAL_HE, monthGrid, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
 import type { GameState } from './game'
 import { levelOf, streakOf } from './game'
 import type { TrainerProgress } from './mastery'
@@ -12,6 +12,7 @@ import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
 import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
+import { Eyebrow, Spade } from './Brand'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
 import { todayKey } from './game'
@@ -67,6 +68,7 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
       <button className="pc-id" onClick={onProfile} aria-label="הפרופיל שלי">
         <PlayerAvatar avatar={j.look.avatar} pct={pct} />
         <span className="pc-text">
+          <span className="brand-eyebrow pc-eyebrow" lang="en">Player Card</span>
           <span className="pc-rank">{rank.title}</span>
           <span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${lvl.next.min - game.xp} XP לרמה הבאה` : 'רמה אחרונה'}</span>
         </span>
@@ -77,7 +79,7 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
           <IconFlame size={18} className="ic-flame" /><b>{streak}</b><span className="stat-sub">ימים ברצף</span>
         </button>
         <div className="stat-pill" title="נקודות ניסיון">
-          <IconBolt size={18} className="ic-xp" /><b><CountUp value={game.xp} /> XP</b><span className="stat-sub">{lvl.level.title}</span>
+          <IconBolt size={18} className="ic-xp" /><b className={game.xp >= 10000 ? "xp-long" : undefined}><CountUp value={game.xp} />{" "}<small className="stat-unit">XP</small></b><span className="stat-sub">{lvl.level.title}</span>
         </div>
         <div className="stat-pill hearts-pill" title="לבבות — מתמלאים שוב בחצות">
           <IconHeart size={18} className="ic-heart" /><b>{game.hearts}</b><span className="stat-sub">לבבות</span>
@@ -94,14 +96,21 @@ export function CoachCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) 
   if (!anyData) {
     return (
       <section className="home-card coach-card">
-        <h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
-        <p className="hc-sub">אחרי כמה החלטות ראשונות יופיעו כאן החוזקה שלך, הנקודה החלשה והתרגיל שמתאים לך היום.</p>
+        <Eyebrow>POKIO Coach</Eyebrow>
+        <div className="mascot-row">
+          <Spade mood="think" size={52} />
+          <div>
+            <h3 className="hc-h">מה כדאי לך לשפר היום?</h3>
+            <p className="hc-sub">אחרי כמה החלטות ראשונות יופיעו כאן החוזקה שלך, הנקודה החלשה והתרגיל שמתאים לך היום.</p>
+          </div>
+        </div>
       </section>
     )
   }
   const trend = c.recent.thisWeek !== null && c.recent.lastWeek !== null ? c.recent.thisWeek - c.recent.lastWeek : null
   return (
     <section className="home-card coach-card">
+      <Eyebrow>POKIO Coach</Eyebrow>
       <h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       <div className="coach-grid">
         <div className="cg-item good"><span className="cg-k">החוזקה שלך</span><b>{c.strongest ? ideaOf(c.strongest.idea).title : '—'}</b>{c.strongest && <span className="cg-v">{c.strongest.acc}% נכון</span>}</div>
@@ -124,6 +133,7 @@ export function QuestsCard({ j }: { j: Journey }) {
   const doneN = qs.filter(q => q.done).length
   return (
     <section className="home-card quests-card">
+      <Eyebrow>Daily Quests</Eyebrow>
       <h3 className="hc-h"><IconGift size={18} />משימות היום<span className="hc-count">{doneN}/{qs.length}</span></h3>
       <ul className="quest-list">
         {qs.map(({ quest, value, done }) => (
@@ -148,6 +158,7 @@ export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea
   const idea = ideaOf(w.idea)
   return (
     <section className={`home-card weekly-card${w.done ? ' done' : ''}`}>
+      <Eyebrow>Poker Challenges</Eyebrow>
       <div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span><span className="wk-xp">+50 XP</span></div>
       <h3 className="wk-title">{idea.title}</h3>
       <p className="hc-sub">לענות נכון על {w.target} נקודות שונות מהרעיון הזה עד סוף השבוע.</p>
@@ -168,6 +179,7 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
   const idea = ideaOf(spot.idea)
   return (
     <section className={`home-card daily-card${d.done ? ' done' : ''}`}>
+      <Eyebrow>Poker Challenges</Eyebrow>
       <div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span><span className="wk-xp">+{DAILY_XP} XP</span></div>
       <h3 className="wk-title">{idea.title}</h3>
       {!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
@@ -283,9 +295,9 @@ export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: 
   return (
     <div className="celebrate-wrap" aria-live="polite">
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
-        <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
+        {cur.kind === 'ach' ? <Spade mood="cheer" size={54} className="cel-spade" /> : <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>}
         <span className="cel-text">
-          <span className="cel-kicker">{cur.kind === 'ach' ? 'הישג חדש' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
+          <span className="cel-kicker">{cur.kind === 'ach' ? 'Hall of Fame · הישג חדש' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
           <b>{cur.title}</b>
           {cur.sub && <span className="cel-sub">{cur.sub}</span>}
         </span>
@@ -317,6 +329,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       <section className="profile-hero">
         <PlayerAvatar avatar={j.look.avatar} pct={pct} size={84} />
         <div>
+          <Eyebrow>Player Card</Eyebrow>
           <h1 className="page">{rank.title}</h1>
           <div className="sub">{lvl.level.title} · {game.xp} XP{lvl.next ? ` · עוד ${lvl.next.min - game.xp} XP לרמה הבאה` : ''}</div>
           <div className="rank-line">דרגת מיומנות: {rank.done}/{rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
@@ -331,6 +344,19 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         <div><b>{rank.done}/{rank.total}</b><span>נקודות יושבות</span></div>
         <div><b>{j.counters.hands}</b><span>ידיים בשולחן</span></div>
       </div>
+      <div className="section-head"><Eyebrow>POKIO League</Eyebrow><h2 className="settings-h">הדרגה שלך</h2></div>
+      <ol className="league" aria-label="דרגות המיומנות">
+        {[...RANKS, { min: rank.total, title: 'מאסטר POKIO' }].map((r, i, all) => {
+          const reached = rank.done >= r.min && (i < all.length - 1 || rank.done === rank.total)
+          const current = rank.title === r.title
+          return (
+            <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}>
+              <span className="lg-num">{i + 1}</span><b>{r.title}</b><span className="lg-min">{r.min} נקודות יושבות</span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="league-note">הדרגה עולה לפי מספר הנקודות שיושבות לך בראש (שתי תשובות נכונות ברצף). אין כאן דירוג מול שחקנים אחרים.</p>
       <p className="profile-note">הדיוק כאן הוא דיוק בהחלטות האימון. הוא לא רווח בשולחן אמיתי, ולא מבטיח רווח. במשחק אמיתי יש גם מזל, וגם יריבים שמשחקים אחרת.</p>
 
       <h2 className="settings-h">דיוק לפי רעיון</h2>
@@ -366,7 +392,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       <div className="cb-legend"><span><i className="lg-dec" />החלטות</span><span><i className="lg-acc" />מתוכן נכונות</span></div>
       </>}
 
-      <h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2>
+      <div className="section-head"><Eyebrow>Hall of Fame</Eyebrow><h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2></div>
       <div className="ach-grid">
         {ACHIEVEMENTS.map(a => {
           const got = !!j.unlocked[a.id]

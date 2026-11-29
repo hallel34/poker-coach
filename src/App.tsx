@@ -32,6 +32,7 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
+import { BrandSheet, PokioLogo, PokioSymbol, Eyebrow, Spade } from './Brand'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
 const Table = lazy(() => import('./Table'))
@@ -41,7 +42,7 @@ const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.Da
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
   RangesPage: lazy(() => import('./Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => import('./Tools').then(m => ({ default: m.ChecklistPage }))),
   GlossaryPage: lazy(() => import('./Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => import('./Tools').then(m => ({ default: m.CheatSheetPage }))) }
-function ScreenLoading() { return <div className="screen-loading" role="status">טוען…</div> }
+function ScreenLoading() { return <div className="screen-loading" role="status"><PokioSymbol size={44} />טוען…</div> }
 
 
 const LS_KEY = 'poker-coach-progress-v1'
@@ -112,8 +113,13 @@ function LevelCard({ onPick, value = null }: { onPick: (l: Level) => void; value
   return (
     <div className="setup-card level-card">
       <StepDots n={1} of={2} />
-      <div className="setup-title">כמה אתה משחק פוקר?</div>
-      <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
+      <div className="mascot-row ob-hello">
+        <Spade mood="wave" size={56} />
+        <div>
+          <div className="setup-title">ברוך הבא ל־POKIO. כמה אתה משחק פוקר?</div>
+          <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
+        </div>
+      </div>
       <LevelChoices value={value} onPick={onPick} />
     </div>
   )
@@ -343,7 +349,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
   return (
     <>
-      <h1 className="sr-only">מאמן הפוקר — המסלול שלך</h1>
+      <h1 className="sr-only">POKIO — המסלול שלך</h1>
       <PlayerHeader game={game} tp={trainerProgress} j={journey} onProfile={onProfile} />
 
       <div className="home-grid">
@@ -414,7 +420,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
       <div className={`home-path${onboarding ? ' ob-wait' : ''}`} {...(onboarding ? { inert: true } : {})}>
       {lockMsg && <div className="lock-msg">השיעור הזה נפתח אחרי שמסיימים את השיעור שלפניו.</div>}
 
-      <h3 className="section-h">המסלול</h3>
+      <div className="section-head"><Eyebrow>POKIO Journey</Eyebrow><h3 className="section-h">המסלול</h3></div>
       {IDEAS.map(idea => {
         const types = spotTypesOfIdea(idea.id)
         const prog = typesProgress(trainerProgress, idea.id, types)
@@ -525,6 +531,11 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' }
 
 export default function App() {
+  if (typeof location !== 'undefined' && location.hash === '#brand') return <BrandSheet />
+  return <PokioApp />
+}
+
+function PokioApp() {
   const [view, setView] = useState<View>({ kind: 'path' })
   // Android / browser back: every inner screen adds one history entry; back
   // goes one level up (backOf). Root tabs leave the app as usual.
@@ -733,8 +744,8 @@ export default function App() {
     <main className={`app${view.kind === 'path' || view.kind === 'profile' ? ' wide' : ''}`}>
       <header className="topbar">
         <div className="logo">
-          <span className="logo-mark" aria-hidden="true">♠</span>
-          <span className="logo-name">מאמן הפוקר<small>{STAKE_LINE()}</small></span>
+          <PokioLogo size={40} />
+          <span className="logo-stake">{STAKE_LINE()}</span>
         </div>
         <div className="topbar-end">
           {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}

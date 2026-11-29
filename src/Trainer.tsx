@@ -9,6 +9,7 @@ import {
 } from './mastery'
 import { CardView } from './App'
 import { DAILY_XP } from './daily'
+import { Spade } from './Brand'
 
 // ---------- one training session over an idea's spots ----------
 // Missed spots are re-inserted a few spots later (a different deal of the
@@ -298,8 +299,11 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
       ))}
       {picked !== null && (
         <>
-          <div className={`feedback ${ok ? 'good' : 'bad'}`}>
-            {ok ? <>✓ נכון. {withCards(spot.why)}</> : <>✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם.</>}
+          <div className="mascot-row daily-result">
+            <Spade mood={ok ? 'cheer' : 'think'} size={52} />
+            <div className={`feedback ${ok ? 'good' : 'bad'}`}>
+              {ok ? <>✓ נכון. {withCards(spot.why)}</> : <>✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם.</>}
+            </div>
           </div>
           {ok && <RuleBox type={spot.type} />}
           {ok
