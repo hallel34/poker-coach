@@ -15,7 +15,6 @@
 @font-face { font-family: "Heebo"; font-weight: 700; font-display: swap; src: url("./fonts/heebo-700.woff2") format("woff2"); }
 @font-face { font-family: "Heebo"; font-weight: 800; font-display: swap; src: url("./fonts/heebo-800.woff2") format("woff2"); }
 @font-face { font-family: "Suez One"; font-weight: 400; font-display: swap; src: url("./fonts/suez-one-400.woff2") format("woff2"); }
-@font-face { font-family: "Karantina"; font-weight: 700; font-display: swap; src: url("./fonts/karantina-700.woff2") format("woff2"); }
 :root {
   /* Midnight Salon tokens (2026-11-25): lacquer black, emerald felt, gold foil */
   --bg: #0a0c0b;
@@ -47,7 +46,7 @@
   --red: var(--loss);
   --sans: "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --serif: "Shekel Sign", "Suez One", "Frank Ruhl Libre", serif;
-  --display: "Karantina", "Suez One", serif;
+  --display: "Heebo", system-ui, sans-serif; /* two font families only (perf budget): big numbers in Heebo 800 */
   --card-face: "Suez One", Georgia, serif;
   --r-sm: 10px;
   --r-md: 14px;
@@ -519,7 +518,7 @@ h1.hand-title, .hand-title { font-size: 22px; font-weight: 800; line-height: 1.2
    MIDNIGHT SALON skin (2026-11-25) — visual layer only.
    Layout, sizes of the fixed play screen and all markup stay as above;
    this block changes materials: lacquer, gold foil, chips, felt, type.
-   Karantina = marquee numbers/titles, Suez One = headings & card ranks,
+   Heebo 800 = marquee numbers, Suez One = logo, headings & card ranks,
    Heebo = reading text. prefers-reduced-motion (above) still wins.
    ===================================================================== */
 body {
@@ -555,7 +554,7 @@ body {
     repeating-conic-gradient(from 7deg, #b3271d 0 30deg, #fbe7ae 30deg 45deg);
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), 0 3px 0 #050606, 0 0 18px -2px rgba(226, 184, 95, .4);
 }
-.logo-name { font-family: var(--display); font-size: 34px; font-weight: 700; line-height: .95; filter: drop-shadow(0 2px 10px rgba(226, 184, 95, .25)); }
+.logo-name { font-family: var(--serif); font-size: 34px; font-weight: 400; line-height: .95; filter: drop-shadow(0 2px 10px rgba(226, 184, 95, .25)); }
 .logo-name small { font-family: var(--sans); font-size: 12px; letter-spacing: 0; margin-top: 5px; line-height: 1.3; }
 .chip-badge { color: var(--gold-hi); background: linear-gradient(180deg, rgba(226, 184, 95, .16), rgba(226, 184, 95, .04)); box-shadow: inset 0 0 0 1px rgba(226, 184, 95, .45), 0 6px 20px -8px rgba(226, 184, 95, .5); }
 
@@ -572,7 +571,7 @@ body {
 }
 .stat-pill { position: relative; }
 .stat-pill::before { content: ''; position: absolute; inset-inline: 22%; top: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-hi), transparent); }
-.stat-pill b { font-family: var(--display); font-size: 27px; font-weight: 700; line-height: .95; }
+.stat-pill b { font-family: var(--display); font-size: 27px; font-weight: 800; line-height: .95; }
 
 /* continue card — the marquee */
 .continue-card {
@@ -631,12 +630,12 @@ body {
   background: linear-gradient(180deg, #23302a, #121815); color: var(--gold-hi);
   box-shadow: inset 0 0 0 1px rgba(226, 184, 95, .35), 0 4px 10px -4px rgba(0, 0, 0, .8);
 }
-.day-num { font-family: var(--display); font-size: 28px; font-weight: 700; }
+.day-num { font-family: var(--display); font-size: 28px; font-weight: 800; }
 .tool-title, .day-card .t { font-weight: 700; }
 .gold-rule b { font-family: var(--display); font-size: 24px; line-height: 0; vertical-align: -3px; }
 
 /* headings */
-h1.page { font-family: var(--display); font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: 0; }
+h1.page { font-family: var(--display); font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: 0; }
 h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
 .lesson h3, .drill h3, .leak-panel h3, .hero-card h2, .term-pop-title, .setup-title { font-family: var(--serif); font-weight: 400; color: var(--gold-hi); }
 
@@ -659,7 +658,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .skip-btn { border-radius: 999px; }
 .hint-btn, .speak-btn.on, .demo-btn.on { color: var(--gold-hi); border-color: var(--gold-deep); }
 .stake-opt, .level-opt { background: linear-gradient(180deg, var(--surface-2), var(--surface)); border-color: var(--hair); }
-.stake-opt b { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1; }
+.stake-opt b { font-family: var(--display); font-size: 28px; font-weight: 800; line-height: 1; }
 .stake-opt.on, .level-opt.on { border-color: var(--accent); background: linear-gradient(180deg, rgba(226, 184, 95, .16), rgba(226, 184, 95, .04)); box-shadow: 0 0 18px -6px rgba(226, 184, 95, .6); }
 .pos-tabs button.on { background: var(--foil-btn); border-color: transparent; box-shadow: 0 0 16px -4px rgba(226, 184, 95, .6); }
 
@@ -734,10 +733,10 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .hand-result.won .hand-result-title { color: var(--gold-hi); }
 .review-item { border-inline-start-width: 3px; }
 .review-money { border-top-color: var(--hair); }
-.xp-big { font-family: var(--display); font-size: 92px; font-weight: 700; line-height: .9; letter-spacing: 0; filter: drop-shadow(0 4px 22px rgba(226, 184, 95, .45)); animation: pop .5s ease; }
-.score-end .big { font-family: var(--display); font-size: 80px; font-weight: 700; line-height: .95; }
-.complete-stats b { font-family: var(--display); font-size: 32px; font-weight: 700; line-height: 1; }
-.pause-screen h2 { font-family: var(--display); font-size: 46px; font-weight: 700; line-height: 1; }
+.xp-big { font-family: var(--display); font-size: 92px; font-weight: 800; line-height: .9; letter-spacing: 0; filter: drop-shadow(0 4px 22px rgba(226, 184, 95, .45)); animation: pop .5s ease; }
+.score-end .big { font-family: var(--display); font-size: 80px; font-weight: 800; line-height: .95; }
+.complete-stats b { font-family: var(--display); font-size: 32px; font-weight: 800; line-height: 1; }
+.pause-screen h2 { font-family: var(--display); font-size: 46px; font-weight: 800; line-height: 1; }
 .pause-screen { animation: fadein .35s ease; }
 .chip-emblem { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .8)) drop-shadow(0 0 18px rgba(226, 184, 95, .3)); animation: spinIn .7s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes spinIn { from { transform: rotateY(90deg) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -950,7 +949,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
    PREMIUM POLISH (2026-11-29) — paint only for the lesson screens (no
    size/padding/margin changes there: smoke-v6 H checks that layout);
    the practice game screen also gets board slots, seat badges and the
-   winner state. Fonts: Heebo for text and numbers, Suez One/Karantina
+   winner state. Fonts: Heebo for text and numbers, Suez One
    for display.
    ===================================================================== */
 :root {
@@ -1495,7 +1494,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .rank-line { font-size: 13px; color: var(--gold-hi); }
 .profile-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .profile-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border-radius: 16px; background: linear-gradient(180deg, var(--surface-2), var(--surface)); border: 1px solid var(--hair); }
-.profile-stats b { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; color: var(--gold-hi); direction: ltr; unicode-bidi: isolate; }
+.profile-stats b { font-family: var(--display); font-size: 30px; font-weight: 800; line-height: 1; color: var(--gold-hi); direction: ltr; unicode-bidi: isolate; }
 .profile-stats span { font-size: 12px; color: var(--text-2); }
 .profile-note { margin: 10px 2px 0; font-size: 12.5px; color: var(--text-3); line-height: 1.55; }
 .chart-bars { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--hair); }
@@ -1565,7 +1564,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .celebrate.cel-quest .cel-kicker { color: #9be4bd; }
 .cel-text b { font-size: 15px; line-height: 1.3; }
 .cel-sub { font-size: 12px; color: var(--text-2); }
-.cel-xp { flex: 0 0 auto; font-family: var(--display); font-size: 26px; font-weight: 700; color: var(--gold-hi); direction: ltr; }
+.cel-xp { flex: 0 0 auto; font-family: var(--display); font-size: 26px; font-weight: 800; color: var(--gold-hi); direction: ltr; }
 @keyframes celIn { from { opacity: 0; transform: translateY(-24px) scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes celOut { to { opacity: 0; transform: translateY(-12px); } }
 @keyframes celSpin { from { transform: rotate(-30deg) scale(.4); } to { transform: none; } }

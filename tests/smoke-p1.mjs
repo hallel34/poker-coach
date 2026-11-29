@@ -45,6 +45,7 @@ try {
     await page.locator('.tab-btn', { hasText: 'כלים' }).click()
     await page.locator('.tool-btn', { hasText: 'השיעורים המלאים' }).click()
     await page.locator('.day-card').first().click()
+    await page.locator('p bdi[dir="ltr"]', { hasText: '%' }).first().waitFor() // the day screen loads on first open
     const pct = await page.locator('p bdi[dir="ltr"]', { hasText: '%' }).count()
     assert.ok(pct > 0, 'percent figures are bidi-isolated')
     await page.goBack(); await page.goBack(); await page.waitForSelector('.tool-list')

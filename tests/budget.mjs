@@ -20,5 +20,7 @@ console.log(rows.join('\n'))
 console.log(`first load: ${total.toFixed(1)} KB of ${BUDGET_KB} KB budget`)
 if (total > BUDGET_KB) { console.error('BUDGET EXCEEDED'); process.exit(1) }
 const fonts = readdirSync(new URL('assets/', dist)).filter(f => /\.woff2?$/.test(f))
-if (fonts.length > 6 || fonts.some(f => f.endsWith('.woff'))) { console.error(`fonts: ${fonts.length} files (max 6, woff2 only)`); process.exit(1) }
+const families = new Set(fonts.map(f => f.replace(/-\d+-[\w-]+\.woff2?$/, '')))
+if (families.size > 2 || fonts.some(f => f.endsWith('.woff'))) { console.error(`fonts: ${[...families].join(', ')} (max 2 families, woff2 only)`); process.exit(1) }
+console.log(`fonts: ${fonts.length} files, families: ${[...families].join(', ')}`)
 console.log('BUDGET OK')

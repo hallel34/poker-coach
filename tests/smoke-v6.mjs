@@ -243,6 +243,7 @@ try {
     assert.ok(badge.includes(`${d.getDate()}/${d.getMonth() + 1}`), `badge shows the date, got: ${badge}`)
     await page.locator('.tab-btn', { hasText: 'כלים' }).click()
     await page.locator('.tool-btn', { hasText: 'צ׳קליסט' }).click()
+    await page.getByText('צ׳קליסט לערב המשחק').first().waitFor() // tools load on first open
     body = await page.locator('body').innerText()
     assert.ok(body.includes('צ׳קליסט לערב המשחק') && body.includes(`${d.getDate()}/${d.getMonth() + 1}`), 'checklist is for the chosen date')
     assert.ok(!/28\/11|מוצ״ש|מוצאי שבת/.test(body), 'checklist has no hard-coded date')
