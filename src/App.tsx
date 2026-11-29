@@ -589,6 +589,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
   return (
     <>
+      <h1 className="sr-only">מאמן הפוקר — המסלול שלך</h1>
       <PlayerHeader game={game} tp={trainerProgress} j={journey} onProfile={onProfile} />
 
       <div className="home-grid">
@@ -946,7 +947,7 @@ export default function App() {
   const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : toPath ? 'המסלול' : 'כלים'
 
   return (
-    <div className={`app${view.kind === 'path' || view.kind === 'profile' ? ' wide' : ''}`}>
+    <main className={`app${view.kind === 'path' || view.kind === 'profile' ? ' wide' : ''}`}>
       <header className="topbar">
         <div className="logo">
           <span className="logo-mark" aria-hidden="true">♠</span>
@@ -1068,7 +1069,7 @@ export default function App() {
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
       <Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       <DebugPanel />
-    </div>
+    </main>
   )
 }
 

@@ -12,7 +12,7 @@ import type { ScriptedHand, HandDecision, HandAction } from './hands'
 import { STREET_HE, pickHandsForNode, findRetestHand, handTypes } from './hands'
 import { CardView } from './App'
 import Mascot from './Mascot'
-import { IconCheck, IconX, IconClose, IconHeart } from './Icons'
+import { IconCheck, IconX, IconClose, IconHeart, IconBook } from './Icons'
 import SeatDiagram from './Seats'
 import type { TermDef } from './terms'
 import { withCards, TermText } from './RichText'
@@ -130,7 +130,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   }, [stepIdx, handIdx, phase])
   const shell = (inner: ReactNode, fit = false) => (
     <div className={`lesson-screen${fit ? ' fit' : ''}`} ref={screenRef}>
-      <div className="lesson-inner">{inner}</div>
+      <main className="lesson-inner">{inner}</main>
     </div>
   )
 
@@ -508,7 +508,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {hintKeys.length > 0 && (
           <ul className="term-hints" aria-label="מילים חדשות">
             {hintKeys.map(k => { const d = TERMS.find(x => x.key === k)!; return (
-              <li key={k}><button type="button" className="term-hint" onClick={() => setTermPop(d)}><b>{d.label}</b> — {d.short}</button></li>
+              <li key={k}><button type="button" className="term-hint" onClick={() => setTermPop(d)} aria-label={`מילה חדשה: ${d.label}. ${d.short}`}><IconBook size={16} className="th-ic" /><span><b>{d.label}</b> — {d.short}</span></button></li>
             ) })}
           </ul>
         )}

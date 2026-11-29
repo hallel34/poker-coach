@@ -1750,3 +1750,31 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
   .gt-top .gt-title { font-size: 16px; }
 }
 .gt-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---- T5: accessibility ---- */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* minimum 12px text */
+.stat-sub, .rec-tag, .node-reward, .felt-label, .seat-caption, .gt-badge, .ot-pct, .gt-plate .st,
+.cw-acc, .cw-label, .ach-desc, .ach-xp, .bet-amt, .q-side, .hc-how, .profile-note, .cb-legend { font-size: max(12px, 1em); }
+.stat-sub, .rec-tag, .node-reward, .felt-label, .seat-caption, .gt-badge, .ot-pct, .cw-acc, .cw-label, .ach-desc, .ach-xp { font-size: 12px; }
+.gt-pos { font-size: 11px; }
+.btn-cap, .gt-dock .actions .btn-cap { font-size: 12px; }
+.cw-label { line-height: 1.25; }
+/* glossary chips: clearly "a word to learn", not an answer */
+.term-hint {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; text-align: start;
+  background: transparent; border: none; border-inline-start: 3px solid var(--accent); border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, rgba(226, 184, 95, .08), rgba(226, 184, 95, 0));
+  color: var(--text-2); font-size: 13.5px; box-shadow: none;
+}
+.term-hint b { color: var(--gold-hi); text-decoration: underline dotted rgba(251, 231, 174, .6); text-underline-offset: 3px; }
+.th-ic { flex: 0 0 auto; color: var(--gold-hi); }
+/* card-back choices: 44px wide targets */
+.look-opt.cb { width: 44px; height: 60px; }
+.toggle-row { min-height: 44px; }
+/* T5: last sub-12px text (specificity matches the earlier rules) */
+.tab-btn { font-size: 12px; }
+.gt-plate .gt-pos { font-size: 11px; line-height: 1.5; }
+.felt-box .seat-caption, .stake-opt span, .reinforce-tag, .cg-k { font-size: 12px; }
+@media (max-width: 380px) { .ot-hand { font-size: 12px; } }
+@media (max-width: 340px) { .stat-sub { font-size: 12px; } }

@@ -124,7 +124,7 @@ export function QuestsCard({ j }: { j: Journey }) {
             <span className="q-mark" aria-hidden="true">{done ? <IconCheck size={14} /> : null}</span>
             <span className="q-main">
               <span className="q-title">{quest.title}</span>
-              <span className="q-bar" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={quest.target}><span style={{ width: `${(100 * value) / quest.target}%` }} /></span>
+              <span className="q-bar" role="progressbar" aria-label={quest.title} aria-valuenow={value} aria-valuemin={0} aria-valuemax={quest.target}><span style={{ width: `${(100 * value) / quest.target}%` }} /></span>
             </span>
             <span className="q-side"><span className="q-num">{value}/{quest.target}</span><span className="q-xp">+{quest.xp} XP</span></span>
           </li>
@@ -144,7 +144,7 @@ export function WeeklyCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId)
       <div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span><span className="wk-xp">+50 XP</span></div>
       <h3 className="wk-title">{idea.title}</h3>
       <p className="hc-sub">לענות נכון על {w.target} נקודות שונות מהרעיון הזה עד סוף השבוע.</p>
-      <div className="wk-steps" aria-label={`${w.value} מתוך ${w.target}`}>
+      <div className="wk-steps" role="img" aria-label={`${w.value} מתוך ${w.target}`}>
         {Array.from({ length: w.target }, (_, i) => <span key={i} className={i < w.value ? 'on' : ''} />)}
       </div>
       {!w.done && <button className="big-btn secondary" onClick={() => onDrill(w.idea)}>לתרגול הרעיון</button>}
@@ -224,7 +224,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           return (
             <div key={idea.id} className="cb-row">
               <span className="cb-label">{idea.title}</span>
-              <span className="cb-track" aria-label={`דיוק ${s.acc ?? 0}%, שליטה ${m}%`}>
+              <span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, שליטה ${m}%`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 <span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
