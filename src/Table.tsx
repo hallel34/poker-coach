@@ -250,9 +250,12 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
   const [leaks, setLeaks] = useState<Partial<Record<LeakType, number>>>({})
   const [handsPlayed, setHandsPlayed] = useState(0)
   const [hint, setHint] = useState<{ sig: string; action: string; why: string } | null>(null)
+  const [seated, setSeated] = useState(false)
+  const [showLog, setShowLog] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const start = () => {
+    setSeated(true)
     if (h) setHandsPlayed(n => n + 1) // the previous hand just ended
     setHint(null)
     const stacks = h ? h.seats.map(s => s.stack) : [500, 500, 500, 500, 500]
@@ -263,6 +266,14 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
     // if action settles immediately (rare), progress
     setH(base)
   }
+
+  // the game screen covers the page: lock the page behind it
+  useEffect(() => {
+    if (!seated || !h) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [seated, h])
 
   // Notify the parent once per finished hand (the map's table node).
   useEffect(() => {
@@ -287,16 +298,30 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [h])
 
-  if (!h) {
+  const leakPanel = (
+    <div className="leak-panel">
+      <h3>סיכום ביניים — הטעויות שלך בסשן ({handsPlayed} ידיים הסתיימו)</h3>
+      {Object.keys(leaks).length === 0
+        ? <p>עדיין אין טעויות חוזרות — יפה. המשך בדיוק ככה.</p>
+        : (Object.entries(leaks) as [LeakType, number][])
+          .sort((a, b) => b[1] - a[1])
+          .map(([t, count], i) => (
+            <p key={t}><b>{count} {count === 1 ? 'פעם' : 'פעמים'}</b> — {LEAK_SUMMARY[t]}{i === 0 && count >= 2 ? ' — זו הטעות הכי יקרה שלך היום' : ''}</p>
+          ))}
+    </div>
+  )
+  if (!h || !seated) {
     return (
-      <div className="drill">
-        <h3>שולחן אימון — 5 שחקנים</h3>
-        <p className="q-text">הימורי חובה 5/10, ערימות של 500, ארבעה שחקנים ממוחשבים בסגנון שולחן ביתי: משלמים הרבה, נכנסים רק ב־10 בלי להעלות, ומתעוררים רק עם ידיים חזקות. מעל כפתורי הפעולה תמיד יש שורת הסבר פשוטה: מה קרה, מה יש לך, ומה כל כפתור עושה עכשיו. נתקעת בהחלטה? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק — בכל רחוב, גם אחרי הפלופ. ובסוף הסשן תראה אילו טעויות חזרו אצלך שוב ושוב.</p>
-        <button className="big-btn" onClick={start}>שב לשולחן</button>
+      <div>
+        <div className="drill">
+          <h3>שולחן אימון — 5 שחקנים</h3>
+          <p className="q-text">הימורי חובה 5/10, ערימות של 500, ארבעה שחקנים ממוחשבים בסגנון שולחן ביתי: משלמים הרבה, נכנסים רק ב־10 בלי להעלות, ומתעוררים רק עם ידיים חזקות. מעל כפתורי הפעולה תמיד יש שורת הסבר פשוטה: מה קרה, מה יש לך, ומה כל כפתור עושה עכשיו. נתקעת בהחלטה? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק — בכל רחוב, גם אחרי הפלופ. ובסוף הסשן תראה אילו טעויות חזרו אצלך שוב ושוב.</p>
+          <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h ? 'חזרה לשולחן' : 'שב לשולחן'}</button>
+        </div>
+        {h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
       </div>
     )
   }
-
   const hero = h.seats[0]
   const heroTurn = h.toAct === 0 && (h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river')
   const toCall = h.currentBet - hero.cRound
@@ -417,132 +442,139 @@ export default function Table({ onHandDone }: { onHandDone?: () => void } = {}) 
     return parts
   }
 
+  // fixed seat geometry for a 5-handed table seen in portrait: you at the
+  // bottom, then clockwise (deal order) left, top-left, top-right, right.
+  const SEAT = [{ x: 50, y: 93 }, { x: 10, y: 57 }, { x: 24, y: 13 }, { x: 76, y: 13 }, { x: 90, y: 57 }]
+  const BET = [{ x: 50, y: 63 }, { x: 29, y: 55 }, { x: 35, y: 31 }, { x: 65, y: 31 }, { x: 71, y: 55 }]
+  const DEALER = [{ x: 64, y: 68 }, { x: 24, y: 70 }, { x: 40, y: 22 }, { x: 60, y: 22 }, { x: 76, y: 70 }]
+  const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
+  const pos = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
+  const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null
+
   return (
-    <div>
-      <div className="table-wrap">
-        {/* seated view: you sit at the near rail and look across a table
-            that recedes in perspective. Things lying on the felt (board,
-            cards, chips) live on the tilted surface; name plates and chip
-            stacks stand up from it facing you, so they shrink with distance
-            like real players across a real table. */}
-        <div className="rt-scene">
-          <div className="rt-surface">
-            <div className="rt-rail" aria-hidden="true" />
-            <div className="rt-felt" aria-hidden="true" />
-            <div className="board rt-flat" style={{ left: '50%', top: '31%' }}>
-              {h.board.length > 0
-                ? h.board.map((c, k) => <CardView key={k} c={c} />)
-                : <span className="rt-preflop">— לפני הפלופ —</span>}
-            </div>
-            <div className="rt-stand" style={{ left: '50%', top: '47%' }}>
-              <div className="pot-line"><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
-            </div>
-            {h.seats.map((s, i) => {
-              const ang = ((90 + i * (360 / h.seats.length)) * Math.PI) / 180
-              const cos = Math.cos(ang), sin = Math.sin(ang)
-              const at = (r: number, rx = 47) => ({ left: `${50 + rx * r * cos}%`, top: `${50 + 46 * r * sin}%` })
-              const acting = h.toAct === i && !handOver
-              return (
-                <Fragment key={i}>
-                  {s.cRound > 0 && (
-                    <div key={`bet-${h.handNo}-${h.street}-${i}`} className="rt-stand bet-spot" style={at(s.isHero ? 0.62 : 0.46)}>
-                      <ChipStack amount={s.cRound} />
-                      <span className="bet-amt">{s.cRound}</span>
-                    </div>
-                  )}
-                  {i === h.button && <span className="rt-flat rt-dealer" style={at(s.isHero ? 0.8 : 0.6)} title="הכפתור">D</span>}
-                  {!s.isHero && (
-                    <>
-                      {s.hole && !s.folded && (
-                        <div className="rt-flat rt-oppcards" style={at(0.7)}>
-                          {handOver
-                            ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
-                            : <><span className="pcard small back">.</span><span className="pcard small back">.</span></>}
-                        </div>
-                      )}
-                      <div className={`rt-stand seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}`} style={at(1.0, 33)}>
-                        <div className="seat-plate">
-                          <div className="nm">{s.name}{s.allin && !s.folded ? ' (אול־אין)' : ''}</div>
-                          <div className="st">{s.stack} צ׳יפים</div>
-                        </div>
-                        <div className="act">{acting ? 'פועל…' : s.last}</div>
-                      </div>
-                    </>
-                  )}
-                </Fragment>
-              )
-            })}
-          </div>
-          {/* you: your cards and your chips, right at the near rail */}
-          <div className={`rt-hero seat hero${hero.folded ? ' folded' : ''}${h.toAct === 0 && !handOver ? ' acting' : ''}`}>
-            <div className="rt-hero-cards">
-              {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
-            </div>
-            <div className="rt-hero-row">
-              <div className="seat-plate">
-                <div className="nm">אתה{hero.allin && !hero.folded ? ' (אול־אין)' : ''}</div>
-                <div className="st">{hero.stack} צ׳יפים</div>
-              </div>
-              <HeroStacks chips={hero.stack} />
-            </div>
-            <div className="act">{h.toAct === 0 && !handOver ? 'התור שלך' : hero.last}</div>
+    <div className="game-screen" role="dialog" aria-label="שולחן אימון">
+      <div className="gt-top">
+        <button className="x-btn" onClick={() => setSeated(false)} aria-label="יציאה מהשולחן">✕</button>
+        <div className="gt-title">שולחן אימון <span>· יד {h.handNo}</span></div>
+        <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
+      </div>
+
+      <div className="table-wrap gt-table-area">
+        <div className="gt-table" aria-hidden="true"><div className="gt-felt"><span className="gt-mark">♠</span></div></div>
+
+        <div className="gt-center">
+          <div className="pot-line"><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>
+          <div className="board">
+            {h.board.length > 0
+              ? h.board.map((c, k) => <CardView key={k} c={c} />)
+              : <span className="rt-preflop">— לפני הפלופ —</span>}
           </div>
         </div>
+
+        {h.seats.map((s, i) => {
+          const acting = h.toAct === i && !handOver
+          return (
+            <Fragment key={i}>
+              {s.cRound > 0 && (
+                <div key={`bet-${h.handNo}-${h.street}-${i}`} className="gt-bet bet-spot" style={pos(BET[i])}>
+                  <ChipStack amount={s.cRound} />
+                  <span className="bet-amt">{s.cRound}</span>
+                </div>
+              )}
+              {i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור">D</span>}
+              {!s.isHero && (
+                <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={pos(SEAT[i])}>
+                  {(acting || s.last) && <div className="gt-tag">{acting ? 'חושב…' : s.last}</div>}
+                  <div className="gt-avatar" style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }}>
+                    {s.name.slice(0, 1)}
+                    {s.hole && !s.folded && (
+                      <div className="gt-oppcards">
+                        {handOver
+                          ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
+                          : <><span className="pcard small back">.</span><span className="pcard small back">.</span></>}
+                      </div>
+                    )}
+                  </div>
+                  <div className="gt-plate">
+                    <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
+                    <span className="st">{s.stack} צ׳יפים</span>
+                  </div>
+                </div>
+              )}
+            </Fragment>
+          )
+        })}
+
+        {/* you */}
+        <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}`}>
+          <div className="gt-hero-cards">
+            {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
+          </div>
+          <div className="gt-hero-row">
+            <HeroStacks chips={hero.stack} />
+            <div className="gt-plate">
+              <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
+              <span className="st">{hero.stack} צ׳יפים</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="gt-info">
         {!handOver && <div className="status-line">{statusNodes()}</div>}
-        {heroTurn && (
-          <div style={{ textAlign: 'center', marginBottom: 8 }}>
-            <span className="pos-badge">אתה יושב ב: {POSITION_HE[heroPos]} · היד שלך: {handPlain(hero.hole![0], hero.hole![1])}{toCall > 0 ? ` · להשלים: עוד ${toCall}` : ''}</span>
-          </div>
-        )}
-        {h.coach && <div className="feedback" style={{ marginBottom: 8 }}>{money(h.coach)}</div>}
-        {heroTurn && (
-          <div style={{ marginBottom: 8 }}>
-            <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>
-            {hint && hint.sig === hintSig && (
-              <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
-            )}
-          </div>
+        {h.coach && <div className="feedback">{money(h.coach)}</div>}
+        {heroTurn && hint && hint.sig === hintSig && (
+          <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
         )}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
+        {rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
+      </div>
+
+      <div className="gt-dock">
+        {heroTurn && (
+          <div className="gt-dock-top">
+            <span className="pos-badge">אתה יושב ב: {POSITION_HE[heroPos]} · היד שלך: {handPlain(hero.hole![0], hero.hole![1])}{toCall > 0 ? ` · להשלים: עוד ${toCall}` : ''}</span>
+            <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>
+          </div>
+        )}
         {heroTurn && (
           <div className="actions">
             {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול<small className="btn-cap">לוותר על היד הזאת</small></button>}
             {toCall === 0 && <button className="check" onClick={() => act('check')}>צ׳ק<small className="btn-cap">לדלג — לא שם כסף</small></button>}
-            {toCall > 0 && <button onClick={() => act('call')}>קריאה ({toCall})<small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
-            {toCall === 0 && h.street === 'preflop' && hero.cRound < 10 && <button onClick={() => act('call')}>רק להשלים ל־10 ({shekel(1)})<small className="btn-cap">רק להשלים, בלי להעלות</small></button>}
-            {h.street === 'preflop' && h.currentBet <= 10 && <button onClick={() => act('raise')}>פתיחה ל־30 ({shekel(3)})<small className="btn-cap">להמר ראשון ולקחת את ההובלה</small></button>}
-            {h.street === 'preflop' && h.currentBet === 30 && <button onClick={() => act('raise')}>העלאה חוזרת ל־90 ({shekel(9)})<small className="btn-cap">להעלות מעל ההימור שלו</small></button>}
-            {h.street !== 'preflop' && toCall === 0 && <button onClick={() => act('bet')}>הימור חצי קופה ({Math.max(10, Math.floor(pot / 2))})<small className="btn-cap">להמר כדי לקחת כסף מידיים חלשות ממך</small></button>}
-            {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button onClick={() => act('shove')}>אול־אין ({hero.stack})<small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
+            {toCall > 0 && <button className="call" onClick={() => act('call')}>קריאה ({toCall})<small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
+            {toCall === 0 && h.street === 'preflop' && hero.cRound < 10 && <button className="call" onClick={() => act('call')}>רק להשלים ל־10 ({shekel(1)})<small className="btn-cap">רק להשלים, בלי להעלות</small></button>}
+            {h.street === 'preflop' && h.currentBet <= 10 && <button className="raise" onClick={() => act('raise')}>פתיחה ל־30 ({shekel(3)})<small className="btn-cap">להמר ראשון ולקחת את ההובלה</small></button>}
+            {h.street === 'preflop' && h.currentBet === 30 && <button className="raise" onClick={() => act('raise')}>העלאה חוזרת ל־90 ({shekel(9)})<small className="btn-cap">להעלות מעל ההימור שלו</small></button>}
+            {h.street !== 'preflop' && toCall === 0 && <button className="raise" onClick={() => act('bet')}>הימור חצי קופה ({Math.max(10, Math.floor(pot / 2))})<small className="btn-cap">להמר כדי לקחת כסף מידיים חלשות ממך</small></button>}
+            {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack})<small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
           </div>
         )}
+        {waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
         {handOver && (
-          <div className="actions" style={{ marginTop: 8 }}>
+          <div className="actions">
             {hero.stack >= 10
-              ? <button onClick={start}>יד הבאה</button>
-              : <button onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>קנייה חוזרת — 500 צ׳יפים ({shekel(50)})</button>}
+              ? <button className="raise" onClick={start}>יד הבאה</button>
+              : <button className="raise" onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>קנייה חוזרת — 500 צ׳יפים ({shekel(50)})</button>}
           </div>
         )}
-        {rebuys > 0 && <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, marginTop: 6 }}>קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
       </div>
-      {(handsPlayed > 0 || Object.keys(leaks).length > 0) && (
-        <div className="leak-panel">
-          <h3>סיכום ביניים — הטעויות שלך בסשן ({handsPlayed} ידיים הסתיימו)</h3>
-          {Object.keys(leaks).length === 0
-            ? <p>עדיין אין טעויות חוזרות — יפה. המשך בדיוק ככה.</p>
-            : (Object.entries(leaks) as [LeakType, number][])
-              .sort((a, b) => b[1] - a[1])
-              .map(([t, count], i) => (
-                <p key={t}><b>{count} {count === 1 ? 'פעם' : 'פעמים'}</b> — {LEAK_SUMMARY[t]}{i === 0 && count >= 2 ? ' — זו הטעות הכי יקרה שלך היום' : ''}</p>
-              ))}
+
+      {showLog && (
+        <div className="term-pop-backdrop" onClick={() => setShowLog(false)}>
+          <div className="term-pop gt-sheet" onClick={e => e.stopPropagation()}>
+            <div className="term-pop-title">היסטוריית היד</div>
+            <div className="log">
+              {h.log.map((l, i) => <div key={i}>{money(l)}</div>)}
+              {h.coach && <div className="coach">{h.coach}</div>}
+            </div>
+            {(handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
+            <button className="big-btn term-pop-btn" onClick={() => setShowLog(false)}>חזרה למשחק</button>
+          </div>
         </div>
       )}
-      <div className="log">
-        {h.log.map((l, i) => <div key={i}>{money(l)}</div>)}
-        {h.coach && <div className="coach">{h.coach}</div>}
-      </div>
     </div>
   )
+
 }

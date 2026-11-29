@@ -150,3 +150,15 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   (black 100 / green 25 / blue 10 / red 5). Text is Heebo bold on solid plates for readability.
 - Game logic and all texts unchanged. Styles: "SEATED TABLE" block in index.css (replaces ROUND TABLE).
 - 69 tests + smoke-v6 / smoke-hands / smoke / ten-check green; no horizontal scroll at 360/390.
+
+## Changelog 2026-11-29 — practice table as a full game screen
+- Table.tsx: after "שב לשולחן" the table opens as a full-screen game view (`.game-screen`, fixed,
+  page scroll locked): top bar (✕ back to the intro, hand number, "היסטוריה" sheet with the hand log
+  and the session's mistakes), the table filling the space (portrait table, round avatars with name +
+  stack plates, last-action tag, cards, bet chips, dealer button, pot + board in the middle; you at the
+  bottom with big cards and your chips by colour), a short info area (.status-line, coach, hint,
+  result), and the action bar at the bottom like a poker app (fold red / check grey / call green /
+  raise gold / all-in black). Seat spots are fixed per seat index (SEAT/BET/DEALER arrays).
+- Smoke selectors kept: `.actions button` texts, `.status-line`, "יד הבאה"/"קנייה חוזרת".
+  Copy unchanged; new UI labels only (היסטוריה, חזרה לשולחן, חושב…, חזרה למשחק).
+- Styles: "GAME SCREEN" block in index.css (replaces SEATED TABLE). 69 tests + all smoke tests green.
