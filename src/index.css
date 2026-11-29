@@ -1660,3 +1660,19 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .streak-milestone b { font-size: 16px; color: #ffcf9e; }
 .sm-flame { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 28px; color: #2a1102; background: radial-gradient(circle at 40% 30%, #ffd08a, #ff8a3d 70%); box-shadow: 0 0 22px rgba(255, 138, 61, .6); animation: flameFlicker 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .streak-milestone, .sm-flame { animation: none !important; } }
+
+/* ---- P1 #13: tablet and wide screens ---- */
+@media (min-width: 768px) {
+  .app { max-width: 720px; }
+  .app .tool-list, .app .day-list { max-width: 720px; }
+  .profile-stats { grid-template-columns: repeat(6, 1fr); }
+  .ach-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 820px) {
+  .app.wide { max-width: 1120px; padding-inline: 24px; }
+  .app.wide .home-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas: "hero side" "path side"; column-gap: 20px; align-items: start; }
+  .home-hero { grid-area: hero; }
+  .home-side { grid-area: side; position: sticky; top: 16px; }
+  .home-path { grid-area: path; }
+}
+@media (min-width: 1200px) { .ach-grid { grid-template-columns: repeat(4, 1fr); } }
