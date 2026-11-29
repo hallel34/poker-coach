@@ -8,17 +8,18 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "content-review": "node tests/compile-tests.mjs && node scripts/content-review.mjs"
+    "content-review": "node tests/compile-tests.mjs && node scripts/content-review.mjs",
+    "budget": "node tests/budget.mjs"
   },
   "dependencies": {
-    "@fontsource/heebo": "^5.3.0",
-    "@fontsource/karantina": "^5.3.0",
-    "@fontsource/suez-one": "^5.3.0",
     "posthog-js": "1.447.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource/heebo": "^5.3.0",
+    "@fontsource/karantina": "^5.3.0",
+    "@fontsource/suez-one": "^5.3.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

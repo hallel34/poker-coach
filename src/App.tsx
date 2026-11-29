@@ -1,5 +1,5 @@
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { shuffleArr } from './shuffle'
 import { CHEAT_SHEET, CHEAT_CREDIT, CHEAT_DISCLAIMER } from './cheatsheet'
@@ -16,9 +16,11 @@ import {
   POSITION_HE, POSITION_PCT, randomHand, plainify, rankDisplay, classDisplay,
 } from './poker'
 import { drawGenerated, freshVariant, GEN_TEMPLATES, quizDisplay } from './quizgen'
-import Table from './Table'
-import Lesson from './Lesson'
-import Trainer from './Trainer'
+// heavy screens load on first open (smaller first load)
+const Table = lazy(() => import('./Table'))
+const Lesson = lazy(() => import('./Lesson'))
+const Trainer = lazy(() => import('./Trainer'))
+function ScreenLoading() { return <div className="screen-loading" role="status">טוען…</div> }
 import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
@@ -967,6 +969,7 @@ export default function App() {
     const node = nodeById(view.nodeId)
     return (
       <>
+      <Suspense fallback={<ScreenLoading />}>
       <Lesson
         key={node.id}
         node={node}
@@ -984,6 +987,7 @@ export default function App() {
         onNext={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
         nextTitle={nextNode()?.title ?? null}
       />
+      </Suspense>
       <Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       </>
     )
@@ -1059,7 +1063,7 @@ export default function App() {
       )}
 
       {view.kind === 'day' && <DayView n={view.n} progress={progress} save={save} />}
-      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><Table returning={journey.counters.hands > 0} onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></>)}
+      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><Suspense fallback={<ScreenLoading />}><Table returning={journey.counters.hands > 0} onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></Suspense></>)}
       {view.kind === 'exam' && (
         <>
           <h1 className="page">מבחן מסכם</h1>
@@ -1091,6 +1095,7 @@ export default function App() {
         </>
       )}
       {view.kind === 'drillIdea' && (
+        <Suspense fallback={<ScreenLoading />}>
         <Trainer
           key={`${view.idea}|${(view.focus ?? []).join(',')}`}
           focusTypes={view.focus}
@@ -1099,6 +1104,7 @@ export default function App() {
           onSave={saveTrainer}
           onBack={() => setView({ kind: 'drill' })}
         />
+        </Suspense>
       )}
       {view.kind === 'ranges' && <RangesPage />}
       {view.kind === 'checklist' && <ChecklistPage />}

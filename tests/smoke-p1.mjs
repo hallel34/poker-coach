@@ -77,11 +77,11 @@ try {
   {
     const { ctx, page } = await newPage('9')
     await page.locator('.tab-btn', { hasText: 'שולחן' }).click()
+    await page.getByRole('button', { name: 'שב לשולחן' }).waitFor() // the table screen loads on first open
     assert.equal(await page.locator('.app > .sub').count(), 0, 'no duplicate intro paragraph')
-    assert.ok(await page.getByRole('button', { name: 'שב לשולחן' }).isVisible())
     await page.evaluate(() => { const j = JSON.parse(localStorage.getItem('poker-coach-journey-v1')); j.counters.hands = 3; localStorage.setItem('poker-coach-journey-v1', JSON.stringify(j)) })
     await page.reload({ waitUntil: 'load' }); await page.locator('.tab-btn', { hasText: 'שולחן' }).click()
-    assert.ok(await page.getByRole('button', { name: 'חזור לשולחן' }).isVisible(), 'returning player CTA')
+    await page.getByRole('button', { name: 'חזור לשולחן' }).waitFor({ timeout: 5000 }) // returning player CTA
     console.log('✓ #9 table tab: one intro, CTA by new/returning')
     await page.locator('.tab-btn', { hasText: 'כלים' }).click()
     await page.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()

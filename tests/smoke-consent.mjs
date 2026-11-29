@@ -61,7 +61,8 @@ try {
   await page.waitForSelector('.opt-btn, .lesson-screen .big-btn')
   if (await page.getByText('התחל שיעור').isVisible().catch(() => false)) await page.getByText('התחל שיעור').click()
   await page.locator('.opt-btn').first().click()
-  for (let i = 0; i < 30 && !sent.some(x => x.path.startsWith('/e')); i++) await page.waitForTimeout(500) // PostHog batches ~3 s
+  // PostHog batches ~3 s; the answer can land in a later batch than the lesson start
+  for (let i = 0; i < 30 && !sent.some(x => x.path.startsWith('/e') && x.body.includes('decision_answered')); i++) await page.waitForTimeout(500)
   const events = sent.filter(s => s.path.startsWith('/e')).flatMap(s => { const b = JSON.parse(s.body); return Array.isArray(b) ? b : (b.batch ?? [b]) })
   const names = [...new Set(events.map(e => e.event))]
   assert.ok(names.includes('decision_answered') && names.includes('lesson_start'), `events sent: ${names} · requests: ${sent.map(x => x.path).join(' ')}`)
