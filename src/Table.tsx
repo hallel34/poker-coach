@@ -12,6 +12,7 @@ import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds } from './equity'
 import { play } from './sound'
 import { S } from './strings'
+import { track } from './analytics'
 import type { BotAction, BotView } from './bots'
 import { botDecide as decideBot } from './bots'
 import { IconSpeaker, IconMute } from './Icons'
@@ -287,6 +288,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const start = () => {
+    track('table_sit', { returning })
     setSeated(true)
     if (h) setHandsPlayed(n => n + 1) // the previous hand just ended
     setHint(null)
@@ -332,6 +334,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
     const over = h.street === 'done' || h.street === 'showdown'
     if (over && handDoneFired.current !== h.handNo) {
       handDoneFired.current = h.handNo
+      track('table_hand_end', { hero_won: h.seats[0].stack > (handStart.current.stacks[0] ?? Infinity), showdown: h.street === 'showdown' })
       onHandDone()
     }
   }, [h, onHandDone])

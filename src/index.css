@@ -1693,3 +1693,8 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
     radial-gradient(circle, transparent 0 14px, rgba(255, 255, 255, .45) 14.5px 15.3px, transparent 15.8px),
     repeating-conic-gradient(from 7deg, var(--chip) 0 30deg, var(--chip-edge) 30deg 45deg);
 }
+/* internal analytics debug panel (#debug) */
+.debug-panel { position: fixed; z-index: 90; inset: auto 8px 72px 8px; max-height: 45vh; overflow: auto; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .92); border: 1px solid #3a6; color: #cfe; font: 12px/1.45 ui-monospace, monospace; text-align: left; }
+.debug-panel ol { margin: 6px 0 0; padding-inline-start: 18px; }
+.dbg-head { display: flex; gap: 8px; align-items: center; }
+.dbg-head button { margin-inline-start: auto; background: #234; color: #cfe; border: 1px solid #3a6; border-radius: 6px; padding: 4px 10px; min-height: 32px; }

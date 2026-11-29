@@ -42,6 +42,8 @@ import { PlayerHeader, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfileP
 import { play, setSoundEnabled } from './sound'
 import { IconUser, IconCalendar } from './Icons'
 import { S } from './strings'
+import { track, recentEvents, analyticsEnabled } from './analytics'
+import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
 
 // Shuffle question order AND option order, so a retry is never from memory.
@@ -466,7 +468,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
     <div>
       <h1 className="page">המשחק שלי</h1>
       <h3 className="settings-h">כמה אתה משחק?</h3>
-      <LevelChoices value={prefs.level} onPick={l => onPrefs({ ...prefs, level: l })} />
+      <LevelChoices value={prefs.level} onPick={l => { track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
       <label className="toggle-row">
         <input type="checkbox" checked={prefs.showOdds !== false} onChange={e => onPrefs({ ...prefs, showOdds: e.target.checked })} />
         <span>להציג אחוזים: כמה צריך לנצח, וסיכויי הניצחון בסוף היד</span>
@@ -592,7 +594,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
       <div className="home-grid">
       <div className="home-hero">
       {prefs.level === null || editLevel
-        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); onPrefs({ ...prefs, level: l }) }} />
+        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
         : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} />}
 
       {cur ? (
@@ -843,6 +845,7 @@ export default function App() {
     setCelebs(c => [...c, ...gain])
     play(newAch.length ? 'unlock' : 'correct')
   }, [journey, game, trainerProgress]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { track('app_open', { returning: journey.counters.dec > 0 || game.doneNodes.length > 0 }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
   const updatePrefs = (p: Prefs) => { setPrefs(p); savePrefs(p) }
   const rec = recommendedDay()
@@ -873,6 +876,7 @@ export default function App() {
   const saveTrainer = (p: TrainerProgress, checkOnly = false) => {
     const prev = tpRef.current
     tpRef.current = p
+    if (analyticsEnabled()) for (const a of answersBetween(prev, p, journey)) track('decision_answered', { correct: a.ok, idea: a.idea, spot_type: a.type, source: checkOnly ? 'placement' : view.kind === 'lesson' ? 'lesson' : 'drill' })
     updateJourney(j => recordAnswers(j, answersBetween(prev, p, j), new Date(), checkOnly))
     setTrainerProgress(p)
     saveTrainerProgress(p)
@@ -895,6 +899,7 @@ export default function App() {
   }
 
   const openNode = (node: PathNode) => {
+    if (node.kind === 'idea') track('lesson_start', { node: node.id, idea: node.idea })
     if (node.kind === 'idea') setView({ kind: 'lesson', nodeId: node.id })
     else if (node.kind === 'table') setView({ kind: 'table' })
     else if (node.kind === 'exam') setView({ kind: 'exam' })
@@ -916,9 +921,9 @@ export default function App() {
         trainerProgress={trainerProgress}
         onTrainerSave={saveTrainer}
         hearts={game.hearts}
-        onLoseHeart={() => updateGame(g => loseHeart(g))}
+        onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={() => updateGame(g => refillHearts(g))}
-        onComplete={(gain, r) => { updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
+        onComplete={(gain, r) => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
         streakMilestone={(() => { const st = streakOf(game); return [3, 7, 14, 30].includes(st) && (journey.days[todayKey()]?.lessons ?? 0) === 1 ? st : null })()}
         onExit={() => setView({ kind: 'path' })}
@@ -976,7 +981,7 @@ export default function App() {
           onLook={look => updateJourney(j => ({ ...j, look }))}
           onSound={on => updateJourney(j => ({ ...j, sound: on }))} />
       )}
-      {view.kind === 'tools' && <ToolsPage onTool={v => setView({ kind: v })} />}
+      {view.kind === 'tools' && <ToolsPage onTool={v => { track('tool_open', { tool: v }); setView({ kind: v }) }} />}
 
       {view.kind === 'lessons' && (
         <>
@@ -1061,6 +1066,32 @@ export default function App() {
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
       <Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
+      <DebugPanel />
+    </div>
+  )
+}
+
+// Internal analytics debug panel: open the app with #debug (only shows events
+// when the build has VITE_ANALYTICS=debug). Not linked from the UI.
+function DebugPanel() {
+  const [open, setOpen] = useState(() => typeof location !== 'undefined' && location.hash === '#debug')
+  const [events, setEvents] = useState<TrackedEvent[]>([])
+  useEffect(() => {
+    const onHash = () => setOpen(location.hash === '#debug')
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    setEvents(recentEvents())
+    const id = window.setInterval(() => setEvents(recentEvents()), 1000)
+    return () => window.clearInterval(id)
+  }, [open])
+  if (!open) return null
+  return (
+    <div className="debug-panel" dir="ltr" role="log" aria-label="analytics debug">
+      <div className="dbg-head"><b>analytics {analyticsEnabled() ? 'ON (debug)' : 'OFF'}</b> · {events.length} events<button onClick={() => { location.hash = '' }}>close</button></div>
+      <ol>{events.slice().reverse().map((e, i) => <li key={i}><code>{new Date(e.t).toLocaleTimeString('en-GB')}</code> <b>{e.name}</b> {JSON.stringify(e.props)}</li>)}</ol>
     </div>
   )
 }

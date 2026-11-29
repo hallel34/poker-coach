@@ -1275,4 +1275,23 @@ t('settings: a save without reload updates the in-memory settings (setup card st
   void before
 })
 
+const an = await import('/tmp/pokertest/analytics.js')
+t('analytics: off by default (and in tests); on, it keeps only whitelisted id-like props', () => {
+  an.initAnalyticsFromEnv()
+  assert.equal(an.analyticsEnabled(), false, 'no VITE_ANALYTICS in tests → off')
+  an.track('app_open', { returning: true })
+  assert.equal(an.recentEvents().length, 0, 'nothing recorded while off')
+  const seen = []
+  an.configureAnalytics({ enabled: true, sinks: [e => seen.push(e), () => { throw new Error('bad sink') }] })
+  an.track('decision_answered', { correct: true, idea: 'select', spot_type: 'open-pair-late', source: 'lesson', email: 'a@b.c', name: 'דני' })
+  an.track('tool_open', { tool: 'שלום עולם' })
+  const [d, tool] = an.recentEvents()
+  assert.deepEqual(d.props, { correct: true, idea: 'select', spot_type: 'open-pair-late', source: 'lesson' }, 'non-whitelisted keys dropped')
+  assert.deepEqual(tool.props, {}, 'free text never sent')
+  assert.equal(seen.length, 2, 'a throwing sink does not stop others')
+  for (let i = 0; i < 260; i++) an.track('heart_lost', { hearts_left: 1 })
+  assert.equal(an.recentEvents().length, 200, 'ring buffer is capped')
+  an.configureAnalytics({ enabled: false })
+})
+
 console.log(`\n${n} tests passed`)
