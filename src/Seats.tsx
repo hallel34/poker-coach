@@ -1,5 +1,6 @@
 import { money } from './stakes'
 import type { SeatInfo } from './scenarios'
+import { S } from './strings'
 
 // Mini top-down table diagram for preflop spots: 7 seats on an oval.
 // Canonical seats (speaking order before the flop): 0 first to speak,
@@ -13,6 +14,8 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
     const ang = ((90 + slot * (360 / 7)) * Math.PI) / 180
     return { x: 160 + 118 * Math.cos(ang), y: 94 + 60 * Math.sin(ang) }
   }
+  // a point between the seat and the centre of the table (for the D button and blind chips)
+  const inward = (seat: number, k = 0.62) => { const { x, y } = slotPos(seat); return { x: 160 + (x - 160) * k, y: 94 + (y - 94) * k } }
   const blindLabel = (seat: number) => (seat === 5 ? money('₪0.50') : seat === 6 ? money('₪1') : null)
 
   return (
@@ -52,8 +55,19 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
             </g>
           )
         })}
+        {/* the button (D) and the two blinds, on the felt in front of their seats */}
+        {(() => { const p = inward(4); return (
+          <g aria-label={S.seats.button}>
+            <circle cx={p.x} cy={p.y} r="8" fill="#fbf7ee" stroke="#8c8576" strokeWidth="1.5" />
+            <text x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize="10" fontWeight="800" fill="#15130f">D</text>
+          </g>) })()}
+        {[5, 6].map(seat => { const p = inward(seat); return (
+          <g key={`b${seat}`} aria-label={seat === 5 ? S.seats.sb : S.seats.bb}>
+            <circle cx={p.x} cy={p.y} r="6.5" fill={seat === 5 ? '#c0392b' : '#2160c4'} stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />
+            {seat === 6 && <circle cx={p.x + 4} cy={p.y - 3} r="6.5" fill="#2160c4" stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />}
+          </g>) })}
       </svg>
-      <div className="seat-caption">השולחן מלמעלה: אתה בזהב{seats.villainName ? ` · ${seats.villainName} באדום` : ''} · {money('₪0.50')} ו־{money('₪1')} הם הימורי החובה</div>
+      <div className="seat-caption">השולחן מלמעלה: אתה בזהב{seats.villainName ? ` · ${seats.villainName} באדום` : ''} · {money('₪0.50')} ו־{money('₪1')} הם הימורי החובה · D הוא הכפתור</div>
     </div>
   )
 }
