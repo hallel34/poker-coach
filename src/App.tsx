@@ -40,7 +40,7 @@ import { loadJourney, saveJourney, answersBetween, recordAnswers, recordLesson, 
 import type { Celebration } from './Journey'
 import { PlayerHeader, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
-import { IconUser } from './Icons'
+import { IconUser, IconCalendar } from './Icons'
 import { S } from './strings'
 import { buildPathExam } from './exam'
 
@@ -418,6 +418,46 @@ function LevelCard({ onPick, value = null }: { onPick: (l: Level) => void; value
   )
 }
 
+// Hebrew date entry: dd/mm/yyyy, right-aligned, plus a calendar button that
+// opens the system date picker. Saves (ISO) only when the date is complete.
+// Also accepts an ISO date typed or pasted.
+function parseDateHe(v: string): string | null {
+  const t = v.trim()
+  let d: number, m: number, y: number
+  const he = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(t)
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
+  if (he) { d = +he[1]; m = +he[2]; y = +he[3] } else if (iso) { y = +iso[1]; m = +iso[2]; d = +iso[3] } else return null
+  const dt = new Date(y, m - 1, d)
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null
+  const p = (x: number) => String(x).padStart(2, '0')
+  return `${y}-${p(m)}-${p(d)}`
+}
+const isoToHe = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '')
+function DateField({ value, onSave }: { value: string | null; onSave: (iso: string) => void }) {
+  const [text, setText] = useState(isoToHe(value))
+  const [bad, setBad] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const take = (v: string) => {
+    setText(v)
+    const iso = parseDateHe(v)
+    setBad(v.length >= 8 && !iso)
+    if (iso && iso !== value) onSave(iso)
+  }
+  return (
+    <div className="date-field">
+      <input className="date-input" dir="rtl" inputMode="numeric" placeholder={S.date.placeholder} aria-label={S.date.hint}
+        value={text} onChange={e => take(e.target.value)} />
+      <button type="button" className="icon-btn" aria-label={S.date.pick}
+        onClick={() => { const el = picker.current; if (!el) return; try { el.showPicker() } catch { el.click() } }}>
+        <IconCalendar size={19} />
+      </button>
+      <input ref={picker} type="date" className="date-native" tabIndex={-1} aria-hidden="true" value={value ?? ''}
+        onChange={e => e.target.value && take(isoToHe(e.target.value))} />
+      <div className={`date-hint${bad ? ' bad' : ''}`}>{bad ? S.date.invalid : S.date.hint}</div>
+    </div>
+  )
+}
+
 function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) => void }) {
   const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true }) }
   return (
@@ -441,8 +481,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
       <h3 className="settings-h">מתי המשחק הבא?</h3>
       <div className="sub">לא חובה. עם תאריך, המפה מסמנת איזה שיעור מתאים להיום, והצ׳קליסט מוכן לערב עצמו.</div>
       <div className="date-row">
-        <input type="date" className="date-input" defaultValue={SETTINGS.gameDate ?? ''}
-          onChange={e => saveSettings({ gameDate: e.target.value || null, dismissedSetup: true })} />
+        <DateField value={SETTINGS.gameDate} onSave={iso => saveSettings({ gameDate: iso, dismissedSetup: true })} />
         {SETTINGS.gameDate && <button className="link-btn" onClick={() => saveSettings({ gameDate: null })}>בלי תאריך</button>}
       </div>
     </div>

@@ -1642,3 +1642,10 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .ob-step { margin-inline-start: 4px; font-size: 12px; font-weight: 700; color: var(--text-2); }
 .ob-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
 .level-opt.on { border-color: var(--accent); }
+/* ---- P1: Hebrew date field ---- */
+.date-row { align-items: flex-start; }
+.date-field { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; width: min(320px, 100%); }
+.date-field .date-input { text-align: right; direction: rtl; font-variant-numeric: tabular-nums; min-height: 48px; }
+.date-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; inset-inline-start: 0; bottom: 0; }
+.date-hint { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); }
+.date-hint.bad { color: #ffb4ab; }
