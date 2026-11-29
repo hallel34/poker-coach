@@ -1309,4 +1309,42 @@ t('posthog sink: only the four agreed events, only our props; never configured i
   assert.notEqual(ph.ensureAnonId(), '', 'always returns an id, even without storage')
 })
 
+const te = await import('/tmp/pokertest/tableEngine.js')
+t('practice table: 2,000 seeded hands — chips are conserved, no negative stacks, every hand ends, the pot goes to the winner', () => {
+  const realRandom = Math.random
+  let seed = 20261129
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+  try {
+    let h = null, stacks = [500, 500, 500, 500, 500], button = 0, showdowns = 0, folds = 0, actions = 0
+    const sum = hs => hs.seats.reduce((a, x) => a + x.stack, 0) + te.totalPot(hs)
+    for (let hand = 1; hand <= 2000; hand++) {
+      if (stacks[0] < 10) stacks[0] = 500 // the hero's rebuy (the UI's button)
+      h = te.newHand(h, stacks, button, hand); h.banked = 0
+      const total = sum(h)
+      assert.equal(te.totalPot(h), 15, `hand ${hand}: blinds 5 + 10 in the pot`)
+      let steps = 0
+      while (h.toAct !== null && h.street !== 'done' && h.street !== 'showdown') {
+        assert.ok(++steps < 200, `hand ${hand}: never ended`)
+        const i = h.toAct, me = h.seats[i]
+        let kind
+        if (me.isHero) {
+          const toCall = h.currentBet - me.cRound
+          const legal = toCall > 0 ? ['fold', 'call', 'raise', 'shove'] : ['check', h.street === 'preflop' ? 'raise' : 'bet', 'shove']
+          kind = legal[Math.floor(Math.random() * legal.length)]
+        } else kind = te.botDecide(h, i)
+        h = te.applyAction(h, i, kind); actions++
+        assert.equal(sum(h), total, `hand ${hand}: chips created or lost after ${me.name} ${kind}`)
+        for (const x of h.seats) { assert.ok(x.stack >= 0 && x.cRound >= 0, `hand ${hand}: negative chips for ${x.name}`) }
+      }
+      const after = h.seats.reduce((a, x) => a + x.stack, 0)
+      assert.equal(after, total, `hand ${hand}: the whole pot went to the winner(s)`)
+      assert.equal(te.totalPot(h), 0, `hand ${hand}: nothing left in the pot`)
+      if (h.street === 'showdown') showdowns++; else folds++
+      stacks = h.seats.map(x => x.stack); button = (button + 1) % 5
+    }
+    assert.ok(showdowns > 200 && folds > 200, `a real mix of hands (${showdowns} showdowns, ${folds} won without one)`)
+    void actions
+  } finally { Math.random = realRandom }
+})
+
 console.log(`\n${n} tests passed`)
