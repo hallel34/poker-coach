@@ -2,6 +2,8 @@ import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, S
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { shuffleArr } from './shuffle'
+import { CHEAT_SHEET, CHEAT_CREDIT, CHEAT_DISCLAIMER } from './cheatsheet'
+import { withCards } from './RichText'
 import { IconPath, IconTarget, IconCards, IconGrid, IconFlame, IconBolt, IconHeart, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay } from './Icons'
 import {
   DAYS, POT_ODDS_QUIZ, TABLE_SCENARIOS, FLOP_SCENARIOS, EXAM,
@@ -322,6 +324,27 @@ function DayView({ n, progress, save }: { n: number; progress: Progress; save: (
 }
 
 // ---------- glossary page ----------
+function CheatSheetPage() {
+  return (
+    <div>
+      <h1 className="page">דף עזר: המתמטיקה של פוקר</h1>
+      <div className="sub">{CHEAT_DISCLAIMER}</div>
+      {CHEAT_SHEET.map((sec, i) => (
+        <section key={i} className="cheat-section">
+          <h2 className="settings-h">{sec.h}</h2>
+          {sec.items.map((it, k) => (
+            <div key={k} className="lesson">
+              <h3>{it.t}</h3>
+              {it.p.map((line, j) => <p key={j}>{withCards(money(line))}</p>)}
+            </div>
+          ))}
+        </section>
+      ))}
+      <div className="foot">{CHEAT_CREDIT}</div>
+    </div>
+  )
+}
+
 function GlossaryPage() {
   return (
     <div>
@@ -430,7 +453,7 @@ function SetupCard({ onMore }: { onMore: () => void }) {
 
 // ---------- home: continue card + the path ----------
 type Tab = 'path' | 'drill' | 'table' | 'tools'
-type ToolView = 'ranges' | 'glossary' | 'lessons' | 'checklist' | 'drill' | 'settings'
+type ToolView = 'ranges' | 'glossary' | 'cheatsheet' | 'lessons' | 'checklist' | 'drill' | 'settings'
 
 function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
   const r = (size - 6) / 2
@@ -607,6 +630,7 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
   const tools: { v: ToolView; title: string; sub: string; icon: ReactNode }[] = [
     { v: 'ranges', title: 'טבלת טווחים', sub: 'אילו ידיים פותחים מכל מקום בשולחן', icon: <IconGrid /> },
     { v: 'glossary', title: 'מילון בקטנה', sub: 'כל מונח במשפט אחד פשוט', icon: <IconBook /> },
+    { v: 'cheatsheet', title: 'דף עזר: המתמטיקה של פוקר', sub: 'אילו ידיים, כלל 2–4, סוגי שחקנים, מחיר מול סיכוי', icon: <IconTarget /> },
     { v: 'checklist', title: 'צ׳קליסט לערב המשחק', sub: 'כללי הזהב וההחלטות לפני שמתיישבים', icon: <IconChecklist /> },
     { v: 'lessons', title: 'השיעורים המלאים', sub: 'ההסברים המלאים מאחורי כל רעיון', icon: <IconList /> },
     { v: 'settings', title: 'המשחק שלי', sub: `${STAKE_LINE()}${gameDateLabel() ? ` · ${gameDateLabel()}` : ''}`, icon: <IconSliders /> },
@@ -647,7 +671,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId }
+type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId }
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'path' })
@@ -845,6 +869,7 @@ export default function App() {
       {view.kind === 'ranges' && <RangesPage />}
       {view.kind === 'checklist' && <ChecklistPage />}
       {view.kind === 'glossary' && <GlossaryPage />}
+      {view.kind === 'cheatsheet' && <CheatSheetPage />}
       {view.kind === 'settings' && <SettingsPage prefs={prefs} onPrefs={updatePrefs} />}
       {view.kind === 'placement' && (
         <Placement

@@ -7,7 +7,7 @@ Live: https://poker-coach-levi.surge.sh
 
 ## Stack & commands
 - Vite + React + TypeScript. `npm install`, `npm run dev`, `npm run build`.
-- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 48 tests).
+- Tests: `node tests/compile-tests.mjs && node tests/run-tests.mjs` (unit + content lint, 69 tests).
 - Smoke (after `npm run build`): `tests/smoke-v6.mjs` (main E2E: lesson → reviews →
   completion, hw6, midnight hearts refill, quick drill, exam, ₪100 stake level, game date), `tests/smoke-hands.mjs`,
   `tests/smoke.mjs` + `tests/ten-check.mjs` (these two need `python3 -m http.server 8931 -d dist`).
@@ -132,3 +132,12 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   on the felt in front of each seat, board + pot (with a chip pile) in the middle, the acting seat
   glows. Game logic and all texts unchanged. Styles: "ROUND TABLE" block at the end of index.css.
 - 68 tests + smoke-v6 / smoke-hands / smoke / ten-check green; no horizontal scroll at 360/390.
+
+## Changelog 2026-11-29 — "דף עזר: המתמטיקה של פוקר" (Tools)
+- New `src/cheatsheet.ts` + `CheatSheetPage` in App.tsx (Tools → second row). Ideas follow the
+  PokerTheory cheat sheet (Substack, credited at the bottom of the page); wording is ours, plain
+  Hebrew, fitted to the 50BB home game and mapped to the five fixed profiles.
+- Source numbers fixed: AK v AQ is 74% (not 67%), AA v offsuit KJ 85%, and pot price is
+  call ÷ (pot + bet + call) — ₪4 into ₪6+₪4 needs 29%, not 40%.
+- New unit test re-checks every equity on the page against the engine (±2) and the price example.
+  69 tests + smoke-v6 / smoke-hands / smoke / ten-check green.
