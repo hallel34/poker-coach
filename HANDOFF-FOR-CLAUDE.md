@@ -141,3 +141,12 @@ Smoke helpers click path nodes through the DOM (a node can sit under the tab bar
   call ÷ (pot + bet + call) — ₪4 into ₪6+₪4 needs 29%, not 40%.
 - New unit test re-checks every equity on the page against the engine (±2) and the price example.
   69 tests + smoke-v6 / smoke-hands / smoke / ten-check green.
+
+## Changelog 2026-11-29 — seated (first-person) practice table
+- Table.tsx: the practice table is now a first-person view. `.rt-surface` is the table top tilted
+  in CSS 3D (`--tilt`); `.rt-flat` children lie on it (board, opponents' cards, dealer button),
+  `.rt-stand` children stand up facing you (name plates, chip stacks, pot label) and shrink with
+  distance. You sit at the near rail: big hole cards, your chips split by colour
+  (black 100 / green 25 / blue 10 / red 5). Text is Heebo bold on solid plates for readability.
+- Game logic and all texts unchanged. Styles: "SEATED TABLE" block in index.css (replaces ROUND TABLE).
+- 69 tests + smoke-v6 / smoke-hands / smoke / ten-check green; no horizontal scroll at 360/390.
