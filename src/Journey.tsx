@@ -14,6 +14,8 @@ import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
+import { streakUnit } from './hebrew'
+import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
 import { todayKey } from './game'
@@ -76,7 +78,7 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
       </button>
       <div className="stats-bar">
         <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" onClick={() => setCal(true)}>
-          <IconFlame size={18} className="ic-flame" /><b>{streak}</b><span className="stat-sub">ימים ברצף</span>
+          <IconFlame size={18} className="ic-flame" /><b>{streak}</b><span className="stat-sub">{streakUnit(streak)}</span>
         </button>
         <div className="stat-pill" title="נקודות ניסיון">
           <IconBolt size={18} className="ic-xp" /><b className={game.xp >= 10000 ? "xp-long" : undefined}><CountUp value={game.xp} />{" "}<small className="stat-unit">XP</small></b><span className="stat-sub">{lvl.level.title}</span>
@@ -90,8 +92,12 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
 }
 
 // ---------- personalised: what to improve today ----------
-export function CoachCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) => void }) {
+export function CoachCard({ j, onDrill, flagged = [] }: { j: Journey; onDrill: (idea: IdeaId) => void; flagged?: IdeaId[] }) {
   const c = coaching(j)
+  // one label model (review #5b): a flagged idea is never shown as "your strength"; it is the weak point
+  const isFlagged = (id: IdeaId) => flagged.includes(id)
+  const strong = c.strongest && showAsStrength(c.strongest.acc, isFlagged(c.strongest.idea)) ? c.strongest : null
+  const weak = c.weakest ?? (c.strongest && !strong ? c.strongest : null)
   const anyData = ideaStats(j).some(s => s.seen > 0)
   if (!anyData) {
     return (
@@ -113,8 +119,8 @@ export function CoachCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) 
       <Eyebrow>PokerBear Coach</Eyebrow>
       <h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       <div className="coach-grid">
-        <div className="cg-item good"><span className="cg-k">החוזקה שלך</span><b>{c.strongest ? ideaOf(c.strongest.idea).title : '—'}</b>{c.strongest && <span className="cg-v">{c.strongest.acc}% נכון</span>}</div>
-        <div className="cg-item weak"><span className="cg-k">כדאי לחזק</span><b>{c.weakest ? ideaOf(c.weakest.idea).title : 'עוד מוקדם לדעת'}</b>{c.weakest && <span className="cg-v">{c.weakest.acc}% נכון</span>}</div>
+        <div className="cg-item good"><span className="cg-k">החוזקה שלך</span><b>{strong ? ideaOf(strong.idea).title : 'עוד אין רעיון שיושב חזק'}</b>{strong && <span className="cg-v">{strengthLabel(strong.acc!, false)}</span>}</div>
+        <div className="cg-item weak"><span className="cg-k">כדאי לחזק</span><b>{weak ? ideaOf(weak.idea).title : 'עוד מוקדם לדעת'}</b>{weak && <span className="cg-v">{strengthLabel(weak.acc!, true)}</span>}</div>
         <div className="cg-item"><span className="cg-k">השבוע מול שבוע שעבר</span><b>{trend === null ? 'עוד אין מספיק החלטות' : trend > 0 ? `+${trend}% דיוק` : trend < 0 ? `${trend}% דיוק` : 'אותו דיוק'}</b></div>
       </div>
       {c.recommended ? (
@@ -338,7 +344,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       </section>
 
       <div className="profile-stats">
-        <div><b>{streakOf(game)}</b><span>ימים ברצף</span></div>
+        <div><b>{streakOf(game)}</b><span>{streakUnit(streakOf(game))}</span></div>
         <div><b>{j.counters.lessons}</b><span>שיעורים</span></div>
         <div><b>{j.counters.dec}</b><span>החלטות</span></div>
         <div><b>{acc === null ? '—' : `${acc}%`}</b><span>דיוק באימון</span></div>

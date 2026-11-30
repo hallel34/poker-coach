@@ -16,7 +16,7 @@ export interface ShareLines { tag: string; headline: string; detail: string; sta
 
 import { BRAND, WORDMARK_D, WORDMARK_ACCENT_D, WORDMARK_BOX } from './brand'
 const APP_NAME = BRAND.name
-const days = (n: number) => (n === 1 ? 'יום אחד' : `${n} ימים`)
+const days = (n: number) => (n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : `${n} ימים`)
 
 // Pure: the words on the card (unit-tested for every kind).
 export function shareLines(c: ShareInput): ShareLines {
