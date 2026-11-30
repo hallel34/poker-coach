@@ -320,3 +320,28 @@ export function GlossaryPage() {
   )
 }
 
+
+// the original six-day plan, read-only ("השיעורים המלאים")
+export function LessonsPage({ progress, rec, onDay }: { progress: Progress; rec: number; onDay: (n: number) => void }) {
+  return (
+    <>
+      <h1 className="page">השיעורים המלאים</h1>
+      <div className="sub">התוכנית המקורית של ששת הימים — למי שרוצה לקרוא את ההסברים המלאים מאחורי הרעיונות. האימון עצמו נמצא במסך הבית.</div>
+      <div className="day-list">
+        {DAYS.map(d => {
+          const best = progress.drills[`day${d.n}`]
+          const done = best && best.score >= best.total * 0.7
+          return (
+            <button key={d.n} className={`day-card${done ? ' done' : ''}`} onClick={() => onDay(d.n)}>
+              <div className="day-num">{done ? '✓' : d.n}</div>
+              <div>
+                <div className="t">{d.title}{d.n === rec && <span className="rec-tag">היום שלך</span>}</div>
+                <div className="s">{d.dateLabel} · {d.minutes} · {d.drillTitle}{best ? ` · שיא: ${best.score}/${best.total}` : ''}</div>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,79 @@
+// POKIO motion moments (brand guide v2 §05). CSS-driven, transform/opacity only,
+// and prefers-reduced-motion shows the end frame only.
+// - CorrectBurst (3.5 s): Spade pops in (ease-out-back), emerald glow pulse,
+//   gold particle burst, Hebrew confirmation + gold XP pill. Never blocks taps.
+// - AchievementBurst (4 s): rotating gold rays, crown pose pop, particle burst,
+//   gold headline + underline draw. Tap to close.
+// - Intro (7.5 s, first launch only): slow push-in on the emblem, diagonal gold
+//   light sweep, staggered POKIO reveal, gold underline draw, taglines fade in.
+import { useEffect, useState } from 'react'
+import { BRAND } from './brand'
+import { PokioEmblem, PokioWordmark, Spade } from './Brand'
+
+const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+const PARTICLES = Array.from({ length: 14 }, (_, i) => i)
+
+function Particles({ kind = 'gold' }: { kind?: 'gold' | 'coin' }) {
+  return (
+    <span className={`mo-particles ${kind}`} aria-hidden="true">
+      {PARTICLES.map(i => <i key={i} style={{ ['--a' as string]: `${(360 / PARTICLES.length) * i + (i % 2 ? 9 : -9)}deg`, ['--d' as string]: `${90 + (i % 4) * 22}px`, ['--t' as string]: `${(i % 3) * 60}ms` }} />)}
+    </span>
+  )
+}
+
+export function CorrectBurst({ xp, text = 'נכון!', onDone, ms = 3500 }: { xp?: number; text?: string; onDone: () => void; ms?: number }) {
+  useEffect(() => { const t = window.setTimeout(onDone, reduced() ? 1200 : ms); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="mo-correct" role="status" aria-live="polite" style={{ ['--ms' as string]: `${ms}ms` }}>
+      <span className="mo-glow emerald" aria-hidden="true" />
+      <Particles />
+      <Spade pose="celebrate" size={150} eager className="mo-pop" />
+      <b className="mo-word">{text}</b>
+      {xp ? <span className="mo-xp">+{xp} XP</span> : null}
+    </div>
+  )
+}
+
+export function AchievementBurst({ title, sub, xp, onDone }: { title: string; sub?: string; xp: number; onDone: () => void }) {
+  useEffect(() => { const t = window.setTimeout(onDone, reduced() ? 2400 : 4000); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="mo-ach" role="dialog" aria-modal="false" aria-label={`הישג חדש: ${title}`} onClick={onDone}>
+      <div className="mo-ach-stage">
+        <span className="mo-rays" aria-hidden="true" />
+        <span className="mo-glow gold" aria-hidden="true" />
+        <Particles kind="coin" />
+        <Spade pose="crown" size={190} eager className="mo-pop" />
+      </div>
+      <b className="mo-ach-h">הישג חדש!</b>
+      <span className="mo-underline" aria-hidden="true" />
+      <span className="mo-ach-title">{title}</span>
+      {sub && <span className="mo-ach-sub">{sub}</span>}
+      <span className="mo-xp">+{xp} XP</span>
+      <span className="mo-tap">נגיעה לסגירה</span>
+    </div>
+  )
+}
+
+// ---------- first-launch intro ----------
+export const INTRO_KEY = 'poker-coach-intro-v1' // only remembers that the intro was seen
+export function introWanted(): boolean {
+  if (typeof location !== 'undefined' && location.hash === '#intro') return true
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return false // automated test runs
+  try { return !localStorage.getItem(INTRO_KEY) } catch { return false }
+}
+export function Intro({ onDone }: { onDone: () => void }) {
+  const [out, setOut] = useState(false)
+  const finish = () => { if (out) return; setOut(true); try { localStorage.setItem(INTRO_KEY, 'seen') } catch { /* private mode */ } window.setTimeout(onDone, 380) }
+  useEffect(() => { const t = window.setTimeout(finish, reduced() ? 1600 : 7500); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={`mo-intro${out ? ' out' : ''}`} onClick={finish} role="dialog" aria-label={`${BRAND.name} — ${BRAND.tagline}`}>
+      <span className="mo-sweep" aria-hidden="true" />
+      <div className="mo-intro-emblem"><PokioEmblem hero size={260} /></div>
+      <div className="mo-intro-word"><PokioWordmark height={44} /></div>
+      <span className="mo-intro-line" aria-hidden="true" />
+      <span className="mo-intro-tag">{BRAND.tagline}</span>
+      <span className="mo-intro-tag2">{BRAND.tagline2}</span>
+      <button className="mo-skip" onClick={e => { e.stopPropagation(); finish() }}>דלג</button>
+    </div>
+  )
+}

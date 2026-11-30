@@ -120,8 +120,15 @@ try {
     await page.locator('.level-opt').first().click()
     const small = await page.$$eval('button', bs => bs.filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && (r.height < 43.5 || r.width < 43.5) }).map(b => `${b.className || b.textContent?.slice(0, 20)} ${Math.round(b.getBoundingClientRect().width)}x${Math.round(b.getBoundingClientRect().height)}`))
     assert.deepEqual(small, [], `touch targets under 44px: ${small.join(', ')}`)
-    const t3 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-3').trim())
-    assert.equal(t3, '#9a9384', 'muted text colour meets AA')
+    // muted text (--text-3) on the darkest and lightest surfaces it sits on: AA (≥ 4.5:1)
+    const ratios = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement)
+      const hex = v => css.getPropertyValue(v).trim()
+      const lum = h => { const n = h.replace('#', ''); const c = [0, 2, 4].map(i => parseInt(n.slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
+      const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
+      return ['--bg', '--surface', '--surface-2', '--surface-3'].map(bg => [bg, cr(hex('--text-3'), hex(bg)), cr(hex('--text-2'), hex(bg))])
+    })
+    for (const [bg, r3, r2] of ratios) { assert.ok(r3 >= 4.5, `--text-3 on ${bg}: ${r3.toFixed(2)}`); assert.ok(r2 >= 4.5, `--text-2 on ${bg}: ${r2.toFixed(2)}`) }
     console.log('✓ #14 a11y: every home button ≥44px, muted text AA')
     await ctx.close()
   }

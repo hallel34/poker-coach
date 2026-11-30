@@ -326,7 +326,7 @@ export function rankOf(tp: TrainerProgress): { title: string; next: { min: numbe
   let cur = RANKS[0]
   for (const r of RANKS) if (done >= r.min) cur = r
   const next = RANKS[RANKS.indexOf(cur) + 1] ?? null
-  return { title: done === total && total > 0 ? 'מאסטר המאמן' : cur.title, next: done === total ? null : next, done, total }
+  return { title: done === total && total > 0 ? 'מאסטר POKIO' : cur.title, next: done === total ? null : next, done, total }
 }
 
 // ---------------- personalised: "what to improve today" ----------------
