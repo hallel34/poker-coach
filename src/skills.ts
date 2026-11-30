@@ -104,3 +104,14 @@ export function typesProgress(tp: TrainerProgress, idea: IdeaId, types: string[]
 export function progressLabel(p: { mastered: number; onTheWay: number; total: number }): string {
   return `${p.mastered}/${p.total} יושבות${p.onTheWay ? ` · ${p.onTheWay} בדרך` : ''}`
 }
+
+// One label model for a concept's accuracy (review 2026-11-30 #5b): the percentage always
+// comes with a state word, and a concept flagged as a weak point can never read as strong.
+export const STRONG_MIN = 70
+export function strengthLabel(acc: number, flagged: boolean): string {
+  return flagged || acc < STRONG_MIN ? `חלש · ${acc}% נכון` : `חזק · ${acc}% נכון`
+}
+// The coach's "your strength" slot shows an idea only if it really reads as strong.
+export function showAsStrength(acc: number | null | undefined, flagged: boolean): boolean {
+  return acc != null && !flagged && acc >= STRONG_MIN
+}
