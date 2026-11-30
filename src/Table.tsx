@@ -11,6 +11,7 @@ import type { DecisionInput, LeakType } from './coach'
 import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds } from './equity'
 import { play } from './sound'
+import { S } from './strings'
 import type { BotAction, BotView } from './bots'
 import { botDecide as decideBot } from './bots'
 import { IconSpeaker, IconMute } from './Icons'
@@ -36,7 +37,7 @@ function CardView({ c, small }: { c: CardT; small?: boolean }) {
   const red = c.s === 'h' || c.s === 'd'
   const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
   const rk = rankDisplay(c.r) // a ten shows as "10", never "T"
-  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`} dir="ltr"><span>{rk}</span><span className="pc-suit" aria-hidden="true">{sym}</span><span>{sym}</span></span>
+  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`} dir="ltr" role="img" aria-label={`${RANK_HE[c.r]} ${S.cards.suit[c.s]}`}><span aria-hidden="true">{rk}</span><span className="pc-suit" aria-hidden="true">{sym}</span><span aria-hidden="true">{sym}</span></span>
 }
 
 // A small pile of round poker chips (seen from above, slightly fanned):
@@ -269,7 +270,7 @@ function botDecide(h: HSB, idx: number): BotAction {
   })
 }
 
-export default function Table({ onHandDone, sound }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void } } = {}) {
+export default function Table({ onHandDone, sound, returning = false }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean } = {}) {
   const [h, setH] = useState<HSB | null>(null)
   const handDoneFired = useRef(0)
   const [rebuys, setRebuys] = useState(0)
@@ -366,7 +367,7 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
         <div className="drill">
           <h3>שולחן אימון — 5 שחקנים</h3>
           <p className="q-text">הימורי חובה של 5 ו־10 צ׳יפים ({shekel(0.5)} ו־{shekel(1)}), ולכל אחד 500 צ׳יפים ({shekel(50)}). מולך דני, אבי, יוסי ורון, וכל אחד משחק לפי הסגנון שלו מהשיעורים: רון משלם על הכול, יוסי נכנס עם כל אס, דני שקט, ואבי מהמר בגדול רק כשהוא חזק. מעל כפתורי הפעולה תמיד יש שורת הסבר פשוטה: מה קרה, מה יש לך, ומה כל כפתור עושה עכשיו. נתקעת בהחלטה? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק — בכל רחוב, גם אחרי הפלופ. ובסוף הסשן תראה אילו טעויות חזרו אצלך שוב ושוב.</p>
-          <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h ? 'חזרה לשולחן' : 'שב לשולחן'}</button>
+          <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning ? S.table.sitAgain : S.table.sit}</button>
         </div>
         {h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
       </div>
@@ -547,7 +548,7 @@ export default function Table({ onHandDone, sound }: { onHandDone?: () => void; 
                   <div className="gt-oppcards" dir="ltr">
                     {s.hole && !s.folded && (handOver
                       ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
-                      : <><span className="pcard small back" /><span className="pcard small back" /></>)}
+                      : <><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /></>)}
                   </div>
                   <div className="gt-hud">
                     <div className="gt-avatar" style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }}>{s.name.slice(0, 1)}</div>

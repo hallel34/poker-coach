@@ -22,15 +22,15 @@ import Trainer from './Trainer'
 import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { loadTrainerProgress, saveTrainerProgress, masteryPct, spotOf } from './mastery'
+import { loadTrainerProgress, saveTrainerProgress, masteryPct } from './mastery'
 import { spotTypesOfIdea } from './scenarios'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
-  loseHeart, refillHearts, refreshHearts, awardCompletion, levelOf, todayKey,
+  loseHeart, refillHearts, refreshHearts, awardCompletion, levelOf, todayKey, streakOf,
   EXAM_XP, TABLE_XP, FINISH_XP, currentNodeId, skippableIdea, skipIdea, PLACEMENT_QUESTIONS, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
-import { ideaSkills, spotLabel, STATUS_HE } from './skills'
+import { ideaSkills, spotLabel, STATUS_HE, typesProgress, progressLabel } from './skills'
 import type { Level, Prefs } from './prefs'
 import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
 import { canSpeak } from './speech'
@@ -40,7 +40,8 @@ import { loadJourney, saveJourney, answersBetween, recordAnswers, recordLesson, 
 import type { Celebration } from './Journey'
 import { PlayerHeader, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
-import { IconUser } from './Icons'
+import { IconUser, IconCalendar } from './Icons'
+import { S } from './strings'
 import { buildPathExam } from './exam'
 
 // Shuffle question order AND option order, so a retry is never from memory.
@@ -64,8 +65,10 @@ function loadProgress(): Progress {
 export function CardView({ c }: { c: CardT }) {
   const red = c.s === 'h' || c.s === 'd'
   const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
-  return <span className={`pcard${red ? ' red' : ''}`}><span>{rankDisplay(c.r)}</span><span>{sym}</span></span>
+  return <span className={`pcard${red ? ' red' : ''}`} role="img" aria-label={cardName(c)}><span aria-hidden="true">{rankDisplay(c.r)}</span><span aria-hidden="true">{sym}</span></span>
 }
+// "אס פיק", "10 לב" — the accessible name of a card
+export function cardName(c: CardT): string { return `${RANK_HE[c.r]} ${S.cards.suit[c.s]}` }
 
 function recommendedDay(): number {
   return recommendedStudyDay()
@@ -117,17 +120,17 @@ function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => QuizQ[]; on
   return (
     <div>
       <div className="progress-line">שאלה {i + 1} מתוך {questions.length} · ניקוד: {score}{variant ? ' · שאלת תרגול נוספת — אותו רעיון, מספרים חדשים' : ''}</div>
-      <div className="q-text">{quizDisplay(cur, cur.q)}</div>
+      <div className="q-text">{withCards(quizDisplay(cur, cur.q))}</div>
       {cur.options.map((op, k) => (
         <button key={k} className={`opt-btn${curPicked !== null && k === cur.answer ? ' correct' : ''}${curPicked === k && k !== cur.answer ? ' wrong' : ''}`}
           disabled={curPicked !== null}
           onClick={() => { setCurPicked(k); if (!variant && k === cur.answer) { scoreRef.current += 1; setScore(scoreRef.current) } }}>
-          {quizDisplay(cur, op)}
+          {withCards(quizDisplay(cur, op))}
         </button>
       ))}
       {curPicked !== null && (
         <>
-          <div className={`feedback ${curPicked === cur.answer ? 'good' : 'bad'}`}>{curPicked === cur.answer ? '✓ נכון. ' : '✗ לא הפעם. '}{quizDisplay(cur, cur.why)}</div>
+          <div className={`feedback ${curPicked === cur.answer ? 'good' : 'bad'}`}>{curPicked === cur.answer ? '✓ נכון. ' : '✗ לא הפעם. '}{withCards(quizDisplay(cur, cur.why))}</div>
           {!variant && curPicked !== cur.answer && cur.templateId && (
             <button className="big-btn secondary" style={{ marginTop: 10 }} onClick={() => { const v = freshVariant(cur.templateId!); if (v) { setVariant(prepare([v])[0]); setVariantPicked(null) } }}>
               עוד אחד כזה — אותו רעיון, מספרים חדשים
@@ -284,12 +287,12 @@ function ChecklistPage() {
       <h1 className="page">צ׳קליסט לערב המשחק{gameDateLabel() ? ` — ${gameDateLabel()}` : ''}</h1>
       <div className="sub">המשחק שלך: {STAKE_LINE()}.</div>
       <h3 style={{ color: 'var(--gold)' }}>חמשת כללי הזהב</h3>
-      {GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {plainify(r)}</div>)}
+      {GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {withCards(plainify(r))}</div>)}
       <h3 style={{ color: 'var(--gold)', marginTop: 16 }}>לפני ובזמן המשחק</h3>
       {CHECKLIST.map((c, i) => (
         <label key={i} className="check-item">
           <input type="checkbox" checked={!!checks[i]} onChange={() => toggle(i)} />
-          <span>{plainify(c)}</span>
+          <span>{withCards(plainify(c))}</span>
         </label>
       ))}
     </div>
@@ -308,7 +311,7 @@ function DayView({ n, progress, save }: { n: number; progress: Progress; save: (
       {day.lesson.map((s, i) => (
         <div key={i} className="lesson">
           <h3>{s.h}</h3>
-          {s.body.map((p, k) => <p key={k}>{plainify(p)}</p>)}
+          {s.body.map((p, k) => <p key={k}>{withCards(plainify(p))}</p>)}
         </div>
       ))}
       <div className="drill">
@@ -396,12 +399,63 @@ function LevelChoices({ value, onPick }: { value: Level | null; onPick: (l: Leve
   )
 }
 
-function LevelCard({ onPick }: { onPick: (l: Level) => void }) {
+// Onboarding: two short steps on the home (level, then stake) with progress
+// dots; the stake step can go back to change the level answer.
+function StepDots({ n, of }: { n: number; of: number }) {
+  return (
+    <div className="ob-dots" role="img" aria-label={S.onboarding.step(n, of)}>
+      {Array.from({ length: of }, (_, i) => <span key={i} className={i < n ? 'on' : ''} />)}
+      <span className="ob-step">{S.onboarding.step(n, of)}</span>
+    </div>
+  )
+}
+function LevelCard({ onPick, value = null }: { onPick: (l: Level) => void; value?: Level | null }) {
   return (
     <div className="setup-card level-card">
+      <StepDots n={1} of={2} />
       <div className="setup-title">כמה אתה משחק פוקר?</div>
       <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
-      <LevelChoices value={null} onPick={onPick} />
+      <LevelChoices value={value} onPick={onPick} />
+    </div>
+  )
+}
+
+// Hebrew date entry: dd/mm/yyyy, right-aligned, plus a calendar button that
+// opens the system date picker. Saves (ISO) only when the date is complete.
+// Also accepts an ISO date typed or pasted.
+function parseDateHe(v: string): string | null {
+  const t = v.trim()
+  let d: number, m: number, y: number
+  const he = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(t)
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
+  if (he) { d = +he[1]; m = +he[2]; y = +he[3] } else if (iso) { y = +iso[1]; m = +iso[2]; d = +iso[3] } else return null
+  const dt = new Date(y, m - 1, d)
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null
+  const p = (x: number) => String(x).padStart(2, '0')
+  return `${y}-${p(m)}-${p(d)}`
+}
+const isoToHe = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '')
+function DateField({ value, onSave }: { value: string | null; onSave: (iso: string) => void }) {
+  const [text, setText] = useState(isoToHe(value))
+  const [bad, setBad] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const take = (v: string) => {
+    setText(v)
+    const iso = parseDateHe(v)
+    setBad(v.length >= 8 && !iso)
+    if (iso && iso !== value) onSave(iso)
+  }
+  return (
+    <div className="date-field">
+      <input className="date-input" dir="rtl" inputMode="numeric" placeholder={S.date.placeholder} aria-label={S.date.hint}
+        value={text} onChange={e => take(e.target.value)} />
+      <button type="button" className="icon-btn" aria-label={S.date.pick}
+        onClick={() => { const el = picker.current; if (!el) return; try { el.showPicker() } catch { el.click() } }}>
+        <IconCalendar size={19} />
+      </button>
+      <input ref={picker} type="date" className="date-native" tabIndex={-1} aria-hidden="true" value={value ?? ''}
+        onChange={e => e.target.value && take(isoToHe(e.target.value))} />
+      <div className={`date-hint${bad ? ' bad' : ''}`}>{bad ? S.date.invalid : S.date.hint}</div>
     </div>
   )
 }
@@ -429,15 +483,14 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
       <h3 className="settings-h">מתי המשחק הבא?</h3>
       <div className="sub">לא חובה. עם תאריך, המפה מסמנת איזה שיעור מתאים להיום, והצ׳קליסט מוכן לערב עצמו.</div>
       <div className="date-row">
-        <input type="date" className="date-input" defaultValue={SETTINGS.gameDate ?? ''}
-          onChange={e => saveSettings({ gameDate: e.target.value || null, dismissedSetup: true })} />
+        <DateField value={SETTINGS.gameDate} onSave={iso => saveSettings({ gameDate: iso, dismissedSetup: true })} />
         {SETTINGS.gameDate && <button className="link-btn" onClick={() => saveSettings({ gameDate: null })}>בלי תאריך</button>}
       </div>
     </div>
   )
 }
 
-function SetupCard({ onMore }: { onMore: () => void }) {
+function SetupCard({ onMore, onBack }: { onMore: () => void; onBack?: () => void }) {
   const [hidden, setHidden] = useState(SETTINGS.dismissedSetup)
   if (hidden) return null
   const pick = (id: typeof STAKES[number]['id']) => {
@@ -446,6 +499,10 @@ function SetupCard({ onMore }: { onMore: () => void }) {
   }
   return (
     <div className="setup-card">
+      <div className="ob-head">
+        {onBack && <button className="link-btn ob-back" onClick={onBack} aria-label={S.onboarding.changeLevel}><IconChevron size={16} className="flip" />{S.onboarding.back}</button>}
+        <StepDots n={2} of={2} />
+      </div>
       <div className="setup-title">כמה עולה כניסה אצלכם?</div>
       <div className="setup-sub">כל הסכומים בשיעורים יותאמו למשחק שלך.</div>
       <StakeChoices onPick={pick} />
@@ -487,6 +544,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 }) {
   const [lockMsg, setLockMsg] = useState(false)
   const [openSkills, setOpenSkills] = useState<IdeaId | null>(null)
+  const [editLevel, setEditLevel] = useState(false)
   const states = nodeStates(game.doneNodes)
   const reinf = activeReinforcement(game, trainerProgress)
   const lvl = levelOf(game.xp)
@@ -502,7 +560,11 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
   const lvlPct = lvl.next ? Math.round(100 * lvl.intoLevel / lvl.span) : 100
 
   const renderNode = (node: PathNode, n: number) => {
-    const st = states[PATH.indexOf(node)]
+    // The practice table is always open (it is open from the tab bar too):
+    // before its turn on the path it is shown as "open", with a hint.
+    const st0 = states[PATH.indexOf(node)]
+    const freeTable = node.kind === 'table' && st0 === 'locked'
+    const st = freeTable ? 'open' : st0
     const open = () => (st === 'locked' ? tapLocked() : onNode(node))
     return (
       <div key={node.id} className={`node-row ${st}`} onClick={open} role="presentation">
@@ -512,8 +574,8 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
         <div className="node-text">
           <div className="node-label">{node.title}</div>
           <div className="node-status">
-            {st === 'done' ? 'הושלם' : st === 'current' ? 'הבא בתור' : 'נעול'}
-            {node.types && st !== 'locked' && <span className="node-mastery">{node.types.filter(t => spotOf(trainerProgress, node.idea!, t).mastered).length}/{node.types.length} יושבות</span>}
+            {st === 'done' ? 'הושלם' : st === 'current' ? 'הבא בתור' : st === 'open' ? 'פתוח · מומלץ אחרי יום 3' : 'נעול'}
+            {node.types && st !== 'locked' && <span className="node-mastery">{progressLabel(typesProgress(trainerProgress, node.idea!, node.types))}</span>}
             {st === 'current' && <span className="node-reward">+{node.types ? node.types.length * 10 + 10 : 20} XP</span>}
             {reinf[node.id] && <span className="reinforce-tag">כדאי לחזק</span>}
           </div>
@@ -529,7 +591,9 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
       <div className="home-grid">
       <div className="home-hero">
-      {prefs.level === null ? <LevelCard onPick={l => onPrefs({ ...prefs, level: l })} /> : <SetupCard onMore={() => onTool('settings')} />}
+      {prefs.level === null || editLevel
+        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); onPrefs({ ...prefs, level: l }) }} />
+        : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} />}
 
       {cur ? (
         <section className="continue-card">
@@ -590,16 +654,16 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
       <h3 className="section-h">המסלול</h3>
       {IDEAS.map(idea => {
-        const pct = masteryPct(trainerProgress, idea.id)
         const types = spotTypesOfIdea(idea.id)
-        const mastered = types.filter(t => spotOf(trainerProgress, idea.id, t).mastered).length
+        const prog = typesProgress(trainerProgress, idea.id, types)
+        const pct = prog.pct
         return (
           <section key={idea.id} className="path-section" data-idea={idea.id}>
             <div className="section-banner">
               <div className="sb-letter" aria-hidden="true">{idea.letter}</div>
               <div className="sb-main">
                 <div className="sb-title">{idea.title}</div>
-                <div className="sb-sub">{idea.dayLabel} · {mastered}/{types.length} נקודות יושבות{idea.id === recIdea && <span className="rec-tag">היום שלך</span>}</div>
+                <div className="sb-sub">{idea.dayLabel} · {progressLabel(prog)}{idea.id === recIdea && <span className="rec-tag">היום שלך</span>}</div>
               </div>
               <Ring pct={pct} />
             </div>
@@ -693,6 +757,32 @@ type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'les
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'path' })
+  // Android / browser back: every inner screen adds one history entry; back
+  // goes one level up (backOf). Root tabs leave the app as usual.
+  const pushed = useRef(0)
+  const fromPop = useRef(false)
+  const skipPop = useRef(0)
+  const isRoot = (k: View['kind']) => k === 'path' || k === 'drill' || k === 'table' || k === 'tools'
+  const backOf = (v: View): View => v.kind === 'day' ? { kind: 'lessons' }
+    : v.kind === 'drillIdea' ? { kind: 'drill' }
+      : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' ? { kind: 'path' }
+        : isRoot(v.kind) ? v : { kind: 'tools' }
+  const viewKey = JSON.stringify(view)
+  useEffect(() => {
+    if (fromPop.current) { fromPop.current = false; return }
+    if (!isRoot(view.kind)) { history.pushState({ pc: pushed.current + 1 }, ''); pushed.current++ }
+    else if (pushed.current > 0) { skipPop.current++; history.go(-pushed.current); pushed.current = 0 }
+  }, [viewKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onPop = () => {
+      if (skipPop.current > 0) { skipPop.current--; return }
+      pushed.current = Math.max(0, pushed.current - 1)
+      setView(v => { const b = backOf(v); if (b !== v) fromPop.current = true; return b })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const goBack = (fallback: View) => { if (pushed.current > 0) history.back(); else setView(fallback) }
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [trainerProgress, setTrainerProgress] = useState<TrainerProgress>(loadTrainerProgress)
   const [game, setGame] = useState<GameState>(() => {
@@ -830,6 +920,7 @@ export default function App() {
         onRefillHearts={() => updateGame(g => refillHearts(g))}
         onComplete={(gain, r) => { updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
+        streakMilestone={(() => { const st = streakOf(game); return [3, 7, 14, 30].includes(st) && (journey.days[todayKey()]?.lessons ?? 0) === 1 ? st : null })()}
         onExit={() => setView({ kind: 'path' })}
         onPractice={() => setView({ kind: 'drillIdea', idea: node.idea! })}
         onNext={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
@@ -843,7 +934,7 @@ export default function App() {
   const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' ? 'path'
     : view.kind === 'drill' || view.kind === 'drillIdea' ? 'drill'
       : view.kind === 'table' ? 'table' : 'tools'
-  const isRoot = ['path', 'drill', 'table', 'tools'].includes(view.kind)
+  const atRoot = isRoot(view.kind)
   const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile'
   const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : toPath ? { kind: 'path' } : { kind: 'tools' }
   const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : toPath ? 'המסלול' : 'כלים'
@@ -861,8 +952,8 @@ export default function App() {
         </div>
       </header>
 
-      {!isRoot && view.kind !== 'drillIdea' && (
-        <button className="back-btn" onClick={() => setView(backTo)}><IconChevron size={16} className="flip" />{backLabel}</button>
+      {!atRoot && view.kind !== 'drillIdea' && (
+        <button className="back-btn" onClick={() => goBack(backTo)}><IconChevron size={16} className="flip" />{backLabel}</button>
       )}
 
       {view.kind === 'path' && (
@@ -910,7 +1001,7 @@ export default function App() {
       )}
 
       {view.kind === 'day' && <DayView n={view.n} progress={progress} save={save} />}
-      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><div className="sub">כסף דמיוני, החלטות אמיתיות. שורת הסבר פשוטה מעל הכפתורים תמיד אומרת מה קורה עכשיו. נתקעת? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק הזה — בכל רחוב, בלי עונש. בסוף כל יד יש שיעור קצר, ומתחת לשולחן מצטבר סיכום הטעויות של הסשן.</div><Table onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></>)}
+      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><Table returning={journey.counters.hands > 0} onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></>)}
       {view.kind === 'exam' && (
         <>
           <h1 className="page">מבחן מסכם</h1>

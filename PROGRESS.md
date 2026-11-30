@@ -1,0 +1,46 @@
+# PROGRESS
+
+## Stage 0 — know the code ✅ (2026-11-29)
+- `ARCHITECTURE.md` written (state, content model, progress logic, proposed structure).
+- Single source of truth: the repo `hallel34/poker-coach` `main` is what runs live. Every deploy since
+  2026-11-25 is built from `main` and checked: the live `index-*.js/css` names equal the build.
+- Progress logic already covered by unit tests (mastery, XP/levels, hearts, streak, reinforcement,
+  journey: Leitner, quests, weekly, achievements, migration). Added: partial progress, settings memory.
+
+## Stage 1 — P0 launch blockers ✅ (2026-11-29)
+1. Stake card came back after lesson 1 — `SETTINGS` was read once; saves without reload did not update
+   it. Fixed in `stakes.ts` (`saveSettings` updates memory).
+2. "0/8 / 0/4 יושבות" did not move — by rule a point settles after 2 right in a row; one lesson asks each
+   once. Now partial progress: "0/4 יושבות · 2 בדרך", ring counts "on the way" as half. Mastery unchanged.
+3. "החלטה נכונה · +10 XP" came back at the next hand (remount replayed it). Cleared on every new hand + timer.
+4. An answer looked pre-chosen — raise/call buttons had gold/blue tints. Buttons are neutral; colour only
+   in the dot; buttons remount per decision.
+5. Practice table locked on the path but open from the tab bar — now open on the path: "פתוח · מומלץ אחרי יום 3".
+- Acceptance: `tests/smoke-p0.mjs` (Playwright 390x844) onboarding + lesson 1 checks all five.
+  It fails on the previous build and passes now.
+
+## Stage 2 — P1 polish ✅ (2026-11-29)
+6. Onboarding: step dots ("שלב 1/2 מתוך 2"), back from the stake step, the earlier answer shown and changeable.
+7. RTL: percent figures isolated as LTR (`<bdi>`) wherever lesson/drill/quiz/checklist text renders.
+8. Seat map: the button (D) and both blinds marked on the felt.
+9. Table tab: one intro; CTA "שב לשולחן" (new) / "חזור לשולחן" (returning).
+10. Game date: dd/mm/yyyy, right-aligned, calendar button; invalid dates refused.
+11. Back: Android/browser back goes one level up (History API); on-screen back uses the same history.
+12. Lesson end: light confetti, sound (by setting), XP count-up, streak milestone at 3/7/14/30.
+13. Tablet/wide: two-column home from 820px; wider pages from 768px.
+14. Accessibility: AA contrast for muted text, 44px+ touch targets (incl. path chips), card names ("אס פיק").
+- New UI text goes through `src/strings.ts` (one strings file; approved copy moves there gradually).
+- Acceptance: `tests/smoke-p1.mjs` checks 6–14.
+
+## Tests
+81 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1 — all green.
+
+## Next: Stage 3 (infrastructure) — blocked on accounts/decisions below.
+
+## Needs you (manual / decisions) — before Stage 3+
+- Firebase project (Analytics, Crashlytics, Auth, Firestore, Remote Config): create it and share the web
+  config; choose the data region.
+- Google Play developer account (personal accounts: closed test 14 days with 12+ testers).
+- RevenueCat account + Play Billing products (pro_monthly ₪19.90, pro_yearly ₪119, 7-day trial).
+- Domain (instead of surge.sh) — needed for App Links and the privacy/terms pages.
+- Android signing key (upload key) — kept by you, never in the repo.

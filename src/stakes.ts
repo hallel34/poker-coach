@@ -44,7 +44,12 @@ export const STAKE: Stake = STAKES.find(s => s.id === SETTINGS.stakes)!
 export const FACTOR = STAKE.factor
 
 export function saveSettings(patch: Partial<Settings>, reload = true): void {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...SETTINGS, ...patch })) } catch { /* private mode */ }
+  // Keep the in-memory copy in step: SETTINGS is read once at load, so a
+  // save without a reload (e.g. "אחר כך" on the setup card) must update it
+  // too, or a remounted screen — and the next save — would use stale values.
+  // A stake change always reloads (amounts are scaled once, at load).
+  Object.assign(SETTINGS, patch)
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)) } catch { /* private mode */ }
   if (reload && typeof location !== 'undefined') location.reload()
 }
 

@@ -1,3 +1,4 @@
+import { withCards } from './RichText'
 import RuleBox from './RuleBox'
 import { useRef, useState } from 'react'
 import type { Idea, Scenario } from './scenarios'
@@ -116,7 +117,7 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
       <div className="progress-line">
         נקודה {idx + 1} מתוך {queue.length} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
       </div>
-      <div className="q-text">{cur.situation}</div>
+      <div className="q-text">{withCards(cur.situation)}</div>
       <div style={{ textAlign: 'center', margin: '4px 0' }}>
         <div style={{ color: 'var(--muted)', fontSize: 13 }}>היד שלך</div>
         {heroCards.map((c, k) => <CardView key={k} c={c} />)}
@@ -141,7 +142,7 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
       {picked !== null && (
         <>
           <div className={`feedback ${ok ? 'good' : 'bad'}`}>
-            {ok ? '✓ נכון. ' : '✗ לא הפעם. '}{cur.why}
+            {ok ? '✓ נכון. ' : '✗ לא הפעם. '}{withCards(cur.why)}
           </div>
           <div className="money-line">{cur.money}</div>
           <RuleBox type={cur.type} />
