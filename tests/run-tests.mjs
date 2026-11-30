@@ -1523,4 +1523,67 @@ known('practice table: a "raise" facing an all-in bigger than the 3-bet size put
   assert.ok(h.seats[2].stack <= 300, `the big blind put in only ${500 - h.seats[2].stack} against a 200 all-in, and the hand went on`)
 })
 
+// ---- review 2026-11-30 ----
+const heb = await import('/tmp/pokertest/hebrew.js')
+t('review #4a: streak wording agrees with the number (0, 1, 2, 3, 10)', () => {
+  assert.equal(heb.streakDays(0), '0 ימים ברצף')
+  assert.equal(heb.streakDays(1), 'יום אחד ברצף')
+  assert.equal(heb.streakDays(2), 'יומיים ברצף')
+  assert.equal(heb.streakDays(3), '3 ימים ברצף')
+  assert.equal(heb.streakDays(10), '10 ימים ברצף')
+  assert.equal(heb.streakUnit(1), 'יום ברצף'); assert.equal(heb.streakUnit(0), 'ימים ברצף'); assert.equal(heb.streakUnit(5), 'ימים ברצף')
+  assert.equal(heb.handsEnded(1), 'יד אחת הסתיימה'); assert.equal(heb.handsEnded(4), '4 ידיים הסתיימו')
+})
+t('review #4b: no glossary entry is defined by its own name ("הקלף הרביעי" is a real definition)', () => {
+  const turn = TERMS.find(x => x.key === 'turn')
+  assert.equal(turn.label, 'הקלף הרביעי', 'the term name is kept')
+  assert.ok(!turn.short.includes('הקלף הרביעי') && !turn.def.includes('הקלף הרביעי'), `turn: ${turn.short} / ${turn.def}`)
+  assert.ok(/משותף/.test(turn.def) && /שלושת/.test(turn.def), 'says what it is: a shared card after the first three')
+  for (const x of TERMS) assert.ok(!x.short.startsWith(x.label), `"${x.label}" short definition starts with its own name: ${x.short}`)
+  const tr = GLOSSARY.find(g => g.term === 'טורן וריבר')
+  assert.ok(/משותף/.test(tr.plain) && /שלושת/.test(tr.plain), 'the "טורן וריבר" entry says the same')
+})
+t('review #5a: the skip-test is offered only for an idea not started and not mastered', () => {
+  assert.equal(game.skippableIdea([]), 'select', 'fresh: the first idea')
+  const firstIdeaNodes = game.PATH.filter(n => n.kind === 'idea' && n.idea === 'select').map(n => n.id)
+  assert.equal(game.skippableIdea([firstIdeaNodes[0]]), null, 'just finished a lesson of it: no skip-test')
+  assert.equal(game.skippableIdea([], id => id === 'select'), null, 'mastered: no skip-test')
+  assert.equal(game.skippableIdea(firstIdeaNodes), 'raise', 'next idea, not started: offered')
+})
+t('review #5b: a flagged (weak) concept can never read as strong', () => {
+  for (const acc of [0, 55, 71, 90, 100]) {
+    const flagged = skills.strengthLabel(acc, true)
+    assert.ok(flagged.startsWith('חלש') && !flagged.includes('חזק'), flagged)
+    assert.equal(skills.showAsStrength(acc, true), false)
+  }
+  assert.equal(skills.strengthLabel(85, false), 'חזק · 85% נכון')
+  assert.ok(skills.strengthLabel(60, false).startsWith('חלש'), 'low accuracy is not called strong either')
+  assert.equal(skills.showAsStrength(85, false), true); assert.equal(skills.showAsStrength(null, false), false)
+})
+t('review #2: a hand counts as "full" only if the hero is still in when the flop comes', () => {
+  // hero folds preflop → bots play on to the flop: does not count
+  let h = scriptedTable([500, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣')
+  h = run(h, [[3, 'call'], [4, 'call'], [0, 'fold'], [1, 'call'], [2, 'check']])
+  assert.equal(h.heroFoldedAt, 'preflop')
+  while (h.toAct !== null && h.street !== 'done' && h.street !== 'showdown') h = te.applyAction(h, h.toAct, 'check')
+  assert.ok(h.board.length >= 3 && h.street === 'showdown')
+  assert.equal(te.countsAsFullHand(h), false, 'hero folded preflop')
+  // everyone folds to the big blind preflop: no flop, does not count
+  h = run(scriptedTable([500, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣'), [[3, 'fold'], [4, 'fold'], [0, 'fold'], [1, 'fold']])
+  assert.equal(te.countsAsFullHand(h), false)
+  // hero sees the flop and folds there: counts
+  h = run(scriptedTable([500, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣'), [[3, 'fold'], [4, 'fold'], [0, 'call'], [1, 'fold'], [2, 'check']])
+  assert.equal(h.street, 'flop')
+  h = run(h, [[2, 'bet'], [0, 'fold']])
+  assert.equal(h.street, 'done'); assert.equal(te.countsAsFullHand(h), true, 'reached the flop')
+  // a hand in progress never counts
+  assert.equal(te.countsAsFullHand(scriptedTable([500, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣')), false)
+})
+t('review #2: saved hands from before the rule stay (nothing removed); old state loads', () => {
+  const old = { v: 1, days: { '2026-11-29': { dec: 0, ok: 0, lessons: 0, hands: 1 } }, skills: {}, counters: { lessons: 0, perfect: 0, hands: 1, dec: 0, ok: 0 }, unlocked: { 'first-hand': '2026-11-29' }, quests: { day: '2026-11-29', done: ['hand'] }, week: { key: '', types: [], done: false }, activity: [], look: { cardBack: 'midnight', felt: 'emerald', avatar: 'spade' }, sound: true }
+  const j = jm.sanitizeJourney(JSON.parse(JSON.stringify(old)))
+  assert.equal(j.counters.hands, 1); assert.ok(j.unlocked['first-hand']); assert.deepEqual(j.quests.done, ['hand'])
+  // the table node's XP is granted once by App's completeNodeOnce guard (checked end to end in smoke-review)
+})
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
