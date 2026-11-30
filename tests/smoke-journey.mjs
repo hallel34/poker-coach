@@ -72,7 +72,13 @@ try {
     assert.equal(g2.xp, xpAfter, 'no reward is granted twice after a reload')
     assert.deepEqual(Object.keys(j2.unlocked).sort(), Object.keys(j.unlocked).sort())
     assert.ok((await page.locator('body').innerText()).includes(`${g2.xp} XP`), 'XP shown on home')
-    assert.ok(await page.locator('.quest.done').count() >= 1, 'a quest shows as done')
+    // the third daily quest rotates by date (hand / review / perfect): only on a "perfect" day does
+    // one perfect lesson finish a quest; every day it moves the "correct" quest (4 of 5)
+    const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+    const { questsFor } = await import('/tmp/pokertest/journey.js')
+    const perfectDay = questsFor(new Date(today + 'T12:00:00')).some(q => q.id === 'perfect')
+    if (perfectDay) assert.ok(await page.locator('.quest.done').count() >= 1, 'the perfect-lesson quest shows as done')
+    assert.ok((j2.days[today]?.mok ?? 0) >= 3, `the "correct" quest moved: ${j2.days[today]?.mok}`)
     await page.screenshot({ path: `${ROOT}qa-shots/journey-home.png` })
     // profile
     await page.locator('.pc-id').click()
