@@ -53,7 +53,7 @@ async function drawLockup(ctx: CanvasRenderingContext2D, cx: number, top: number
   const b = WORDMARK_BOX, wh = 40, ww = wh * b.w / b.h
   ctx.save(); ctx.translate(cx - ww / 2, top + eh + 26); ctx.scale(wh / b.h, wh / b.h); ctx.translate(-b.x, -b.y)
   ctx.fillStyle = C.text; ctx.fill(new Path2D(WORDMARK_D))
-  ctx.fillStyle = C.gold; ctx.fill(new Path2D(WORDMARK_ACCENT_D))
+  ctx.fill(new Path2D(WORDMARK_ACCENT_D)) // one colour, as in the owner's lockup
   ctx.restore()
 }
 

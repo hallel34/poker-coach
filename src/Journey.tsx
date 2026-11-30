@@ -12,7 +12,7 @@ import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
 import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
-import { Eyebrow, Spade } from './Brand'
+import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
@@ -98,7 +98,7 @@ export function CoachCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) 
       <section className="home-card coach-card">
         <Eyebrow>PokerBear Coach</Eyebrow>
         <div className="mascot-row">
-          <Spade pose="think" size={84} />
+          <Bear pose="think" size={84} />
           <div>
             <h3 className="hc-h">מה כדאי לך לשפר היום?</h3>
             <p className="hc-sub">אחרי כמה החלטות ראשונות יופיעו כאן החוזקה שלך, הנקודה החלשה והתרגיל שמתאים לך היום.</p>

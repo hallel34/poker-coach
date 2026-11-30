@@ -10,7 +10,7 @@ import {
 import { CardView } from './App'
 import type { CardT } from './poker'
 import { DAILY_XP } from './daily'
-import { Spade } from './Brand'
+import { Bear } from './Brand'
 import { CorrectBurst } from './Motion'
 
 // ---------- one training session over an idea's spots ----------
@@ -296,7 +296,7 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
       {picked !== null && (
         <>
           <div className="mascot-row daily-result">
-            <Spade pose={ok ? 'celebrate' : 'thumbs'} size={88} eager />
+            <Bear pose={ok ? 'celebrate' : 'thumbs'} size={88} eager />
             <div className={`feedback ${ok ? 'good' : 'bad'}`}>
               {ok ? <>✓ נכון. {withCards(spot.why)}</> : <>✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם.</>}
             </div>

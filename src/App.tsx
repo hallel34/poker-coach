@@ -31,7 +31,7 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
-import { BrandSheet, BrandLogo, BrandLoader, Eyebrow, Spade } from './Brand'
+import { BrandSheet, BrandLogo, BrandLoader, Eyebrow, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
@@ -139,7 +139,7 @@ function LevelCard({ onPick, value = null }: { onPick: (l: Level) => void; value
     <div className="setup-card level-card">
       <StepDots n={1} of={2} />
       <div className="mascot-row ob-hello">
-        <Spade pose="wave" size={84} eager />
+        <Bear pose="wave" size={84} eager />
         <div>
           <div className="setup-title">ברוך הבא ל־PokerBear. כמה אתה משחק פוקר?</div>
           <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
