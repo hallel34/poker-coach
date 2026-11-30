@@ -202,7 +202,7 @@ try {
     await page.waitForLoadState('load')
     await page.waitForSelector('.pnode')
     assert.equal(await page.locator('.setup-card').count(), 0, 'setup card gone after choosing')
-    assert.ok(clean(await page.locator('.logo small').innerText()).includes('כניסה ₪100 · הימורי חובה ₪1 ו־₪2'), 'header shows the ₪100 game')
+    assert.ok(clean(await page.locator('.logo-stake').innerText()).includes('כניסה ₪100 · הימורי חובה ₪1 ו־₪2'), 'header shows the ₪100 game')
     await enterCurrentNode(page)
     const labels = clean((await page.locator('.opt-btn').allInnerTexts()).join(' | '))
     assert.ok(labels.includes('העלאה ל־₪6'), `hs1 raise is ₪6 in a ₪100 game, got: ${labels}`)
@@ -243,6 +243,7 @@ try {
     assert.ok(badge.includes(`${d.getDate()}/${d.getMonth() + 1}`), `badge shows the date, got: ${badge}`)
     await page.locator('.tab-btn', { hasText: 'כלים' }).click()
     await page.locator('.tool-btn', { hasText: 'צ׳קליסט' }).click()
+    await page.getByText('צ׳קליסט לערב המשחק').first().waitFor() // tools load on first open
     body = await page.locator('body').innerText()
     assert.ok(body.includes('צ׳קליסט לערב המשחק') && body.includes(`${d.getDate()}/${d.getMonth() + 1}`), 'checklist is for the chosen date')
     assert.ok(!/28\/11|מוצ״ש|מוצאי שבת/.test(body), 'checklist has no hard-coded date')

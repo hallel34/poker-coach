@@ -19,6 +19,7 @@
 import type { IdeaId, SeatInfo } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import { isMastered } from './mastery'
+import { applyMoneyDeep, FACTOR } from './stakes'
 import { HANDS_SELECT } from './hands-select'
 import { HANDS_RAISE } from './hands-raise'
 import { HANDS_WEAKACE } from './hands-weakace'
@@ -74,6 +75,9 @@ export interface ScriptedHand {
 export const ALL_HANDS: ScriptedHand[] = [
   ...HANDS_SELECT, ...HANDS_RAISE, ...HANDS_WEAKACE, ...HANDS_READS, ...HANDS_DRAWS,
 ]
+// the hands load with the lesson chunk, so they get the user's stake level here
+// (the rest of the content is converted in applyStakes.ts, before the first render)
+if (FACTOR !== 1) applyMoneyDeep(ALL_HANDS)
 
 export function handsOfIdea(idea: IdeaId): ScriptedHand[] {
   return ALL_HANDS.filter(h => h.idea === idea)

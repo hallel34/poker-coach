@@ -2,17 +2,46 @@
 <html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0c0b" />
+    <title>POKIO — Play Smart. Think Deep.</title>
+    <meta name="description" content="POKIO: לומדים פוקר צעד אחר צעד — שיעורים קצרים, ידיים מלאות, תרגול יומי ושולחן אימון. בעברית, על כסף דמיוני בלבד." />
+    <meta name="application-name" content="POKIO" />
+    <meta name="apple-mobile-web-app-title" content="POKIO" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#073B2E" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>מאמן הפוקר האישי — שולחן 50BB</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="POKIO" />
+    <meta property="og:title" content="POKIO — Play Smart. Think Deep." />
+    <meta property="og:description" content="לומדים פוקר צעד אחר צעד: שיעורים קצרים, ידיים מלאות ותרגול יומי. בעברית, על כסף דמיוני בלבד." />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="he_IL" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      /* loading screen: shown until the app replaces #root */
+      html, body { margin: 0; background: #073B2E; }
+      .pk-splash { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; background: radial-gradient(90% 60% at 50% 25%, rgba(20,110,84,.6), rgba(20,110,84,0) 70%), linear-gradient(180deg, #073B2E, #04231B); }
+      .pk-splash svg { display: block; }
+      .pk-emblem { display: block; height: 135px; width: auto; filter: drop-shadow(0 14px 26px rgba(0,0,0,.55)); animation: pk-in .7s cubic-bezier(.34,1.56,.64,1) both, pk-bob 2.5s 0.7s ease-in-out infinite; }
+      .pk-word { animation: pk-in .6s .2s ease-out both; }
+      .pk-tag { font: 700 11px/1 system-ui, sans-serif; letter-spacing: .24em; color: #D9AD55; animation: pk-in .6s .35s ease-out both; }
+      .pk-bar { width: 96px; height: 2px; border-radius: 2px; background: rgba(217,173,85,.2); overflow: hidden; }
+      .pk-bar i { display: block; width: 45%; height: 100%; background: linear-gradient(90deg, transparent, #F6DE9A, #D9AD55, transparent); animation: pk-load 1.25s ease-in-out infinite; }
+      @keyframes pk-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+      @keyframes pk-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+      @keyframes pk-load { from { transform: translateX(-110%); } to { transform: translateX(230%); } }
+      @media (prefers-reduced-motion: reduce) { .pk-splash * { animation: none !important; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--splash--><div class="pk-splash" role="status" aria-label="POKIO נטען"><img class="pk-emblem" src="/brand/emblem.webp" width="112" height="135" alt=""><div class="pk-word"><svg height="30" width="147" viewBox="63 -13 3600 735" aria-hidden="true"><path d="M205 455V322H345Q371 322 392.5 311.5Q414 301 427.0 280.0Q440 259 440 228Q440 197 427.0 175.5Q414 154 392.5 143.5Q371 133 345 133H205V0H376Q444 0 499.0 27.5Q554 55 586.0 105.5Q618 156 618 228Q618 298 586.0 349.5Q554 401 499.0 428.0Q444 455 376 455ZM63 709V0H242V709Z M1148.0 722Q1066.0 722 997.0 694.0Q928.0 666 876.5 616.0Q825.0 566 796.0 498.5Q767.0 431 767.0 353Q767.0 275 795.5 208.5Q824.0 142 875.0 92.0Q926.0 42 995.0 14.5Q1064.0 -13 1146.0 -13Q1228.0 -13 1297.0 14.5Q1366.0 42 1417.0 92.0Q1468.0 142 1496.5 209.0Q1525.0 276 1525.0 354Q1525.0 432 1496.5 499.0Q1468.0 566 1417.0 616.5Q1366.0 667 1297.5 694.5Q1229.0 722 1148.0 722ZM1146.0 562Q1206.0 562 1250.0 536.0Q1294.0 510 1318.0 463.0Q1342.0 416 1342.0 353Q1342.0 307 1328.5 269.0Q1315.0 231 1289.0 203.5Q1263.0 176 1227.0 161.0Q1191.0 146 1146.0 146Q1086.0 146 1042.0 171.5Q998.0 197 974.0 244.0Q950.0 291 950.0 353Q950.0 401 963.5 439.5Q977.0 478 1003.0 505.5Q1029.0 533 1065.0 547.5Q1101.0 562 1146.0 562Z M2145.0 709 1877.0 339 2134.0 0H2352.0L2059.0 368V305L2363.0 709ZM1715.0 709V0H1894.0V709Z M2536.0 709V0H2715.0V709Z M3286.0 722Q3204.0 722 3135.0 694.0Q3066.0 666 3014.5 616.0Q2963.0 566 2934.0 498.5Q2905.0 431 2905.0 353Q2905.0 275 2933.5 208.5Q2962.0 142 3013.0 92.0Q3064.0 42 3133.0 14.5Q3202.0 -13 3284.0 -13Q3366.0 -13 3435.0 14.5Q3504.0 42 3555.0 92.0Q3606.0 142 3634.5 209.0Q3663.0 276 3663.0 354Q3663.0 432 3634.5 499.0Q3606.0 566 3555.0 616.5Q3504.0 667 3435.5 694.5Q3367.0 722 3286.0 722ZM3284.0 562Q3344.0 562 3388.0 536.0Q3432.0 510 3456.0 463.0Q3480.0 416 3480.0 353Q3480.0 307 3466.5 269.0Q3453.0 231 3427.0 203.5Q3401.0 176 3365.0 161.0Q3329.0 146 3284.0 146Q3224.0 146 3180.0 171.5Q3136.0 197 3112.0 244.0Q3088.0 291 3088.0 353Q3088.0 401 3101.5 439.5Q3115.0 478 3141.0 505.5Q3167.0 533 3203.0 547.5Q3239.0 562 3284.0 562Z" fill="#F2EFE7"/></svg></div><div class="pk-tag">PLAY SMART. THINK DEEP.</div><div class="pk-bar"><i></i></div></div><!--/splash--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

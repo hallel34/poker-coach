@@ -32,10 +32,47 @@
 - New UI text goes through `src/strings.ts` (one strings file; approved copy moves there gradually).
 - Acceptance: `tests/smoke-p1.mjs` checks 6–14.
 
-## Tests
-81 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1 — all green.
+## Phase 1 — fix and measure (branch feat/phase-1-polish-measure, owner's plan of 29/11) ✅
+- T1 analytics wrapper `track()` — off by default and in tests; whitelisted id-only props; `#debug` panel;
+  `docs/analytics.md`. No provider connected, nothing leaves the device.
+- T2 lesson complete: primary "לשיעור הבא", secondary "חזרה למפה", replay as a link; guarded haptic.
+- T3 home: continue CTA first and above the fold at 320x640 … 1280x800; onboarding below it; chips wrap.
+- T4 table: hand review is a scroll region ending above "יד הבאה"; status/coach lines expand ("עוד").
+- T5 a11y: axe-core — no violations on home, lesson, review, table, profile; text ≥12px (one 11px tag);
+  glossary chips restyled; 44px targets.
+- T6 `docs/content-review.md` (185 items) via `npm run content-review`; C1 (c8, c20, c21, hw6) and C2
+  (b1, b2, b24, hr1) marked needs-review. No answer or text changed.
+- Acceptance: `tests/smoke-phase1.mjs`. Screenshots 320/390/1280 before/after in `docs/phase1/`.
 
-## Next: Stage 3 (infrastructure) — blocked on accounts/decisions below.
+## Tests
+83 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1,
+smoke-phase1, smoke-consent — all green. Lint (oxlint src tests scripts): 0 errors, 3 warnings.
+
+## Phase 2 prep (branch feat/phase-2-prep) — prepared, nothing enabled
+Owner's answers (29/11): reviewer = an experienced player who can explain decisions; PostHog, consent-first,
+4 events, no recording/autocapture, don't promise "no personal data"; 8–12 adult testers, 10-min session,
+2 days without reminder, then one reminder to opt-ins. Not an approval to merge, publish or collect data.
+- PostHog sink behind consent (`src/posthog.ts`), inert without a build key. `tests/smoke-consent.mjs`.
+- `docs/analytics.md` (pseudonymous wording, owner steps), `docs/privacy-draft.md` (Hebrew, not published).
+- Content: everything marked **unverified**; `docs/content-review-batch1.md` = 8 flagged + 15 sample.
+- `docs/phase2-experiment.md` — the test plan.
+
+### Update after the owner's second round (29/11, 19:17) — still nothing enabled
+- Deletion id: our own random id, shown and copyable in "המשחק שלי", kept after withdrawing; every event is
+  sent under it (PostHog bootstrap distinct id). Location enrichment off on every event (`$geoip_disable`).
+- Events from the moment of consent are queued until the library loads (none lost); withdrawing pauses
+  sending, re-consent resumes.
+- `scripts/posthog-delete.mjs` (dry run by default) + `docs/data-deletion.md`: the documented PostHog route
+  for profile-less events, the free-plan retention limit (1 year, not adjustable), the 30-day proposal as a
+  manual step, and the real-event checklist that must pass before anything is promised.
+- `docs/consent-copy.md`: the full consent-card and settings text for approval; invitation/reminder are
+  placeholders (the owner's drafts were not in the material received).
+
+## Needs you before Phase 2 can start
+1. A content reviewer for batch 1.
+2. PostHog EU project + "Discard client IP data" + retention; then the key for a test build (never in git).
+3. Privacy policy: fill the [[…]] fields, approve, publish at a URL (needs a domain or a page on the site).
+4. Approve the consent text, the reminder text and the tester list.
 
 ## Needs you (manual / decisions) — before Stage 3+
 - Firebase project (Analytics, Crashlytics, Auth, Firestore, Remote Config): create it and share the web

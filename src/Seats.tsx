@@ -20,7 +20,7 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
 
   return (
     <div className="seat-diagram" aria-label="מפת מקומות בשולחן">
-      <svg viewBox="0 0 320 188" width="100%" role="img">
+      <svg viewBox="0 0 320 188" width="100%" role="img" aria-label="מפת מקומות בשולחן: אתה, היריב, הכפתור והבליינדים">
         <defs>
           <radialGradient id="feltg" cx="50%" cy="38%" r="72%"><stop offset="0%" stopColor="#2f8a62" /><stop offset="55%" stopColor="#1d6447" /><stop offset="100%" stopColor="#0c3727" /></radialGradient>
           <linearGradient id="railg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3a2a1c" /><stop offset="100%" stopColor="#160f09" /></linearGradient>
@@ -44,25 +44,25 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
                 strokeWidth="2"
               />
               {isHero && (
-                <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="800" fill="#1b1405">אתה</text>
+                <text x={x} y={y + 4} textAnchor="middle" fontSize="12" fontWeight="800" fill="#1b1405">אתה</text>
               )}
               {isVillain && seats.villainName && (
-                <text x={x} y={y + 26} textAnchor="middle" fontSize="11" fontWeight="700" fill="#ffffff">{seats.villainName}</text>
+                <text x={x} y={y + 26} textAnchor="middle" fontSize="12" fontWeight="700" fill="#ffffff">{seats.villainName}</text>
               )}
               {blind && (
-                <text x={x} y={y + (isVillain ? 38 : 26)} textAnchor="middle" fontSize="9.5" fill="#ffffffaa">{blind}</text>
+                <text x={x} y={y + (isVillain ? 38 : 26)} textAnchor="middle" fontSize="11" fill="#ffffffcc">{blind}</text>
               )}
             </g>
           )
         })}
         {/* the button (D) and the two blinds, on the felt in front of their seats */}
         {(() => { const p = inward(4); return (
-          <g aria-label={S.seats.button}>
+          <g role="img" aria-label={S.seats.button}>
             <circle cx={p.x} cy={p.y} r="8" fill="#fbf7ee" stroke="#8c8576" strokeWidth="1.5" />
             <text x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize="10" fontWeight="800" fill="#15130f">D</text>
           </g>) })()}
         {[5, 6].map(seat => { const p = inward(seat); return (
-          <g key={`b${seat}`} aria-label={seat === 5 ? S.seats.sb : S.seats.bb}>
+          <g key={`b${seat}`} role="img" aria-label={seat === 5 ? S.seats.sb : S.seats.bb}>
             <circle cx={p.x} cy={p.y} r="6.5" fill={seat === 5 ? '#c0392b' : '#2160c4'} stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />
             {seat === 6 && <circle cx={p.x + 4} cy={p.y - 3} r="6.5" fill="#2160c4" stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />}
           </g>) })}
