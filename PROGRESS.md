@@ -32,10 +32,23 @@
 - New UI text goes through `src/strings.ts` (one strings file; approved copy moves there gradually).
 - Acceptance: `tests/smoke-p1.mjs` checks 6–14.
 
-## Tests
-81 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1 — all green.
+## Phase 1 — fix and measure (branch feat/phase-1-polish-measure, owner's plan of 29/11) ✅
+- T1 analytics wrapper `track()` — off by default and in tests; whitelisted id-only props; `#debug` panel;
+  `docs/analytics.md`. No provider connected, nothing leaves the device.
+- T2 lesson complete: primary "לשיעור הבא", secondary "חזרה למפה", replay as a link; guarded haptic.
+- T3 home: continue CTA first and above the fold at 320x640 … 1280x800; onboarding below it; chips wrap.
+- T4 table: hand review is a scroll region ending above "יד הבאה"; status/coach lines expand ("עוד").
+- T5 a11y: axe-core — no violations on home, lesson, review, table, profile; text ≥12px (one 11px tag);
+  glossary chips restyled; 44px targets.
+- T6 `docs/content-review.md` (185 items) via `npm run content-review`; C1 (c8, c20, c21, hw6) and C2
+  (b1, b2, b24, hr1) marked needs-review. No answer or text changed.
+- Acceptance: `tests/smoke-phase1.mjs`. Screenshots 320/390/1280 before/after in `docs/phase1/`.
 
-## Next: Stage 3 (infrastructure) — blocked on accounts/decisions below.
+## Tests
+82 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1,
+smoke-phase1 — all green. Lint (oxlint src tests scripts): 0 errors, 3 warnings.
+
+## Next: Phase 2 (retention experiments) — needs the owner's approval of the test group and copy; analytics provider choice for E1.
 
 ## Needs you (manual / decisions) — before Stage 3+
 - Firebase project (Analytics, Crashlytics, Auth, Firestore, Remote Config): create it and share the web

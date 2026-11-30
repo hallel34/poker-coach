@@ -12,6 +12,7 @@ import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds } from './equity'
 import { play } from './sound'
 import { S } from './strings'
+import { track } from './analytics'
 import type { BotAction, BotView } from './bots'
 import { botDecide as decideBot } from './bots'
 import { IconSpeaker, IconMute } from './Icons'
@@ -284,9 +285,11 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
   const winCache = useRef<{ key: string; pct: number | null }>({ key: '', pct: null })
   const [showLog, setShowLog] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
+  const [coachOpen, setCoachOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const start = () => {
+    track('table_sit', { returning })
     setSeated(true)
     if (h) setHandsPlayed(n => n + 1) // the previous hand just ended
     setHint(null)
@@ -332,6 +335,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
     const over = h.street === 'done' || h.street === 'showdown'
     if (over && handDoneFired.current !== h.handNo) {
       handDoneFired.current = h.handNo
+      track('table_hand_end', { hero_won: h.seats[0].stack > (handStart.current.stacks[0] ?? Infinity), showdown: h.street === 'showdown' })
       onHandDone()
     }
   }, [h, onHandDone])
@@ -511,7 +515,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
   const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null
 
   return (
-    <div className="game-screen" role="dialog" aria-label="שולחן אימון">
+    <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
         <button className="x-btn" onClick={() => setSeated(false)} aria-label="יציאה מהשולחן">✕</button>
         <div className="gt-title">שולחן אימון <span>· יד {h.handNo}</span></div>
@@ -593,17 +597,17 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
         </div>
       </div>
 
-      <div className="gt-info">
+      <div className="gt-info" tabIndex={0} aria-label={S.table.infoArea}>
         {!handOver && (
           <div className="gt-statusbar">
-            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">אתה יושב ב: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span></button>
+            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">אתה יושב ב: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span><span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
             {heroTurn && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
           </div>
         )}
         {heroTurn && hint && hint.sig === hintSig && (
           <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
         )}
-        {h.coach && <div className="feedback">{money(h.coach)}</div>}
+        {h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text">{money(h.coach)}</span><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}

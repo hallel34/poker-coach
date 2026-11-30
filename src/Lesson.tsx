@@ -12,7 +12,7 @@ import type { ScriptedHand, HandDecision, HandAction } from './hands'
 import { STREET_HE, pickHandsForNode, findRetestHand, handTypes } from './hands'
 import { CardView } from './App'
 import Mascot from './Mascot'
-import { IconCheck, IconX, IconClose, IconHeart } from './Icons'
+import { IconCheck, IconX, IconClose, IconHeart, IconBook } from './Icons'
 import SeatDiagram from './Seats'
 import type { TermDef } from './terms'
 import { withCards, TermText } from './RichText'
@@ -25,7 +25,7 @@ import HandDemo from './HandDemo'
 import { demoForIdea, villainOf } from './demo'
 import { equity, tableOdds } from './equity'
 import { EquityBar } from './Odds'
-import { play } from './sound'
+import { play, soundEnabled } from './sound'
 import { CountUp } from './Journey'
 import { S } from './strings'
 
@@ -130,7 +130,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   }, [stepIdx, handIdx, phase])
   const shell = (inner: ReactNode, fit = false) => (
     <div className={`lesson-screen${fit ? ' fit' : ''}`} ref={screenRef}>
-      <div className="lesson-inner">{inner}</div>
+      <main className="lesson-inner">{inner}</main>
     </div>
   )
 
@@ -260,6 +260,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     completedRef.current = true
     onComplete(xpRef.current, { ...statsRef.current, missedTypes: [...missedRef.current] })
     play('win')
+    buzz([30, 40, 60])
     setPhase('complete')
   }
 
@@ -383,8 +384,11 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           </>
         ) : (
           <>
-            <button className="big-btn" onClick={onExit}>חזרה למפה</button>
-            <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>שחק שוב את השיעור</button>
+            {nextTitle
+              ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
+              : <button className="big-btn" onClick={onExit}>חזרה למפה</button>}
+            {nextTitle && <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למפה</button>}
+            <button className="link-btn muted replay-link" onClick={restart}>שחק שוב את השיעור</button>
           </>
         )}
       </div>,
@@ -504,7 +508,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {hintKeys.length > 0 && (
           <ul className="term-hints" aria-label="מילים חדשות">
             {hintKeys.map(k => { const d = TERMS.find(x => x.key === k)!; return (
-              <li key={k}><button type="button" className="term-hint" onClick={() => setTermPop(d)}><b>{d.label}</b> — {d.short}</button></li>
+              <li key={k}><button type="button" className="term-hint" onClick={() => setTermPop(d)} aria-label={`מילה חדשה: ${d.label}. ${d.short}`}><IconBook size={16} className="th-ic" /><span><b>{d.label}</b> — {d.short}</span></button></li>
             ) })}
           </ul>
         )}
@@ -556,4 +560,15 @@ function Confetti() {
       ))}
     </div>
   )
+}
+
+// A short haptic tap where supported (guards navigator.vibrate; never under
+// reduced motion; follows the sound setting so "quiet" means quiet).
+function buzz(pattern: number[]): void {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (!soundEnabled()) return
+    navigator.vibrate(pattern)
+  } catch { /* unsupported */ }
 }

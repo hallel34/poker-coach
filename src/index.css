@@ -1693,3 +1693,88 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
     radial-gradient(circle, transparent 0 14px, rgba(255, 255, 255, .45) 14.5px 15.3px, transparent 15.8px),
     repeating-conic-gradient(from 7deg, var(--chip) 0 30deg, var(--chip-edge) 30deg 45deg);
 }
+/* internal analytics debug panel (#debug) */
+.debug-panel { position: fixed; z-index: 90; inset: auto 8px 72px 8px; max-height: 45vh; overflow: auto; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .92); border: 1px solid #3a6; color: #cfe; font: 12px/1.45 ui-monospace, monospace; text-align: left; }
+.debug-panel ol { margin: 6px 0 0; padding-inline-start: 18px; }
+.dbg-head { display: flex; gap: 8px; align-items: center; }
+.dbg-head button { margin-inline-start: auto; background: #234; color: #cfe; border: 1px solid #3a6; border-radius: 6px; padding: 4px 10px; min-height: 32px; }
+/* T2: lesson complete — the next lesson is the primary action */
+.next-lesson-cta { font-size: 17.5px; }
+.replay-link { display: block; margin: 10px auto 0; }
+
+/* ---- T3: home — one hero CTA above the fold (390x844 and 320x640) ---- */
+.stat-sub { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+.app { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+.tabbar { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-height: 760px) {
+  .topbar { padding: 4px 0 10px; margin-bottom: 4px; }
+  .topbar::after { display: none; }
+  .logo-mark { width: 34px; height: 34px; }
+  .logo-name { font-size: 26px; }
+  .player-card { padding: 8px 10px; margin-bottom: 10px; }
+  .pc-id { padding-bottom: 8px; gap: 10px; }
+  .pc-id .p-avatar { width: 44px !important; height: 44px !important; }
+  .pc-id .p-avatar svg { width: 44px; height: 44px; }
+  .pc-rank { font-size: 17px; }
+  .pc-level { display: none; }
+  .player-card .stat-pill { padding: 6px 8px; }
+  .player-card .stat-pill b { font-size: 22px; }
+  .continue-card { padding: 14px 14px 14px; }
+  .cc-title { font-size: 20px; margin: 4px 0 2px; }
+  .cc-sub { display: none; }
+  .cc-meta { margin: 4px 0 10px; }
+  .cc-progress { margin-bottom: 12px; }
+  .continue-btn { min-height: 50px; padding: 12px; }
+}
+@media (max-width: 340px) {
+  .logo-name small { display: none; }
+  .pc-profile { padding: 6px 8px; font-size: 12px; }
+  .player-card .stat-pill { grid-template-columns: auto 1fr; column-gap: 5px; }
+  .stat-sub { font-size: 11.5px; }
+}
+
+/* ---- T4: table — nothing clipped; status and coach lines expand on tap ---- */
+.gt-info { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; scroll-padding-bottom: 8px; }
+.game-screen.over .gt-table-area { flex: 1 1 auto; min-height: min(330px, 44vh); }
+.game-screen.over .gt-info { flex: 1 1 auto; min-height: 140px; }
+.game-screen.over .gt-info::after { content: ''; position: sticky; bottom: -6px; display: block; height: 14px; margin-top: -14px; background: linear-gradient(transparent, rgba(10, 12, 11, .9)); pointer-events: none; }
+.gt-statusbar .status-line, .gt-coach { position: relative; padding-bottom: 20px; }
+.gt-coach { display: block; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.gt-coach .gt-status-text { -webkit-line-clamp: 3; }
+.gt-coach.open .gt-status-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.gt-more { position: absolute; bottom: 3px; inset-inline-end: 10px; font-size: 12px; font-weight: 800; color: var(--gold-hi); }
+@media (max-height: 700px) { .game-screen.over .gt-table-area { min-height: min(280px, 42vh); } }
+@media (max-height: 700px) {
+  .game-screen.over .gt-table-area { min-height: 318px; }
+  .game-screen.over .gt-info { min-height: 112px; }
+  .gt-top .gt-title { font-size: 16px; }
+}
+.gt-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---- T5: accessibility ---- */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* minimum 12px text */
+.stat-sub, .rec-tag, .node-reward, .felt-label, .seat-caption, .gt-badge, .ot-pct, .gt-plate .st,
+.cw-acc, .cw-label, .ach-desc, .ach-xp, .bet-amt, .q-side, .hc-how, .profile-note, .cb-legend { font-size: max(12px, 1em); }
+.stat-sub, .rec-tag, .node-reward, .felt-label, .seat-caption, .gt-badge, .ot-pct, .cw-acc, .cw-label, .ach-desc, .ach-xp { font-size: 12px; }
+.gt-pos { font-size: 11px; }
+.btn-cap, .gt-dock .actions .btn-cap { font-size: 12px; }
+.cw-label { line-height: 1.25; }
+/* glossary chips: clearly "a word to learn", not an answer */
+.term-hint {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; text-align: start;
+  background: transparent; border: none; border-inline-start: 3px solid var(--accent); border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, rgba(226, 184, 95, .08), rgba(226, 184, 95, 0));
+  color: var(--text-2); font-size: 13.5px; box-shadow: none;
+}
+.term-hint b { color: var(--gold-hi); text-decoration: underline dotted rgba(251, 231, 174, .6); text-underline-offset: 3px; }
+.th-ic { flex: 0 0 auto; color: var(--gold-hi); }
+/* card-back choices: 44px wide targets */
+.look-opt.cb { width: 44px; height: 60px; }
+.toggle-row { min-height: 44px; }
+/* T5: last sub-12px text (specificity matches the earlier rules) */
+.tab-btn { font-size: 12px; }
+.gt-plate .gt-pos { font-size: 11px; line-height: 1.5; }
+.felt-box .seat-caption, .stake-opt span, .reinforce-tag, .cg-k { font-size: 12px; }
+@media (max-width: 380px) { .ot-hand { font-size: 12px; } }
+@media (max-width: 340px) { .stat-sub { font-size: 12px; } }

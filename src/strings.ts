@@ -10,6 +10,9 @@ export const S = {
   table: {
     sit: 'שב לשולחן',
     sitAgain: 'חזור לשולחן',
+    more: 'עוד',
+    less: 'פחות',
+    infoArea: 'מה קרה ביד — אפשר לגלול',
   },
   date: {
     placeholder: 'יי/חח/שששש',
@@ -19,6 +22,7 @@ export const S = {
   },
   nav: { back: 'חזרה' },
   complete: {
+    next: (title: string) => `לשיעור הבא: ${title}`,
     streakMilestone: (n: number) => `${n} ימים ברצף!`,
     streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
   },
