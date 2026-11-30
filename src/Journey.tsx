@@ -15,6 +15,7 @@ import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
 import { streakUnit } from './hebrew'
+import { SHOP, FREEZE_MAX } from './coins'
 import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
@@ -309,7 +310,7 @@ export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: 
           <b>{cur.title}</b>
           {cur.sub && <span className="cel-sub">{cur.sub}</span>}
         </span>
-        <span className="cel-xp">+{cur.xp} XP</span>
+        {cur.xp > 0 && <span className="cel-xp">+{cur.xp} XP</span>}
       </div>
     </div>
   )
@@ -415,7 +416,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       </div>
 
       <h2 className="settings-h">התאמה אישית</h2>
-      <p className="profile-note">פריטים נפתחים מהישגים. הם משנים רק את המראה, לא את המשחק.</p>
+      <p className="profile-note">פריטים נפתחים מהישגים או בחנות, בצ׳יפים שצוברים מהלימוד. הם משנים רק את המראה, לא את המשחק.</p>
       <div className="look-row">
         <span className="look-k">דמות</span>
         {(['spade', 'heart', 'diamond', 'club'] as Avatar[]).map(a => {
@@ -455,4 +456,54 @@ export function reviewNote(j: Journey, idea: IdeaId, type: string): string | nul
   if (!m) return null
   const d = reviewAfter(m)
   return d === 0 ? 'הנקודה הזאת תחזור בחזרה המותאמת של היום' : d === 1 ? 'הנקודה הזאת תחזור לחזרה מחר' : `הנקודה הזאת תחזור לחזרה בעוד ${d} ימים`
+}
+
+// ---------- PokerBear chips: header counter + the shop (stage א) ----------
+export function CoinIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="coin-ic">
+      <circle cx="12" cy="12" r="10" fill="#D9AD55" stroke="#9C7428" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="6.5" fill="none" stroke="#7A5A1C" strokeWidth="1.2" strokeDasharray="2 2" />
+      <path d="M12 7.2 C13.2 9 15.3 10.2 15.3 12.1 A1.9 1.9 0 0 1 12.6 13.8 L13.3 16.3 H10.7 L11.4 13.8 A1.9 1.9 0 0 1 8.7 12.1 C8.7 10.2 10.8 9 12 7.2 Z" fill="#171B1B" />
+    </svg>
+  )
+}
+export function CoinChip({ coins, onClick }: { coins: number; onClick: () => void }) {
+  return <button className="coin-chip" onClick={onClick} aria-label={`${coins} צ׳יפים — לחנות`}><CoinIcon /><b>{coins}</b></button>
+}
+const LOOK_PREVIEW: Record<string, string> = { heart: '♥', diamond: '♦', club: '♣' }
+export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string) => void; onWear: (look: Journey['look']) => void }) {
+  const mine = owned(j)
+  const w = j.wallet
+  return (
+    <div className="shop">
+      <h1 className="page">החנות</h1>
+      <div className="shop-balance"><CoinIcon size={26} /><b>{w.coins}</b><span>צ׳יפים של PokerBear</span></div>
+      <p className="profile-note">צוברים צ׳יפים מלימוד: 1 על כל XP, 1 על כל תשובה נכונה, 5 על כל יד בשולחן שהגיעה לפלופ. הצ׳יפים הם כסף של משחק בלבד — אי אפשר לקנות אותם, למכור אותם או להמיר אותם לכסף או לפרסים.</p>
+      <ul className="shop-list">
+        {SHOP.map(it => {
+          const has = it.kind === 'freeze' ? false : it.kind === 'cardBack' ? mine.cardBack.includes(it.value) : it.kind === 'felt' ? mine.felt.includes(it.value) : mine.avatar.includes(it.value)
+          const worn = it.kind !== 'freeze' && j.look[it.kind] === it.value
+          const full = it.kind === 'freeze' && w.freezes >= FREEZE_MAX
+          const short = w.coins < it.price
+          return (
+            <li key={it.id} className={`shop-item${has ? ' owned' : ''}`}>
+              <span className={`shop-prev ${it.kind === 'cardBack' ? `look-opt cb cb-${it.value}` : it.kind === 'felt' ? `look-opt fe fe-${it.value}` : it.kind === 'avatar' ? 'av' : 'fz'}`} aria-hidden="true">
+                {it.kind === 'avatar' ? LOOK_PREVIEW[it.value] : it.kind === 'freeze' ? <IconFlame size={20} /> : null}
+              </span>
+              <span className="shop-text">
+                <b>{it.title}</b>
+                <small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? (worn ? 'בשימוש' : 'שלך') : 'משנה רק את המראה'}</small>
+              </span>
+              {has
+                ? (worn ? <span className="shop-tag">בשימוש</span> : <button className="big-btn secondary shop-btn" onClick={() => { if (it.kind !== 'freeze') onWear({ ...j.look, [it.kind]: it.value }) }}>ללבוש</button>)
+                : <button className="big-btn shop-btn" disabled={short || full} onClick={() => onBuy(it.id)} aria-label={`לקנות ${it.title} ב־${it.price} צ׳יפים`}>
+                    {full ? 'מלא' : <><CoinIcon size={16} />{it.price}</>}
+                  </button>}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
 }

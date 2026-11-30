@@ -1586,4 +1586,50 @@ t('review #2: saved hands from before the rule stay (nothing removed); old state
   // the table node's XP is granted once by App's completeNodeOnce guard (checked end to end in smoke-review)
 })
 
+// ---- stage א: PokerBear chips ----
+const coins = await import('/tmp/pokertest/coins.js')
+t('chips: earn adds to balance and lifetime; negative or fractional amounts are safe', () => {
+  let w = coins.emptyWallet()
+  w = coins.earn(w, 20); w = coins.earn(w, 2.9); w = coins.earn(w, -5)
+  assert.deepEqual([w.coins, w.earned], [22, 22])
+})
+t('chips: buying — needs enough chips, never twice, freezes capped; achievements unlock for free', () => {
+  let w = { ...coins.emptyWallet(), coins: 300 }
+  assert.deepEqual(coins.buy(w, 'cardBack:gold'), { ok: false, reason: 'coins' })
+  let r = coins.buy(w, 'felt:navy'); assert.ok(r.ok); w = r.wallet
+  assert.equal(w.coins, 100); assert.deepEqual(w.items, ['felt:navy']); assert.equal(w.earned, 0, 'spending never lowers lifetime')
+  assert.deepEqual(coins.buy(w, 'felt:navy'), { ok: false, reason: 'owned' })
+  assert.deepEqual(coins.buy(w, 'avatar:heart', true), { ok: false, reason: 'owned' }, 'already unlocked by an achievement')
+  r = coins.buy(w, 'freeze'); assert.ok(r.ok); w = r.wallet; r = coins.buy(w, 'freeze'); assert.ok(r.ok); w = r.wallet
+  assert.equal(w.freezes, 2); assert.equal(w.coins, 0)
+  assert.deepEqual(coins.buy({ ...w, coins: 999 }, 'freeze'), { ok: false, reason: 'max' })
+  assert.deepEqual(coins.buy(w, 'nope'), { ok: false, reason: 'unknown' })
+  const j = { ...jm.emptyJourney(), wallet: { ...coins.emptyWallet(), items: ['cardBack:gold', 'avatar:club'] } }
+  const o = jm.owned(j)
+  assert.ok(o.cardBack.includes('gold') && o.avatar.includes('club') && !o.felt.includes('navy'), 'bought items are owned')
+})
+t('chips: a streak freeze covers missed days only if every missed day can be covered', () => {
+  const today = new Date(2026, 10, 30, 10)
+  const k = n => { const d = new Date(2026, 10, 30); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  assert.deepEqual(coins.freezesNeeded([k(1), k(2)], today), [], 'yesterday active: nothing to cover')
+  assert.deepEqual(coins.freezesNeeded([k(0)], today), [])
+  assert.deepEqual(coins.freezesNeeded([k(2), k(3)], today), [k(1)])
+  assert.deepEqual(coins.freezesNeeded([k(3)], today), [k(1), k(2)])
+  assert.deepEqual(coins.freezesNeeded([], today), [])
+  const w1 = { ...coins.emptyWallet(), freezes: 1 }
+  assert.deepEqual(coins.applyFreezes(w1, [k(3)], today).frozen, [], 'two missed days, one freeze: not used')
+  const r = coins.applyFreezes(w1, [k(2), k(3)], today)
+  assert.deepEqual(r.frozen, [k(1)]); assert.equal(r.wallet.freezes, 0)
+  // the streak counts frozen days but they are not lesson days
+  const g = { ...game.emptyGame(), lessonDays: [k(2), k(3)], frozenDays: [k(1)] }
+  assert.equal(game.streakOf(g, today), 3)
+  assert.equal(game.streakOf({ ...g, frozenDays: undefined }, today), 0)
+})
+t('chips: old saves load with an empty wallet; a bad wallet is cleaned', () => {
+  const j = jm.sanitizeJourney({ v: 1, days: {}, skills: {}, counters: { lessons: 2 } })
+  assert.deepEqual(j.wallet, coins.emptyWallet())
+  const k = jm.sanitizeJourney({ v: 1, wallet: { coins: -4, earned: 'x', items: ['felt:navy', 'hack', 7], freezes: 9 } })
+  assert.deepEqual(k.wallet, { coins: 0, earned: 0, items: ['felt:navy'], freezes: coins.FREEZE_MAX })
+})
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
