@@ -1,7 +1,7 @@
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { IconPath, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconClock } from './Icons'
+import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconClock } from './Icons'
 import type { CardT } from './poker'
 import { RANK_HE, rankDisplay } from './poker'
 import { IDEAS, ideaOf } from './scenarios'
@@ -23,7 +23,7 @@ import Placement from './Placement'
 import type { Journey } from './journey'
 import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
 import type { Celebration } from './Journey'
-import { PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
+import { ShopPage, CoinChip, PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
 import { IconUser, IconCalendar } from './Icons'
 import { S } from './strings'
@@ -31,6 +31,7 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
+import { earn, buy, applyFreezes, COINS } from './coins'
 import { BrandSheet, BrandLogo, BrandLoader, Eyebrow, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
@@ -296,7 +297,7 @@ function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: ()
 
 // ---------- home: continue card + the path ----------
 type Tab = 'path' | 'drill' | 'table' | 'tools'
-type ToolView = 'ranges' | 'glossary' | 'cheatsheet' | 'lessons' | 'checklist' | 'drill' | 'settings'
+type ToolView = 'ranges' | 'glossary' | 'cheatsheet' | 'lessons' | 'checklist' | 'drill' | 'settings' | 'shop'
 
 function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
   const r = (size - 6) / 2
@@ -527,6 +528,7 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
     { v: 'cheatsheet', title: 'דף עזר: המתמטיקה של פוקר', sub: 'אילו ידיים, כלל 2–4, סוגי שחקנים, מחיר מול סיכוי', icon: <IconTarget /> },
     { v: 'checklist', title: 'צ׳קליסט לערב המשחק', sub: 'כללי הזהב וההחלטות לפני שמתיישבים', icon: <IconChecklist /> },
     { v: 'lessons', title: 'השיעורים המלאים', sub: 'ההסברים המלאים מאחורי כל רעיון', icon: <IconList /> },
+    { v: 'shop', title: 'החנות', sub: 'מה אפשר לקנות בצ׳יפים של PokerBear', icon: <IconGift /> },
     { v: 'settings', title: 'המשחק שלי', sub: `${STAKE_LINE()}${gameDateLabel() ? ` · ${gameDateLabel()}` : ''}`, icon: <IconSliders /> },
   ]
   return (
@@ -572,7 +574,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' }
+type View = { kind: 'path' } | { kind: 'lesson'; nodeId: string } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'table' } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' }
 
 export default function App() {
   if (typeof location !== 'undefined' && location.hash === '#brand') return <BrandSheet />
@@ -680,8 +682,16 @@ function PokioApp() {
   useEffect(() => {
     const gain = game.xp - seenXp.current
     seenXp.current = game.xp
-    if (gain > 0) updateJourney(j => recordXp(j, gain))
+    if (gain > 0) updateJourney(j => recordXp({ ...j, wallet: earn(j.wallet, COINS.perXp * gain) }, gain))
   }, [game.xp]) // eslint-disable-line react-hooks/exhaustive-deps
+  // streak freeze: on open, held freezes cover missed days so the streak survives (stage א)
+  useEffect(() => {
+    const r = applyFreezes(journey.wallet, [...game.lessonDays, ...(game.frozenDays ?? [])], new Date())
+    if (!r.frozen.length) return
+    updateGame(g => ({ ...g, frozenDays: [...(g.frozenDays ?? []), ...r.frozen].slice(-60) }))
+    updateJourney(j => ({ ...j, wallet: { ...j.wallet, freezes: r.wallet.freezes } }))
+    setCelebs(c => [...c, { id: `freeze:${r.frozen.join(',')}`, kind: 'quest', title: 'הקפאת רצף נוצלה', sub: r.frozen.length === 1 ? 'פספסת יום אחד — הרצף נשמר' : `פספסת ${r.frozen.length} ימים — הרצף נשמר`, xp: 0, icon: 'flame' }])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const updateGame = (fn: (g: GameState) => GameState) => {
     setGame(prev => {
       const next = fn(prev)
@@ -707,7 +717,11 @@ function PokioApp() {
     const prev = tpRef.current
     tpRef.current = p
     if (analyticsEnabled()) for (const a of answersBetween(prev, p, journey)) track('decision_answered', { correct: a.ok, idea: a.idea, spot_type: a.type, source: checkOnly ? 'placement' : view.kind === 'lesson' ? 'lesson' : 'drill' })
-    updateJourney(j => recordAnswers(j, answersBetween(prev, p, j), new Date(), checkOnly))
+    updateJourney(j => {
+      const answers = answersBetween(prev, p, j)
+      const next = recordAnswers(j, answers, new Date(), checkOnly)
+      return checkOnly ? next : { ...next, wallet: earn(next.wallet, COINS.perCorrect * answers.filter(a => a.ok).length) }
+    })
     setTrainerProgress(p)
     saveTrainerProgress(p)
     updateGame(g => clearSettledReinforcement(g, p))
@@ -795,6 +809,7 @@ function PokioApp() {
         </div>
         <div className="topbar-end">
           {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
+          <CoinChip coins={journey.wallet.coins} onClick={() => setView({ kind: 'shop' })} />
           {view.kind !== 'profile' && <button className="icon-btn" onClick={() => setView({ kind: 'profile' })} aria-label="הפרופיל שלי"><IconUser size={20} /></button>}
         </div>
       </header>
@@ -830,7 +845,7 @@ function PokioApp() {
       {view.kind === 'lessons' && <Suspense fallback={<ScreenLoading />}><Tools.LessonsPage progress={progress} rec={rec} onDay={n => setView({ kind: 'day', n })} /></Suspense>}
 
       {view.kind === 'day' && <Suspense fallback={<ScreenLoading />}><Tools.DayView n={view.n} progress={progress} save={save} /></Suspense>}
-      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><Suspense fallback={<ScreenLoading />}><Table returning={journey.counters.hands > 0} onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></Suspense></>)}
+      {view.kind === 'table' && (<><h1 className="page">שולחן אימון</h1><Suspense fallback={<ScreenLoading />}><Table returning={journey.counters.hands > 0} onHandDone={() => { completeNodeOnce('table', TABLE_XP); updateJourney(j => { const n = recordHand(j); return { ...n, wallet: earn(n.wallet, COINS.perHand) } }) }} sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} /></Suspense></>)}
       {view.kind === 'exam' && (
         <>
           <h1 className="page">מבחן מסכם</h1>
@@ -892,6 +907,7 @@ function PokioApp() {
       {view.kind === 'glossary' && <Suspense fallback={<ScreenLoading />}><Tools.GlossaryPage /></Suspense>}
       {view.kind === 'cheatsheet' && <Suspense fallback={<ScreenLoading />}><Tools.CheatSheetPage /></Suspense>}
       {view.kind === 'settings' && <SettingsPage prefs={prefs} onPrefs={updatePrefs} />}
+      {view.kind === 'shop' && <ShopPage j={journey} onBuy={id => updateJourney(j => { const r = buy(j.wallet, id); return r.ok ? { ...j, wallet: r.wallet } : j })} onWear={look => updateJourney(j => ({ ...j, look }))} />}
       {view.kind === 'placement' && (
         <Placement
           key={view.idea}

@@ -112,6 +112,7 @@ export interface GameState {
   heartsDay: string // local date key the hearts belong to
   doneNodes: string[]
   lessonDays: string[] // local date keys with >= 1 completed lesson
+  frozenDays?: string[] // days covered by a streak freeze — keep the streak, are not lesson days (added 2026-11-30)
   // Lessons whose last play ended below REINFORCE_BELOW: nodeId -> the
   // spot-types missed in that play. A label only — it never gates the path.
   reinforce: Record<string, string[]>
@@ -270,7 +271,7 @@ export function skipIdea(g: GameState, idea: IdeaId): GameState {
 // Consecutive days with a completed lesson, ending today — or yesterday
 // (today is still playable, the streak is not broken yet).
 export function streakOf(g: GameState, d: Date = new Date()): number {
-  const days = new Set(g.lessonDays)
+  const days = new Set([...g.lessonDays, ...(g.frozenDays ?? [])])
   let cursor = todayKey(d)
   if (!days.has(cursor)) {
     cursor = dayBefore(cursor)

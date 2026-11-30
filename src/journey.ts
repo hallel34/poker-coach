@@ -13,6 +13,8 @@ import { spotOf } from './mastery'
 import type { GameState } from './game'
 import { PATH, todayKey, streakOf } from './game'
 import type { DailyGoal } from './prefs'
+import type { Wallet } from './coins'
+import { emptyWallet, sanitizeWallet, SHOP } from './coins'
 
 export const JOURNEY_KEY = 'poker-coach-journey-v1'
 const DAY_MS = 86_400_000
@@ -58,6 +60,7 @@ export interface Journey {
   look: { cardBack: CardBack; felt: Felt; avatar: Avatar }
   sound: boolean
   daily: { day: string; done: boolean; tries: number } // daily challenge (added 2026-11-29)
+  wallet: Wallet // PokerBear chips (added 2026-11-30)
 }
 
 export function emptyJourney(): Journey {
@@ -67,6 +70,7 @@ export function emptyJourney(): Journey {
     unlocked: {}, quests: { day: '', done: [] }, week: { key: '', types: [], done: false },
     activity: [], look: { cardBack: 'midnight', felt: 'emerald', avatar: 'spade' }, sound: true,
     daily: { day: '', done: false, tries: 0 },
+    wallet: emptyWallet(),
   }
 }
 
@@ -108,6 +112,8 @@ export function sanitizeJourney(raw: unknown): Journey | null {
     sound: r.sound !== false,
     // older saves have no daily challenge yet: start empty (migration, unit-tested)
     daily: { day: String(r.daily?.day ?? ''), done: !!r.daily?.done, tries: num(r.daily?.tries) },
+    // older saves have no wallet yet: start empty (migration, unit-tested)
+    wallet: sanitizeWallet(r.wallet),
   }
 }
 
@@ -304,6 +310,13 @@ export function owned(j: Journey): { cardBack: CardBack[]; felt: Felt[]; avatar:
     if (a.reward.kind === 'cardBack') o.cardBack.push(a.reward.id)
     if (a.reward.kind === 'felt') o.felt.push(a.reward.id)
     if (a.reward.kind === 'avatar') o.avatar.push(a.reward.id)
+  }
+  // bought in the shop
+  for (const id of j.wallet?.items ?? []) {
+    const it = SHOP.find(s => s.id === id)
+    if (it?.kind === 'cardBack' && !o.cardBack.includes(it.value)) o.cardBack.push(it.value)
+    if (it?.kind === 'felt' && !o.felt.includes(it.value)) o.felt.push(it.value)
+    if (it?.kind === 'avatar' && !o.avatar.includes(it.value)) o.avatar.push(it.value)
   }
   return o
 }

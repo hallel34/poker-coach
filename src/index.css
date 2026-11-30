@@ -2113,3 +2113,34 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
   .play-layout .felt-box { margin: 6px 6px 16px; }
   .play-layout .action-dock { margin: 0; border-radius: var(--r-lg); border: 1px solid var(--hair); padding-bottom: 14px; }
 }
+
+/* ---- PokerBear chips + shop (stage א) ---- */
+.coin-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(217, 173, 85, .45); background: linear-gradient(180deg, rgba(217, 173, 85, .16), rgba(217, 173, 85, .05)); color: var(--gold-hi); font: inherit; }
+.coin-chip b { font-family: var(--brand-font); font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; direction: ltr; }
+.coin-ic { display: block; flex: 0 0 auto; }
+.shop-balance { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; padding: 14px 16px; border-radius: var(--r-lg); background: linear-gradient(180deg, #1B2120, var(--surface)); border: 1px solid var(--hair); }
+.shop-balance b { font-family: var(--brand-font); font-weight: 800; font-size: 30px; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.shop-balance span { color: var(--text-2); font-size: 14px; }
+.shop-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.shop-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
+.shop-item.owned { border-color: rgba(43, 178, 122, .35); }
+.shop-prev { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 24px; color: var(--text); }
+.shop-prev.av, .shop-prev.fz { background: var(--surface-3); }
+.shop-prev.look-opt.cb { width: 36px; height: 50px; margin-inline: 6px; }
+.shop-prev.fz { color: #8fd3ff; }
+.shop-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.shop-text small { color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
+.shop-btn { flex: 0 0 auto; width: auto; min-width: 92px; min-height: 44px; padding: 8px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; }
+.shop-btn:disabled { opacity: .45; }
+.shop-tag { flex: 0 0 auto; font-size: 13px; font-weight: 700; color: var(--brand-emerald); padding: 0 8px; }
+/* the header holds logo + chips + profile: keep them apart on phones */
+@media (max-width: 440px) {
+  .topbar { gap: 8px; }
+  .topbar .pokio-logo { gap: 7px !important; }
+  .topbar .pokio-mark { width: 32px; height: auto; }
+  .topbar .pokio-wordmark { height: 16px; width: auto; }
+  .topbar-end { gap: 6px; }
+  .topbar .coin-chip { padding: 0 10px; gap: 5px; }
+  .topbar .icon-btn { min-width: 44px; }
+}
+@media (max-width: 350px) { .topbar .pokio-wordmark { height: 13px; } .topbar .coin-chip { padding: 0 8px; } }
