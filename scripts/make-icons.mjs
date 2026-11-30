@@ -1,4 +1,4 @@
-// POKIO icons, social image and loading screen (brand guide v2), from the brand
+// PokerBear icons, social image and loading screen (brand guide v2), from the brand
 // sources: the emblem render (design/source/emblem-cutout.png, made by
 // scripts/make-brand-assets.py) for large sizes, the simplified mark (src/brand.ts)
 // for the favicon and the SVG icon, the outlined wordmark (src/wordmark.ts).
@@ -7,7 +7,7 @@
 // and the loading screen inside index.html.
 // Run: node tests/compile-tests.mjs && PW_CORE=… CHROME=… node scripts/make-icons.mjs
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
-const { BRAND, MARK_BODY, MARK_STEM, MARK_GEM, MARK_GLOSS, MARK_RIM, WORDMARK_D, WORDMARK_BOX } = await import('/tmp/pokertest/brand.js')
+const { BRAND, MARK_BODY, MARK_STEM, MARK_GEM, MARK_GLOSS, MARK_RIM, WORDMARK_D, WORDMARK_ACCENT_D, WORDMARK_BOX } = await import('/tmp/pokertest/brand.js')
 const ROOT = new URL('../', import.meta.url)
 const PUB = new URL('public/', ROOT)
 mkdirSync(new URL('brand/', PUB), { recursive: true })
@@ -22,12 +22,12 @@ const mark = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path
 const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markDefs}<rect x="1" y="1" width="62" height="62" rx="14" fill="url(#tile)" stroke="${BRAND.gold}" stroke-opacity=".55" stroke-width="1.5"/>${mark(8, 6, 0.75)}</svg>`
 writeFileSync(new URL('icon.svg', PUB), icon)
 const B = WORDMARK_BOX
-const word = (h, fill = BRAND.ivory) => `<svg height="${h}" width="${Math.round(h * B.w / B.h)}" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" aria-hidden="true"><path d="${WORDMARK_D}" fill="${fill}"/></svg>`
+const word = (h, fill = BRAND.ivory) => `<svg height="${h}" width="${Math.round(h * B.w / B.h)}" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" aria-hidden="true"><path d="${WORDMARK_D}" fill="${fill}"/><path d="${WORDMARK_ACCENT_D}" fill="${BRAND.gold}"/></svg>`
 
 // loading screen inside index.html (replaced when the app mounts)
 {
   const html = new URL('index.html', ROOT)
-  const splash = `<!--splash--><div class="pk-splash" role="status" aria-label="POKIO נטען"><img class="pk-emblem" src="/brand/emblem.webp" width="112" height="135" alt=""><div class="pk-word">${word(30)}</div><div class="pk-tag">PLAY SMART. THINK DEEP.</div><div class="pk-bar"><i></i></div></div><!--/splash-->`
+  const splash = `<!--splash--><div class="pk-splash" role="status" aria-label="PokerBear נטען"><img class="pk-emblem" src="/brand/emblem.webp" width="112" height="135" alt=""><div class="pk-word">${word(24)}</div><div class="pk-tag">PLAY SMART. THINK DEEP.</div><div class="pk-bar"><i></i></div></div><!--/splash-->`
   writeFileSync(html, readFileSync(html, 'utf8').replace(/<!--splash-->[\s\S]*<!--\/splash-->/, splash))
 }
 
@@ -36,7 +36,7 @@ const tileHtml = (px, maskable) => `<div style="width:${px}px;height:${px}px;dis
 const og = `<div style="width:1200px;height:630px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:56px;background:radial-gradient(60% 70% at 30% 20%,rgba(217,173,85,.18),transparent 60%),radial-gradient(80% 80% at 50% 30%,#0E5A45,${BRAND.green} 55%,#03201A)">
 <div style="position:absolute;inset:26px;border:3px solid ${BRAND.gold};border-radius:34px;opacity:.85"></div>
 <img src="${emblemPng}" style="height:420px;filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))">
-<div style="display:flex;flex-direction:column;align-items:flex-start;gap:18px">${word(108)}<div style="width:100%;height:3px;background:linear-gradient(90deg,${BRAND.gold},transparent)"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:18px">${word(72)}<div style="width:100%;height:3px;background:linear-gradient(90deg,${BRAND.gold},transparent)"></div>
 <div style="font:700 30px Outfit;letter-spacing:.2em;color:${BRAND.gold}">PLAY SMART. THINK DEEP.</div><div style="font:700 26px Outfit;color:#B7C4BC">Learn Poker. Level Up.</div>
 <div dir="rtl" style="font:400 26px Heebo;color:#B7C4BC">לומדים פוקר בעברית · על כסף דמיוני</div></div></div>`
 

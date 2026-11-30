@@ -1,4 +1,4 @@
-// Lesson / placement emblem = Spade, POKIO's character (Brand.tsx). Thin wrapper
+// Lesson / placement emblem = Spade, PokerBear's character (Brand.tsx). Thin wrapper
 // so the existing screens keep their props: cheer → celebrate, sad (hearts out) →
 // rest, idle → thumbs up (encouragement), wow → crown.
 import { Spade } from './Brand'

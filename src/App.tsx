@@ -31,7 +31,7 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
-import { BrandSheet, PokioLogo, PokioLoader, Eyebrow, Spade } from './Brand'
+import { BrandSheet, BrandLogo, BrandLoader, Eyebrow, Spade } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
@@ -67,7 +67,7 @@ function XpBar({ xp }: { xp: number }) {
     </div>
   )
 }
-function ScreenLoading() { return <div className="screen-loading"><PokioLoader /></div> }
+function ScreenLoading() { return <div className="screen-loading"><BrandLoader /></div> }
 
 
 const LS_KEY = 'poker-coach-progress-v1'
@@ -141,7 +141,7 @@ function LevelCard({ onPick, value = null }: { onPick: (l: Level) => void; value
       <div className="mascot-row ob-hello">
         <Spade pose="wave" size={84} eager />
         <div>
-          <div className="setup-title">ברוך הבא ל־POKIO. כמה אתה משחק פוקר?</div>
+          <div className="setup-title">ברוך הבא ל־PokerBear. כמה אתה משחק פוקר?</div>
           <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
         </div>
       </div>
@@ -377,7 +377,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
   return (
     <>
-      <h1 className="sr-only">POKIO — המסלול שלך</h1>
+      <h1 className="sr-only">PokerBear — המסלול שלך</h1>
       <PlayerHeader game={game} tp={trainerProgress} j={journey} onProfile={onProfile} />
 
       <div className="home-grid">
@@ -462,7 +462,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
       <div className={`home-path${onboarding ? ' ob-wait' : ''}`} {...(onboarding ? { inert: true } : {})}>
       {lockMsg && <div className="lock-msg">השיעור הזה נפתח אחרי שמסיימים את השיעור שלפניו.</div>}
 
-      <div className="section-head"><Eyebrow>POKIO Journey</Eyebrow><h3 className="section-h">המסלול</h3></div>
+      <div className="section-head"><Eyebrow>PokerBear Journey</Eyebrow><h3 className="section-h">המסלול</h3></div>
       {IDEAS.map(idea => {
         const types = spotTypesOfIdea(idea.id)
         const prog = typesProgress(trainerProgress, idea.id, types)
@@ -788,7 +788,7 @@ function PokioApp() {
       {intro && <Intro onDone={() => setIntro(false)} />}
       <header className="topbar">
         <div className="logo">
-          <PokioLogo size={40} />
+          <BrandLogo size={40} />
           <span className="logo-stake">{STAKE_LINE()}</span>
         </div>
         <div className="topbar-end">

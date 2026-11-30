@@ -1,4 +1,4 @@
-// POKIO brand constants and the simplified mark's geometry (brand guide v2).
+// PokerBear brand constants and the simplified mark's geometry (brand guide v2).
 // One source for the React logo, the canvas share card and the generated icons.
 // Pure data, no DOM.
 //
@@ -6,10 +6,10 @@
 // hero, splash, store and large use; this simplified geometric mark (SVG) for
 // 32 px, favicon and UI. Original construction: two lobes + apex + stem, an
 // inner diamond (emerald), gold rim, obsidian body. No face on the mark.
-import { WORDMARK_D, WORDMARK_BOX } from './wordmark'
+import { WORDMARK_D, WORDMARK_ACCENT_D, WORDMARK_BOX } from './wordmark'
 
 export const BRAND = {
-  name: 'POKIO',
+  name: 'PokerBear',
   tagline: 'PLAY SMART. THINK DEEP.',
   tagline2: 'Learn Poker. Level Up.',
   green: '#073B2E', // Poker Green — environment, primary surfaces
@@ -27,4 +27,4 @@ export const MARK_GEM = 'M32 18.5 L 37.6 28 L 32 37.5 L 26.4 28 Z'
 export const MARK_GLOSS = 'M17.5 26 C 20 20 25 15 29 11' // soft highlight on the left shoulder
 export const MARK_RIM = 2.6
 
-export { WORDMARK_D, WORDMARK_BOX }
+export { WORDMARK_D, WORDMARK_ACCENT_D, WORDMARK_BOX }

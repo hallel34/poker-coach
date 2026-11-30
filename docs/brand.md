@@ -1,6 +1,9 @@
-# POKIO — brand system (implements brand guide v2)
+# PokerBear — brand system (brand guide v2 visuals)
 
-**POKIO** · *PLAY SMART. THINK DEEP.* · *Learn Poker. Level Up.*
+Renamed from POKIO on 2026-11-30: an existing real-money poker app is called Pokio.
+The owner chose **PokerBear**. Visuals (emblem, mark, Spade, colours, motion) are unchanged.
+
+**PokerBear** · *PLAY SMART. THINK DEEP.* · *Learn Poker. Level Up.*
 Premium, gamified poker training for beginners and regular players. Training only, play money.
 Sources from the owner (approved direction 2026-11-29) are in `design/source/`
 (brand guide v2, screen concepts v2, Spade pose sheet, emblem render).
@@ -9,13 +12,13 @@ Sources from the owner (approved direction 2026-11-29) are in `design/source/`
 | tier | what | where |
 |---|---|---|
 | Dimensional emblem | the render (obsidian, gold rim, emerald gem) — `src/assets/emblem*.webp`, `public/brand/emblem.webp` | intro, loading screen, loader, app icons, OG image, share cards |
-| Simplified mark | original geometric SVG: two lobes + apex + stem, inner emerald diamond, gold rim — `PokioMark` (`src/brand.ts`) | header, favicon, UI, ≤ 32 px, table watermark |
-- Wordmark: POKIO in **Outfit 800**, uppercase, tracking 10%, as **outlines**
+| Simplified mark | original geometric SVG: two lobes + apex + stem, inner emerald diamond, gold rim — `BrandMark` (`src/brand.ts`) | header, favicon, UI, ≤ 32 px, table watermark |
+- Wordmark: POKERBEAR in **Outfit 800**, uppercase, tracking 6%, POKER in ink + BEAR in gold, as **outlines**
   (`src/wordmark.ts`, made by `scripts/make-wordmark.py`) — never a font glyph or emoji.
 - Tagline: Outfit 700, gold, letter-spaced. On ivory below 18 px the tagline uses a darker gold (AA).
-- Dark surfaces: emblem/mark + ivory wordmark. Light surfaces: green wordmark.
-- Components: `PokioLogo` (horizontal / stacked / icon, `tone`, `tagline`), `PokioMark`,
-  `PokioWordmark`, `PokioEmblem`, `PokioLoader`. Brand sheet: open the app with `#brand`.
+- Dark surfaces: emblem/mark + ivory wordmark. Light surfaces: green POKER + dark-gold BEAR.
+- Components: `BrandLogo` (horizontal / stacked / icon, `tone`, `tagline`), `BrandMark`,
+  `BrandWordmark`, `BrandEmblem`, `BrandLoader`. Brand sheet: open the app with `#brand`.
 
 ## Colour
 | | hex | use |
@@ -45,22 +48,22 @@ The owner's 3D renders, cut out on transparency by `scripts/make-brand-assets.py
 Never on every screen, never next to the poker table. The mark has no face.
 
 ## Motion (§05)
-- Intro 7.5 s (first launch only, skippable, `#intro` replays): emblem push-in, gold light sweep, POKIO reveal, underline draw, taglines.
+- Intro 7.5 s (first launch only, skippable, `#intro` replays): emblem push-in, gold light sweep, wordmark reveal, underline draw, taglines.
 - Correct 3.5 s: Spade pops (ease-out-back), emerald glow, gold particles, "נכון!" + gold XP pill. Never blocks taps.
 - Achievement 4 s: rotating gold rays, crown pose, coins, "הישג חדש!" + underline draw. Tap closes.
 - Loader 2.5 s loop: emblem bob, breathing emerald glow, shimmering gold line.
 - `prefers-reduced-motion`: end frame only.
 
 ## Names
-In the product: POKIO Journey (the path), Daily Quests, Poker Challenges (weekly + daily),
-POKIO Coach. **Reserved** until the features exist: POKIO League, Hall of Fame.
+In the product: PokerBear Journey (the path), Daily Quests, Poker Challenges (weekly + daily),
+PokerBear Coach. **Reserved** until the features exist: PokerBear League, Hall of Fame.
 **Player Card**: proposal, waiting for the owner's confirmation — not shown.
 Storage keys keep `poker-coach-*` so progress survives the rename.
 
 ## Regenerating
 ```
 python3 scripts/make-brand-assets.py      # Spade poses + emblem from design/source
-python3 scripts/make-wordmark.py          # POKIO outlines from Outfit 800
+python3 scripts/make-wordmark.py          # POKERBEAR outlines from Outfit 800
 python3 scripts/subset-fonts.py           # Heebo + Outfit subsets
 node tests/compile-tests.mjs && PW_CORE=… CHROME=… node scripts/make-icons.mjs   # icons, OG, loading screen
 ```

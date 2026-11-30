@@ -96,7 +96,7 @@ export function CoachCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) 
   if (!anyData) {
     return (
       <section className="home-card coach-card">
-        <Eyebrow>POKIO Coach</Eyebrow>
+        <Eyebrow>PokerBear Coach</Eyebrow>
         <div className="mascot-row">
           <Spade pose="think" size={84} />
           <div>
@@ -110,7 +110,7 @@ export function CoachCard({ j, onDrill }: { j: Journey; onDrill: (idea: IdeaId) 
   const trend = c.recent.thisWeek !== null && c.recent.lastWeek !== null ? c.recent.thisWeek - c.recent.lastWeek : null
   return (
     <section className="home-card coach-card">
-      <Eyebrow>POKIO Coach</Eyebrow>
+      <Eyebrow>PokerBear Coach</Eyebrow>
       <h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       <div className="coach-grid">
         <div className="cg-item good"><span className="cg-k">החוזקה שלך</span><b>{c.strongest ? ideaOf(c.strongest.idea).title : '—'}</b>{c.strongest && <span className="cg-v">{c.strongest.acc}% נכון</span>}</div>
@@ -347,7 +347,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       </div>
       <h2 className="settings-h">הדרגה שלך</h2>
       <ol className="league" aria-label="דרגות המיומנות">
-        {[...RANKS, { min: rank.total, title: 'מאסטר POKIO' }].map((r, i, all) => {
+        {[...RANKS, { min: rank.total, title: 'מאסטר PokerBear' }].map((r, i, all) => {
           const reached = rank.done >= r.min && (i < all.length - 1 || rank.done === rank.total)
           const current = rank.title === r.title
           return (

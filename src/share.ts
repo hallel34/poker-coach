@@ -14,7 +14,7 @@ export interface ShareInput {
 }
 export interface ShareLines { tag: string; headline: string; detail: string; stats: string[] }
 
-import { BRAND, WORDMARK_D, WORDMARK_BOX } from './brand'
+import { BRAND, WORDMARK_D, WORDMARK_ACCENT_D, WORDMARK_BOX } from './brand'
 const APP_NAME = BRAND.name
 const days = (n: number) => (n === 1 ? 'יום אחד' : `${n} ימים`)
 
@@ -50,9 +50,10 @@ async function drawLockup(ctx: CanvasRenderingContext2D, cx: number, top: number
   const em = await loadEmblem()
   const eh = 150
   if (em) ctx.drawImage(em, cx - (eh * em.width / em.height) / 2, top, eh * em.width / em.height, eh)
-  const b = WORDMARK_BOX, wh = 50, ww = wh * b.w / b.h
+  const b = WORDMARK_BOX, wh = 40, ww = wh * b.w / b.h
   ctx.save(); ctx.translate(cx - ww / 2, top + eh + 26); ctx.scale(wh / b.h, wh / b.h); ctx.translate(-b.x, -b.y)
   ctx.fillStyle = C.text; ctx.fill(new Path2D(WORDMARK_D))
+  ctx.fillStyle = C.gold; ctx.fill(new Path2D(WORDMARK_ACCENT_D))
   ctx.restore()
 }
 
@@ -87,7 +88,7 @@ export async function renderShareCard(c: ShareInput): Promise<HTMLCanvasElement>
   ctx.beginPath(); ctx.roundRect(36, 36, SIZE - 72, SIZE - 72, 48); ctx.stroke()
   ctx.strokeStyle = 'rgba(217,173,85,.25)'; ctx.lineWidth = 2
   ctx.beginPath(); ctx.roundRect(54, 54, SIZE - 108, SIZE - 108, 36); ctx.stroke()
-  // POKIO lockup: symbol + wordmark, drawn from the same geometry as the app logo
+  // PokerBear lockup: symbol + wordmark, drawn from the same geometry as the app logo
   const cx = SIZE / 2
   await drawLockup(ctx, cx, 62)
   // tag pill
