@@ -1,4 +1,5 @@
 import type { Position } from './poker'
+import { applyMoneyDeep, FACTOR } from './stakes'
 
 export interface LessonSection { h: string; body: string[] }
 export interface DayPlan {
@@ -248,3 +249,7 @@ export const CHECKLIST: string[] = [
 ]
 
 export const POSITIONS_ORDER: Position[] = ['early', 'mp', 'co', 'btn', 'sb']
+
+// this content loads with the tools / study-day screens (not on the first visit),
+// so it gets the user's stake level here (see applyStakes.ts for the rest)
+if (FACTOR !== 1) for (const c of [DAYS, GLOSSARY, NUMBER_QUIZ, POT_ODDS_QUIZ, FLOP_SCENARIOS, TABLE_SCENARIOS, EXAM, GOLDEN_RULES, CHECKLIST]) applyMoneyDeep(c)

@@ -33,7 +33,7 @@ const OURS = new Set(['returning', 'node', 'idea', 'correct', 'decisions', 'spot
 try {
   // a real-browser profile, so PostHog's own bot filter does not drop the test events
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' })
-  await ctx.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); Object.defineProperty(navigator, 'userAgentData', { get: () => undefined }) })
+  await ctx.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); Object.defineProperty(navigator, 'userAgentData', { get: () => undefined }); localStorage.setItem('poker-coach-intro-v1', 'seen') })
   const sent = []
   await ctx.route('https://posthog.invalid/**', async r => {
     const buf = r.request().postDataBuffer()
@@ -61,7 +61,15 @@ try {
   await page.waitForSelector('.opt-btn, .lesson-screen .big-btn')
   if (await page.getByText('התחל שיעור').isVisible().catch(() => false)) await page.getByText('התחל שיעור').click()
   await page.locator('.opt-btn').first().click()
-  for (let i = 0; i < 30 && !sent.some(x => x.path.startsWith('/e')); i++) await page.waitForTimeout(500) // PostHog batches ~3 s
+  // PostHog batches ~3 s; the answer can land in a later batch than the lesson start.
+  // An answer is recorded when the hand's decision is saved, so keep playing until one is sent.
+  for (let i = 0; i < 40 && !sent.some(x => x.path.startsWith('/e') && x.body.includes('decision_answered')); i++) {
+    await page.waitForTimeout(500)
+    if (i % 4 !== 3) continue
+    const opt = page.locator('.opt-btn:enabled')
+    if (await opt.count()) await opt.first().click().catch(() => {})
+    else await page.locator('.action-dock .big-btn:visible').first().click({ timeout: 1000 }).catch(() => {})
+  }
   const events = sent.filter(s => s.path.startsWith('/e')).flatMap(s => { const b = JSON.parse(s.body); return Array.isArray(b) ? b : (b.batch ?? [b]) })
   const names = [...new Set(events.map(e => e.event))]
   assert.ok(names.includes('decision_answered') && names.includes('lesson_start'), `events sent: ${names} · requests: ${sent.map(x => x.path).join(' ')}`)

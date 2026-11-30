@@ -7,9 +7,12 @@ export interface Prefs {
   autoSpeak: boolean // read each situation aloud automatically
   termsSeen: Record<string, number> // term key -> times shown as an inline hint
   showOdds: boolean // percentages on the table and in the review
+  dailyGoal: DailyGoal | null // "היעד שלי להיום" (added 2026-11-29; older saves: null)
 }
+export type DailyGoal = 'lesson' | 'xp30' | 'answers10'
+export const DAILY_GOALS: DailyGoal[] = ['lesson', 'xp30', 'answers10']
 export const PREFS_KEY = 'poker-coach-prefs-v1'
-export const DEFAULT_PREFS: Prefs = { level: null, autoSpeak: false, termsSeen: {}, showOdds: true }
+export const DEFAULT_PREFS: Prefs = { level: null, autoSpeak: false, termsSeen: {}, showOdds: true, dailyGoal: null }
 
 // How many times a term gets its inline one-line explanation, by level.
 // After that it stays tappable (the popup) but is no longer spelled out.
@@ -27,6 +30,7 @@ export function loadPrefs(): Prefs {
     if (!raw) return { ...DEFAULT_PREFS, termsSeen: {} }
     const p = { ...DEFAULT_PREFS, ...JSON.parse(raw) } as Prefs
     if (p.level !== null && !(p.level in TERM_HINT_TIMES)) p.level = null
+    if (p.dailyGoal !== null && !DAILY_GOALS.includes(p.dailyGoal)) p.dailyGoal = null
     return p
   } catch { return { ...DEFAULT_PREFS, termsSeen: {} } }
 }

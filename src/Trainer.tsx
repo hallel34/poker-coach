@@ -5,9 +5,13 @@ import type { Idea, Scenario } from './scenarios'
 import { scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import {
-  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf,
+  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf, roundCounter,
 } from './mastery'
 import { CardView } from './App'
+import type { CardT } from './poker'
+import { DAILY_XP } from './daily'
+import { Spade } from './Brand'
+import { CorrectBurst } from './Motion'
 
 // ---------- one training session over an idea's spots ----------
 // Missed spots are re-inserted a few spots later (a different deal of the
@@ -38,15 +42,23 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
   const completionGiven = useRef<Set<string>>(new Set())
   // Deals already served in this session: a re-ask never repeats one.
   const usedIds = useRef<Set<string>>(new Set(queue.map(s => s.id)))
+  // The round's points are fixed at the start; re-asks and "one more right"
+  // deals are added to the queue but are not new points, so the counter shows
+  // the original points only and marks the extra deals as a repeat.
+  const originals = useRef<Set<string>>(new Set(queue.map(s => s.id)))
   const done = idx >= queue.length
   const cur = queue[idx]
+  const counter = roundCounter(queue.map(x => x.id), idx, originals.current)
+  const [burst, setBurst] = useState(0)
 
   const answer = (k: number) => {
     if (picked !== null || !cur) return
     setPicked(k)
     const ok = k === cur.correct
     setStats(s => ({ attempts: s.attempts + 1, correct: s.correct + (ok ? 1 : 0) }))
+    const was = spotOf(progressRef.current ?? {}, idea.id, cur.type).mastered
     const next = applyAnswer(cur.type, ok)
+    if (ok && !was && spotOf(next, idea.id, cur.type).mastered) setBurst(b => b + 1) // the point is now "יושבת"
     if (!ok) {
       const n = reasks.current.get(cur.type) ?? 0
       if (n < 2) {
@@ -114,23 +126,15 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
 
   return (
     <div>
+      {burst > 0 && <CorrectBurst key={burst} text="נכון! הנקודה יושבת" onDone={() => setBurst(0)} />}
       <div className="progress-line">
-        נקודה {idx + 1} מתוך {queue.length} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
+        {counter.kind === 'point'
+          ? <>נקודה {counter.n} מתוך {counter.of}</>
+          : <>חזרה על נקודה — אותו רעיון, קלפים אחרים</>} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
       </div>
+      <div className="drill-bar" aria-hidden="true"><span style={{ width: `${Math.round((100 * Math.min(idx, queue.length)) / Math.max(1, queue.length))}%` }} /></div>
+      <DrillFelt hero={heroCards} board={boardCards} pot={cur.pot} cost={cur.cost} />
       <div className="q-text">{withCards(cur.situation)}</div>
-      <div style={{ textAlign: 'center', margin: '4px 0' }}>
-        <div style={{ color: 'var(--muted)', fontSize: 13 }}>היד שלך</div>
-        {heroCards.map((c, k) => <CardView key={k} c={c} />)}
-      </div>
-      {boardCards.length > 0 && (
-        <div style={{ textAlign: 'center', margin: '4px 0' }}>
-          <div style={{ color: 'var(--muted)', fontSize: 13 }}>על הלוח</div>
-          {boardCards.map((c, k) => <CardView key={k} c={c} />)}
-        </div>
-      )}
-      <div className="pot-line" style={{ fontSize: 16 }}>
-        בקופה: {fmtILS(cur.pot)}{cur.cost ? ` · כדי להישאר ביד: ${fmtILS(cur.cost)}` : ''}
-      </div>
       {cur.actions.map((a, k) => (
         <button key={k}
           className={`opt-btn${picked !== null && k === cur.correct ? ' correct' : ''}${picked === k && k !== cur.correct ? ' wrong' : ''}`}
@@ -248,6 +252,61 @@ export default function Trainer({ idea, progress, onSave, onBack, focusTypes }: 
           onRestart={() => setSessionKey(k => k + 1)}
           focusTypes={focusTypes}
         />
+      )}
+    </div>
+  )
+}
+
+// The spot on an oval of felt with a gold rim (screen concept v2): pot, then your cards, then the board.
+function DrillFelt({ hero, board, pot, cost }: { hero: CardT[]; board: CardT[]; pot: number; cost?: number }) {
+  return (
+    <div className="drill-felt">
+      <div className="pot-line">בקופה: {fmtILS(pot)}{cost ? ` · כדי להישאר ביד: ${fmtILS(cost)}` : ''}</div>
+      {board.length > 0 && <div className="df-row"><span className="df-label">על הלוח</span><span className="df-cards">{board.map((c, k) => <CardView key={k} c={c} />)}</span></div>}
+      <div className="df-row"><span className="df-label">היד שלך</span><span className="df-cards hero">{hero.map((c, k) => <CardView key={k} c={c} />)}</span></div>
+    </div>
+  )
+}
+
+// ---------- daily challenge (brief task 3): one point, same for everyone today ----------
+// A wrong answer costs nothing (no heart): read why, try again. The XP is given
+// once, on the first right answer of the day.
+export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
+  spot: Scenario; idea: Idea; done: boolean; onAnswer: (ok: boolean) => void; onExit: () => void
+}) {
+  const [picked, setPicked] = useState<number | null>(null)
+  const [won, setWon] = useState(false)
+  const heroCards = parseCards(spot.hero)
+  const boardCards = spot.board ? parseCards(spot.board) : []
+  const ok = picked !== null && picked === spot.correct
+  return (
+    <div className="daily-screen">
+      {won && <CorrectBurst xp={DAILY_XP} onDone={() => setWon(false)} />}
+      <div className="progress-line">אתגר היום · {idea.title}{done ? ' · הושלם היום' : ` · +${DAILY_XP} XP בתשובה נכונה`}</div>
+      <DrillFelt hero={heroCards} board={boardCards} pot={spot.pot} cost={spot.cost} />
+      <div className="q-text">{withCards(spot.situation)}</div>
+      {spot.actions.map((a, k) => (
+        <button key={k}
+          className={`opt-btn${picked !== null && ok && k === spot.correct ? ' correct' : ''}${picked === k && k !== spot.correct ? ' wrong' : ''}`}
+          disabled={picked !== null}
+          onClick={() => { setPicked(k); if (k === spot.correct && !done) setWon(true); onAnswer(k === spot.correct) }}>
+          {a}
+        </button>
+      ))}
+      {picked !== null && (
+        <>
+          <div className="mascot-row daily-result">
+            <Spade pose={ok ? 'celebrate' : 'thumbs'} size={88} eager />
+            <div className={`feedback ${ok ? 'good' : 'bad'}`}>
+              {ok ? <>✓ נכון. {withCards(spot.why)}</> : <>✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם.</>}
+            </div>
+          </div>
+          {ok && <RuleBox type={spot.type} />}
+          {ok
+            ? <button className="big-btn" style={{ marginTop: 10 }} onClick={onExit}>חזרה למסלול</button>
+            : <button className="big-btn" style={{ marginTop: 10 }} onClick={() => setPicked(null)}>לנסות שוב</button>}
+          {ok && <p className="muted" style={{ textAlign: 'center', fontSize: 14 }}>אתגר חדש מחר, אחרי חצות.</p>}
+        </>
       )}
     </div>
   )
