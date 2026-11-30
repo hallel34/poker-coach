@@ -1,4 +1,4 @@
-// POKIO brand: page metadata, icons, manifest, the logo's accessible name, the
+// PokerBear brand: page metadata, icons, manifest, the logo's accessible name, the
 // loading screen, and no old product name on any screen. PW_CORE / CHROME as
 // smoke-v6; serves dist on 8956.
 import assert from 'node:assert'
@@ -18,23 +18,25 @@ try {
   assert.ok(raw.includes('pk-splash') && raw.includes('PLAY SMART. THINK DEEP.'), 'loading screen in index.html')
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
   assert.equal(await page.locator('.pk-splash').count(), 0, 'loading screen replaced by the app')
-  assert.equal(await page.title(), 'POKIO — Play Smart. Think Deep.')
+  assert.equal(await page.title(), 'PokerBear — Play Smart. Think Deep.')
   const meta = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('meta[name], meta[property]')].map(m => [m.getAttribute('name') ?? m.getAttribute('property'), m.content])))
-  assert.ok(meta.description?.startsWith('POKIO'), 'meta description')
-  assert.equal(meta['theme-color'], '#073B2E'); assert.equal(meta['og:title'], 'POKIO — Play Smart. Think Deep.'); assert.equal(meta['og:image'], '/og-image.jpg')
+  assert.ok(meta.description?.startsWith('PokerBear'), 'meta description')
+  assert.equal(meta['theme-color'], '#073B2E'); assert.equal(meta['og:title'], 'PokerBear — Play Smart. Think Deep.'); assert.equal(meta['og:image'], '/og-image.jpg')
   // icons + manifest are served and have the right sizes
   const links = await page.$$eval('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]', ls => ls.map(l => l.getAttribute('href')))
   const manifest = await (await page.request.get(`${BASE}/manifest.webmanifest`)).json()
-  assert.equal(manifest.short_name, 'POKIO'); assert.equal(manifest.theme_color, '#073B2E')
+  assert.equal(manifest.short_name, 'PokerBear'); assert.equal(manifest.theme_color, '#073B2E')
   for (const src of [...links, ...manifest.icons.map(i => i.src), '/og-image.jpg']) assert.equal((await page.request.get(BASE + src)).status(), 200, `${src} served`)
   const dims = await page.evaluate(async srcs => Promise.all(srcs.map(s => new Promise(r => { const i = new Image(); i.onload = () => r([s, i.naturalWidth, i.naturalHeight]); i.onerror = () => r([s, 0, 0]); i.src = s }))), ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/og-image.jpg'])
+  assert.equal((await page.request.get(`${BASE}/icon.svg`)).status(), 404, 'the old spade SVG icon is gone')
   assert.deepEqual(dims.map(d => d.slice(1)), [[192, 192], [512, 512], [512, 512], [180, 180], [32, 32], [1200, 630]])
   console.log(`✓ title, description, Open Graph, theme colour; ${links.length} icon links + ${manifest.icons.length} manifest icons served at the right sizes; loading screen`)
   // the logo is the SVG lockup with an accessible name (no glyph logo)
-  assert.equal(await page.locator('.topbar [role="img"][aria-label="POKIO"] svg').count(), 2, 'header: mark + wordmark SVG, named POKIO')
+  assert.equal(await page.locator('.topbar [role="img"][aria-label="PokerBear"] svg').count(), 1, 'header: wordmark as SVG outlines')
+  assert.ok(await page.locator('.topbar [role="img"][aria-label="PokerBear"] img.pokio-mark').evaluate(i => i.complete && i.naturalWidth > 0), 'header: the bear-head mark loads')
   // no old product name on any screen
   const seen = []
-  const check = async where => { const t = await page.locator('body').innerText(); assert.ok(!/מאמן הפוקר|Poker Coach/i.test(t), `old name on ${where}`); seen.push(where) }
+  const check = async where => { const t = await page.locator('body').innerText(); assert.ok(!/מאמן הפוקר|Poker Coach|POKIO/i.test(t), `old name on ${where}`); seen.push(where) }
   await check('home')
   for (const tab of ['תרגול מהיר', 'שולחן', 'כלים']) { await page.locator('.tab-btn', { hasText: tab }).click(); await page.waitForTimeout(600); await check(tab) }
   for (const tool of await page.locator('button.tool-btn').allInnerTexts()) {
@@ -42,14 +44,14 @@ try {
   }
   await page.locator('.icon-btn[aria-label="הפרופיל שלי"]').click(); await page.waitForTimeout(400); await check('profile')
   // brand guide v2: League and Hall of Fame are reserved until those features exist; Player Card awaits confirmation
-  for (const h of ['Player Card', 'POKIO League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not shown`)
+  for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not shown`)
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
-  for (const h of ['POKIO Journey', 'Daily Quests', 'Poker Challenges', 'POKIO Coach']) assert.ok(await page.getByText(h, { exact: true }).count() > 0, `home shows ${h}`)
-  for (const h of ['Player Card', 'POKIO League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not on home`)
-  console.log(`✓ POKIO naming on ${seen.length} screens, no old name; branded sections present, reserved names absent`)
-  // Spade renders load (decoded, transparent WebP) where they are used; the mark is SVG, never a glyph
-  const spades = await page.$$eval('img.spade-char', ims => ims.map(i => [i.complete && i.naturalWidth > 0, i.getAttribute('src')]))
-  assert.ok(spades.length > 0 && spades.every(([ok]) => ok), `Spade images: ${JSON.stringify(spades)}`)
+  for (const h of ['PokerBear Journey', 'Daily Quests', 'Poker Challenges', 'PokerBear Coach']) assert.ok(await page.getByText(h, { exact: true }).count() > 0, `home shows ${h}`)
+  for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not on home`)
+  console.log(`✓ PokerBear naming on ${seen.length} screens, no old name; branded sections present, reserved names absent`)
+  // bear renders load (decoded, transparent WebP) where they are used; the header mark is the head render
+  const spades = await page.$$eval('img.mascot-char', ims => ims.map(i => [i.complete && i.naturalWidth > 0, i.getAttribute('src')]))
+  assert.ok(spades.length > 0 && spades.every(([ok]) => ok), `bear images: ${JSON.stringify(spades)}`)
   assert.equal(await page.locator('.topbar .pokio-mark').count(), 1)
   // first-launch intro: plays on #intro, skippable, then the app
   await page.goto(`${BASE}/#intro`); await page.reload({ waitUntil: 'networkidle' }) // a hash change alone does not reload
@@ -58,7 +60,7 @@ try {
   await page.locator('.mo-skip').click()
   await page.locator('.mo-intro').waitFor({ state: 'detached' })
   assert.equal(await page.evaluate(() => localStorage.getItem('poker-coach-intro-v1')), 'seen')
-  console.log(`✓ Spade renders (${spades.length} on screen), SVG mark in the header, intro plays and skips`)
+  console.log(`✓ bear renders (${spades.length} on screen), head mark in the header, intro plays and skips`)
   assert.deepEqual(errors, [])
   console.log('SMOKE BRAND OK')
 } finally { await browser.close(); server.kill() }

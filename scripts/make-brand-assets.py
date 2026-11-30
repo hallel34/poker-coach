@@ -1,32 +1,29 @@
-# POKIO brand assets from the owner's approved renders (design/source/).
-# - Spade poses: the 3×2 sheet is cut into six poses on a transparent background
-#   (flood fill of the green studio background from the edges — the emerald gem
-#   is enclosed by the gold rim, so it is never reached), trimmed, and saved as
-#   WebP @1x/@2x in src/assets/spade/.
-# - Emblem: the dimensional spade (from the loader video frame), cut out the same
-#   way, saved as WebP in src/assets/ and as a PNG source for the app icons.
-# Re-run after replacing a source render:  python3 scripts/make-brand-assets.py
+# PokerBear brand assets from the owner's approved renders (design/source/bear/).
+# - The bear's six poses, cut out on transparency (flood fill of the green studio
+#   backdrop from the edges; the emerald gem is enclosed by gold, so it stays):
+#   the pose sheet for wave / thumbs / think / rest, and the motion videos' frames
+#   (higher resolution) for celebrate (the correct moment) and crown (achievements).
+#   Saved as WebP, 120/200/320 px tall, in src/assets/bear/.
+# - The head emblem (from the loader video frame) in src/assets/ and as the PNG
+#   source for icons; the app icon tile (the owner's icon) without its white corners.
+# Re-run after replacing a source:  python3 scripts/make-brand-assets.py
 import os
 from collections import deque
 from PIL import Image, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
-SRC = os.path.join(ROOT, 'design', 'source')
+SRC = os.path.join(ROOT, 'design', 'source', 'bear')
 OUT = os.path.join(ROOT, 'src', 'assets')
-os.makedirs(os.path.join(OUT, 'spade'), exist_ok=True)
+os.makedirs(os.path.join(OUT, 'bear'), exist_ok=True)
 
 
-def cutout(im, is_bg):
-    """Flood-fill the background from the image border; return RGBA with soft edges."""
+def cutout(im, is_bg, pocket_min=120, pocket_g=80):
+    """Flood-fill the background from the border (plus large enclosed pockets of it); soft edges."""
     im = im.convert('RGB')
     w, h = im.size
     px = im.load()
     bg = bytearray(w * h)
-    q = deque()
-    for x in range(w):
-        q.append((x, 0)); q.append((x, h - 1))
-    for y in range(h):
-        q.append((0, y)); q.append((w - 1, y))
+    q = deque([(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)] + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)])
     while q:
         x, y = q.popleft()
         i = y * w + x
@@ -37,9 +34,6 @@ def cutout(im, is_bg):
         if x < w - 1: q.append((x + 1, y))
         if y > 0: q.append((x, y - 1))
         if y < h - 1: q.append((x, y + 1))
-    # enclosed pockets of backdrop (between legs, under arms): same colour, not
-    # touching the border. Large dark-green components only, so the emerald gem
-    # (small and bright) is never removed.
     seen = bytearray(w * h)
     for y0 in range(h):
         for x0 in range(w):
@@ -55,7 +49,7 @@ def cutout(im, is_bg):
                         j = ny * w + nx
                         if not seen[j] and not bg[j] and is_bg(px[nx, ny]):
                             seen[j] = 1; q2.append((nx, ny))
-            if len(comp) >= 120 and gsum / len(comp) < 80:
+            if len(comp) >= pocket_min and gsum / len(comp) < pocket_g:
                 for j in comp: bg[j] = 1
     alpha = Image.new('L', (w, h), 255)
     a = alpha.load()
@@ -65,7 +59,6 @@ def cutout(im, is_bg):
         for x in range(w):
             if bg[y * w + x]:
                 a[x, y] = 0
-    # edge pixels next to the background: half alpha and no green spill
     for y in range(1, h - 1):
         for x in range(1, w - 1):
             i = y * w + x
@@ -75,41 +68,70 @@ def cutout(im, is_bg):
                 r, g, b = o[x, y]
                 o[x, y] = (r, min(g, max(r, b) + 6), b)
                 a[x, y] = 150
-    alpha = alpha.filter(ImageFilter.GaussianBlur(0.6))
-    out.putalpha(alpha)
+    out.putalpha(alpha.filter(ImageFilter.GaussianBlur(0.6)))
     return out
 
 
 def trim(im, pad=6):
-    box = im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
-    l, t, r, b = box
+    l, t, r, b = im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
     return im.crop((max(0, l - pad), max(0, t - pad), min(im.width, r + pad), min(im.height, b + pad)))
+
+
+def keep_main(im, min_area_ratio=0.004):
+    """Drop small detached specks (particles, text fragments); keep the bear and real props."""
+    a = im.getchannel('A').point(lambda v: 255 if v > 24 else 0)
+    w, h = im.size
+    m = a.load()
+    seen = bytearray(w * h)
+    comps = []
+    for y0 in range(h):
+        for x0 in range(w):
+            if not m[x0, y0] or seen[y0 * w + x0]:
+                continue
+            comp = []; q = deque([(x0, y0)]); seen[y0 * w + x0] = 1
+            while q:
+                x, y = q.popleft(); comp.append((x, y))
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if 0 <= nx < w and 0 <= ny < h and m[nx, ny] and not seen[ny * w + nx]:
+                        seen[ny * w + nx] = 1; q.append((nx, ny))
+            comps.append(comp)
+    big = max(len(c) for c in comps)
+    al = im.getchannel('A').load()
+    for c in comps:
+        if len(c) < big * min_area_ratio:
+            for x, y in c: al[x, y] = 0
+    return im
 
 
 def save_webp(im, path, height):
     w = round(im.width * height / im.height)
     im.resize((w, height), Image.LANCZOS).save(path, 'WEBP', quality=86, method=6)
-    return os.path.getsize(path)
+    return os.path.getsize(path) // 1024
 
 
-# --- Spade poses (sheet 1536×1024 = 3 × 2 cells of 512) ---
-sheet_bg = lambda p: p[1] - p[0] > 28 and p[1] - p[2] > 6 and p[1] < 140  # green studio backdrop + its shadows
-POSES = ['wave', 'celebrate', 'thumbs', 'think', 'crown', 'rest']
-sheet = Image.open(os.path.join(SRC, 'spade-poses-sheet.jpg'))
-for k, name in enumerate(POSES):
+def save_pose(name, im):
+    sizes = [save_webp(im, os.path.join(OUT, 'bear', f'{name}-{h}.webp'), h) for h in (120, 200, 320)]
+    print(f'bear/{name}: {im.size} → 120/200/320 px: {sizes} KB, ratio {im.width / im.height:.3f}')
+
+
+studio = lambda p: p[1] - p[0] > 28 and p[1] - p[2] > 6 and p[1] < 140    # flat studio green (7,59,46)
+video = lambda p: p[1] - p[0] > 16 and p[1] >= p[2] and p[0] < 40          # the videos' green gradient
+
+# pose sheet 1080×430: 3 × 2 cells of 360×215
+sheet = Image.open(os.path.join(SRC, 'poses-sheet.jpg'))
+for k, name in enumerate(['wave', 'celebrate_small', 'thumbs', 'think', 'crown_small', 'rest']):
+    if name.endswith('_small'):
+        continue
     cx, cy = k % 3, k // 3
-    top, bottom = (0, 492) if cy == 0 else (512, 1024)  # row 1 ends above row 2's crowns / question marks
-    cell = sheet.crop((cx * 512, top, cx * 512 + 512, bottom))
-    cut = trim(cutout(cell, sheet_bg))
-    sizes = []
-    for hgt in (120, 200, 320):  # the browser picks by rendered size × screen density (srcset w descriptors)
-        sizes.append(save_webp(cut, os.path.join(OUT, 'spade', f'{name}-{hgt}.webp'), hgt) // 1024)
-    print(f'spade/{name}: {cut.size} → 120/200/320 px tall: {sizes} KB')
+    cell = sheet.crop((cx * 360, cy * 215, cx * 360 + 360, cy * 215 + 215))
+    save_pose(name, trim(keep_main(cutout(cell, studio, pocket_min=30))))
 
-# --- Emblem (loader frame 720×1280; crop above the gold progress line) ---
-frame = Image.open(os.path.join(SRC, 'emblem-loader-frame.png')).crop((0, 0, 720, 880))
-emblem_bg = lambda p: p[1] - p[0] > 14 and p[1] >= p[2] and p[0] < 40
-em = trim(cutout(frame, emblem_bg), pad=4)
-em.save(os.path.join(SRC, 'emblem-cutout.png'))
-for hgt, name in [(96, 'emblem.webp'), (192, 'emblem@2x.webp'), (440, 'emblem-hero.webp')]:
-    print(f'{name}: {save_webp(em, os.path.join(OUT, name), hgt) // 1024} KB')
+# higher-resolution poses from the motion videos (720×1280 frames; crop out the text below)
+for name, frame, box in [('celebrate', 'correct-frame.png', (40, 230, 680, 880)), ('crown', 'crown-frame.png', (40, 215, 680, 895))]:
+    im = Image.open(os.path.join(SRC, frame)).crop(box)
+    save_pose(name, trim(keep_main(cutout(im, video))))
+
+# head emblem (loader frame; crop above the gold progress line)
+head = trim(keep_main(cutout(Image.open(os.path.join(SRC, 'loader-frame.png')).crop((60, 200, 660, 860)), video, pocket_min=10**9)), pad=4)  # no pockets: keeps the emerald gem and eyes
+head.save(os.path.join(ROOT, 'design', 'source', 'bear', 'head-cutout.png'))
+print('head', head.size, [f'{n}: {save_webp(head, os.path.join(OUT, n), h)} KB' for n, h in [('emblem.webp', 96), ('emblem@2x.webp', 192), ('emblem-hero.webp', 440)]])

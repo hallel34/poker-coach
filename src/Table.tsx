@@ -12,7 +12,7 @@ import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds } from './equity'
 import { play } from './sound'
 import { S } from './strings'
-import { PokioMark } from './Brand'
+import { BrandMark } from './Brand'
 import { track } from './analytics'
 import { IconSpeaker, IconMute } from './Icons'
 import type { HSB, Street } from './tableEngine'
@@ -340,7 +340,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
       </div>
 
       <div className="table-wrap gt-table-area">
-        <div className="gt-table" aria-hidden="true"><div className="gt-felt"><span className="gt-mark"><PokioMark size={64} /></span></div></div>
+        <div className="gt-table" aria-hidden="true"><div className="gt-felt"><span className="gt-mark"><BrandMark size={64} /></span></div></div>
 
         <div className="gt-center" key={`c-${h.handNo}`}>
           {handOver && pot === 0

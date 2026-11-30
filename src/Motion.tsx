@@ -1,14 +1,14 @@
-// POKIO motion moments (brand guide v2 §05). CSS-driven, transform/opacity only,
+// PokerBear motion moments (brand guide v2 §05). CSS-driven, transform/opacity only,
 // and prefers-reduced-motion shows the end frame only.
-// - CorrectBurst (3.5 s): Spade pops in (ease-out-back), emerald glow pulse,
+// - CorrectBurst (3.5 s): the bear pops in (ease-out-back), emerald glow pulse,
 //   gold particle burst, Hebrew confirmation + gold XP pill. Never blocks taps.
 // - AchievementBurst (4 s): rotating gold rays, crown pose pop, particle burst,
 //   gold headline + underline draw. Tap to close.
 // - Intro (7.5 s, first launch only): slow push-in on the emblem, diagonal gold
-//   light sweep, staggered POKIO reveal, gold underline draw, taglines fade in.
+//   light sweep, staggered wordmark reveal, gold underline draw, taglines fade in.
 import { useEffect, useState } from 'react'
 import { BRAND } from './brand'
-import { PokioEmblem, PokioWordmark, Spade } from './Brand'
+import { BrandEmblem, BrandWordmark, Bear } from './Brand'
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const PARTICLES = Array.from({ length: 14 }, (_, i) => i)
@@ -27,7 +27,7 @@ export function CorrectBurst({ xp, text = 'נכון!', onDone, ms = 3500 }: { xp
     <div className="mo-correct" role="status" aria-live="polite" style={{ ['--ms' as string]: `${ms}ms` }}>
       <span className="mo-glow emerald" aria-hidden="true" />
       <Particles />
-      <Spade pose="celebrate" size={150} eager className="mo-pop" />
+      <Bear pose="celebrate" size={150} eager className="mo-pop" />
       <b className="mo-word">{text}</b>
       {xp ? <span className="mo-xp">+{xp} XP</span> : null}
     </div>
@@ -42,7 +42,7 @@ export function AchievementBurst({ title, sub, xp, onDone }: { title: string; su
         <span className="mo-rays" aria-hidden="true" />
         <span className="mo-glow gold" aria-hidden="true" />
         <Particles kind="coin" />
-        <Spade pose="crown" size={190} eager className="mo-pop" />
+        <Bear pose="crown" size={190} eager className="mo-pop" />
       </div>
       <b className="mo-ach-h">הישג חדש!</b>
       <span className="mo-underline" aria-hidden="true" />
@@ -68,8 +68,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
   return (
     <div className={`mo-intro${out ? ' out' : ''}`} onClick={finish} role="dialog" aria-label={`${BRAND.name} — ${BRAND.tagline}`}>
       <span className="mo-sweep" aria-hidden="true" />
-      <div className="mo-intro-emblem"><PokioEmblem hero size={260} /></div>
-      <div className="mo-intro-word"><PokioWordmark height={44} /></div>
+      <div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
+      <div className="mo-intro-word"><BrandWordmark height={30} /></div>
       <span className="mo-intro-line" aria-hidden="true" />
       <span className="mo-intro-tag">{BRAND.tagline}</span>
       <span className="mo-intro-tag2">{BRAND.tagline2}</span>
