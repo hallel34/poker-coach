@@ -45,10 +45,34 @@
 - Acceptance: `tests/smoke-phase1.mjs`. Screenshots 320/390/1280 before/after in `docs/phase1/`.
 
 ## Tests
-82 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1,
-smoke-phase1 — all green. Lint (oxlint src tests scripts): 0 errors, 3 warnings.
+83 unit tests · smokes: smoke-v6, smoke-hands, smoke, ten-check, smoke-journey, smoke-p0, smoke-p1,
+smoke-phase1, smoke-consent — all green. Lint (oxlint src tests scripts): 0 errors, 3 warnings.
 
-## Next: Phase 2 (retention experiments) — needs the owner's approval of the test group and copy; analytics provider choice for E1.
+## Phase 2 prep (branch feat/phase-2-prep) — prepared, nothing enabled
+Owner's answers (29/11): reviewer = an experienced player who can explain decisions; PostHog, consent-first,
+4 events, no recording/autocapture, don't promise "no personal data"; 8–12 adult testers, 10-min session,
+2 days without reminder, then one reminder to opt-ins. Not an approval to merge, publish or collect data.
+- PostHog sink behind consent (`src/posthog.ts`), inert without a build key. `tests/smoke-consent.mjs`.
+- `docs/analytics.md` (pseudonymous wording, owner steps), `docs/privacy-draft.md` (Hebrew, not published).
+- Content: everything marked **unverified**; `docs/content-review-batch1.md` = 8 flagged + 15 sample.
+- `docs/phase2-experiment.md` — the test plan.
+
+### Update after the owner's second round (29/11, 19:17) — still nothing enabled
+- Deletion id: our own random id, shown and copyable in "המשחק שלי", kept after withdrawing; every event is
+  sent under it (PostHog bootstrap distinct id). Location enrichment off on every event (`$geoip_disable`).
+- Events from the moment of consent are queued until the library loads (none lost); withdrawing pauses
+  sending, re-consent resumes.
+- `scripts/posthog-delete.mjs` (dry run by default) + `docs/data-deletion.md`: the documented PostHog route
+  for profile-less events, the free-plan retention limit (1 year, not adjustable), the 30-day proposal as a
+  manual step, and the real-event checklist that must pass before anything is promised.
+- `docs/consent-copy.md`: the full consent-card and settings text for approval; invitation/reminder are
+  placeholders (the owner's drafts were not in the material received).
+
+## Needs you before Phase 2 can start
+1. A content reviewer for batch 1.
+2. PostHog EU project + "Discard client IP data" + retention; then the key for a test build (never in git).
+3. Privacy policy: fill the [[…]] fields, approve, publish at a URL (needs a domain or a page on the site).
+4. Approve the consent text, the reminder text and the tester list.
 
 ## Needs you (manual / decisions) — before Stage 3+
 - Firebase project (Analytics, Crashlytics, Auth, Firestore, Remote Config): create it and share the web

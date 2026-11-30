@@ -43,6 +43,7 @@ import { play, setSoundEnabled } from './sound'
 import { IconUser, IconCalendar } from './Icons'
 import { S } from './strings'
 import { track, recentEvents, analyticsEnabled } from './analytics'
+import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
 
@@ -462,6 +463,54 @@ function DateField({ value, onSave }: { value: string | null; onSave: (iso: stri
   )
 }
 
+// Consent for usage data. Shown only in a build that has a PostHog key and
+// only until the user answers. "No" is remembered; it can be changed in settings.
+function ConsentCard() {
+  const [answered, setAnswered] = useState(() => getConsent() !== null)
+  if (!posthogConfigured() || answered) return null
+  const answer = (c: 'yes' | 'no') => { setConsent(c); setAnswered(true); if (c === 'yes') void startPosthogIfAllowed().then(() => track('app_open', { returning: false })) }
+  return (
+    <section className="home-card consent-card" aria-labelledby="consent-h">
+      <h3 id="consent-h" className="hc-h">{S.consent.title}</h3>
+      <p className="hc-sub">{S.consent.body}</p>
+      <div className="consent-actions">
+        <button className="big-btn" onClick={() => answer('yes')}>{S.consent.yes}</button>
+        <button className="big-btn secondary" onClick={() => answer('no')}>{S.consent.no}</button>
+      </div>
+    </section>
+  )
+}
+function ConsentSetting() {
+  const [on, setOn] = useState(() => getConsent() === 'yes')
+  const [id, setId] = useState(() => getAnonId())
+  const [copied, setCopied] = useState(false)
+  if (!posthogConfigured()) return null
+  const copy = async () => {
+    if (!id) return
+    try { await navigator.clipboard.writeText(id) } catch {
+      const r = document.createRange(); const el = document.getElementById('anon-id'); if (el) { r.selectNodeContents(el); const sel = getSelection(); sel?.removeAllRanges(); sel?.addRange(r) }
+    }
+    setCopied(true); window.setTimeout(() => setCopied(false), 2000)
+  }
+  return (
+    <>
+      <label className="toggle-row">
+        <input type="checkbox" checked={on} onChange={e => { const v = e.target.checked; setOn(v); setConsent(v ? 'yes' : 'no'); if (v) void startPosthogIfAllowed().then(() => setId(getAnonId())); else void stopPosthog() }} />
+        <span>{S.consent.setting}</span>
+      </label>
+      <div className="anon-id-box">
+        <div className="aid-title">{S.consent.idTitle}</div>
+        {id ? (
+          <>
+            <div className="aid-row"><code id="anon-id" dir="ltr">{id}</code><button className="big-btn secondary aid-copy" onClick={copy}>{copied ? S.consent.copied : S.consent.copy}</button></div>
+            <div className="aid-help">{S.consent.idHelp}</div>
+          </>
+        ) : <div className="aid-help">{S.consent.noId}</div>}
+      </div>
+    </>
+  )
+}
+
 function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) => void }) {
   const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true }) }
   return (
@@ -479,6 +528,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
           <span>להקריא בקול כל מצב בשיעור</span>
         </label>
       )}
+      <ConsentSetting />
       <div className="sub">כל הסכומים בשיעורים יותאמו לגובה המשחק שלך. ההחלטות והאחוזים זהים בכל הרמות.</div>
       <h3 className="settings-h">כמה עולה כניסה אצלכם?</h3>
       <StakeChoices onPick={pick} />
@@ -619,6 +669,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
         </section>
       )}
 
+      <ConsentCard />
       {/* onboarding questions sit under the main action (T3): the CTA stays above the fold */}
       {prefs.level === null || editLevel
         ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />

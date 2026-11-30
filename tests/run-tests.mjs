@@ -1294,4 +1294,19 @@ t('analytics: off by default (and in tests); on, it keeps only whitelisted id-li
   an.configureAnalytics({ enabled: false })
 })
 
+const ph = await import('/tmp/pokertest/posthog.js')
+t('posthog sink: only the four agreed events, only our props; never configured in tests; no consent by default', () => {
+  assert.deepEqual([...ph.SENT_EVENTS].sort(), ['app_open', 'decision_answered', 'lesson_complete', 'lesson_start'])
+  assert.equal(ph.toPosthog({ name: 'tool_open', props: { tool: 'glossary' }, t: 0 }), null, 'other events are not sent')
+  assert.equal(ph.toPosthog({ name: 'heart_lost', props: { hearts_left: 2 }, t: 0 }), null)
+  assert.deepEqual(ph.toPosthog({ name: 'decision_answered', props: { correct: true, idea: 'select' }, t: 0 }), { event: 'decision_answered', properties: { correct: true, idea: 'select' } })
+  for (const k of ['$raw_user_agent', '$current_url', '$screen_width', '$timezone', '$browser_language']) assert.ok(ph.DENIED_PROPS.includes(k), `${k} is blocked`)
+  assert.equal(ph.posthogConfigured(), false, 'no key in tests')
+  assert.equal(ph.getConsent(), null, 'nobody has consented by default')
+  assert.equal(ph.getAnonId(), null, 'no deletion id before consent')
+  const id = ph.ensureAnonId()
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, 'a random v4 uuid')
+  assert.notEqual(ph.ensureAnonId(), '', 'always returns an id, even without storage')
+})
+
 console.log(`\n${n} tests passed`)
