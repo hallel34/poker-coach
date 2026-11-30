@@ -378,7 +378,6 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
   return (
     <>
       <h1 className="sr-only">PokerBear — המסלול שלך</h1>
-      <PlayerHeader game={game} tp={trainerProgress} j={journey} onProfile={onProfile} />
 
       <div className="home-grid">
       <div className="home-hero">
@@ -429,7 +428,7 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
       {onboarding && <p className="ob-wait-note">{S.onboarding.waitNote}</p>}
 
       {(() => {
-        const skip = skippableIdea(game.doneNodes)
+        const skip = skippableIdea(game.doneNodes, id => masteryPct(trainerProgress, id) >= 100)
         if (!skip || prefs.level === null || prefs.level === 'new') return null
         const it = ideaOf(skip)
         return (
@@ -451,10 +450,13 @@ function PathHome({ game, trainerProgress, recIdea, onNode, onTool, prefs, onPre
 
       </div>
 
+      {/* review 2026-11-30 #1: the next step comes first; stats are secondary (below it on mobile, beside it on desktop) */}
+      <div className="home-stats"><PlayerHeader game={game} tp={trainerProgress} j={journey} onProfile={onProfile} /></div>
+
       <aside className={`home-side${onboarding ? ' ob-wait' : ''}`} {...(onboarding ? { inert: true } : {})}>
         <GoalCard j={journey} goal={prefs.dailyGoal} onGoal={g => onPrefs({ ...prefs, dailyGoal: g })} />
         <DailyCard j={journey} onOpen={onDaily} />
-        <CoachCard j={journey} onDrill={onDrill} />
+        <CoachCard j={journey} onDrill={onDrill} flagged={[...new Set(PATH.filter(n => reinf[n.id] && n.idea).map(n => n.idea!))]} />
         <QuestsCard j={journey} />
         <WeeklyCard j={journey} onDrill={onDrill} onShare={() => ({ kind: 'week', ideaTitle: ideaOf(weeklyChallenge(journey).idea).title, xp: game.xp, streak: streakOf(game) })} />
       </aside>

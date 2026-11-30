@@ -21,6 +21,7 @@ export interface HS {
   log: string[]; coach: string; result: string; handNo: number
   mistake?: string // first coach-flagged mistake this hand, shown at the end as a lesson
   postMistake?: string // first clear POSTFLOP mistake this hand (leak takeaway), shown at the end
+  heroFoldedAt?: Street // the street on which the hero folded (review 2026-11-30 #2)
 }
 
 export const chipsILS = (c: number) => `${c} (${shekel(c / 10)})`
@@ -84,7 +85,7 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
   const h: HSB = JSON.parse(JSON.stringify(h0)) as HSB
   const s = h.seats[idx]
   const pot = totalPot(h)
-  if (kind === 'fold') { s.folded = true; s.last = 'קיפל' }
+  if (kind === 'fold') { s.folded = true; s.last = 'קיפל'; if (s.isHero) h.heroFoldedAt = h.street }
   if (kind === 'check') { s.last = 'צ׳ק' }
   if (kind === 'call') {
     const a = Math.min(h.currentBet - s.cRound, s.stack)
@@ -192,3 +193,11 @@ export function botDecide(h: HSB, idx: number): BotAction {
   })
 }
 
+
+// A hand counts as a "full hand" (daily quest, the first-hand achievement, the map's
+// table node) only if the hero was still in it when the flop was dealt. A preflop fold
+// ends the hand normally but does not count (review 2026-11-30 #2).
+export function countsAsFullHand(h: HS): boolean {
+  const over = h.street === 'done' || h.street === 'showdown'
+  return over && h.board.length >= 3 && h.heroFoldedAt !== 'preflop'
+}

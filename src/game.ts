@@ -241,9 +241,13 @@ export function placementPassed(correct: number, total: number = PLACEMENT_QUEST
 }
 
 // The idea a check can skip right now: the one holding the current node.
-export function skippableIdea(doneNodes: string[]): IdeaId | null {
+// The skip-test is offered only for an idea the user has not started (no lesson of it
+// done) and not mastered (review 2026-11-30 #5a).
+export function skippableIdea(doneNodes: string[], isMastered: (idea: IdeaId) => boolean = () => false): IdeaId | null {
   const cur = PATH.find(n => !doneNodes.includes(n.id))
-  return cur && cur.kind === 'idea' ? cur.idea! : null
+  if (!cur || cur.kind !== 'idea') return null
+  const started = PATH.some(n => n.kind === 'idea' && n.idea === cur.idea && doneNodes.includes(n.id))
+  return started || isMastered(cur.idea!) ? null : cur.idea!
 }
 
 // One deal from each of PLACEMENT_QUESTIONS different spot-types of the idea.

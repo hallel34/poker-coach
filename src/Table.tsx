@@ -12,11 +12,12 @@ import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds } from './equity'
 import { play } from './sound'
 import { S } from './strings'
+import { handsEnded } from './hebrew'
 import { BrandMark } from './Brand'
 import { track } from './analytics'
 import { IconSpeaker, IconMute } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { newHand, totalPot, applyAction, botDecide, namesHe } from './tableEngine'
+import { newHand, totalPot, applyAction, botDecide, namesHe, countsAsFullHand } from './tableEngine'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -152,7 +153,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
     if (over && handDoneFired.current !== h.handNo) {
       handDoneFired.current = h.handNo
       track('table_hand_end', { hero_won: h.seats[0].stack > (handStart.current.stacks[0] ?? Infinity), showdown: h.street === 'showdown' })
-      onHandDone()
+      if (countsAsFullHand(h as HSB)) onHandDone()
     }
   }, [h, onHandDone])
 
@@ -171,7 +172,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
 
   const leakPanel = (
     <div className="leak-panel">
-      <h3>סיכום ביניים — הטעויות שלך בסשן ({handsPlayed} ידיים הסתיימו)</h3>
+      <h3>סיכום ביניים — הטעויות שלך בסשן ({handsEnded(handsPlayed)})</h3>
       {Object.keys(leaks).length === 0
         ? <p>עדיין אין טעויות חוזרות — יפה. המשך בדיוק ככה.</p>
         : (Object.entries(leaks) as [LeakType, number][])
@@ -425,6 +426,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
         )}
         {h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text">{money(h.coach)}</span><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
+        {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{S.table.notCounted}</p>}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
         {rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}

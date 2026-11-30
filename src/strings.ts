@@ -1,3 +1,4 @@
+import { streakDays } from './hebrew'
 // One place for UI strings added from 2026-11-29 on (preparing an English
 // version). Existing approved copy moves here gradually, word for word.
 // Content (lessons, hands, spots, rules) stays in its data modules.
@@ -14,6 +15,7 @@ export const S = {
     changeLevel: 'לשנות את התשובה הקודמת',
   },
   table: {
+    notCounted: 'היד הסתיימה לפני הפלופ, ולכן היא לא נספרת למשימה ולהתקדמות. כדי שיד תיחשב, צריך להישאר בה עד ששלושת הקלפים הראשונים יורדים על השולחן.',
     sit: 'שב לשולחן',
     sitAgain: 'חזור לשולחן',
     more: 'עוד',
@@ -42,7 +44,7 @@ export const S = {
   },
   complete: {
     next: (title: string) => `לשיעור הבא: ${title}`,
-    streakMilestone: (n: number) => `${n} ימים ברצף!`,
+    streakMilestone: (n: number) => `${streakDays(n)}!`,
     streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
   },
   seats: {

@@ -2088,3 +2088,28 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 .drill-felt ~ .opt-btn.correct { background: linear-gradient(180deg, rgba(43, 178, 122, .35), rgba(43, 178, 122, .18)); border-color: var(--brand-emerald); }
 .drill-felt ~ .opt-btn.wrong { background: linear-gradient(180deg, rgba(239, 95, 80, .28), rgba(239, 95, 80, .12)); border-color: var(--loss); }
 .feedback.good { border-color: rgba(43, 178, 122, .55); }
+
+/* ---- review 2026-11-30 #1: one clear next step first ---- */
+.home-stats .player-card { margin-top: 2px; }
+@media (min-width: 820px) {
+  .app.wide .home-grid { grid-template-areas: "hero stats" "hero side" "path side"; grid-template-rows: auto auto 1fr; }
+  .home-stats { grid-area: stats; }
+  .app.wide .home-stats .player-card { display: block; margin-bottom: 12px; }
+  .home-side { position: static; }
+}
+.hand-count-note { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: rgba(242, 239, 231, .06); color: var(--text-2); font-size: 13.5px; line-height: 1.5; text-align: center; }
+.term-pop-def { white-space: pre-line; }
+
+/* ---- review 2026-11-30 #3: desktop decision screen = one composed unit ----
+   wide screens: the story (situation, words) on one side, the table + answers on the
+   other, both centred in the same row — no empty void between the table and the answers.
+   Phones and narrow windows are unchanged (the column layout above). */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .lesson-screen.fit .lesson-inner { max-width: 1100px; padding-inline: 28px; }
+  .play-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 32px; }
+  .play-layout > .lesson-top { grid-column: 1 / -1; }
+  .play-layout > .play-scroll { grid-column: 1; grid-row: 2; align-self: start; max-height: 100%; padding: clamp(16px, 7vh, 64px) 0 16px; }
+  .play-layout > .play-fixed { grid-column: 2; grid-row: 2; align-self: start; padding: clamp(16px, 7vh, 64px) 0 16px; }
+  .play-layout .felt-box { margin: 6px 6px 16px; }
+  .play-layout .action-dock { margin: 0; border-radius: var(--r-lg); border: 1px solid var(--hair); padding-bottom: 14px; }
+}
