@@ -420,7 +420,9 @@ try {
     await page.getByText('עברת את הבדיקה').waitFor()
     let g = await gameState(page)
     assert.deepEqual(g.doneNodes, ['select-1', 'select-2'], `skipped select only, got ${g.doneNodes}`)
-    assert.equal(g.xp, 0, 'a skip earns no XP')
+    // user test 2026-12-01 (stage 5): a passed check earns XP per skipped lesson and counts today
+    assert.ok(g.xp >= 30, `a passed skip earns 15 XP per skipped lesson (+ an achievement it may unlock), got ${g.xp}`)
+    assert.equal(g.lessonDays.length, 1, 'and today counts for the streak')
     await page.getByRole('button', { name: 'חזרה למסלול' }).click()
     assert.ok((await page.locator('.skip-card').innerText()).includes(IDEA_RAISE_TITLE), 'the offer moves to the next idea')
     // a failed check skips nothing and offers the lesson

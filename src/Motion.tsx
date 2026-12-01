@@ -36,9 +36,16 @@ export function CorrectBurst({ xp, text = 'נכון!', onDone, ms = 3500 }: { xp
 }
 
 export function AchievementBurst({ title, sub, xp, onDone }: { title: string; sub?: string; xp: number; onDone: () => void }) {
-  useEffect(() => { const t = window.setTimeout(onDone, reduced() ? 2400 : 4000); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // A tap closes it — and must never reach what is underneath (user test 2026-12-01: tapping
+  // the achievement opened the next lesson). The overlay stays as an invisible shield for a
+  // moment after closing, so the phone's delayed "ghost" click lands on it, not on a button.
+  const [closing, setClosing] = useState(false)
+  const close = () => { if (closing) return; setClosing(true); window.setTimeout(onDone, 400) }
+  useEffect(() => { const t = window.setTimeout(close, reduced() ? 2400 : 4000); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const stop = (e: { stopPropagation: () => void; preventDefault: () => void }) => { e.stopPropagation(); e.preventDefault() }
   return (
-    <div className="mo-ach" role="dialog" aria-modal="false" aria-label={`הישג חדש: ${title}`} onClick={onDone}>
+    <div className={`mo-ach${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={`הישג חדש: ${title}`}
+      onClick={e => { stop(e); close() }} onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onTouchEnd={e => { stop(e); close() }}>
       <div className="mo-ach-stage">
         <span className="mo-rays" aria-hidden="true" />
         <span className="mo-glow gold" aria-hidden="true" />

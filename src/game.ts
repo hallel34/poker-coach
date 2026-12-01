@@ -263,11 +263,20 @@ export function pickPlacement(idea: IdeaId, rng: () => number = Math.random): Sc
   })
 }
 
-export function skipIdea(g: GameState, idea: IdeaId): GameState {
+// A passed skip check is real work (user test 2026-12-01, stage 5): XP per lesson skipped,
+// and today counts for the streak — like finishing a lesson.
+export const SKIP_XP_PER_LESSON = 15
+export function skipIdea(g: GameState, idea: IdeaId, d: Date = new Date()): GameState {
   const ids = PATH.filter(n => n.kind === 'idea' && n.idea === idea).map(n => n.id)
   const add = ids.filter(id => !g.doneNodes.includes(id))
   if (!add.length) return g
-  return { ...g, doneNodes: [...g.doneNodes, ...add] }
+  const t = todayKey(d)
+  return {
+    ...g,
+    doneNodes: [...g.doneNodes, ...add],
+    xp: g.xp + SKIP_XP_PER_LESSON * add.length,
+    lessonDays: g.lessonDays.includes(t) ? g.lessonDays : [...g.lessonDays, t],
+  }
 }
 
 // Consecutive days with a completed lesson, ending today — or yesterday

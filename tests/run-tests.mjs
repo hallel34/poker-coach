@@ -975,7 +975,8 @@ t('levels: placement picks 6 different spot-types; 5 right skips exactly that id
   g = game.skipIdea(g, 'select')
   const sel = game.PATH.filter(n => n.idea === 'select').map(n => n.id)
   assert.deepEqual(g.doneNodes, sel)
-  assert.equal(g.xp, 0); assert.deepEqual(g.lessonDays, [], 'no XP, no streak day for a skip')
+  assert.equal(g.xp, game.SKIP_XP_PER_LESSON * sel.length, 'a passed check earns XP for each skipped lesson')
+  assert.deepEqual(g.lessonDays, [game.todayKey()], 'and today counts for the streak')
   assert.equal(game.nodeStates(g.doneNodes)[sel.length], 'current')
   assert.equal(game.skippableIdea(g.doneNodes), 'raise')
   assert.equal(game.skipIdea(g, 'select'), g, 'skipping twice changes nothing')
@@ -1843,6 +1844,14 @@ t('glossary: built from every "new word" card — fold, call, raise, check, trip
 t('rules: "מתי זה אחרת" is a real exception or absent — never "אין יוצא מן הכלל"', async () => {
   const { SPOT_RULES } = await import('/tmp/pokertest/rules.js')
   for (const [k, r] of Object.entries(SPOT_RULES)) assert.ok(!r.unless || !/אין יוצא מן הכלל/.test(r.unless), `${k}: ${r.unless}`)
+})
+
+t('drill: a new round prefers deals not served recently (24 deals per idea, ≥ 20)', () => {
+  for (const idea of IDEAS) assert.ok(SCENARIOS.filter(s => s.idea === idea.id).length >= 20, `${idea.id}: fewer than 20 deals`)
+  const q1 = mastery.buildSessionQueue('select', {}, () => 0.3)
+  const q2 = mastery.buildSessionQueue('select', {}, () => 0.3, q1.map(s => s.id))
+  const overlap = q2.filter(s => q1.some(x => x.id === s.id)).length
+  assert.equal(overlap, 0, 'the second round serves other deals of the same points')
 })
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

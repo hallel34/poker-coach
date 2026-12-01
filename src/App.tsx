@@ -829,8 +829,8 @@ function PokioApp() {
           key={view.idea}
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
-          onSave={p => saveTrainer(p, true)}
-          onPass={() => updateGame(g => skipIdea(g, view.idea))}
+          onSave={p => saveTrainer(p)}
+          onPass={(right, total) => { updateGame(g => skipIdea(g, view.idea)); updateJourney(j => recordLesson(j, `בדיקה ודילוג: ${ideaOf(view.idea).title}`, right, total)) }}
           onStartLesson={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
           onExit={() => setView({ kind: 'path' })}
         />

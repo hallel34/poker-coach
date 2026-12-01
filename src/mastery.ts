@@ -67,7 +67,7 @@ function shuffleWith<T>(arr: T[], rng: () => number): T[] {
 // Build a session queue: one deal per spot-type, types NOT yet mastered
 // first (shuffled), mastered types after (as review). A type with several
 // deals contributes a random one.
-export function buildSessionQueue(idea: IdeaId, p: TrainerProgress, rng: () => number = Math.random): Scenario[] {
+export function buildSessionQueue(idea: IdeaId, p: TrainerProgress, rng: () => number = Math.random, recent: readonly string[] = []): Scenario[] {
   const all = scenariosOfIdea(idea)
   const byType = new Map<string, Scenario[]>()
   for (const s of all) {
@@ -77,10 +77,26 @@ export function buildSessionQueue(idea: IdeaId, p: TrainerProgress, rng: () => n
   const fresh: Scenario[] = []
   const review: Scenario[] = []
   for (const [type, deals] of byType) {
-    const pick = deals[Math.floor(rng() * deals.length)]
+    const pick = leastRecent(deals, recent, rng)
     ;(isMastered(p, idea, type) ? review : fresh).push(pick)
   }
   return [...shuffleWith(fresh, rng), ...shuffleWith(review, rng)]
+}
+
+// Less repetition (user test 2026-12-01): prefer a deal not served recently; among the
+// unseen ones pick at random; if all were seen, the one seen longest ago.
+export function leastRecent(deals: Scenario[], recent: readonly string[], rng: () => number = Math.random): Scenario {
+  const unseen = deals.filter(d => !recent.includes(d.id))
+  if (unseen.length) return unseen[Math.floor(rng() * unseen.length)]
+  return [...deals].sort((a, b) => recent.lastIndexOf(a.id) - recent.lastIndexOf(b.id))[0]
+}
+export const RECENT_LS_KEY = 'poker-coach-recent-v1'
+export const RECENT_MAX = 60
+export function loadRecent(): string[] {
+  try { const r = JSON.parse(localStorage.getItem(RECENT_LS_KEY) ?? '[]'); return Array.isArray(r) ? r.filter(x => typeof x === 'string') : [] } catch { return [] }
+}
+export function pushRecent(ids: string[]): void {
+  try { const r = loadRecent().filter(x => !ids.includes(x)); localStorage.setItem(RECENT_LS_KEY, JSON.stringify([...r, ...ids].slice(-RECENT_MAX))) } catch { /* private mode */ }
 }
 
 // Build a lesson queue for ONE path node: one random deal per given

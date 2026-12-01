@@ -143,3 +143,15 @@ Built on `fix/path-labels` (PR #33), so merging this PR brings both.
 4. **Poker content** → `docs/content-todo-2026-12-01.md` (3-bet size, K4s, A-9 vs the rule, the skip-test pot). Nothing was changed.
    - **New test:** every drill pot is computed from its actions, and every full hand's pot from startPot + actions.
    - It found `a9` (₪3.50 written, the actions add up to ₪4.50), reported as a known bug until approved.
+
+### Stage 5 — gamification for experienced players ✅
+1. **A passed skip check now counts:**
+   - XP: 15 per skipped lesson (`SKIP_XP_PER_LESSON`).
+   - Today counts for the streak.
+   - The daily goal (it is recorded as a lesson), and its answers count as decisions.
+2. **Tapping the achievement** closes it and does not open the next lesson. The overlay stays as an invisible shield for 400 ms, catching the phone's delayed "ghost" click. Smoke: two taps where the next-lesson button is → still on the lesson end.
+3. **Decision bank:**
+   - The drill already has 24 deals per idea (8 points × 3). A unit test guards ≥ 20.
+   - A new round prefers deals not served recently (`leastRecent`, the last 60 ids on the device). The second round serves other deals of the same points.
+   - Full lesson hands are 7–8 per idea. More of them is new poker content and waits for the reviewer.
+4. **Pro track: plan only** → `docs/pro-track-plan.md` (hand analysis from the home game, EV in ₪, decisions for the owner).

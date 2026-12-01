@@ -152,6 +152,30 @@ try {
     console.log('✓ stage 3: "דלג" on the intro is in the top-right corner')
     await ctx.close()
   }
+
+  // ---- stage 5: a tap on the achievement closes it and never opens the next lesson ----
+  {
+    const { ctx, p } = await open({ done: [], level: 'some' })
+    await toPlay(p)
+    for (let g = 0; g < 150 && !(await p.locator('.complete-screen').count()); g++) {
+      if (await p.locator('.mo-ach').count()) break
+      if (await p.locator('.hearts-continue').count()) await p.locator('.hearts-continue').click()
+      else if (await p.locator('.action-dock .opt-btn').count()) await answer(p, 0)
+      else if (await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).count()) await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).click({ force: true }).catch(() => {})
+      await p.waitForTimeout(200)
+    }
+    await p.locator('.mo-ach').waitFor({ timeout: 8000 })
+    await p.locator('.complete-screen').waitFor()
+    const btn = await p.locator('.complete-screen .big-btn').first().boundingBox()
+    await p.mouse.click(btn.x + btn.width / 2, btn.y + btn.height / 2) // tap where the next-lesson button is
+    await p.waitForTimeout(150)
+    await p.mouse.click(btn.x + btn.width / 2, btn.y + btn.height / 2) // and the "ghost" tap right after
+    await p.waitForTimeout(700)
+    assert.ok(await p.locator('.complete-screen').count(), 'still on the lesson end after tapping the achievement')
+    assert.equal(await p.locator('.mo-ach').count(), 0, 'the achievement closed')
+    console.log('✓ stage 5: tapping the achievement closes it; the lesson end stays (no next lesson opened)')
+    await ctx.close()
+  }
   assert.deepEqual([...new Set(lintIssues)], [], 'Hebrew lint on screen')
   console.log('✓ stage 2: Hebrew lint on every screen visited — no space before punctuation, lone letter or "1 ימים"')
   assert.deepEqual(errors, [], 'no page errors')

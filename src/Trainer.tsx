@@ -5,7 +5,7 @@ import type { Idea, Scenario } from './scenarios'
 import { scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import {
-  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf, roundCounter, isSettled,
+  buildSessionQueue, variantExcluding, loadRecent, pushRecent, recordAnswer, masteryPct, spotOf, roundCounter, isSettled,
 } from './mastery'
 import { CardView } from './App'
 import type { CardT } from './poker'
@@ -31,7 +31,8 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
   // that are due first, most-missed first; the rest of the session is the
   // usual queue. Grading and mastery are unchanged.
   const [queue, setQueue] = useState<Scenario[]>(() => {
-    const q = buildSessionQueue(idea.id, progressRef.current ?? {})
+    const q = buildSessionQueue(idea.id, progressRef.current ?? {}, Math.random, loadRecent())
+    pushRecent(q.map(s => s.id))
     if (!focusTypes?.length) return q
     const rank = (s: Scenario) => { const i = focusTypes.indexOf(s.type); return i < 0 ? focusTypes.length : i }
     return [...q].sort((a, b) => rank(a) - rank(b))
