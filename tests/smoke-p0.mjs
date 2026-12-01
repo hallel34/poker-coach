@@ -69,10 +69,10 @@ try {
 
   // back to the map
   await page.locator('.x-btn').first().click().catch(() => {})
-  // the end screen has "חזרה למפה" unless the lesson asks to reinforce (then: practice / replay / next) — go home either way
+  // the end screen has "חזרה למסלול" unless the lesson asks to reinforce (then: practice / replay / next) — go home either way
   await page.locator('.pnode, .complete-screen').first().waitFor()
   if (!(await page.locator('.pnode').count())) {
-    const home = page.getByRole('button', { name: 'חזרה למפה' })
+    const home = page.getByRole('button', { name: 'חזרה למסלול' })
     if (await home.count()) await home.first().click(); else await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' })
   }
   await page.waitForSelector('.pnode.done')
