@@ -52,10 +52,10 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
         <p className="complete-line"><b>{right}/{qs.length}</b> תשובות נכונות</p>
         <p>{passed ? `השיעורים של "${idea.title}" סומנו כהושלמו. אפשר תמיד לחזור אליהם מהמפה.` : `צריך ${PLACEMENT_PASS} נכונות כדי לדלג. השיעורים עוברים מהר למי שכבר מכיר.`}</p>
         {passed
-          ? <button className="big-btn" onClick={onExit}>חזרה למפה</button>
+          ? <button className="big-btn" onClick={onExit}>חזרה למסלול</button>
           : <>
               <button className="big-btn" onClick={onStartLesson}>להתחיל את השיעור</button>
-              <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למפה</button>
+              <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
             </>}
       </div>
     )

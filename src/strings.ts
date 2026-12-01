@@ -44,6 +44,8 @@ export const S = {
   },
   complete: {
     next: (title: string) => `לשיעור הבא: ${title}`,
+    replay: 'לשחק שוב את השיעור',
+    home: 'חזרה למסלול',
     streakMilestone: (n: number) => `${streakDays(n)}!`,
     streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
   },
