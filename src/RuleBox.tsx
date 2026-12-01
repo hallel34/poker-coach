@@ -19,7 +19,7 @@ export default function RuleBox({ type, folded = false }: { type: string | null 
       <div className="rule-line"><b>הכלל:</b> {withCards(r.rule)}</div>
       {open ? (
         <>
-          <div className="rule-line"><b>מתי זה אחרת:</b> {withCards(r.unless)}</div>
+          {r.unless && <div className="rule-line"><b>מתי זה אחרת:</b> {withCards(r.unless)}</div>}
           {(lines.length > 0 || r.numbers) && (
             <div className="rule-numbers">
               <b>המספרים:</b>
@@ -31,9 +31,9 @@ export default function RuleBox({ type, folded = false }: { type: string | null 
             </div>
           )}
         </>
-      ) : (
-        <button type="button" className="review-more rule-more" onClick={() => setOpen(true)}>מתי זה אחרת?</button>
-      )}
+      ) : (r.unless || lines.length > 0 || r.numbers) ? (
+        <button type="button" className="review-more rule-more" onClick={() => setOpen(true)}>{r.unless ? 'מתי זה אחרת?' : 'המספרים'}</button>
+      ) : null}
     </div>
   )
 }

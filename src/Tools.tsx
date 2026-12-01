@@ -1,5 +1,6 @@
 // Tools and practice-day screens (ranges, glossary, cheat sheet, checklist,
 // study days, the generic quiz) — loaded on first open, not on the first visit.
+import { buildGlossary } from './terms'
 import { money, STAKE_LINE, gameDateLabel } from './stakes'
 import { useMemo, useRef, useState } from 'react'
 import { shuffleArr } from './shuffle'
@@ -310,7 +311,7 @@ export function GlossaryPage() {
     <div>
       <h1 className="page">מילון בקטנה</h1>
       <div className="sub">כל מילה של פוקר שתפגוש כאן — במשפט אחד פשוט. נתקעת על מילה בשיעור? היא פה.</div>
-      {GLOSSARY.map((g, i) => (
+      {buildGlossary(GLOSSARY).map((g, i) => (
         <div key={i} className="lesson">
           <h3>{g.term}</h3>
           <p>{g.plain}</p>

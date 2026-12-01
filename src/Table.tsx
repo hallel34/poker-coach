@@ -284,8 +284,8 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
   const streetHe: Record<Street, string> = {
     preflop: 'לפני הפלופ — עוד לא יצאו קלפים ללוח',
     flop: 'הפלופ — שלושת הקלפים הראשונים על הלוח',
-    turn: 'הקלף הרביעי על הלוח',
-    river: 'הקלף האחרון על הלוח',
+    turn: 'הטרן — הקלף הרביעי על הלוח',
+    river: 'הריבר — הקלף האחרון על הלוח',
     showdown: 'מראים קלפים', done: 'היד נגמרה',
   }
   const statusNodes = (): ReactNode[] => {

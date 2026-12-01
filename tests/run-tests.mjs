@@ -1067,12 +1067,12 @@ t('TV percentages: the opponent cards come only from the script', () => {
 
 // ---- the rule behind each spot ----
 const rulesMod = await import('/tmp/pokertest/rules.js')
-t('rules: every spot-type has a rule and "when it changes", in plain words', () => {
+t('rules: every spot-type has a rule (and a real "when it changes" where there is one), in plain words', () => {
   const types = new Set(SCENARIOS.map(s => s.type))
   for (const ty of types) {
     const r = rulesMod.SPOT_RULES[ty]
-    assert.ok(r && r.rule.length > 20 && r.unless.length > 5, `${ty}: missing rule`)
-    for (const s of [r.rule, r.unless, r.numbers ?? '']) {
+    assert.ok(r && r.rule.length > 20 && (r.unless === undefined || r.unless.length > 5), `${ty}: missing rule`)
+    for (const s of [r.rule, r.unless ?? '', r.numbers ?? '']) {
       assert.ok(!/[A-Za-z]/.test(s), `${ty}: latin text: ${s}`)
       for (const w of ['הפחד', 'בריח', 'גובים', 'השלמ', 'עליון', 'יוזמ', 'לימפ', 'קיקר', 'השווה', 'בזול']) assert.ok(!s.includes(w), `${ty}: "${w}"`)
     }
@@ -1536,13 +1536,14 @@ t('review #4a: streak wording agrees with the number (0, 1, 2, 3, 10)', () => {
   assert.equal(heb.streakUnit(1), 'יום ברצף'); assert.equal(heb.streakUnit(0), 'ימים ברצף'); assert.equal(heb.streakUnit(5), 'ימים ברצף')
   assert.equal(heb.handsEnded(1), 'יד אחת הסתיימה'); assert.equal(heb.handsEnded(4), '4 ידיים הסתיימו')
 })
-t('review #4b: no glossary entry is defined by its own name ("הקלף הרביעי" is a real definition)', () => {
+t('review #4b + user test 4.2: no glossary entry is defined by its own name ("טרן: הקלף הרביעי שנפתח על הלוח, אחרי הפלופ")', () => {
   const turn = TERMS.find(x => x.key === 'turn')
-  assert.equal(turn.label, 'הקלף הרביעי', 'the term name is kept')
-  assert.ok(!turn.short.includes('הקלף הרביעי') && !turn.def.includes('הקלף הרביעי'), `turn: ${turn.short} / ${turn.def}`)
+  assert.equal(turn.label, 'טרן')
+  assert.ok(!turn.short.includes('טרן') && !turn.def.includes('טרן'), `turn: ${turn.short} / ${turn.def}`)
+  assert.ok(turn.def.startsWith('הקלף הרביעי שנפתח על הלוח, אחרי הפלופ'), turn.def)
   assert.ok(/משותף/.test(turn.def) && /שלושת/.test(turn.def), 'says what it is: a shared card after the first three')
-  for (const x of TERMS) assert.ok(!x.short.startsWith(x.label), `"${x.label}" short definition starts with its own name: ${x.short}`)
-  const tr = GLOSSARY.find(g => g.term === 'טורן וריבר')
+  for (const x of TERMS) assert.ok(!x.short.startsWith(x.label) && !x.def.startsWith(x.label), `"${x.label}" is defined by its own name: ${x.short}`)
+  const tr = GLOSSARY.find(g => g.term === 'טרן וריבר')
   assert.ok(/משותף/.test(tr.plain) && /שלושת/.test(tr.plain), 'the "טורן וריבר" entry says the same')
 })
 t('review #5a: the skip-test is offered only for an idea not started and not mastered', () => {
@@ -1794,6 +1795,54 @@ t('bots never carry the player\'s own name; the replacement keeps the style', ()
   te.setBotNames(names)
   assert.equal(te.botBaseName(names[0]), 'דני')
   te.setBotNames(te.BOT_NAMES)
+})
+
+// ---- stage 4: the pot is the sum of the actions ----
+{
+  const sc = await import('/tmp/pokertest/scenarios.js')
+  const NUM = { 'שני': 2, 'שלושה': 3, 'ארבעה': 4, 'חמישה': 5 }
+  // preflop: blinds ₪1.50 + every ₪1 call ("שם שקל") + the raise + a small blind that completes;
+  // sentences about the past ("כל הערב …") are not part of this hand
+  const preflopPot = text => {
+    const t = text.split('\n').filter(l => !/כל הערב|הרגל|לא העלה אפילו/.test(l)).join('\n')
+    let pot = 1.5
+    const raise = [...t.matchAll(/(?:מעלה|העלה) ל־₪(\d+(?:\.\d+)?)/g)].map(m => +m[1])
+    const many = t.match(/(שני|שלושה|ארבעה|חמישה) שחקנים (?:כבר )?שמו שקל/)
+    const limp = many ? NUM[many[1]] : /[א-ת]+ ו[א-ת]+ שמו שקל/.test(t) ? 2 : (t.match(/[א-ת]+ שם שקל/g) ?? []).length
+    if (/הימור החובה הקטן שילם/.test(t)) pot += 0.5
+    return pot + limp + (raise.length ? Math.max(...raise) : 0)
+  }
+  const mism = []
+  for (const x of sc.SCENARIOS) {
+    if (!x.board) { const want = preflopPot(x.situation); if (Math.abs(want - x.pot) > 0.001) mism.push(`${x.id}: pot ₪${x.pot}, the actions add up to ₪${want}`) }
+    else for (const m of x.situation.matchAll(/בקופה(?: יש)?(?: כבר)?:? ₪(\d+(?:\.\d+)?)/g)) {
+      const v = +m[1]; if (![x.pot, x.pot - (x.cost ?? 0)].some(c => Math.abs(c - v) < 0.001)) mism.push(`${x.id}: the text says ₪${v}, the pot is ₪${x.pot}`)
+    }
+  }
+  // a9 waits for the owner's OK (docs/content-todo-2026-12-01.md); anything else fails at once
+  const pending = new Set(['a9'])
+  assert.deepEqual(mism.filter(m => !pending.has(m.split(':')[0])), [], 'pot ≠ actions')
+  n++; console.log('✓ pots: every drill pot equals the sum of its actions (hands: startPot + every action)')
+  known('drill a9: the pot does not match its actions (waiting for approval)', () => assert.equal(mism.filter(m => m.startsWith('a9')).length, 0, mism.find(m => m.startsWith('a9'))))
+  for (const h of handsMod.ALL_HANDS) {
+    let pot = h.startPot
+    for (const d of h.decisions) {
+      assert.ok(Math.abs(d.potBefore - pot) < 0.001, `${h.id}: pot ₪${d.potBefore}, the actions add up to ₪${pot}`)
+      const a = d.actions.find(x => x.correct && !x.end) ?? d.actions.find(x => !x.end); if (!a) break
+      pot += a.heroAdds + a.villainAdds
+    }
+  }
+}
+
+t('glossary: built from every "new word" card — fold, call, raise, check, trips, turn and "נסיך" are in it', () => {
+  const g = termsMod.buildGlossary(GLOSSARY).map(e => e.term)
+  for (const t of termsMod.TERMS) assert.ok(g.includes(t.label), `missing "${t.label}"`)
+  for (const w of ['קיפול', 'קריאה', 'העלאה', 'צ׳ק', 'שלישייה', 'טרן', 'נסיך']) assert.ok(g.includes(w), `missing "${w}"`)
+  assert.equal(new Set(g).size, g.length, 'no duplicates')
+})
+t('rules: "מתי זה אחרת" is a real exception or absent — never "אין יוצא מן הכלל"', async () => {
+  const { SPOT_RULES } = await import('/tmp/pokertest/rules.js')
+  for (const [k, r] of Object.entries(SPOT_RULES)) assert.ok(!r.unless || !/אין יוצא מן הכלל/.test(r.unless), `${k}: ${r.unless}`)
 })
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

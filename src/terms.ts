@@ -17,8 +17,9 @@ export interface TermDef {
 export const TERMS: TermDef[] = [
   { key: 'blinds', label: 'הימור חובה', def: 'סכום ששני שחקנים חייבים לשים לפני שמחלקים קלפים, כדי שיהיה כסף בקופה מההתחלה. הקטן שם ₪0.50 והגדול שם ₪1.', short: 'הכסף שחייבים לשים לפני החלוקה', re: 'הימורי החובה|הימורים החובה|הימור החובה|בליינדים|בליינד' },
   { key: 'outs', label: 'קלפים שמשפרים אותך', def: 'הקלפים שעוד לא יצאו, ואם אחד מהם יבוא — היד שלך תהפוך לחזקה.', short: 'קלפים שיהפכו את היד שלך לחזקה', re: 'הקלפים שמשפרים|קלפים שמשפרים|הקלפים המשפרים' },
-  { key: 'turn', label: 'הקלף הרביעי', def: 'קלף משותף שמניחים פתוח באמצע השולחן, אחרי שלושת הקלפים הראשונים (הפלופ).\nכל השחקנים משתמשים בו.\nאחריו יש עוד סבב הימורים.', short: 'קלף משותף שיורד אחרי שלושת הראשונים', re: 'הקלף הרביעי|בטורן|טורן' },
-  { key: 'river', label: 'הקלף האחרון', def: 'הקלף החמישי והאחרון שמניחים על הלוח. אחריו אין עוד קלפים.', short: 'הקלף החמישי והאחרון על הלוח', re: 'הקלף החמישי|הקלף האחרון|בריבר|ריבר' },
+  { key: 'turn', label: 'טרן', def: 'הקלף הרביעי שנפתח על הלוח, אחרי הפלופ (שלושת הקלפים הראשונים).\nהוא משותף לכל השחקנים.\nאחריו יש עוד סבב הימורים.', short: 'הקלף הרביעי שנפתח על הלוח, אחרי הפלופ', re: 'הקלף הרביעי|בטורן|טורן|טרן' },
+  { key: 'river', label: 'ריבר', def: 'הקלף החמישי והאחרון שנפתח על הלוח, אחרי הטרן. הוא משותף לכל השחקנים, ואחריו אין עוד קלפים.', short: 'הקלף החמישי והאחרון שנפתח על הלוח', re: 'הקלף החמישי|הקלף האחרון|בריבר|ריבר' },
+  { key: 'jack', label: 'נסיך', def: 'הקלף J. בעברית קוראים לו נסיך. הוא גבוה מ־10 ונמוך ממלכה (Q).', short: 'הקלף שבין 10 למלכה', re: 'נסיך' },
   { key: 'showdown', label: 'חשיפה', def: 'בסוף היד, מי שנשארו מראים את הקלפים, והיד הטובה לוקחת את הקופה.', short: 'כשמראים קלפים בסוף היד', re: 'בחשיפה|החשיפה|חשיפה' },
   { key: 'reraise', label: 'העלאה חוזרת', def: 'מישהו כבר העלה, ואתה מעלה מעליו. זה אומר בדרך כלל: יש לי יד חזקה באמת.', short: 'להעלות מעל מי שכבר העלה', re: 'העלאה חוזרת' },
   { key: 'flop', label: 'פלופ', def: 'שלושת הקלפים הראשונים שמניחים על הלוח. הם שייכים לכולם.', short: 'שלושת הקלפים הראשונים על הלוח', re: 'הפלופ|בפלופ|פלופ' },
@@ -66,4 +67,13 @@ export function termsIn(texts: string[]): TermDef[] {
   const found = new Set<string>()
   for (const tx of texts) for (const part of splitTerms(tx)) if (part.term) found.add(part.term.key)
   return TERMS.filter(t => found.has(t.key))
+}
+
+// The glossary page is built from every "new word" card (TERMS), plus the longer entries in
+// data.ts that have no card. Nothing to keep in sync by hand (user test 2026-12-01, 4.1).
+export function buildGlossary(extra: { term: string; plain: string }[]): { term: string; plain: string }[] {
+  const fromCards = TERMS.map(t => ({ term: t.label, plain: t.def.replace(/\n/g, ' ') }))
+  const have = new Set(fromCards.map(e => e.term))
+  const rest = extra.filter(e => !have.has(e.term))
+  return [...fromCards, ...rest].sort((a, b) => a.term.localeCompare(b.term, 'he'))
 }

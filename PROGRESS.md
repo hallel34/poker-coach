@@ -131,3 +131,15 @@ Built on `fix/path-labels` (PR #33), so merging this PR brings both.
 3. **The stake step waits for a tap.** Picking a stake no longer closes the card; the "להוסיף תאריך משחק / אחר כך" step waits for a choice. A different stake reloads (amounts are scaled once) and the card returns with it selected.
 4. **"דלג" on the intro** sits top-right (`inset-inline-start`), like every close button in RTL.
 - **Tests:** smoke-onboarding (beginner path + waiting step), smoke-p1, smoke-v6, smoke-brand and smoke-usertest (skip-button position) updated.
+
+### Stage 4 — glossary and content ✅
+1. **The glossary is built from every "new word" card** (`buildGlossary` in `terms.ts`), plus the longer entries in `data.ts`, sorted and with no duplicates.
+   - Fold, call, raise, check and trips are now in it.
+   - Added "נסיך" (a card and a glossary line) and a "שמות הקלפים" line.
+2. **Turn and river.**
+   - "טרן: הקלף הרביעי שנפתח על הלוח, אחרי הפלופ"; "ריבר" the same way. The test forbids defining a word by its own name.
+   - The table's status line says "הטרן — …" and "הריבר — …".
+3. **"מתי זה אחרת: אין יוצא מן הכלל" is removed.** `unless` is optional, and the review hides the field (and its button) when a rule has no real exception.
+4. **Poker content** → `docs/content-todo-2026-12-01.md` (3-bet size, K4s, A-9 vs the rule, the skip-test pot). Nothing was changed.
+   - **New test:** every drill pot is computed from its actions, and every full hand's pot from startPot + actions.
+   - It found `a9` (₪3.50 written, the actions add up to ₪4.50), reported as a known bug until approved.
