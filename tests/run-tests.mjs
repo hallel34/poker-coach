@@ -1632,4 +1632,28 @@ t('chips: old saves load with an empty wallet; a bad wallet is cleaned', () => {
   assert.deepEqual(k.wallet, { coins: 0, earned: 0, items: ['felt:navy'], freezes: coins.FREEZE_MAX })
 })
 
+// ---- stage ב: accounts / cloud save (pure parts) ----
+const cloud = await import('/tmp/pokertest/cloud.js')
+t('cloud: snapshot takes only the app saves; the copy with more progress wins; an empty side never wins', () => {
+  const store = { 'poker-coach-game-v1': JSON.stringify({ xp: 50, doneNodes: ['select-1'] }), 'poker-coach-anon-id-v1': 'x', 'poker-coach-consent-v1': 'yes', 'poker-coach-intro-v1': 'seen', 'poker-coach-journey-v1': '{}' }
+  const snap = cloud.takeSnapshot(k => store[k] ?? null)
+  assert.deepEqual(Object.keys(snap).sort(), ['poker-coach-game-v1', 'poker-coach-journey-v1'], 'no analytics id, consent or intro flag')
+  const g = xp => ({ 'poker-coach-game-v1': JSON.stringify({ xp, doneNodes: xp ? ['select-1'] : [] }) })
+  assert.equal(cloud.chooseMerge(g(50), null), 'upload', 'no cloud copy')
+  assert.equal(cloud.chooseMerge(g(50), g(0)), 'upload', 'empty cloud copy')
+  assert.equal(cloud.chooseMerge(g(0), g(80)), 'download', 'fresh device, cloud has progress')
+  assert.equal(cloud.chooseMerge({}, g(80)), 'download')
+  assert.equal(cloud.chooseMerge(g(120), g(80)), 'upload'); assert.equal(cloud.chooseMerge(g(40), g(80)), 'download')
+  assert.equal(cloud.chooseMerge(g(80), g(80)), 'same')
+  assert.equal(cloud.snapshotXp({ 'poker-coach-game-v1': 'broken' }), 0)
+})
+t('cloud: nicknames — default "דוב <colour> <number>", 2–24 chars, no links', () => {
+  let i = 0; const seq = [0.1, 0.5]
+  const n = cloud.defaultNickname(() => seq[i++ % 2])
+  assert.match(n, /^דוב \S+ \d{3}$/); assert.ok(cloud.validNickname(n))
+  for (const bad of ['a', 'x'.repeat(25), 'http://spam', 'www.x.com', '<b>']) assert.equal(cloud.validNickname(bad), false, bad)
+  assert.equal(cloud.validNickname('  דוב זהוב  '), true)
+  assert.equal(cloud.cloudConfigured(), false, 'not configured in tests (no env)')
+})
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

@@ -303,7 +303,7 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
           </div>
           {ok && <RuleBox type={spot.type} />}
           {ok
-            ? <button className="big-btn" style={{ marginTop: 10 }} onClick={onExit}>חזרה למסלול</button>
+            ? <button className="big-btn" style={{ marginTop: 10 }} onClick={onExit}>חזרה להיום שלי</button>
             : <button className="big-btn" style={{ marginTop: 10 }} onClick={() => setPicked(null)}>לנסות שוב</button>}
           {ok && <p className="muted" style={{ textAlign: 'center', fontSize: 14 }}>אתגר חדש מחר, אחרי חצות.</p>}
         </>
