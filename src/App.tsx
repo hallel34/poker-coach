@@ -335,6 +335,12 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
           {st === 'done' ? <IconCheck size={26} /> : st === 'locked' ? <IconLock size={22} /> : node.kind === 'table' ? <IconCards size={26} /> : node.kind === 'exam' ? <IconTrophy size={26} /> : <IconStar size={26} />}
           {reinf[node.id] && <span className="zz-flag" aria-label="כדאי לחזק" />}
         </button>
+        {!isCur && (
+          <span className="zz-label" aria-hidden="true">
+            {node.title}
+            <small>{st === 'done' ? 'הושלם' : st === 'open' ? 'פתוח תמיד' : st === 'locked' ? 'נעול' : ''}</small>
+          </span>
+        )}
         {isCur && onboardingCard}
       </div>
     )

@@ -41,6 +41,10 @@ try {
       return { inView: b.top >= 0 && b.bottom <= tab.top, n: document.querySelectorAll('.continue-btn').length, secondary: document.querySelectorAll('.player-card, .goal-card, .weekly-card, .quests-card, .coach-card, .daily-card').length }
     })
     assert.ok(r.n === 1 && r.inView && r.secondary === 0, `${w}×${h} ${returning ? 'returning' : 'new'}: ${JSON.stringify(r)}`)
+    // the sticky top row never covers the start button; every other circle has a name
+    const cover = await p.evaluate(() => document.querySelector('.continue-btn').getBoundingClientRect().top >= document.querySelector('.home-stats-row').getBoundingClientRect().bottom)
+    assert.ok(cover, `${w}: the top row covers the start button`)
+    assert.equal(await p.locator('.zz-node:not(.current) .zz-label').count(), await p.locator('.zz-node:not(.current)').count(), 'every circle is labelled')
     await ctx.close()
   }
   console.log('✓ #1 one start button on the first screen, no secondary cards on the home (390, 1440; new + returning)')
