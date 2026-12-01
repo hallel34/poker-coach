@@ -249,10 +249,10 @@ function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: ()
   const [hidden, setHiddenState] = useState(SETTINGS.dismissedSetup)
   const setHidden = (v: boolean) => { setHiddenState(v); if (v) onDone() }
   if (hidden) return null
-  const pick = (id: typeof STAKES[number]['id']) => {
-    if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true })
-    else { saveSettings({ dismissedSetup: true }, false); setHidden(true) }
-  }
+  // Picking a stake does not close the card: the next step ("add a game date" / "later")
+  // waits for a tap (user test 2026-12-01: it vanished on its own). A different stake
+  // reloads (amounts are scaled once, at load) and the card comes back with it selected.
+  const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id }) }
   return (
     <div className="setup-card">
       <div className="ob-head">
@@ -260,11 +260,15 @@ function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: ()
         <StepDots n={2} of={2} />
       </div>
       <div className="setup-title">כמה עולה כניסה אצלכם?</div>
-      <div className="setup-sub">כל הסכומים בשיעורים יותאמו למשחק שלך.</div>
+      <div className="setup-sub">כל הסכומים בשיעורים יותאמו למשחק שלך. אפשר לשנות אחר כך בהגדרות.</div>
+      <ul className="setup-defs">
+        <li><b>כניסה:</b> הסכום שמשלמים בתחילת הערב, ומקבלים תמורתו צ׳יפים.</li>
+        <li><b>הימורי חובה:</b> שני סכומים קטנים ששני שחקנים חייבים לשים לפני שמחלקים קלפים, כדי שיהיה על מה לשחק.</li>
+      </ul>
       <StakeChoices onPick={pick} />
       <div className="setup-foot">
-        <button className="link-btn" onClick={onMore}>להוסיף תאריך משחק</button>
-        <button className="link-btn muted" onClick={() => { saveSettings({ dismissedSetup: true }, false); setHidden(true) }}>אחר כך</button>
+        <button className="link-btn setup-date" onClick={() => { saveSettings({ dismissedSetup: true }, false); onMore() }}>להוסיף תאריך משחק</button>
+        <button className="link-btn muted setup-later" onClick={() => { saveSettings({ dismissedSetup: true }, false); setHidden(true) }}>אחר כך</button>
       </div>
     </div>
   )
@@ -355,7 +359,11 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
   const onboardingCard = onboarding ? (
     <div className="zz-onboarding">
       {prefs.level === null || editLevel
-        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
+        ? <LevelCard value={prefs.level} onPick={l => {
+            setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l })
+            // "never played": no stake question — the reference game (₪50, ₪0.50/₪1) until changed in settings
+            if (l === 'new') { if (STAKE.id !== 's50') saveSettings({ stakes: 's50', dismissedSetup: true }); else { saveSettings({ dismissedSetup: true }, false); setSetupDone(true) } }
+          }} />
         : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
     </div>
   ) : null

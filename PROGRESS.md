@@ -124,3 +124,10 @@ Built on `fix/path-labels` (PR #33), so merging this PR brings both.
 6. **Lint:**
    - A unit test walks every content and UI string: space before punctuation, a lone letter, no space after ":", "1 + plural".
    - `smoke-usertest` runs the same lint on the text on screen (home, today, lesson play and review, profile, table intro, four table hands).
+
+### Stage 3 — onboarding for absolute beginners ✅
+1. **"Never played" skips the stake question.** The game is ₪50 with blinds of ₪0.50/₪1, and the stake card says it can be changed in settings.
+2. **Players who are asked about the stake** get one line per word ("כניסה: …", "הימורי חובה: …").
+3. **The stake step waits for a tap.** Picking a stake no longer closes the card; the "להוסיף תאריך משחק / אחר כך" step waits for a choice. A different stake reloads (amounts are scaled once) and the card returns with it selected.
+4. **"דלג" on the intro** sits top-right (`inset-inline-start`), like every close button in RTL.
+- **Tests:** smoke-onboarding (beginner path + waiting step), smoke-p1, smoke-v6, smoke-brand and smoke-usertest (skip-button position) updated.

@@ -142,6 +142,16 @@ try {
     console.log(`✓ stage 2: ${hands} table hands, no bot named like the player, the coach and the button say "העלאה"`)
     await ctx.close()
   }
+
+  // ---- stage 3: the intro's "skip" sits top-right (RTL start), like every close button ----
+  {
+    const { ctx, p } = await open({ done: [] })
+    await p.goto(`${BASE}/#intro`); await p.reload({ waitUntil: 'networkidle' })
+    const r = await p.locator('.mo-skip').boundingBox()
+    assert.ok(r && r.x + r.width > 390 - 40 && r.y < 80, `skip at ${JSON.stringify(r)}`)
+    console.log('✓ stage 3: "דלג" on the intro is in the top-right corner')
+    await ctx.close()
+  }
   assert.deepEqual([...new Set(lintIssues)], [], 'Hebrew lint on screen')
   console.log('✓ stage 2: Hebrew lint on every screen visited — no space before punctuation, lone letter or "1 ימים"')
   assert.deepEqual(errors, [], 'no page errors')

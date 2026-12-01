@@ -30,10 +30,10 @@ try {
   {
     const { ctx, page } = await newPage('6')
     assert.ok((await page.locator('.level-card .ob-step').innerText()).includes('שלב 1 מתוך 2'))
-    await page.locator('.level-opt', { hasText: 'אף פעם לא שיחקתי' }).click()
+    await page.locator('.level-opt', { hasText: 'שיחקתי כמה פעמים' }).click()
     assert.ok((await page.locator('.setup-card .ob-step').innerText()).includes('שלב 2 מתוך 2'))
     await page.locator('.ob-back').click()
-    assert.ok(await page.locator('.level-opt.on', { hasText: 'אף פעם לא שיחקתי' }).isVisible(), 'previous answer shown as chosen')
+    assert.ok(await page.locator('.level-opt.on', { hasText: 'שיחקתי כמה פעמים' }).isVisible(), 'previous answer shown as chosen')
     await page.locator('.level-opt', { hasText: 'משחק באופן קבוע' }).click()
     assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-prefs-v1')))).level, 'regular', 'answer changed')
     console.log('✓ #6 onboarding: step dots, back to step 1, answer changed')
