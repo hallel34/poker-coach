@@ -7,6 +7,20 @@ import type { BotAction, BotView } from './bots'
 import { botDecide as decideBot } from './bots'
 
 export const BOT_NAMES = ['דני', 'אבי', 'יוסי', 'רון']
+// Spare names for a bot whose name is the player's own (user test 2026-12-01: never give a bot
+// the name the player entered). The spare keeps the replaced bot's playing style (bots.ts).
+export const SPARE_NAMES = ['גדי', 'עומר', 'נועם', 'איתי', 'שחר']
+export function botNamesAvoiding(userName: string | null | undefined): string[] {
+  const words = new Set((userName ?? '').split(/[\s,.\-־]+/).filter(Boolean))
+  const spares = SPARE_NAMES.filter(n => !words.has(n))
+  return BOT_NAMES.map(n => (words.has(n) ? spares.shift() ?? n : n))
+}
+export { localNickname } from './nick'
+let botNames = BOT_NAMES
+export function currentBotNames(): string[] { return botNames }
+export function setBotNames(names: string[]): void { botNames = names.length === BOT_NAMES.length ? names : BOT_NAMES }
+// the original bot a (possibly renamed) seat stands for — its style stays the same
+export function botBaseName(name: string): string { const i = botNames.indexOf(name); return i >= 0 ? BOT_NAMES[i] : name }
 export const OPEN_TO = 30
 export const THREEBET_TO = 90
 
@@ -39,7 +53,7 @@ export function resultLine(names: string[], pot: number, how: string): string {
 export function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
   const deck = shuffle(newDeck())
   const seats: Seat[] = stacks.map((st, i) => ({
-    name: i === 0 ? 'אתה' : BOT_NAMES[i - 1],
+    name: i === 0 ? 'אתה' : botNames[i - 1],
     isHero: i === 0,
     stack: i === 0 ? st : (st < 10 ? 500 : st), // broke bots top up; hero uses the rebuy flow
     hole: [deck[i * 2], deck[i * 2 + 1]],
@@ -186,7 +200,7 @@ export function showdown(h: HSB): HSB {
 export function botDecide(h: HSB, idx: number): BotAction {
   const s = h.seats[idx]
   return decideBot({
-    name: s.name, hole: s.hole!, stack: s.stack,
+    name: botBaseName(s.name), hole: s.hole!, stack: s.stack,
     toCall: h.currentBet - s.cRound, currentBet: h.currentBet,
     street: h.street as BotView['street'], board: h.board, pot: totalPot(h),
     isBigBlind: idx === (h.button + 2) % 5,

@@ -67,7 +67,11 @@ try {
   assert.ok(await page.locator('.hand-result').isVisible(), 'hand result banner visible')
   const score = await page.locator('.hand-score').innerText()
   assert.ok(score.includes('+10 XP'), `review shows +10 XP for the single correct decision, got: ${score}`)
-  assert.ok(score.includes('ירדו 1'), `review shows one heart lost, got: ${score}`)
+  // result vs decision (user test 2026-12-01): checking top pair here still WINS the pot, so the
+  // wrong decision costs no heart — the review says "this time it worked, but…" instead
+  const won = await page.locator('.hand-result').innerText()
+  if (await page.locator('.lucky-card').count()) assert.ok(!score.includes('לב'), `lucky win: no heart, got: ${score}`)
+  else assert.ok(score.includes('ירד לב אחד'), `review shows one heart lost, got: ${score} (${won})`)
   await page.screenshot({ path: 'qa-shots/hands-03-review.png' })
 
   // --- hand 2 (hs2): one decision; play it perfectly -> perfect bonus.

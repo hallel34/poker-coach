@@ -881,7 +881,7 @@ t('reinforcement: never touches doneNodes / nodeStates / xp / hearts / streak da
   assert.equal(cleared, g, 'nothing settled -> same object')
 })
 
-t('reinforcement: label clears once the missed types are settled again (mastered + latest right)', () => {
+t('reinforcement: label clears once the missed types are settled again (two right in a row, after the miss)', () => {
   const nd = game.PATH.find(x => x.kind === 'idea')
   const [a, b] = nd.types
   let g = game.recordLessonResult(game.emptyGame(), nd.id, 1, 5, [a, b])
@@ -892,9 +892,11 @@ t('reinforcement: label clears once the missed types are settled again (mastered
   // a type mastered long ago but missed now is NOT settled until answered right again
   tp = mastery.recordAnswer(tp, nd.idea, b, true); tp = mastery.recordAnswer(tp, nd.idea, b, true)
   tp = mastery.recordAnswer(tp, nd.idea, b, false)
-  assert.ok(mastery.isMastered(tp, nd.idea, b))
+  assert.ok(!mastery.isMastered(tp, nd.idea, b), 'a miss unsettles the point')
   assert.deepEqual(game.activeReinforcement(g, tp), { [nd.id]: [b] })
   assert.equal(game.clearSettledReinforcement(g, tp), g)
+  tp = mastery.recordAnswer(tp, nd.idea, b, true)
+  assert.deepEqual(game.activeReinforcement(g, tp), { [nd.id]: [b] }, 'one right after a miss is not enough')
   tp = mastery.recordAnswer(tp, nd.idea, b, true)
   assert.deepEqual(game.activeReinforcement(g, tp), {})
   g = game.clearSettledReinforcement(g, tp)
@@ -973,7 +975,8 @@ t('levels: placement picks 6 different spot-types; 5 right skips exactly that id
   g = game.skipIdea(g, 'select')
   const sel = game.PATH.filter(n => n.idea === 'select').map(n => n.id)
   assert.deepEqual(g.doneNodes, sel)
-  assert.equal(g.xp, 0); assert.deepEqual(g.lessonDays, [], 'no XP, no streak day for a skip')
+  assert.equal(g.xp, game.SKIP_XP_PER_LESSON * sel.length, 'a passed check earns XP for each skipped lesson')
+  assert.deepEqual(g.lessonDays, [game.todayKey()], 'and today counts for the streak')
   assert.equal(game.nodeStates(g.doneNodes)[sel.length], 'current')
   assert.equal(game.skippableIdea(g.doneNodes), 'raise')
   assert.equal(game.skipIdea(g, 'select'), g, 'skipping twice changes nothing')
@@ -1065,12 +1068,12 @@ t('TV percentages: the opponent cards come only from the script', () => {
 
 // ---- the rule behind each spot ----
 const rulesMod = await import('/tmp/pokertest/rules.js')
-t('rules: every spot-type has a rule and "when it changes", in plain words', () => {
+t('rules: every spot-type has a rule (and a real "when it changes" where there is one), in plain words', () => {
   const types = new Set(SCENARIOS.map(s => s.type))
   for (const ty of types) {
     const r = rulesMod.SPOT_RULES[ty]
-    assert.ok(r && r.rule.length > 20 && r.unless.length > 5, `${ty}: missing rule`)
-    for (const s of [r.rule, r.unless, r.numbers ?? '']) {
+    assert.ok(r && r.rule.length > 20 && (r.unless === undefined || r.unless.length > 5), `${ty}: missing rule`)
+    for (const s of [r.rule, r.unless ?? '', r.numbers ?? '']) {
       assert.ok(!/[A-Za-z]/.test(s), `${ty}: latin text: ${s}`)
       for (const w of ['הפחד', 'בריח', 'גובים', 'השלמ', 'עליון', 'יוזמ', 'לימפ', 'קיקר', 'השווה', 'בזול']) assert.ok(!s.includes(w), `${ty}: "${w}"`)
     }
@@ -1534,13 +1537,14 @@ t('review #4a: streak wording agrees with the number (0, 1, 2, 3, 10)', () => {
   assert.equal(heb.streakUnit(1), 'יום ברצף'); assert.equal(heb.streakUnit(0), 'ימים ברצף'); assert.equal(heb.streakUnit(5), 'ימים ברצף')
   assert.equal(heb.handsEnded(1), 'יד אחת הסתיימה'); assert.equal(heb.handsEnded(4), '4 ידיים הסתיימו')
 })
-t('review #4b: no glossary entry is defined by its own name ("הקלף הרביעי" is a real definition)', () => {
+t('review #4b + user test 4.2: no glossary entry is defined by its own name ("טרן: הקלף הרביעי שנפתח על הלוח, אחרי הפלופ")', () => {
   const turn = TERMS.find(x => x.key === 'turn')
-  assert.equal(turn.label, 'הקלף הרביעי', 'the term name is kept')
-  assert.ok(!turn.short.includes('הקלף הרביעי') && !turn.def.includes('הקלף הרביעי'), `turn: ${turn.short} / ${turn.def}`)
+  assert.equal(turn.label, 'טרן')
+  assert.ok(!turn.short.includes('טרן') && !turn.def.includes('טרן'), `turn: ${turn.short} / ${turn.def}`)
+  assert.ok(turn.def.startsWith('הקלף הרביעי שנפתח על הלוח, אחרי הפלופ'), turn.def)
   assert.ok(/משותף/.test(turn.def) && /שלושת/.test(turn.def), 'says what it is: a shared card after the first three')
-  for (const x of TERMS) assert.ok(!x.short.startsWith(x.label), `"${x.label}" short definition starts with its own name: ${x.short}`)
-  const tr = GLOSSARY.find(g => g.term === 'טורן וריבר')
+  for (const x of TERMS) assert.ok(!x.short.startsWith(x.label) && !x.def.startsWith(x.label), `"${x.label}" is defined by its own name: ${x.short}`)
+  const tr = GLOSSARY.find(g => g.term === 'טרן וריבר')
   assert.ok(/משותף/.test(tr.plain) && /שלושת/.test(tr.plain), 'the "טורן וריבר" entry says the same')
 })
 t('review #5a: the skip-test is offered only for an idea not started and not mastered', () => {
@@ -1658,6 +1662,196 @@ t('cloud: nicknames — default "דוב <colour> <number>", 2–24 chars, no lin
 
 t('"+15 XP" keeps its order inside Hebrew (LTR isolate)', () => {
   assert.equal(heb.plusXp(15), '⁦+15 XP⁩')
+})
+
+// ---- user test 2026-12-01 ----
+const handsMod = await import('/tmp/pokertest/hands.js')
+t('sentences: a decimal amount never splits a sentence; lead + rest rebuild every "why"', () => {
+  const s = 'הימור של ₪2, כשבקופה ₪13.50, קטן מדי: אף אחד לא מוותר בגללו. נשארו שני יריבים.'
+  assert.equal(heb.sentences(s).length, 2)
+  assert.ok(heb.leadSentence(s).startsWith('הימור של ₪2'))
+  for (const h of handsMod.ALL_HANDS) for (const d of h.decisions) for (const a of d.actions) {
+    const lead = heb.leadSentence(a.why), rest = heb.restAfterLead(a.why)
+    assert.equal(`${lead} ${rest}`.trim().replace(/\s+/g, ' '), a.why.trim().replace(/\s+/g, ' '), `${h.id}: ${a.why}`)
+    assert.ok(a.why.trim().startsWith(lead.slice(0, 10)), `${h.id}: lead does not start the text`)
+  }
+})
+t('hearts: out of hearts → continue with CONTINUE_HEARTS, never lowers a fuller count', () => {
+  const z = { ...game.emptyGame(), hearts: 0 }
+  assert.equal(game.refillHearts(z, new Date(), game.CONTINUE_HEARTS).hearts, game.CONTINUE_HEARTS)
+  assert.equal(game.refillHearts({ ...z, hearts: 4 }, new Date(), game.CONTINUE_HEARTS).hearts, 4)
+  assert.equal(game.refillHearts(z).hearts, game.MAX_HEARTS)
+})
+
+// ---- stage 1: trust & punishment ----
+const scoring = await import('/tmp/pokertest/scoring.js')
+const jny = await import('/tmp/pokertest/journey.js')
+const A = (label, correct, end) => ({ label, correct, ...(end ? { end: { winner: end } } : {}) })
+const R = (type, action, actions) => ({ decision: { type, actions }, action })
+t('scoring: a wrong decision in a hand the player WON costs no heart and shows the lucky card', () => {
+  const acts = [A('הימור — ₪7', true), A('הימור — ₪40 (הכול)', false, 'hero')]
+  const sc = scoring.scoreHand([R('t1', acts[1], acts)])
+  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 0); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
+})
+t('scoring: a wrong decision in a lost hand costs one heart; right decisions cost none', () => {
+  const acts = [A('קיפול', true, 'villain'), A('השוואה — ₪4', false)]
+  const sc = scoring.scoreHand([R('t1', acts[1], acts), R(null, A('קיפול', false, 'villain'), [A('השוואה', true)])])
+  assert.equal(sc.hearts, 2); assert.equal(sc.luckyWin, false)
+  assert.equal(scoring.scoreHand([R('t1', acts[0], acts)]).hearts, 0)
+})
+t('scoring: "never played" in lessons 1–3 — a bet-SIZE miss costs no heart; a wrong kind of action still does', () => {
+  const acts = [A('העלאה ל־₪4', true), A('העלאה ל־₪2', false, 'villain'), A('השוואה — ₪1', false, 'villain')]
+  const size = [R('t1', acts[1], acts)], kind = [R('t1', acts[2], acts)]
+  assert.equal(scoring.isSizingMiss(size[0]), true); assert.equal(scoring.isSizingMiss(kind[0]), false)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 0)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 1)
+  assert.equal(scoring.scoreHand(size).hearts, 1, 'other players: the heart is lost')
+  assert.equal(scoring.scoreHand(kind, { gentleSizing: true }).hearts, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).wrong, 1, 'still counted as a wrong decision')
+})
+t('one source of stats: the lesson summary = sum of hands = what the profile adds (typed + follow-up decisions)', () => {
+  const ok = A('קיפול', true, 'villain'), bad = A('השוואה', false)
+  const hands = [
+    [R('fold-junk-first', ok, [ok, bad]), R(null, bad, [ok, bad])],
+    [R('open-pair-late', ok, [ok, bad]), R(null, ok, [ok, bad]), R('weak-ace-vs-raise', bad, [ok, bad])],
+  ]
+  const scores = hands.map(h => scoring.scoreHand(h))
+  const sum = scoring.sumHands(scores)
+  assert.deepEqual(sum, { decisions: 5, correct: 3, wrong: 2 })
+  // the profile: typed decisions arrive through the mastery diff, follow-ups through recordExtraDecisions
+  let tp = {}, j = jny.emptyJourney()
+  for (const h of hands) {
+    const prev = tp
+    for (const r of h) if (r.decision.type) tp = mastery.recordAnswer(tp, 'select', r.decision.type, r.action.correct)
+    j = jny.recordAnswers(j, jny.answersBetween(prev, tp, j))
+    const sc = scoring.scoreHand(h)
+    j = jny.recordExtraDecisions(j, sc.untyped.decisions, sc.untyped.correct)
+  }
+  assert.equal(j.counters.dec, sum.decisions); assert.equal(j.counters.ok, sum.correct)
+  assert.equal(Math.round(100 * j.counters.ok / j.counters.dec), 60)
+})
+t('"יושבת" = two right in a row, now: one right is "on the way"; a miss unsettles; everywhere the same', () => {
+  const sk = skills
+  let tp = mastery.recordAnswer({}, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(tp, 'select', 'fold-junk-first'), false)
+  assert.equal(sk.skillStatus(tp, 'select', 'fold-junk-first'), 'progress')
+  assert.equal(sk.typesProgress(tp, 'select', ['fold-junk-first']).mastered, 0)
+  tp = mastery.recordAnswer(tp, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(tp, 'select', 'fold-junk-first'), true)
+  assert.equal(sk.skillStatus(tp, 'select', 'fold-junk-first'), 'mastered')
+  assert.equal(sk.typesProgress(tp, 'select', ['fold-junk-first']).mastered, 1)
+  assert.equal(jny.rankOf(tp).done, 1)
+  tp = mastery.recordAnswer(tp, 'select', 'fold-junk-first', false)
+  tp = mastery.recordAnswer(tp, 'select', 'fold-junk-first', true)
+  // the old bug: mastered once + one right after a miss read as "יושב בראש"
+  assert.equal(sk.skillStatus(tp, 'select', 'fold-junk-first'), 'progress')
+  assert.equal(sk.typesProgress(tp, 'select', ['fold-junk-first']).mastered, 0)
+  assert.equal(jny.rankOf(tp).done, 0)
+  assert.equal(mastery.masteryPct(tp, 'select'), 0)
+})
+
+// ---- stage 2: Hebrew ----
+const hebrewLint = s => {
+  const out = []
+  if (/[^\s] +[.,:;!?](?!\d)/.test(s.replace(/\.\.\./g, ''))) out.push('space before punctuation')
+  if (/(^|[\s(])[א-ת](?=[\s.,:;!?)]|$)/.test(s)) out.push('lone letter')
+  if (/[א-ת]:(?=[^\s\n\d"'])/.test(s)) out.push('no space after colon')
+  if (/(^|[^\d.])1 (ימים|שיעורים|לבבות|החלטות|ידיים|נקודות|תשובות|משימות|צ׳יפים)/.test(s)) out.push('"1" + plural noun')
+  return out
+}
+{
+  const bad = [], seen = new Set()
+  const walk = (v, path) => {
+    if (typeof v === 'string') { const l = hebrewLint(v); if (l.length) bad.push(`${path}: ${l.join(', ')} :: ${v.slice(0, 90)}`); return }
+    if (typeof v === 'function') { for (const n of [1, 2, 3]) { try { const r = v(n, 'X'); if (typeof r === 'string') walk(r, `${path}(${n})`) } catch { /* not a text builder */ } } return }
+    if (!v || typeof v !== 'object' || seen.has(v)) return
+    seen.add(v)
+    for (const k of Object.keys(v)) if (k !== 'letter') walk(v[k], `${path}.${k}`)
+  }
+  for (const m of ['scenarios', 'hands', 'terms', 'data', 'coach', 'rules', 'cheatsheet', 'quizgen', 'exam', 'journey', 'game', 'skills', 'daily', 'coins', 'strings', 'hebrew']) walk(await import(`/tmp/pokertest/${m}.js`), m)
+  assert.deepEqual(bad, [], bad.join('\n'))
+  n++; console.log('✓ Hebrew lint: no space before punctuation, no lone letters, a space after ":", no "1 ימים" — in every content and UI string')
+}
+t('plural(): "יום אחד", "יומיים", "3 ימים", "החלטה אחת", "ירד לב אחד"', () => {
+  assert.equal(heb.N.day(1), 'יום אחד'); assert.equal(heb.N.day(2), 'יומיים'); assert.equal(heb.N.day(3), '3 ימים')
+  assert.equal(heb.N.lesson(1), 'שיעור אחד'); assert.equal(heb.N.decision(1), 'החלטה אחת'); assert.equal(heb.N.hand(1), 'יד אחת')
+  assert.equal(heb.plural(5, 'לב', 'לבבות'), '5 לבבות'); assert.equal(heb.unitOf(1, 'שיעור', 'שיעורים'), 'שיעור')
+})
+const termsMod2 = await import('/tmp/pokertest/terms.js')
+t('terms: a highlighted term is always a whole word (no "דילג ו" / "ה העלאה")', () => {
+  const parts = s => termsMod2.splitTerms(s).map(p => (p.term ? `[${p.text}]` : p.text)).join('')
+  assert.equal(parts('דני ואבי דילגו. התור שלך.'), 'דני ואבי [דילגו]. התור שלך.')
+  assert.equal(parts('ההעלאה של דני'), '[ההעלאה] של דני')
+  assert.equal(parts('מעלים, ומקפלים.'), '[מעלים], [ומקפלים].')
+  for (const h of handsMod.ALL_HANDS) for (const d of h.decisions) for (const p of termsMod2.splitTerms(d.situation)) {
+    if (!p.term) continue
+    const i = d.situation.indexOf(p.text)
+    assert.ok(!/[א-ת]/.test(d.situation[i - 1] ?? '') && !/[א-ת]/.test(d.situation[i + p.text.length] ?? ''), `${h.id}: "${p.text}" is part of a word`)
+  }
+})
+t('bots never carry the player\'s own name; the replacement keeps the style', () => {
+  assert.deepEqual(te.botNamesAvoiding(null), te.BOT_NAMES)
+  const names = te.botNamesAvoiding('דני הדוב')
+  assert.ok(!names.includes('דני') && names.length === 4 && new Set(names).size === 4, names.join(','))
+  te.setBotNames(names)
+  assert.equal(te.botBaseName(names[0]), 'דני')
+  te.setBotNames(te.BOT_NAMES)
+})
+
+// ---- stage 4: the pot is the sum of the actions ----
+{
+  const sc = await import('/tmp/pokertest/scenarios.js')
+  const NUM = { 'שני': 2, 'שלושה': 3, 'ארבעה': 4, 'חמישה': 5 }
+  // preflop: blinds ₪1.50 + every ₪1 call ("שם שקל") + the raise + a small blind that completes;
+  // sentences about the past ("כל הערב …") are not part of this hand
+  const preflopPot = text => {
+    const t = text.split('\n').filter(l => !/כל הערב|הרגל|לא העלה אפילו/.test(l)).join('\n')
+    let pot = 1.5
+    const raise = [...t.matchAll(/(?:מעלה|העלה) ל־₪(\d+(?:\.\d+)?)/g)].map(m => +m[1])
+    const many = t.match(/(שני|שלושה|ארבעה|חמישה) שחקנים (?:כבר )?שמו שקל/)
+    const limp = many ? NUM[many[1]] : /[א-ת]+ ו[א-ת]+ שמו שקל/.test(t) ? 2 : (t.match(/[א-ת]+ שם שקל/g) ?? []).length
+    if (/הימור החובה הקטן שילם/.test(t)) pot += 0.5
+    return pot + limp + (raise.length ? Math.max(...raise) : 0)
+  }
+  const mism = []
+  for (const x of sc.SCENARIOS) {
+    if (!x.board) { const want = preflopPot(x.situation); if (Math.abs(want - x.pot) > 0.001) mism.push(`${x.id}: pot ₪${x.pot}, the actions add up to ₪${want}`) }
+    else for (const m of x.situation.matchAll(/בקופה(?: יש)?(?: כבר)?:? ₪(\d+(?:\.\d+)?)/g)) {
+      const v = +m[1]; if (![x.pot, x.pot - (x.cost ?? 0)].some(c => Math.abs(c - v) < 0.001)) mism.push(`${x.id}: the text says ₪${v}, the pot is ₪${x.pot}`)
+    }
+  }
+  // a9 waits for the owner's OK (docs/content-todo-2026-12-01.md); anything else fails at once
+  const pending = new Set(['a9'])
+  assert.deepEqual(mism.filter(m => !pending.has(m.split(':')[0])), [], 'pot ≠ actions')
+  n++; console.log('✓ pots: every drill pot equals the sum of its actions (hands: startPot + every action)')
+  known('drill a9: the pot does not match its actions (waiting for approval)', () => assert.equal(mism.filter(m => m.startsWith('a9')).length, 0, mism.find(m => m.startsWith('a9'))))
+  for (const h of handsMod.ALL_HANDS) {
+    let pot = h.startPot
+    for (const d of h.decisions) {
+      assert.ok(Math.abs(d.potBefore - pot) < 0.001, `${h.id}: pot ₪${d.potBefore}, the actions add up to ₪${pot}`)
+      const a = d.actions.find(x => x.correct && !x.end) ?? d.actions.find(x => !x.end); if (!a) break
+      pot += a.heroAdds + a.villainAdds
+    }
+  }
+}
+
+t('glossary: built from every "new word" card — fold, call, raise, check, trips, turn and "נסיך" are in it', () => {
+  const g = termsMod.buildGlossary(GLOSSARY).map(e => e.term)
+  for (const t of termsMod.TERMS) assert.ok(g.includes(t.label), `missing "${t.label}"`)
+  for (const w of ['קיפול', 'קריאה', 'העלאה', 'צ׳ק', 'שלישייה', 'טרן', 'נסיך']) assert.ok(g.includes(w), `missing "${w}"`)
+  assert.equal(new Set(g).size, g.length, 'no duplicates')
+})
+t('rules: "מתי זה אחרת" is a real exception or absent — never "אין יוצא מן הכלל"', async () => {
+  const { SPOT_RULES } = await import('/tmp/pokertest/rules.js')
+  for (const [k, r] of Object.entries(SPOT_RULES)) assert.ok(!r.unless || !/אין יוצא מן הכלל/.test(r.unless), `${k}: ${r.unless}`)
+})
+
+t('drill: a new round prefers deals not served recently (24 deals per idea, ≥ 20)', () => {
+  for (const idea of IDEAS) assert.ok(SCENARIOS.filter(s => s.idea === idea.id).length >= 20, `${idea.id}: fewer than 20 deals`)
+  const q1 = mastery.buildSessionQueue('select', {}, () => 0.3)
+  const q2 = mastery.buildSessionQueue('select', {}, () => 0.3, q1.map(s => s.id))
+  const overlap = q2.filter(s => q1.some(x => x.id === s.id)).length
+  assert.equal(overlap, 0, 'the second round serves other deals of the same points')
 })
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

@@ -16,7 +16,7 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
   idea: Idea
   progress: TrainerProgress
   onSave: (p: TrainerProgress) => void
-  onPass: () => void
+  onPass: (right: number, total: number) => void
   onStartLesson: () => void
   onExit: () => void
 }) {
@@ -39,7 +39,7 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
   }
   const nextQ = () => {
     setPicked(null)
-    if (i + 1 >= qs.length && placementPassed(right, qs.length)) onPass()
+    if (i + 1 >= qs.length && placementPassed(right, qs.length)) onPass(right, qs.length)
     setI(x => x + 1)
   }
 
@@ -50,7 +50,7 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
         <Mascot mood={passed ? 'cheer' : 'idle'} size={56} />
         <h2>{passed ? 'עברת את הבדיקה' : 'כדאי לעבור את השיעורים'}</h2>
         <p className="complete-line"><b>{right}/{qs.length}</b> תשובות נכונות</p>
-        <p>{passed ? `השיעורים של "${idea.title}" סומנו כהושלמו. אפשר תמיד לחזור אליהם מהמפה.` : `צריך ${PLACEMENT_PASS} נכונות כדי לדלג. השיעורים עוברים מהר למי שכבר מכיר.`}</p>
+        <p>{passed ? `השיעורים של "${idea.title}" סומנו כהושלמו, וקיבלת עליהם XP. היום נספר ברצף וביעד היומי. אפשר תמיד לחזור אליהם מהמסלול.` : `צריך ${PLACEMENT_PASS} נכונות כדי לדלג. השיעורים עוברים מהר למי שכבר מכיר.`}</p>
         {passed
           ? <button className="big-btn" onClick={onExit}>חזרה למסלול</button>
           : <>

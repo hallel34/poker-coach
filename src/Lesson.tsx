@@ -4,9 +4,9 @@ import type { ReactNode } from 'react'
 import type { Idea } from './scenarios'
 import { parseCards, fmtILS } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { recordAnswer, spotOf } from './mastery'
+import { recordAnswer, spotOf, isSettled } from './mastery'
 import type { PathNode } from './game'
-import { XP_PER_CORRECT, PERFECT_BONUS, MAX_HEARTS, isFirstNodeOfIdea, lessonNeedsReinforcement } from './game'
+import { XP_PER_CORRECT, PERFECT_BONUS, MAX_HEARTS, CONTINUE_HEARTS, isFirstNodeOfIdea, lessonNeedsReinforcement } from './game'
 import { spotLabel, skillStatus, STATUS_HE } from './skills'
 import type { ScriptedHand, HandDecision, HandAction } from './hands'
 import { STREET_HE, pickHandsForNode, findRetestHand, handTypes } from './hands'
@@ -29,26 +29,19 @@ import { play, soundEnabled } from './sound'
 import { CountUp, ShareButton } from './Journey'
 import type { ShareInput } from './share'
 import { S } from './strings'
-import { plusXp, xpAmount } from './hebrew'
+import { plusXp, xpAmount, leadSentence, restAfterLead, N } from './hebrew'
+import { scoreHand } from './scoring'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
 // A first sentence too short to explain anything ("הפעם ניצחת — במזל.")
 // takes the next one with it.
-const MIN_LEAD = 45
-function firstSentence(s: string): string {
-  const parts = s.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) ?? [s]
-  let out = ''
-  for (const p of parts) { out += p; if (out.trim().length >= MIN_LEAD) break }
-  return out.trim()
-}
-function restOf(s: string): string {
-  return s.slice(firstSentence(s).length).trim()
-}
+const firstSentence = (s: string) => leadSentence(s)
+const restOf = (s: string) => restAfterLead(s)
 
 function Hearts({ n }: { n: number }) {
   return (
-    <div className="hearts" aria-label={`${n} לבבות`}>
+    <div className="hearts" aria-label={N.heart(n)}>
       <IconHeart size={18} />
       <span className="hearts-num">{n}</span>
     </div>
@@ -75,7 +68,7 @@ export interface LessonResult {
   missedTypes: string[] // spot-types answered wrong at least once in this play
 }
 
-export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle, reviewNote, streakMilestone = null, onShare }: {
+export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onPractice, onNext, nextTitle, reviewNote, streakMilestone = null, onShare, gentleSizing = false, onUntypedDecisions }: {
   reviewNote?: (type: string) => string | null
   streakMilestone?: number | null
   onShare?: () => ShareInput // brief task 1: share card for this lesson (App knows XP, streak, level)
@@ -85,7 +78,9 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   onTrainerSave: (p: TrainerProgress) => void
   hearts: number
   onLoseHeart: () => void
-  onRefillHearts: () => void
+  onRefillHearts: (n?: number) => void
+  gentleSizing?: boolean // 'never played' + lessons 1–3: no heart for a bet-size miss
+  onUntypedDecisions?: (decisions: number, correct: number) => void
   onComplete: (xpGain: number, result: LessonResult) => void
   onExit: () => void
   onPractice: () => void // quick drill of this idea (missed types come first)
@@ -115,7 +110,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const statsRef = useRef({ decisions: 0, correct: 0 })
   const [xp, setXp] = useState(0)
   const xpRef = useRef(0)
-  const [lastHand, setLastHand] = useState<{ xp: number; wrong: number; correct: number; finalPot: number } | null>(null)
+  const [lastHand, setLastHand] = useState<{ xp: number; wrong: number; correct: number; finalPot: number; hearts: number; lucky: boolean; forgiven: number } | null>(null)
   const [termPop, setTermPop] = useState<TermDef | null>(null)
   const completedRef = useRef(false)
   const missedRef = useRef<Set<string>>(new Set()) // types missed in THIS lesson
@@ -201,14 +196,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   // then show the review. Also extend the queue with a retest hand when a
   // type was missed and an unplayed hand of this idea tests it.
   const finalizeHand = (recs: PlayedRecord[]) => {
-    let correct = 0
-    let wrong = 0
+    const sc = scoreHand(recs, { gentleSizing })
+    const { correct, wrong } = sc
     for (const r of recs) {
-      if (r.action.correct) correct++
-      else {
-        wrong++
-        if (r.decision.type) missedRef.current.add(r.decision.type)
-      }
+      if (!r.action.correct && r.decision.type) missedRef.current.add(r.decision.type)
       if (r.decision.type) {
         progressRef.current = recordAnswer(progressRef.current, idea.id, r.decision.type, r.action.correct)
       }
@@ -217,19 +208,20 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     const xpHand = correct * XP_PER_CORRECT + (wrong === 0 && recs.length > 0 ? PERFECT_BONUS : 0)
     xpRef.current += xpHand
     setXp(xpRef.current)
-    for (let i = 0; i < wrong; i++) onLoseHeart()
-    setHeartsLeft(h => h - wrong)
+    if (sc.untyped.decisions) onUntypedDecisions?.(sc.untyped.decisions, sc.untyped.correct)
+    for (let i = 0; i < sc.hearts; i++) onLoseHeart()
+    setHeartsLeft(h => h - sc.hearts)
     setStats(s => ({ decisions: s.decisions + recs.length, correct: s.correct + correct, wrong: s.wrong + wrong }))
     statsRef.current = { decisions: statsRef.current.decisions + recs.length, correct: statsRef.current.correct + correct }
     const lastStepPot = recs.length ? hand.startPot + recs.reduce((acc, r) => acc + r.action.heroAdds + r.action.villainAdds, 0) : hand.startPot
-    setLastHand({ xp: xpHand, wrong, correct, finalPot: lastStepPot })
+    setLastHand({ xp: xpHand, wrong, correct, finalPot: lastStepPot, hearts: sc.hearts, lucky: sc.luckyWin, forgiven: sc.forgivenSizing })
 
     // Retest extension: only when this was the last queued hand.
     if (handIdx + 1 >= queue.length && queue.length < 6) {
       const wanted = [...missedRef.current].filter(t => !retestedRef.current.has(t))
       const streakOnes = (node.types ?? []).filter(t => {
         const sp = spotOf(progressRef.current, idea.id, t)
-        return !sp.mastered && sp.streak === 1 && !missedRef.current.has(t)
+        return !isSettled(sp) && sp.streak === 1 && !missedRef.current.has(t)
       })
       const want = wanted.length ? wanted : streakOnes
       if (want.length) {
@@ -269,6 +261,15 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
 
   const reviewContinue = () => {
     if (heartsLeft <= 0) { setPhase('heartsout'); return }
+    if (handIdx + 1 < queue.length) { startHand(handIdx + 1, queue); setPhase('play') }
+    else finish()
+  }
+
+  // out of hearts: keep everything done so far and carry on from the same place
+  const continueAfterHearts = () => {
+    onRefillHearts(CONTINUE_HEARTS)
+    setHeartsLeft(h => Math.max(h, CONTINUE_HEARTS))
+    if (!lastHand) { setPhase(firstNode ? 'intro' : 'play'); return }
     if (handIdx + 1 < queue.length) { startHand(handIdx + 1, queue); setPhase('play') }
     else finish()
   }
@@ -329,8 +330,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       <div className="pause-screen">
         <Mascot mood="sad" size={64} />
         <h2>נגמרו הלבבות</h2>
-        <p>קורה לכולם — גם לשחקנים טובים יש סיבובים שלא הולכים. שום דבר לא ננעל: אפשר להתחיל את השיעור מחדש עם 5 לבבות, או לחזור למפה. הלבבות מתמלאים מעצמם שוב מחר.</p>
-        <button className="big-btn" onClick={restart}>התחל את השיעור מחדש</button>
+        <p>{S.hearts.outBody(CONTINUE_HEARTS)}</p>
+        <button className="big-btn hearts-continue" onClick={continueAfterHearts}>{S.hearts.continue}</button>
         <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
       </div>,
     )
@@ -350,7 +351,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     return shell(
       <div className="pause-screen complete-screen">
         {!reinforce && <Confetti />}
-        <Mascot mood="cheer" size={56} />
+        <Mascot mood="cheer" size={44} />
         <h2>השיעור הושלם</h2>
         {streakMilestone && (
           <div className="streak-milestone" role="status">
@@ -371,26 +372,31 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         <ul className="skill-list">
           {rows.map(r => (
             <li key={r.type} className={`skill-row ${r.status}`}>
-              <span className={`skill-mark ${r.status}`} aria-hidden="true">{r.status === 'mastered' ? <IconCheck size={13} /> : r.status === 'missed' ? <IconX size={13} /> : null}</span>
+              <span className={`skill-mark ${r.status}`} aria-hidden="true">{r.status === 'mastered' || r.status === 'progress' ? <IconCheck size={13} /> : r.status === 'missed' ? <IconX size={13} /> : null}</span>
               <span className="skill-name">{spotLabel(r.type)}</span>
-              <span className="skill-state">{r.status === 'missed' ? 'טעית כאן — כדאי לחזק' : STATUS_HE[r.status]}</span>
+              <span className="skill-state">{r.status === 'missed' ? 'טעית כאן — כדאי לחזק' : r.status === 'progress' ? S.complete.answeredRight : STATUS_HE[r.status]}</span>
             </li>
           ))}
         </ul>
+        {rows.some(r => r.status === 'progress') && <p className="settle-note">{S.complete.settleNote}</p>}
         {xp > 0 && <div className="xp-line"><bdi dir="ltr">+<CountUp value={xp} /> XP</bdi></div>}
         {onShare && <ShareButton make={onShare} />}
 
         {/* the same three buttons, same words and styles, in both endings: one gold
             primary, then "replay" and the other way on (owner, 2026-12-01) */}
-        {reinforce
-          ? <button className="big-btn" onClick={onPractice}>לתרגל את הנקודות האלה עכשיו</button>
-          : nextTitle
-            ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
-            : <button className="big-btn" onClick={onExit}>{S.complete.home}</button>}
-        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>{S.complete.replay}</button>
-        {reinforce
-          ? <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={nextTitle ? onNext : onExit}>{nextTitle ? S.complete.next(nextTitle) : S.complete.home}</button>
-          : nextTitle && <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>{S.complete.home}</button>}
+        {/* pinned to the bottom so the way on is always on the first screen (390×844, user test
+            2026-12-01); the points list scrolls above it */}
+        <div className="complete-dock">
+          {reinforce
+            ? <button className="big-btn" onClick={onPractice}>לתרגל את הנקודות האלה עכשיו</button>
+            : nextTitle
+              ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
+              : <button className="big-btn" onClick={onExit}>{S.complete.home}</button>}
+          <button className="big-btn secondary" onClick={restart}>{S.complete.replay}</button>
+          {reinforce
+            ? <button className="big-btn secondary" onClick={nextTitle ? onNext : onExit}>{nextTitle ? S.complete.next(nextTitle) : S.complete.home}</button>
+            : nextTitle && <button className="big-btn secondary" onClick={onExit}>{S.complete.home}</button>}
+        </div>
       </div>,
     )
   }
@@ -423,6 +429,13 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             <h3 className="review-h">ההחלטות שלך ביד</h3>
             <SpeakButton text={records.map(r => `${r.action.correct ? 'נכון' : 'לא נכון'}: ${r.action.label}. ${firstSentence(r.action.why)}`).join('\n')} />
           </div>
+          {lastHand?.lucky && (
+            <div className="lucky-card" role="note">
+              <b>{S.result.luckyTitle}</b>
+              <span>{S.result.luckyBody}</span>
+            </div>
+          )}
+          {lastHand && !lastHand.lucky && lastHand.forgiven > 0 && <p className="forgiven-note">{S.result.forgivenSizing}</p>}
           <ol className="review-list">
             {records.map((r, i) => (
               <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
@@ -452,7 +465,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
           <div className="hand-score">
             <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת</span>
-            {lastHand && lastHand.wrong > 0 && <span className="hand-score-hearts">ירדו {lastHand.wrong} {lastHand.wrong === 1 ? 'לב' : 'לבבות'}</span>}
+            {lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(lastHand.hearts)}</span>}
             {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}</span>}
           </div>
         </div>

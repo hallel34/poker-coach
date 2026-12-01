@@ -14,7 +14,8 @@ import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
-import { streakUnit, plusXp, xpAmount } from './hebrew'
+import { streakUnit, plusXp, xpAmount, N, unitOf } from './hebrew'
+import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
 import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
@@ -168,7 +169,7 @@ export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea
       <Eyebrow>Poker Challenges</Eyebrow>
       <div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span><span className="wk-xp">{plusXp(50)}</span></div>
       <h3 className="wk-title">{idea.title}</h3>
-      <p className="hc-sub">לענות נכון על {w.target} נקודות שונות מהרעיון הזה עד סוף השבוע.</p>
+      <p className="hc-sub">לענות נכון על {N.point(w.target)} שונות מהרעיון הזה עד סוף השבוע.</p>
       <div className="wk-steps" role="img" aria-label={`${w.value} מתוך ${w.target}`}>
         {Array.from({ length: w.target }, (_, i) => <span key={i} className={i < w.value ? 'on' : ''} />)}
       </div>
@@ -291,12 +292,13 @@ export function ShareButton({ make, className = 'big-btn secondary share-btn' }:
 
 // ---------- celebrations ----------
 export interface Celebration { id: string; kind: 'ach' | 'quest' | 'week'; title: string; sub: string; xp: number; icon: string }
+export const TOAST_MS = 2500
 export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: (id: string) => void }) {
   const cur = items[0]
   useEffect(() => {
     if (!cur) return
     if (cur.kind === 'ach') return // the achievement moment closes itself (4 s) or on tap
-    const t = window.setTimeout(() => onDone(cur.id), 2600)
+    const t = window.setTimeout(() => onDone(cur.id), TOAST_MS)
     return () => window.clearTimeout(t)
   }, [cur?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null
@@ -346,11 +348,11 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
 
       <div className="profile-stats">
         <div><b>{streakOf(game)}</b><span>{streakUnit(streakOf(game))}</span></div>
-        <div><b>{j.counters.lessons}</b><span>שיעורים</span></div>
-        <div><b>{j.counters.dec}</b><span>החלטות</span></div>
+        <div><b>{j.counters.lessons}</b><span>{unitOf(j.counters.lessons, 'שיעור', 'שיעורים')}</span></div>
+        <div><b>{j.counters.dec}</b><span>{unitOf(j.counters.dec, 'החלטה', 'החלטות')}</span></div>
         <div><b>{acc === null ? '—' : `${acc}%`}</b><span>דיוק באימון</span></div>
         <div><b>{rank.done}/{rank.total}</b><span>נקודות יושבות</span></div>
-        <div><b>{j.counters.hands}</b><span>ידיים בשולחן</span></div>
+        <div><b>{j.counters.hands}</b><span>{unitOf(j.counters.hands, 'יד בשולחן', 'ידיים בשולחן')}</span></div>
       </div>
       <h2 className="settings-h">הדרגה שלך</h2>
       <ol className="league" aria-label="דרגות המיומנות">
@@ -359,7 +361,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           const current = rank.title === r.title
           return (
             <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}>
-              <span className="lg-num">{i + 1}</span><b>{r.title}</b><span className="lg-min">{r.min} נקודות יושבות</span>
+              <span className="lg-num">{i + 1}</span><b>{r.title}</b><span className="lg-min">{r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}</span>
             </li>
           )
         })}
@@ -375,7 +377,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           return (
             <div key={idea.id} className="cb-row">
               <span className="cb-label">{idea.title}</span>
-              <span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, שליטה ${m}%`}>
+              <span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m}% מהנקודות יושבות`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 <span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
@@ -383,7 +385,8 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
             </div>
           )
         })}
-        <div className="cb-legend"><span><i className="lg-acc" />דיוק</span><span><i className="lg-m" />שליטה (נקודות שיושבות)</span></div>
+        <div className="cb-legend"><span><i className="lg-acc" />דיוק</span><span><i className="lg-m" />נקודות יושבות</span></div>
+        <p className="profile-note">{S.stats.explain}</p>
       </div>
 
       <h2 className="settings-h">התקדמות לפי שבוע</h2>
@@ -469,7 +472,7 @@ export function CoinIcon({ size = 18 }: { size?: number }) {
   )
 }
 export function CoinChip({ coins, onClick }: { coins: number; onClick: () => void }) {
-  return <button className="coin-chip" onClick={onClick} aria-label={`${coins} צ׳יפים — לחנות`}><CoinIcon /><b>{coins}</b></button>
+  return <button className="coin-chip" onClick={onClick} aria-label={`${N.chip(coins)} — לחנות`}><CoinIcon /><b>{coins}</b></button>
 }
 const LOOK_PREVIEW: Record<string, string> = { heart: '♥', diamond: '♦', club: '♣' }
 export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string) => void; onWear: (look: Journey['look']) => void }) {

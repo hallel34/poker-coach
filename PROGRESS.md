@@ -81,3 +81,95 @@ Owner's answers (29/11): reviewer = an experienced player who can explain decisi
 - RevenueCat account + Play Billing products (pro_monthly ₪19.90, pro_yearly ₪119, 7-day trial).
 - Domain (instead of surge.sh) — needed for App Links and the privacy/terms pages.
 - Android signing key (upload key) — kept by you, never in the repo.
+
+## User test round 2026-12-01 (branch `fix/user-test-round`)
+Built on `fix/path-labels` (PR #33), so merging this PR brings both.
+
+### 0 — Owner's two screenshots ✅
+- **Hearts:**
+  - Running out no longer restarts the lesson. "להמשיך מאיפה שעצרתי" gives 3 hearts (`CONTINUE_HEARTS`) and carries on from the next hand.
+  - Everything already scored in the lesson stays.
+- **Lost half-sentence:**
+  - "50 לא מוציא אף אחד" was the tail of "₪2 לקופה של ₪13.50 …". The lesson's sentence splitter broke at the decimal point and dropped the head.
+  - Now there is one splitter, `sentences` / `leadSentence` / `restAfterLead` in `hebrew.ts`.
+  - A unit test checks that lead + rest rebuild every "why" in the hand bank.
+- **Rewording:** the five "לא מוציא אף אחד" lines now say "הימור של ₪2 קטן מדי: אף אחד לא מוותר בגללו". Same meaning, no strategy change.
+- **Tests:**
+  - `tests/smoke-usertest.mjs` (new; grows with each stage) checks hearts out → continue.
+  - 110 unit tests pass.
+
+### Stage 1 — trust and punishment (P0) ✅
+1. **Result vs decision** (`src/scoring.ts`, pure):
+   - A wrong decision in a hand the player **won** costs no heart. The review shows the card "הפעם הצלחת, אבל בטווח הארוך זה עולה כסף".
+   - "Never played" players in lessons 1–3 lose no heart for a **bet-size** miss (they bet or raised, which was right, but the amount was off). It still counts as a wrong decision.
+2. **One source of stats:**
+   - The lesson summary = the sum of `scoreHand` over its hands.
+   - Follow-up decisions (no spot type) are now added to the journey counters and paid in coins too (`recordExtraDecisions`). Before, the profile saw only typed decisions: "5/7" vs "4 · 75%".
+   - **"יושבת"** has one definition (`isSettled`: two right in a row, still true now), used by the path banners, lesson end, drill, profile rank, achievements and reinforcement.
+     - The old bug: mastered once, then one right after a miss, read as "יושב בראש".
+   - Unit tests cover all these cases.
+3. **"שליטה" is gone.** Screens say "X% מהנקודות יושבות". The profile explains in one line what דיוק is and what נקודה יושבת is.
+4. **Lesson end:**
+   - A point answered right shows "ענית נכון" plus one note on how a point settles, instead of "עוד תשובה נכונה אחת".
+   - The drill counter reads "נקודה n מתוך N · c מתוך a נכונות".
+- **Tests:** 115 unit tests. `smoke-usertest` checks that the lesson summary = profile decisions and accuracy, and that there is no "עוד תשובה נכונה אחת". smoke-hands was updated for the lucky-win rule.
+
+### Stage 2 — Hebrew (P0) ✅
+1. **Broken fragments.** "דני ואבי דילג ו", "ה העלאה", "פלופ ." and "מעלים ," came from the glossary highlight, which split words in two ("[דילג]ו", "ה[העלאה]"). A highlighted term is now always the whole word, prefix and suffix letters included.
+   - The table's "אתה יושב ב: …" now reads "המקום שלך: …".
+2. **`plural(n, one, many)` / `N.*` / `unitOf`** (`hebrew.ts`) for every counter: "ירד לב אחד", "שיעור אחד", "יד אחת בשולחן", "משימה אחת פתוחה", and table chips.
+3. **Colons.** No case without a space found, in the content or in the JSX. The lint checks it everywhere.
+4. **Terms.** The table's raise button says "העלאה ל־30", like the coach (no "פתיחה" left in the table, the coach or its feedback). Once "מה המאמן אומר?" is asked in a hand, the coach line follows every street of that hand.
+5. **Bot names.** Bots never carry the player's name. The signed-in nickname is kept on the device (`pokerbear-nick`). A clashing bot gets a spare name and keeps its playing style.
+6. **Lint:**
+   - A unit test walks every content and UI string: space before punctuation, a lone letter, no space after ":", "1 + plural".
+   - `smoke-usertest` runs the same lint on the text on screen (home, today, lesson play and review, profile, table intro, four table hands).
+
+### Stage 3 — onboarding for absolute beginners ✅
+1. **"Never played" skips the stake question.** The game is ₪50 with blinds of ₪0.50/₪1, and the stake card says it can be changed in settings.
+2. **Players who are asked about the stake** get one line per word ("כניסה: …", "הימורי חובה: …").
+3. **The stake step waits for a tap.** Picking a stake no longer closes the card; the "להוסיף תאריך משחק / אחר כך" step waits for a choice. A different stake reloads (amounts are scaled once) and the card returns with it selected.
+4. **"דלג" on the intro** sits top-right (`inset-inline-start`), like every close button in RTL.
+- **Tests:** smoke-onboarding (beginner path + waiting step), smoke-p1, smoke-v6, smoke-brand and smoke-usertest (skip-button position) updated.
+
+### Stage 4 — glossary and content ✅
+1. **The glossary is built from every "new word" card** (`buildGlossary` in `terms.ts`), plus the longer entries in `data.ts`, sorted and with no duplicates.
+   - Fold, call, raise, check and trips are now in it.
+   - Added "נסיך" (a card and a glossary line) and a "שמות הקלפים" line.
+2. **Turn and river.**
+   - "טרן: הקלף הרביעי שנפתח על הלוח, אחרי הפלופ"; "ריבר" the same way. The test forbids defining a word by its own name.
+   - The table's status line says "הטרן — …" and "הריבר — …".
+3. **"מתי זה אחרת: אין יוצא מן הכלל" is removed.** `unless` is optional, and the review hides the field (and its button) when a rule has no real exception.
+4. **Poker content** → `docs/content-todo-2026-12-01.md` (3-bet size, K4s, A-9 vs the rule, the skip-test pot). Nothing was changed.
+   - **New test:** every drill pot is computed from its actions, and every full hand's pot from startPot + actions.
+   - It found `a9` (₪3.50 written, the actions add up to ₪4.50), reported as a known bug until approved.
+
+### Stage 5 — gamification for experienced players ✅
+1. **A passed skip check now counts:**
+   - XP: 15 per skipped lesson (`SKIP_XP_PER_LESSON`).
+   - Today counts for the streak.
+   - The daily goal (it is recorded as a lesson), and its answers count as decisions.
+2. **Tapping the achievement** closes it and does not open the next lesson. The overlay stays as an invisible shield for 400 ms, catching the phone's delayed "ghost" click. Smoke: two taps where the next-lesson button is → still on the lesson end.
+3. **Decision bank:**
+   - The drill already has 24 deals per idea (8 points × 3). A unit test guards ≥ 20.
+   - A new round prefers deals not served recently (`leastRecent`, the last 60 ids on the device). The second round serves other deals of the same points.
+   - Full lesson hands are 7–8 per idea. More of them is new poker content and waits for the reviewer.
+4. **Pro track: plan only** → `docs/pro-track-plan.md` (hand analysis from the home game, EV in ₪, decisions for the owner).
+
+### Stage 6 — layout and mobile ✅
+1. **The "משימה הושלמה" toast** never blocks a tap: it stays at the top, it and its contents have `pointer-events: none`, and it is gone after 2.5 s (`TOAST_MS`). Smoke: with a toast on screen, "כלים" opens.
+2. **Lesson end at 390×844:** the three buttons sit in a dock pinned to the bottom, and the head is smaller. Measured: every button ends ≤ 818 px (it used to be 884).
+   - "ליד הבאה" was already pinned in the review; the smoke checks it on every hand.
+3. **Table intro** is three lines, with the bots' current names (never the player's). "שב לשולחן" until the player has really sat down (`poker-coach-table-sat-v1`, or hands already played); then "חזור לשולחן".
+
+### Acceptance — `tests/acceptance-usertest.mjs` ✅
+Two full runs at 390×844:
+- **A — absolute beginner:** all 10 lessons.
+  - The sum of the lesson summaries = the profile's decisions and accuracy.
+  - XP is the same on the home and in the profile.
+  - "יושבות" is the same on the home banners and in the profile.
+- **B — experienced:** all 5 ideas skipped with the check.
+  - XP is on the home and in the profile, 30 decisions are counted, and today counts for the streak.
+- **Both runs:** the Hebrew lint on every screen ("1 ימים", a space before punctuation, a lone letter) finds nothing.
+
+**Totals:** 123 unit tests (3 known bugs reported: 2 table engine, 1 drill a9). 18 smokes plus the acceptance run. tsc, oxlint and the size budget pass.

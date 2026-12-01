@@ -196,12 +196,15 @@ try {
     const clean = s => s.replaceAll('⁠', '')
     // a fresh profile is first asked how much they play, then the stake level
     assert.ok(await page.locator('.level-card').isVisible(), 'level question shown on a fresh profile')
-    await page.locator('.level-card .level-opt').first().click()
+    await page.locator('.level-card .level-opt', { hasText: 'שיחקתי כמה פעמים' }).click()
     assert.ok(await page.locator('.setup-card .stake-opt').first().isVisible(), 'setup card shown after the level')
     await page.locator('.setup-card .stake-opt', { hasText: '₪100' }).click()
     await page.waitForLoadState('load')
     await page.waitForSelector('.pnode')
-    assert.equal(await page.locator('.setup-card').count(), 0, 'setup card gone after choosing')
+    // the card comes back with ₪100 chosen and waits for "later" / "add a date"
+    assert.ok(await page.locator('.setup-card .stake-opt.on', { hasText: '₪100' }).isVisible(), 'the chosen stake is shown')
+    await page.locator('.setup-card .setup-later').click()
+    assert.equal(await page.locator('.setup-card').count(), 0, 'setup card gone after "later"')
     assert.ok(clean(await page.locator('.logo-stake').innerText()).includes('כניסה ₪100 · הימורי חובה ₪1 ו־₪2'), 'header shows the ₪100 game')
     await enterCurrentNode(page)
     const labels = clean((await page.locator('.opt-btn').allInnerTexts()).join(' | '))
@@ -417,7 +420,9 @@ try {
     await page.getByText('עברת את הבדיקה').waitFor()
     let g = await gameState(page)
     assert.deepEqual(g.doneNodes, ['select-1', 'select-2'], `skipped select only, got ${g.doneNodes}`)
-    assert.equal(g.xp, 0, 'a skip earns no XP')
+    // user test 2026-12-01 (stage 5): a passed check earns XP per skipped lesson and counts today
+    assert.ok(g.xp >= 30, `a passed skip earns 15 XP per skipped lesson (+ an achievement it may unlock), got ${g.xp}`)
+    assert.equal(g.lessonDays.length, 1, 'and today counts for the streak')
     await page.getByRole('button', { name: 'חזרה למסלול' }).click()
     assert.ok((await page.locator('.skip-card').innerText()).includes(IDEA_RAISE_TITLE), 'the offer moves to the next idea')
     // a failed check skips nothing and offers the lesson

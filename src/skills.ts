@@ -4,7 +4,7 @@
 import type { IdeaId } from './scenarios'
 import { spotTypesOfIdea } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { spotOf } from './mastery'
+import { spotOf, isSettled } from './mastery'
 
 // One short line per spot-type: the situation, then what to do. No amounts
 // (they would need stake scaling) and no poker jargon.
@@ -70,7 +70,7 @@ export type SkillStatus = 'mastered' | 'progress' | 'missed' | 'new'
 export function skillStatus(tp: TrainerProgress, idea: IdeaId, type: string, missedNow = false): SkillStatus {
   const sp = spotOf(tp, idea, type)
   if (missedNow && sp.streak < 2) return 'missed'
-  if (sp.mastered && sp.streak > 0) return 'mastered'
+  if (isSettled(sp)) return 'mastered'
   if (sp.streak === 1) return 'progress'
   if (sp.attempts > 0) return 'missed' // latest answer was wrong
   return 'new'
@@ -95,7 +95,7 @@ export function typesProgress(tp: TrainerProgress, idea: IdeaId, types: string[]
   let mastered = 0, onTheWay = 0
   for (const t of types) {
     const s = spotOf(tp, idea, t)
-    if (s.mastered) mastered++
+    if (isSettled(s)) mastered++
     else if (s.streak > 0) onTheWay++
   }
   const total = types.length

@@ -6,7 +6,7 @@ import type { IdeaId } from './scenarios'
 import type { Scenario } from './scenarios'
 import { IDEAS, spotTypesOfIdea, scenariosOfIdea } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { isMastered } from './mastery'
+import { isMastered, isSettled } from './mastery'
 
 // ---------------- path ----------------
 export type NodeKind = 'idea' | 'table' | 'exam' | 'finish'
@@ -157,9 +157,12 @@ export function saveGame(g: GameState): void {
 export function loseHeart(g: GameState): GameState {
   return { ...g, hearts: Math.max(0, g.hearts - 1) }
 }
-export function refillHearts(g: GameState, d: Date = new Date()): GameState {
-  return { ...g, hearts: MAX_HEARTS, heartsDay: todayKey(d) }
+export function refillHearts(g: GameState, d: Date = new Date(), n: number = MAX_HEARTS): GameState {
+  return { ...g, hearts: Math.max(g.hearts, Math.min(MAX_HEARTS, n)), heartsDay: todayKey(d) }
 }
+// Out of hearts mid-lesson: the lesson is NOT restarted (user test 2026-12-01: "the hearts
+// reset — people won't come back"). The player continues from the same hand with a few hearts.
+export const CONTINUE_HEARTS = 3
 
 // Record a completed node: XP, node done, and today counts for the streak.
 export function awardCompletion(g: GameState, nodeId: string, xpGain: number, d: Date = new Date()): GameState {
@@ -202,8 +205,7 @@ export function recordLessonResult(g: GameState, nodeId: string, correct: number
 // answer was right (a mastered type keeps its flag after a miss, but the
 // miss resets the streak to 0 — so it must be answered right once more).
 export function typeSettled(tp: TrainerProgress, idea: IdeaId, type: string): boolean {
-  const sp = tp[idea]?.[type]
-  return !!sp && sp.mastered && sp.streak > 0
+  return isSettled(tp[idea]?.[type])
 }
 
 // The reinforcement labels still worth showing: nodeId -> missed types not
@@ -261,11 +263,20 @@ export function pickPlacement(idea: IdeaId, rng: () => number = Math.random): Sc
   })
 }
 
-export function skipIdea(g: GameState, idea: IdeaId): GameState {
+// A passed skip check is real work (user test 2026-12-01, stage 5): XP per lesson skipped,
+// and today counts for the streak — like finishing a lesson.
+export const SKIP_XP_PER_LESSON = 15
+export function skipIdea(g: GameState, idea: IdeaId, d: Date = new Date()): GameState {
   const ids = PATH.filter(n => n.kind === 'idea' && n.idea === idea).map(n => n.id)
   const add = ids.filter(id => !g.doneNodes.includes(id))
   if (!add.length) return g
-  return { ...g, doneNodes: [...g.doneNodes, ...add] }
+  const t = todayKey(d)
+  return {
+    ...g,
+    doneNodes: [...g.doneNodes, ...add],
+    xp: g.xp + SKIP_XP_PER_LESSON * add.length,
+    lessonDays: g.lessonDays.includes(t) ? g.lessonDays : [...g.lessonDays, t],
+  }
 }
 
 // Consecutive days with a completed lesson, ending today — or yesterday

@@ -47,7 +47,7 @@ try {
   for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not shown`)
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
   await check('home (minimal)')
-  await page.locator('.level-opt').first().click(); await page.getByText('אחר כך').click() // finish onboarding → "today"
+  await page.locator('.level-opt', { hasText: 'שיחקתי כמה פעמים' }).click(); await page.locator('.setup-later').click() // finish onboarding → "today"
   await page.locator('.today-btn').click(); await page.locator('.today').waitFor(); await check('today')
   for (const h of ['Daily Quests', 'Poker Challenges', 'PokerBear Coach']) assert.ok(await page.getByText(h, { exact: true }).count() > 0, `"today" shows ${h}`)
   for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not on "today"`)

@@ -20,7 +20,7 @@ import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
 import { canSpeak } from './speech'
 import Placement from './Placement'
 import type { Journey } from './journey'
-import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
+import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, recordExtraDecisions, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
 import type { Celebration } from './Journey'
 import { ShopPage, CoinChip, StreakCalendar, PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
@@ -32,13 +32,14 @@ import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
 import { earn, buy, applyFreezes, COINS } from './coins'
 import { AccountCard, useCloudSync } from './Account'
-import { streakUnit } from './hebrew'
+import { streakUnit, N } from './hebrew'
 import { BrandSheet, BrandLogo, BrandLoader, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
 const Table = lazy(() => import('./Table'))
 const Lesson = lazy(() => import('./Lesson'))
+import { GENTLE_LESSONS } from './scoring'
 const Trainer = lazy(() => import('./Trainer'))
 const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
@@ -248,10 +249,10 @@ function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: ()
   const [hidden, setHiddenState] = useState(SETTINGS.dismissedSetup)
   const setHidden = (v: boolean) => { setHiddenState(v); if (v) onDone() }
   if (hidden) return null
-  const pick = (id: typeof STAKES[number]['id']) => {
-    if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true })
-    else { saveSettings({ dismissedSetup: true }, false); setHidden(true) }
-  }
+  // Picking a stake does not close the card: the next step ("add a game date" / "later")
+  // waits for a tap (user test 2026-12-01: it vanished on its own). A different stake
+  // reloads (amounts are scaled once, at load) and the card comes back with it selected.
+  const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id }) }
   return (
     <div className="setup-card">
       <div className="ob-head">
@@ -259,11 +260,15 @@ function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: ()
         <StepDots n={2} of={2} />
       </div>
       <div className="setup-title">כמה עולה כניסה אצלכם?</div>
-      <div className="setup-sub">כל הסכומים בשיעורים יותאמו למשחק שלך.</div>
+      <div className="setup-sub">כל הסכומים בשיעורים יותאמו למשחק שלך. אפשר לשנות אחר כך בהגדרות.</div>
+      <ul className="setup-defs">
+        <li><b>כניסה:</b> הסכום שמשלמים בתחילת הערב, ומקבלים תמורתו צ׳יפים.</li>
+        <li><b>הימורי חובה:</b> שני סכומים קטנים ששני שחקנים חייבים לשים לפני שמחלקים קלפים, כדי שיהיה על מה לשחק.</li>
+      </ul>
       <StakeChoices onPick={pick} />
       <div className="setup-foot">
-        <button className="link-btn" onClick={onMore}>להוסיף תאריך משחק</button>
-        <button className="link-btn muted" onClick={() => { saveSettings({ dismissedSetup: true }, false); setHidden(true) }}>אחר כך</button>
+        <button className="link-btn setup-date" onClick={() => { saveSettings({ dismissedSetup: true }, false); onMore() }}>להוסיף תאריך משחק</button>
+        <button className="link-btn muted setup-later" onClick={() => { saveSettings({ dismissedSetup: true }, false); setHidden(true) }}>אחר כך</button>
       </div>
     </div>
   )
@@ -312,8 +317,12 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
   let pos = 0
   const renderNode = (node: PathNode) => {
     const st0 = states[PATH.indexOf(node)]
-    const freeTable = node.kind === 'table' && st0 === 'locked'
-    const st = freeTable ? 'open' : st0
+    // the practice table is always open (it is also a tab). Before the path reaches it, it
+    // shows as "open" even if a hand was already played — never a gold check among locks.
+    const idx = PATH.indexOf(node), cur = states.indexOf('current')
+    const ahead = cur >= 0 && idx > cur
+    const playedEarly = node.kind === 'table' && ahead && st0 === 'done'
+    const st = node.kind === 'table' && (st0 === 'locked' || playedEarly) ? 'open' : st0
     const open = () => (st === 'locked' ? tapLocked() : onNode(node))
     const off = OFFS[pos++ % OFFS.length]
     const isCur = st === 'current'
@@ -338,7 +347,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
         {!isCur && (
           <span className="zz-label" aria-hidden="true">
             {node.title}
-            <small>{st === 'done' ? 'הושלם' : st === 'open' ? 'פתוח תמיד' : st === 'locked' ? 'נעול' : ''}</small>
+            <small>{st === 'done' ? 'הושלם' : st === 'open' ? (playedEarly ? 'שיחקת · פתוח תמיד' : 'פתוח תמיד') : st === 'locked' ? 'נעול' : ''}</small>
           </span>
         )}
         {isCur && onboardingCard}
@@ -350,7 +359,11 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
   const onboardingCard = onboarding ? (
     <div className="zz-onboarding">
       {prefs.level === null || editLevel
-        ? <LevelCard value={prefs.level} onPick={l => { setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
+        ? <LevelCard value={prefs.level} onPick={l => {
+            setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l })
+            // "never played": no stake question — the reference game (₪50, ₪0.50/₪1) until changed in settings
+            if (l === 'new') { if (STAKE.id !== 's50') saveSettings({ stakes: 's50', dismissedSetup: true }); else { saveSettings({ dismissedSetup: true }, false); setSetupDone(true) } }
+          }} />
         : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
     </div>
   ) : null
@@ -370,7 +383,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
           </section>
         ))}
         <section className="zz-section final">
-          <div className="zz-banner"><span className="zz-letter" aria-hidden="true">ו</span><span>הגמר — מוכן לערב המשחק</span></div>
+          <div className="zz-banner"><span className="zz-letter" aria-hidden="true"><IconTrophy size={18} /></span><span>הגמר — מוכן לערב המשחק</span></div>
           {PATH.filter(n => n.kind !== 'idea').map(renderNode)}
         </section>
       </div>
@@ -388,10 +401,10 @@ function HomeStats({ game, questsLeft, onToday }: { game: GameState; questsLeft:
       <button className={`hs-pill streak-btn${streak > 0 ? ' hot' : ''}`} onClick={() => setCal(true)} aria-haspopup="dialog" aria-label={`${streak} ${streakUnit(streak)} — לוח החודש`}>
         <IconFlame size={20} className="ic-flame" /><b>{streak}</b><span className="stat-sub sr-only">{streakUnit(streak)}</span>
       </button>
-      <span className="hs-pill hearts" aria-label={`${game.hearts} לבבות`}><IconHeart size={20} className="ic-heart" /><b>{game.hearts}</b></span>
+      <span className="hs-pill hearts" aria-label={N.heart(game.hearts)}><IconHeart size={20} className="ic-heart" /><b>{game.hearts}</b></span>
       <span className="hs-pill xp"><IconBolt size={20} className="ic-xp" /><b>{game.xp} XP</b></span>
       {onToday && (
-        <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft} משימות פתוחות` : 'היום שלי'}>
+        <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft === 1 ? 'משימה אחת פתוחה' : `${questsLeft} משימות פתוחות`}` : 'היום שלי'}>
           <IconGift size={20} /><span className="hs-label">היום</span>{questsLeft > 0 && <span className="hs-badge">{questsLeft}</span>}
         </button>
       )}
@@ -668,7 +681,9 @@ function PokioApp() {
         onTrainerSave={saveTrainer}
         hearts={game.hearts}
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
-        onRefillHearts={() => updateGame(g => refillHearts(g))}
+        onRefillHearts={(n?: number) => updateGame(g => refillHearts(g, new Date(), n))}
+        gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
+        onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
         onComplete={(gain, r) => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
         onShare={() => {
@@ -769,7 +784,7 @@ function PokioApp() {
                   <div className="day-num">{idea.letter}</div>
                   <div>
                     <div className="t">{idea.title}</div>
-                    <div className="s">{idea.dayLabel} · שליטה: {pct}%</div>
+                    <div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות</div>
                   </div>
                 </button>
               )
@@ -814,8 +829,8 @@ function PokioApp() {
           key={view.idea}
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
-          onSave={p => saveTrainer(p, true)}
-          onPass={() => updateGame(g => skipIdea(g, view.idea))}
+          onSave={p => saveTrainer(p)}
+          onPass={(right, total) => { updateGame(g => skipIdea(g, view.idea)); updateJourney(j => recordLesson(j, `בדיקה ודילוג: ${ideaOf(view.idea).title}`, right, total)) }}
           onStartLesson={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
           onExit={() => setView({ kind: 'path' })}
         />

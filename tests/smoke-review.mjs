@@ -14,17 +14,17 @@ const server = spawn('python3', ['-m', 'http.server', '8957', '-d', new URL('../
 await new Promise(r => setTimeout(r, 1000))
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const key = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-const seed = ([returning, days]) => {
+const seed = ([returning, days, table]) => {
   localStorage.setItem('poker-coach-intro-v1', 'seen')
   if (!returning || localStorage.getItem('poker-coach-game-v1')) return
-  localStorage.setItem('poker-coach-game-v1', JSON.stringify({ xp: 140, hearts: 5, heartsDay: days[0], doneNodes: ['select-1'], lessonDays: days, reinforce: {} }))
+  localStorage.setItem('poker-coach-game-v1', JSON.stringify({ xp: 140, hearts: 5, heartsDay: days[0], doneNodes: table ? ['select-1', 'table'] : ['select-1'], lessonDays: days, reinforce: {} }))
   localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ level: 'some', autoSpeak: false, termsSeen: {}, showOdds: true }))
   localStorage.setItem('poker-coach-settings-v1', JSON.stringify({ stakes: '50', dismissedSetup: true }))
 }
 const errors = []
-async function page(w, h, returning, days = [key(0)]) {
+async function page(w, h, returning, days = [key(0)], table = false) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } })
-  await ctx.addInitScript(seed, [returning, days])
+  await ctx.addInitScript(seed, [returning, days, table])
   const p = await ctx.newPage()
   p.on('pageerror', e => errors.push(String(e)))
   await p.goto(`${BASE}/`, { waitUntil: 'networkidle' })
@@ -45,6 +45,19 @@ try {
     const cover = await p.evaluate(() => document.querySelector('.continue-btn').getBoundingClientRect().top >= document.querySelector('.home-stats-row').getBoundingClientRect().bottom)
     assert.ok(cover, `${w}: the top row covers the start button`)
     assert.equal(await p.locator('.zz-node:not(.current) .zz-label').count(), await p.locator('.zz-node:not(.current)').count(), 'every circle is labelled')
+    // no gold check after a lock (the table node played early shows as "open")
+    const order = await p.evaluate(() => [...document.querySelectorAll('.zz-node')].map(n => ['done', 'locked', 'current', 'open'].find(c => n.classList.contains(c))))
+    const firstLock = order.indexOf('locked')
+    assert.ok(firstLock < 0 || order.lastIndexOf('done') < firstLock, `done after locked: ${order}`)
+    await ctx.close()
+  }
+  {
+    // a hand played at the table early: no gold check among the locks, the table node says "open"
+    const { ctx, p } = await page(390, 844, true, [key(0)], true)
+    const order = await p.evaluate(() => [...document.querySelectorAll('.zz-node')].map(n => ['done', 'locked', 'current', 'open'].find(c => n.classList.contains(c))))
+    const firstLock = order.indexOf('locked')
+    assert.ok(firstLock >= 0 && order.lastIndexOf('done') < firstLock, `done after locked: ${order}`)
+    assert.ok((await p.locator('.zz-node.open .zz-label').innerText()).includes('שיחקת'), 'table node says it was played')
     await ctx.close()
   }
   console.log('✓ #1 one start button on the first screen, no secondary cards on the home (390, 1440; new + returning)')

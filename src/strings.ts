@@ -1,4 +1,4 @@
-import { streakDays } from './hebrew'
+import { streakDays, N } from './hebrew'
 // One place for UI strings added from 2026-11-29 on (preparing an English
 // version). Existing approved copy moves here gradually, word for word.
 // Content (lessons, hands, spots, rules) stays in its data modules.
@@ -16,6 +16,7 @@ export const S = {
   },
   table: {
     notCounted: 'היד הסתיימה לפני הפלופ, ולכן היא לא נספרת למשימה ולהתקדמות. כדי שיד תיחשב, צריך להישאר בה עד ששלושת הקלפים הראשונים יורדים על השולחן.',
+    intro: (names: string, buyIn: string) => `מולך ${names}, כל אחד בסגנון שלו. לכל אחד ${buyIn} בצ׳יפים.\nנתקעת? "מה המאמן אומר?" עוזר בכל החלטה.`,
     sit: 'שב לשולחן',
     sitAgain: 'חזור לשולחן',
     more: 'עוד',
@@ -46,8 +47,23 @@ export const S = {
     next: (title: string) => `לשיעור הבא: ${title}`,
     replay: 'לשחק שוב את השיעור',
     home: 'חזרה למסלול',
+    answeredRight: 'ענית נכון',
+    settleNote: 'נקודה "יושבת" אחרי שתי תשובות נכונות ברצף. הנקודות האלה יחזרו בתרגול ובשיעורים הבאים, עם קלפים אחרים.',
     streakMilestone: (n: number) => `${streakDays(n)}!`,
     streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
+  },
+  hearts: {
+    outBody: (n: number) => `טעויות הן חלק מהלמידה. כל מה שעשית בשיעור נשמר: ממשיכים מאותה נקודה עם ${N.heart(n)}.`,
+    continue: 'להמשיך מאיפה שעצרתי',
+    lost: (n: number) => (n === 1 ? 'ירד לב אחד' : `ירדו ${N.heart(n)}`),
+  },
+  stats: {
+    explain: 'דיוק: כמה מההחלטות שלך היו נכונות. נקודה יושבת: ענית עליה נכון פעמיים ברצף. טעות מחזירה אותה לתרגול.',
+  },
+  result: {
+    luckyTitle: 'הפעם הצלחת, אבל בטווח הארוך זה עולה כסף',
+    luckyBody: 'לקחת את הקופה, אבל ההחלטה לא הייתה הכי טובה. ביד אחת יש גם מזל. מה שנמדד כאן הוא ההחלטה, ולכן לא ירד לב.',
+    forgivenSizing: 'בחרת נכון להמר. רק הסכום לא היה מדויק, ובשיעורים הראשונים זה לא עולה לב.',
   },
   seats: {
     button: 'כפתור (D) — האחרון לדבר אחרי הפלופ',

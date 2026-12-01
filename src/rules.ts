@@ -6,7 +6,7 @@
 export interface Matchup { hero: string; vs: string; heroLabel: string; vsLabel: string; board?: string; note?: string }
 export interface SpotRule {
   rule: string // the rule, one line
-  unless: string // when the answer changes
+  unless?: string // when the answer changes; absent when there is no real exception
   matchups?: Matchup[] // win % computed live by equity.ts (ties count half)
   numbers?: string // a fixed number line (odds-chart numbers for draws)
 }
@@ -63,7 +63,6 @@ export const SPOT_RULES: Record<string, SpotRule> = {
   },
   'dont-limp-premium': {
     rule: 'עם זוג גבוה אף פעם לא נכנסים רק בשקל — פותחים בהעלאה.',
-    unless: 'אין יוצא מן הכלל.',
   },
   'cheap-pair-vs-limpers': {
     rule: 'כשכבר שלושה ומעלה נכנסו בשקל — זוג קטן נכנס בשקל, ומחכה לשלישייה.',

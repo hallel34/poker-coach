@@ -106,7 +106,7 @@ function coachAdviceRaw(inp: DecisionInput): CoachAdvice {
     }
     if (inp.currentBet <= 10) {
       return inOpenRange(cls, inp.pos)
-        ? { action: 'העלאה ל־30 (₪3)', why: `${plain} היא יד שפותחים איתה מהמקום שלך — מעלים ולוקחים את ההובלה, לא נכנסים רק ב־10 צ׳יפים (₪1) בלי להעלות.` }
+        ? { action: 'העלאה ל־30 (₪3)', why: `${plain} היא יד שמעלים איתה מהמקום שלך — מעלים ולוקחים את ההובלה, לא נכנסים רק ב־10 צ׳יפים (₪1) בלי להעלות.` }
         : { action: 'קיפול', why: `${plain} — חלשה מדי למקום שלך. קיפול עכשיו חוסך את כל ההפסדים הקטנים שמתחילים ב"רק לראות פלופ".` }
     }
     const rec = facingRaiseAction(cls, inp.raiserPos)

@@ -22,3 +22,41 @@ export function plusXp(n: number): string {
 export function xpAmount(n: number): string {
   return `\u2066${n} XP\u2069`
 }
+
+// Sentences: split only at . ! ? followed by a space or the end, so "₪13.50", "0.5" and
+// "A.K" stay whole (user test 2026-12-01: "₪2 לקופה של ₪13.50 …" lost its first half).
+export function sentences(s: string): string[] {
+  return s.match(/[^]*?[.!?]+(?:\s+|$)|[^]+$/g) ?? [s]
+}
+// "One fact per line": the first sentence carries the point; a first sentence too short
+// to explain anything takes the next one with it. lead + rest always rebuild the text.
+export function leadSentence(s: string, minLead = 45): string {
+  let out = ''
+  for (const p of sentences(s)) { out += p; if (out.trim().length >= minLead) break }
+  return out.trim()
+}
+export function restAfterLead(s: string, minLead = 45): string {
+  return s.slice(leadSentence(s, minLead).length).trim()
+}
+
+// Number + noun for every counter (user test 2026-12-01 stage 2): "יום אחד", "שיעור אחד",
+// "ירד לב אחד" — never "1 ימים". fem → "אחת". A dual form ("יומיים") is used for 2 when given.
+export function plural(n: number, one: string, many: string, fem = false, two?: string): string {
+  if (n === 1) return `${one} ${fem ? 'אחת' : 'אחד'}`
+  if (n === 2 && two) return two
+  return `${n} ${many}`
+}
+// The noun alone, for a label under a big number: 1 → "שיעור", else "שיעורים".
+export function unitOf(n: number, one: string, many: string): string {
+  return n === 1 ? one : many
+}
+export const N = {
+  day: (n: number) => plural(n, 'יום', 'ימים', false, 'יומיים'),
+  lesson: (n: number) => plural(n, 'שיעור', 'שיעורים'),
+  heart: (n: number) => plural(n, 'לב', 'לבבות'),
+  decision: (n: number) => plural(n, 'החלטה', 'החלטות', true),
+  hand: (n: number) => plural(n, 'יד', 'ידיים', true),
+  point: (n: number) => plural(n, 'נקודה', 'נקודות', true),
+  chip: (n: number) => plural(n, 'צ׳יפ', 'צ׳יפים'),
+  task: (n: number) => plural(n, 'משימה', 'משימות', true),
+}
