@@ -1660,4 +1660,23 @@ t('"+15 XP" keeps its order inside Hebrew (LTR isolate)', () => {
   assert.equal(heb.plusXp(15), '⁦+15 XP⁩')
 })
 
+// ---- user test 2026-12-01 ----
+const handsMod = await import('/tmp/pokertest/hands.js')
+t('sentences: a decimal amount never splits a sentence; lead + rest rebuild every "why"', () => {
+  const s = 'הימור של ₪2, כשבקופה ₪13.50, קטן מדי: אף אחד לא מוותר בגללו. נשארו שני יריבים.'
+  assert.equal(heb.sentences(s).length, 2)
+  assert.ok(heb.leadSentence(s).startsWith('הימור של ₪2'))
+  for (const h of handsMod.ALL_HANDS) for (const d of h.decisions) for (const a of d.actions) {
+    const lead = heb.leadSentence(a.why), rest = heb.restAfterLead(a.why)
+    assert.equal(`${lead} ${rest}`.trim().replace(/\s+/g, ' '), a.why.trim().replace(/\s+/g, ' '), `${h.id}: ${a.why}`)
+    assert.ok(a.why.trim().startsWith(lead.slice(0, 10)), `${h.id}: lead does not start the text`)
+  }
+})
+t('hearts: out of hearts → continue with CONTINUE_HEARTS, never lowers a fuller count', () => {
+  const z = { ...game.emptyGame(), hearts: 0 }
+  assert.equal(game.refillHearts(z, new Date(), game.CONTINUE_HEARTS).hearts, game.CONTINUE_HEARTS)
+  assert.equal(game.refillHearts({ ...z, hearts: 4 }, new Date(), game.CONTINUE_HEARTS).hearts, 4)
+  assert.equal(game.refillHearts(z).hearts, game.MAX_HEARTS)
+})
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

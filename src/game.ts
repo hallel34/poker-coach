@@ -157,9 +157,12 @@ export function saveGame(g: GameState): void {
 export function loseHeart(g: GameState): GameState {
   return { ...g, hearts: Math.max(0, g.hearts - 1) }
 }
-export function refillHearts(g: GameState, d: Date = new Date()): GameState {
-  return { ...g, hearts: MAX_HEARTS, heartsDay: todayKey(d) }
+export function refillHearts(g: GameState, d: Date = new Date(), n: number = MAX_HEARTS): GameState {
+  return { ...g, hearts: Math.max(g.hearts, Math.min(MAX_HEARTS, n)), heartsDay: todayKey(d) }
 }
+// Out of hearts mid-lesson: the lesson is NOT restarted (user test 2026-12-01: "the hearts
+// reset — people won't come back"). The player continues from the same hand with a few hearts.
+export const CONTINUE_HEARTS = 3
 
 // Record a completed node: XP, node done, and today counts for the streak.
 export function awardCompletion(g: GameState, nodeId: string, xpGain: number, d: Date = new Date()): GameState {

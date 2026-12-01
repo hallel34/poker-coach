@@ -22,3 +22,19 @@ export function plusXp(n: number): string {
 export function xpAmount(n: number): string {
   return `\u2066${n} XP\u2069`
 }
+
+// Sentences: split only at . ! ? followed by a space or the end, so "₪13.50", "0.5" and
+// "A.K" stay whole (user test 2026-12-01: "₪2 לקופה של ₪13.50 …" lost its first half).
+export function sentences(s: string): string[] {
+  return s.match(/[^]*?[.!?]+(?:\s+|$)|[^]+$/g) ?? [s]
+}
+// "One fact per line": the first sentence carries the point; a first sentence too short
+// to explain anything takes the next one with it. lead + rest always rebuild the text.
+export function leadSentence(s: string, minLead = 45): string {
+  let out = ''
+  for (const p of sentences(s)) { out += p; if (out.trim().length >= minLead) break }
+  return out.trim()
+}
+export function restAfterLead(s: string, minLead = 45): string {
+  return s.slice(leadSentence(s, minLead).length).trim()
+}

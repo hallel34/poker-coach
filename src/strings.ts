@@ -49,6 +49,10 @@ export const S = {
     streakMilestone: (n: number) => `${streakDays(n)}!`,
     streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
   },
+  hearts: {
+    outBody: (n: number) => `טעויות הן חלק מהלמידה. כל מה שעשית בשיעור נשמר: ממשיכים מאותה נקודה עם ${n} לבבות.`,
+    continue: 'להמשיך מאיפה שעצרתי',
+  },
   seats: {
     button: 'כפתור (D) — האחרון לדבר אחרי הפלופ',
     sb: 'סמול בליינד',
