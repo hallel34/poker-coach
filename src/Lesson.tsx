@@ -331,7 +331,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         <h2>נגמרו הלבבות</h2>
         <p>קורה לכולם — גם לשחקנים טובים יש סיבובים שלא הולכים. שום דבר לא ננעל: אפשר להתחיל את השיעור מחדש עם 5 לבבות, או לחזור למפה. הלבבות מתמלאים מעצמם שוב מחר.</p>
         <button className="big-btn" onClick={restart}>התחל את השיעור מחדש</button>
-        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למפה</button>
+        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
       </div>,
     )
   }
@@ -380,26 +380,22 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {xp > 0 && <div className="xp-line"><bdi dir="ltr">+<CountUp value={xp} /> XP</bdi></div>}
         {onShare && <ShareButton make={onShare} />}
 
-        {reinforce ? (
-          <>
-            <button className="big-btn" onClick={onPractice}>לתרגל את הנקודות האלה עכשיו</button>
-            <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>לשחק שוב את השיעור</button>
-            <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onNext}>{nextTitle ? `להמשיך לשיעור הבא: ${nextTitle}` : 'חזרה למפה'}</button>
-          </>
-        ) : (
-          <>
-            {nextTitle
-              ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
-              : <button className="big-btn" onClick={onExit}>חזרה למפה</button>}
-            {nextTitle && <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למפה</button>}
-            <button className="link-btn muted replay-link" onClick={restart}>שחק שוב את השיעור</button>
-          </>
-        )}
+        {/* the same three buttons, same words and styles, in both endings: one gold
+            primary, then "replay" and the other way on (owner, 2026-12-01) */}
+        {reinforce
+          ? <button className="big-btn" onClick={onPractice}>לתרגל את הנקודות האלה עכשיו</button>
+          : nextTitle
+            ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
+            : <button className="big-btn" onClick={onExit}>{S.complete.home}</button>}
+        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>{S.complete.replay}</button>
+        {reinforce
+          ? <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={nextTitle ? onNext : onExit}>{nextTitle ? S.complete.next(nextTitle) : S.complete.home}</button>
+          : nextTitle && <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>{S.complete.home}</button>}
       </div>,
     )
   }
 
-  if (!hand) return shell(<div className="pause-screen"><p>אין ידיים לשיעור הזה.</p><button className="big-btn" onClick={onExit}>חזרה למפה</button></div>)
+  if (!hand) return shell(<div className="pause-screen"><p>אין ידיים לשיעור הזה.</p><button className="big-btn" onClick={onExit}>חזרה למסלול</button></div>)
 
   // ----- hand review -----
   // Play and review share one fixed-height layout (Change 2): the history
