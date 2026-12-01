@@ -1,6 +1,15 @@
 # Accounts (stage ב) — setting up Supabase
 
-The code is ready and **off** until the build gets two values. Guest play always works.
+**Status (2026-12-01): ON.** Project `kbwvlmiowsizqvmowvpr` ("Pokerbear"). Done through the Management API:
+the schema below is applied (RLS verified: an anonymous request can read nothing, write nothing,
+and cannot call `delete_my_account`); Site URL and Redirect URLs are set; the public values are in
+`.env.production`. Still open: a custom SMTP sender (see "Email limits") and Google (optional).
+
+## Email limits
+Supabase's built-in email sender allows **2 login emails per hour for the whole project** and
+cannot use a custom (Hebrew) template on the free plan. Before real users: connect an email
+provider (e.g. Resend / Brevo / Amazon SES) under Authentication → SMTP Settings — that lifts the
+limit and allows the Hebrew template in `docs/accounts-email-he.html`.
 
 ## 1. Create the tables (once)
 Supabase → your project → **SQL Editor** → New query → paste all of `supabase/schema.sql` → **Run**.

@@ -60,7 +60,7 @@ export function AccountCard() {
             if (r.ok) setSt({ kind: 'sent', email: email.trim() }); else setErr('לא הצלחנו לשלוח את הקישור. אפשר לנסות שוב בעוד דקה.')
           }}>
             <label className="sr-only" htmlFor="acc-mail">כתובת מייל</label>
-            <input id="acc-mail" className="date-input" type="email" inputMode="email" autoComplete="email" dir="ltr" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+            <input id="acc-mail" className="acc-input" type="email" inputMode="email" autoComplete="email" dir="ltr" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} />
             <button className="big-btn" type="submit">שלחו לי קישור כניסה</button>
           </form>
           {err && <p className="acc-err" role="alert">{err}</p>}
@@ -85,7 +85,7 @@ export function AccountCard() {
             void refresh()
           }}>
             <label htmlFor="acc-nick" className="acc-k">הכינוי שלך בליגה</label>
-            <input id="acc-nick" className="date-input" maxLength={24} value={nick} onChange={e => setNick(e.target.value)} />
+            <input id="acc-nick" className="acc-input" maxLength={24} value={nick} onChange={e => setNick(e.target.value)} />
             <button className="big-btn secondary" type="submit">לשמור</button>
           </form>
           {err && <p className="acc-err" role="alert">{err}</p>}

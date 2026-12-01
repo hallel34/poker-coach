@@ -21,8 +21,11 @@ const { chromium } = await import(PW_CORE)
 const HOST = 'https://fake-project.supabase.invalid'
 const OUT = mkdtempSync(join(tmpdir(), 'pb-acc-'))
 execFileSync('npx', ['vite', 'build', '--outDir', OUT, '--emptyOutDir'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, VITE_SUPABASE_URL: HOST, VITE_SUPABASE_ANON_KEY: 'fake-anon-key' } })
+// a build with accounts switched off (empty values override .env.production)
+const PLAIN = mkdtempSync(join(tmpdir(), 'pb-plain-'))
+execFileSync('npx', ['vite', 'build', '--outDir', PLAIN, '--emptyOutDir'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' } })
 const server = spawn('python3', ['-m', 'http.server', '8959', '-d', OUT], { stdio: 'ignore' })
-const plain = spawn('python3', ['-m', 'http.server', '8960', '-d', 'dist'], { cwd: ROOT, stdio: 'ignore' })
+const plain = spawn('python3', ['-m', 'http.server', '8960', '-d', PLAIN], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1200))
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const USER = { id: '11111111-2222-4333-8444-555555555555', email: 'player@example.com' }
@@ -79,7 +82,7 @@ try {
     await openSettings(p)
     assert.equal(await p.locator('.account-card').count(), 0); assert.deepEqual(lib, [])
     await p.close()
-    console.log('✓ normal build: no account card, no Supabase requests')
+    console.log('✓ build without accounts config: no account card, no Supabase requests')
   }
   // ---- signed out: guest + email link ----
   {
