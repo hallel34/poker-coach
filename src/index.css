@@ -2213,3 +2213,10 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 .zz-section { gap: 14px; }
 .home-stats-row { background: #052E24; box-shadow: 0 8px 16px -10px rgba(0, 0, 0, .7); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .zz-node { scroll-margin-top: 96px; }
+
+/* result vs decision (user test 2026-12-01) */
+.lucky-card { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: rgba(217, 173, 85, 0.1); border: 1px solid rgba(217, 173, 85, 0.45); line-height: 1.5; }
+.lucky-card b { color: var(--gold, #D9AD55); font-size: 15px; }
+.lucky-card span { font-size: 14px; color: var(--text-2, #cfd6d2); }
+.forgiven-note { margin: 0 0 12px; font-size: 14px; color: var(--text-2, #cfd6d2); line-height: 1.5; }
+.settle-note { margin: 8px 4px 0; font-size: 13px; color: var(--text-3); line-height: 1.5; text-align: center; }

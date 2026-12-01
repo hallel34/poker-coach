@@ -5,7 +5,7 @@ import type { Idea, Scenario } from './scenarios'
 import { scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import {
-  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf, roundCounter,
+  buildSessionQueue, variantExcluding, recordAnswer, masteryPct, spotOf, roundCounter, isSettled,
 } from './mastery'
 import { CardView } from './App'
 import type { CardT } from './poker'
@@ -57,9 +57,9 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
     setPicked(k)
     const ok = k === cur.correct
     setStats(s => ({ attempts: s.attempts + 1, correct: s.correct + (ok ? 1 : 0) }))
-    const was = spotOf(progressRef.current ?? {}, idea.id, cur.type).mastered
+    const was = isSettled(spotOf(progressRef.current ?? {}, idea.id, cur.type))
     const next = applyAnswer(cur.type, ok)
-    if (ok && !was && spotOf(next, idea.id, cur.type).mastered) setBurst(b => b + 1) // the point is now "יושבת"
+    if (ok && !was && isSettled(spotOf(next, idea.id, cur.type))) setBurst(b => b + 1) // the point is now "יושבת"
     if (!ok) {
       const n = reasks.current.get(cur.type) ?? 0
       if (n < 2) {
@@ -76,7 +76,7 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
       }
     } else {
       const sp = spotOf(next, idea.id, cur.type)
-      if (!sp.mastered && sp.streak === 1 && !completionGiven.current.has(cur.type)) {
+      if (!isSettled(sp) && sp.streak === 1 && !completionGiven.current.has(cur.type)) {
         const v = variantExcluding(idea.id, cur.type, usedIds.current)
         if (v) {
           completionGiven.current.add(cur.type)
@@ -96,7 +96,7 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
       <div>
         <div className="score-end">
           <div className="big">{stats.correct}/{stats.attempts}</div>
-          <p>תשובות נכונות בסיבוב הזה · שליטה ברעיון: {pct}%</p>
+          <p>תשובות נכונות בסיבוב הזה · {pct}% מהנקודות ברעיון יושבות</p>
         </div>
         <div className="lesson">
           <h3>איפה אתה עומד ברעיון הזה</h3>
@@ -105,9 +105,9 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
             const sample = scenariosOfIdea(idea.id).find(s => s.type === t)!
             return (
               <p key={t} style={{ margin: '4px 0' }}>
-                {sp.mastered ? '✓' : sp.streak === 1 ? '◐' : '○'} {typeLabel(sample)}
+                {isSettled(sp) ? '✓' : sp.streak === 1 ? '◐' : '○'} {typeLabel(sample)}
                 <span style={{ color: 'var(--muted)' }}>
-                  {sp.mastered ? ' — יושב בראש' : sp.streak === 1 ? ' — עוד תשובה נכונה אחת' : ' — יחזור בסיבוב הבא'}
+                  {isSettled(sp) ? ' — יושב בראש' : sp.streak === 1 ? ' — עוד תשובה נכונה אחת' : ' — יחזור בסיבוב הבא'}
                 </span>
               </p>
             )
@@ -131,7 +131,7 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
       <div className="progress-line">
         {counter.kind === 'point'
           ? <>נקודה {counter.n} מתוך {counter.of}</>
-          : <>חזרה על נקודה — אותו רעיון, קלפים אחרים</>} · נכונות בסיבוב: {stats.correct}/{stats.attempts} · שליטה ברעיון: {masteryPct(progressRef.current ?? {}, idea.id)}%
+          : <>חזרה על נקודה — אותו רעיון, קלפים אחרים</>} · {stats.correct} מתוך {stats.attempts} נכונות · {masteryPct(progressRef.current ?? {}, idea.id)}% מהנקודות יושבות
       </div>
       <div className="drill-bar" aria-hidden="true"><span style={{ width: `${Math.round((100 * Math.min(idx, queue.length)) / Math.max(1, queue.length))}%` }} /></div>
       <DrillFelt hero={heroCards} board={boardCards} pot={cur.pot} cost={cur.cost} />
@@ -226,14 +226,13 @@ export default function Trainer({ idea, progress, onSave, onBack, focusTypes }: 
     return next
   }
 
-  const pct = masteryPct(progressRef.current, idea.id)
   const types = spotTypesOfIdea(idea.id)
-  const masteredCount = types.filter(t => spotOf(progressRef.current, idea.id, t).mastered).length
+  const masteredCount = types.filter(t => isSettled(spotOf(progressRef.current, idea.id, t))).length
 
   return (
     <div>
       <h1 className="page">רעיון {idea.letter} · {idea.title}</h1>
-      <div className="sub">{idea.dayLabel} · שליטה: {pct}% ({masteredCount} מתוך {types.length} נקודות יושבות בראש)</div>
+      <div className="sub">{idea.dayLabel} · {masteredCount} מתוך {types.length} נקודות יושבות</div>
 
       {phase === 'intro' && (
         <>

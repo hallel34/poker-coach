@@ -20,7 +20,7 @@ import { loadPrefs, savePrefs, LEVEL_HE } from './prefs'
 import { canSpeak } from './speech'
 import Placement from './Placement'
 import type { Journey } from './journey'
-import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
+import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, recordExtraDecisions, newlyUnlocked, questProgress, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
 import type { Celebration } from './Journey'
 import { ShopPage, CoinChip, StreakCalendar, PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
@@ -39,6 +39,7 @@ import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
 const Table = lazy(() => import('./Table'))
 const Lesson = lazy(() => import('./Lesson'))
+import { GENTLE_LESSONS } from './scoring'
 const Trainer = lazy(() => import('./Trainer'))
 const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
@@ -673,6 +674,8 @@ function PokioApp() {
         hearts={game.hearts}
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={(n?: number) => updateGame(g => refillHearts(g, new Date(), n))}
+        gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
+        onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
         onComplete={(gain, r) => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); updateGame(g => recordLessonResult(awardCompletion(g, node.id, gain), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${ideaOf(node.idea!).title} · ${node.title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
         onShare={() => {
@@ -773,7 +776,7 @@ function PokioApp() {
                   <div className="day-num">{idea.letter}</div>
                   <div>
                     <div className="t">{idea.title}</div>
-                    <div className="s">{idea.dayLabel} · שליטה: {pct}%</div>
+                    <div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות</div>
                   </div>
                 </button>
               )

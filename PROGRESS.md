@@ -97,3 +97,19 @@ Built on `fix/path-labels` (PR #33), so merging this PR brings both.
 - **Tests:**
   - `tests/smoke-usertest.mjs` (new; grows with each stage) checks hearts out → continue.
   - 110 unit tests pass.
+
+### Stage 1 — trust and punishment (P0) ✅
+1. **Result vs decision** (`src/scoring.ts`, pure):
+   - A wrong decision in a hand the player **won** costs no heart. The review shows the card "הפעם הצלחת, אבל בטווח הארוך זה עולה כסף".
+   - "Never played" players in lessons 1–3 lose no heart for a **bet-size** miss (they bet or raised, which was right, but the amount was off). It still counts as a wrong decision.
+2. **One source of stats:**
+   - The lesson summary = the sum of `scoreHand` over its hands.
+   - Follow-up decisions (no spot type) are now added to the journey counters and paid in coins too (`recordExtraDecisions`). Before, the profile saw only typed decisions: "5/7" vs "4 · 75%".
+   - **"יושבת"** has one definition (`isSettled`: two right in a row, still true now), used by the path banners, lesson end, drill, profile rank, achievements and reinforcement.
+     - The old bug: mastered once, then one right after a miss, read as "יושב בראש".
+   - Unit tests cover all these cases.
+3. **"שליטה" is gone.** Screens say "X% מהנקודות יושבות". The profile explains in one line what דיוק is and what נקודה יושבת is.
+4. **Lesson end:**
+   - A point answered right shows "ענית נכון" plus one note on how a point settles, instead of "עוד תשובה נכונה אחת".
+   - The drill counter reads "נקודה n מתוך N · c מתוך a נכונות".
+- **Tests:** 115 unit tests. `smoke-usertest` checks that the lesson summary = profile decisions and accuracy, and that there is no "עוד תשובה נכונה אחת". smoke-hands was updated for the lucky-win rule.

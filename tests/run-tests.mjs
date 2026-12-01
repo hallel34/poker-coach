@@ -881,7 +881,7 @@ t('reinforcement: never touches doneNodes / nodeStates / xp / hearts / streak da
   assert.equal(cleared, g, 'nothing settled -> same object')
 })
 
-t('reinforcement: label clears once the missed types are settled again (mastered + latest right)', () => {
+t('reinforcement: label clears once the missed types are settled again (two right in a row, after the miss)', () => {
   const nd = game.PATH.find(x => x.kind === 'idea')
   const [a, b] = nd.types
   let g = game.recordLessonResult(game.emptyGame(), nd.id, 1, 5, [a, b])
@@ -892,9 +892,11 @@ t('reinforcement: label clears once the missed types are settled again (mastered
   // a type mastered long ago but missed now is NOT settled until answered right again
   tp = mastery.recordAnswer(tp, nd.idea, b, true); tp = mastery.recordAnswer(tp, nd.idea, b, true)
   tp = mastery.recordAnswer(tp, nd.idea, b, false)
-  assert.ok(mastery.isMastered(tp, nd.idea, b))
+  assert.ok(!mastery.isMastered(tp, nd.idea, b), 'a miss unsettles the point')
   assert.deepEqual(game.activeReinforcement(g, tp), { [nd.id]: [b] })
   assert.equal(game.clearSettledReinforcement(g, tp), g)
+  tp = mastery.recordAnswer(tp, nd.idea, b, true)
+  assert.deepEqual(game.activeReinforcement(g, tp), { [nd.id]: [b] }, 'one right after a miss is not enough')
   tp = mastery.recordAnswer(tp, nd.idea, b, true)
   assert.deepEqual(game.activeReinforcement(g, tp), {})
   g = game.clearSettledReinforcement(g, tp)
@@ -1677,6 +1679,73 @@ t('hearts: out of hearts → continue with CONTINUE_HEARTS, never lowers a fulle
   assert.equal(game.refillHearts(z, new Date(), game.CONTINUE_HEARTS).hearts, game.CONTINUE_HEARTS)
   assert.equal(game.refillHearts({ ...z, hearts: 4 }, new Date(), game.CONTINUE_HEARTS).hearts, 4)
   assert.equal(game.refillHearts(z).hearts, game.MAX_HEARTS)
+})
+
+// ---- stage 1: trust & punishment ----
+const scoring = await import('/tmp/pokertest/scoring.js')
+const jny = await import('/tmp/pokertest/journey.js')
+const A = (label, correct, end) => ({ label, correct, ...(end ? { end: { winner: end } } : {}) })
+const R = (type, action, actions) => ({ decision: { type, actions }, action })
+t('scoring: a wrong decision in a hand the player WON costs no heart and shows the lucky card', () => {
+  const acts = [A('הימור — ₪7', true), A('הימור — ₪40 (הכול)', false, 'hero')]
+  const sc = scoring.scoreHand([R('t1', acts[1], acts)])
+  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 0); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
+})
+t('scoring: a wrong decision in a lost hand costs one heart; right decisions cost none', () => {
+  const acts = [A('קיפול', true, 'villain'), A('השוואה — ₪4', false)]
+  const sc = scoring.scoreHand([R('t1', acts[1], acts), R(null, A('קיפול', false, 'villain'), [A('השוואה', true)])])
+  assert.equal(sc.hearts, 2); assert.equal(sc.luckyWin, false)
+  assert.equal(scoring.scoreHand([R('t1', acts[0], acts)]).hearts, 0)
+})
+t('scoring: "never played" in lessons 1–3 — a bet-SIZE miss costs no heart; a wrong kind of action still does', () => {
+  const acts = [A('העלאה ל־₪4', true), A('העלאה ל־₪2', false, 'villain'), A('השוואה — ₪1', false, 'villain')]
+  const size = [R('t1', acts[1], acts)], kind = [R('t1', acts[2], acts)]
+  assert.equal(scoring.isSizingMiss(size[0]), true); assert.equal(scoring.isSizingMiss(kind[0]), false)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 0)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 1)
+  assert.equal(scoring.scoreHand(size).hearts, 1, 'other players: the heart is lost')
+  assert.equal(scoring.scoreHand(kind, { gentleSizing: true }).hearts, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).wrong, 1, 'still counted as a wrong decision')
+})
+t('one source of stats: the lesson summary = sum of hands = what the profile adds (typed + follow-up decisions)', () => {
+  const ok = A('קיפול', true, 'villain'), bad = A('השוואה', false)
+  const hands = [
+    [R('fold-junk-first', ok, [ok, bad]), R(null, bad, [ok, bad])],
+    [R('open-pair-late', ok, [ok, bad]), R(null, ok, [ok, bad]), R('weak-ace-vs-raise', bad, [ok, bad])],
+  ]
+  const scores = hands.map(h => scoring.scoreHand(h))
+  const sum = scoring.sumHands(scores)
+  assert.deepEqual(sum, { decisions: 5, correct: 3, wrong: 2 })
+  // the profile: typed decisions arrive through the mastery diff, follow-ups through recordExtraDecisions
+  let tp = {}, j = jny.emptyJourney()
+  for (const h of hands) {
+    const prev = tp
+    for (const r of h) if (r.decision.type) tp = mastery.recordAnswer(tp, 'select', r.decision.type, r.action.correct)
+    j = jny.recordAnswers(j, jny.answersBetween(prev, tp, j))
+    const sc = scoring.scoreHand(h)
+    j = jny.recordExtraDecisions(j, sc.untyped.decisions, sc.untyped.correct)
+  }
+  assert.equal(j.counters.dec, sum.decisions); assert.equal(j.counters.ok, sum.correct)
+  assert.equal(Math.round(100 * j.counters.ok / j.counters.dec), 60)
+})
+t('"יושבת" = two right in a row, now: one right is "on the way"; a miss unsettles; everywhere the same', () => {
+  const sk = skills
+  let tp = mastery.recordAnswer({}, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(tp, 'select', 'fold-junk-first'), false)
+  assert.equal(sk.skillStatus(tp, 'select', 'fold-junk-first'), 'progress')
+  assert.equal(sk.typesProgress(tp, 'select', ['fold-junk-first']).mastered, 0)
+  tp = mastery.recordAnswer(tp, 'select', 'fold-junk-first', true)
+  assert.equal(mastery.isMastered(tp, 'select', 'fold-junk-first'), true)
+  assert.equal(sk.skillStatus(tp, 'select', 'fold-junk-first'), 'mastered')
+  assert.equal(sk.typesProgress(tp, 'select', ['fold-junk-first']).mastered, 1)
+  assert.equal(jny.rankOf(tp).done, 1)
+  tp = mastery.recordAnswer(tp, 'select', 'fold-junk-first', false)
+  tp = mastery.recordAnswer(tp, 'select', 'fold-junk-first', true)
+  // the old bug: mastered once + one right after a miss read as "יושב בראש"
+  assert.equal(sk.skillStatus(tp, 'select', 'fold-junk-first'), 'progress')
+  assert.equal(sk.typesProgress(tp, 'select', ['fold-junk-first']).mastered, 0)
+  assert.equal(jny.rankOf(tp).done, 0)
+  assert.equal(mastery.masteryPct(tp, 'select'), 0)
 })
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

@@ -6,7 +6,7 @@ import type { IdeaId } from './scenarios'
 import type { Scenario } from './scenarios'
 import { IDEAS, spotTypesOfIdea, scenariosOfIdea } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { isMastered } from './mastery'
+import { isMastered, isSettled } from './mastery'
 
 // ---------------- path ----------------
 export type NodeKind = 'idea' | 'table' | 'exam' | 'finish'
@@ -205,8 +205,7 @@ export function recordLessonResult(g: GameState, nodeId: string, correct: number
 // answer was right (a mastered type keeps its flag after a miss, but the
 // miss resets the streak to 0 — so it must be answered right once more).
 export function typeSettled(tp: TrainerProgress, idea: IdeaId, type: string): boolean {
-  const sp = tp[idea]?.[type]
-  return !!sp && sp.mastered && sp.streak > 0
+  return isSettled(tp[idea]?.[type])
 }
 
 // The reinforcement labels still worth showing: nodeId -> missed types not

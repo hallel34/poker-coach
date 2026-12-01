@@ -9,7 +9,7 @@
 import type { IdeaId } from './scenarios'
 import { IDEAS, spotTypesOfIdea } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { spotOf } from './mastery'
+import { spotOf, isSettled } from './mastery'
 import type { GameState } from './game'
 import { PATH, todayKey, streakOf } from './game'
 import type { DailyGoal } from './prefs'
@@ -84,7 +84,7 @@ export function seedJourney(g: GameState, tp: TrainerProgress, now: number = Dat
       if (!s.attempts) continue
       j.counters.dec += s.attempts
       j.counters.ok += s.correct
-      j.skills[skillKey(idea.id, t)] = { last: now, box: s.mastered ? 2 : Math.min(1, s.streak), seen: s.attempts, ok: s.correct, wrong: s.attempts - s.correct }
+      j.skills[skillKey(idea.id, t)] = { last: now, box: isSettled(s) ? 2 : Math.min(1, s.streak), seen: s.attempts, ok: s.correct, wrong: s.attempts - s.correct }
     }
   }
   j.counters.lessons = g.doneNodes.filter(id => PATH.find(n => n.id === id)?.kind === 'idea').length
@@ -183,7 +183,7 @@ export function answersBetween(prev: TrainerProgress, next: TrainerProgress, j: 
       const dOk = Math.max(0, Math.min(dAtt, s.correct - p.correct))
       const mem = j.skills[skillKey(idea.id, type)]
       const due = isDue(mem, now)
-      const meaningful = !p.mastered || due
+      const meaningful = !isSettled(p) || due
       for (let i = 0; i < dAtt; i++) out.push({ idea: idea.id, type, ok: i < dOk, meaningful, due })
     }
   }
@@ -234,6 +234,14 @@ export function recordLesson(j0: Journey, title: string, correct: number, decisi
   return log(j, `סיימת שיעור: ${title} (${correct}/${decisions})`, d.getTime())
 }
 
+// Lesson decisions that train no single point (a hand's follow-up decisions) still count as
+// decisions: the profile's "decisions / accuracy" equals the sum of the lesson summaries.
+export function recordExtraDecisions(j0: Journey, dec: number, ok: number, d: Date = new Date()): Journey {
+  if (dec <= 0) return j0
+  const j = rollPeriods(j0, d)
+  return { ...j, days: bumpDay(j, d, { dec, ok }), counters: { ...j.counters, dec: j.counters.dec + dec, ok: j.counters.ok + ok } }
+}
+
 export function recordHand(j0: Journey, d: Date = new Date()): Journey {
   const j = rollPeriods(j0, d)
   return { ...j, days: bumpDay(j, d, { hands: 1 }), counters: { ...j.counters, hands: j.counters.hands + 1 } }
@@ -281,7 +289,7 @@ export interface Achievement {
   reward?: { kind: 'cardBack'; id: CardBack } | { kind: 'felt'; id: Felt } | { kind: 'avatar'; id: Avatar }
   test: (c: AchContext) => boolean
 }
-const allMastered = (tp: TrainerProgress, idea: IdeaId) => spotTypesOfIdea(idea).every(t => spotOf(tp, idea, t).mastered)
+const allMastered = (tp: TrainerProgress, idea: IdeaId) => spotTypesOfIdea(idea).every(t => isSettled(spotOf(tp, idea, t)))
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first-lesson', icon: 'play', title: 'השיעור הראשון', desc: 'לסיים שיעור ראשון במסלול', xp: 10, test: c => c.j.counters.lessons >= 1 },
   { id: 'first-hand', icon: 'cards', title: 'יד ראשונה בשולחן', desc: 'לשחק יד מלאה בשולחן האימון', xp: 10, reward: { kind: 'avatar', id: 'heart' }, test: c => c.j.counters.hands >= 1 },
@@ -331,7 +339,7 @@ export const RANKS: { min: number; title: string }[] = [
 ]
 export function masteredCount(tp: TrainerProgress): { done: number; total: number } {
   let done = 0, total = 0
-  for (const idea of IDEAS) for (const t of spotTypesOfIdea(idea.id)) { total++; if (spotOf(tp, idea.id, t).mastered) done++ }
+  for (const idea of IDEAS) for (const t of spotTypesOfIdea(idea.id)) { total++; if (isSettled(spotOf(tp, idea.id, t))) done++ }
   return { done, total }
 }
 export function rankOf(tp: TrainerProgress): { title: string; next: { min: number; title: string } | null; done: number; total: number } {

@@ -15,6 +15,7 @@ import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
 import { streakUnit, plusXp, xpAmount } from './hebrew'
+import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
 import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
@@ -375,7 +376,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           return (
             <div key={idea.id} className="cb-row">
               <span className="cb-label">{idea.title}</span>
-              <span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, שליטה ${m}%`}>
+              <span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m}% מהנקודות יושבות`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 <span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
@@ -383,7 +384,8 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
             </div>
           )
         })}
-        <div className="cb-legend"><span><i className="lg-acc" />דיוק</span><span><i className="lg-m" />שליטה (נקודות שיושבות)</span></div>
+        <div className="cb-legend"><span><i className="lg-acc" />דיוק</span><span><i className="lg-m" />נקודות יושבות</span></div>
+        <p className="profile-note">{S.stats.explain}</p>
       </div>
 
       <h2 className="settings-h">התקדמות לפי שבוע</h2>

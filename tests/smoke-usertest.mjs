@@ -60,6 +60,34 @@ try {
     } else console.log('· hearts: no wrong answer happened in this run (nothing to check)')
     await ctx.close()
   }
+
+  // ---- stage 1: the lesson summary and the profile show the same numbers ----
+  {
+    const { ctx, p } = await open({ done: [], level: 'some' })
+    await toPlay(p)
+    let guard = 0, lucky = 0
+    while (!(await p.locator('.complete-screen').count()) && guard++ < 120) {
+      if (await p.locator('.hearts-continue').count()) await p.locator('.hearts-continue').click()
+      else if (await p.locator('.action-dock .opt-btn').count()) await answer(p, guard % 2)
+      else if (await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).count()) {
+        lucky += await p.locator('.lucky-card').count()
+        await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).click(); await p.waitForTimeout(300)
+      } else await p.waitForTimeout(200)
+    }
+    const line = await p.locator('.complete-line b').innerText()
+    const [ok, dec] = line.split('/').map(Number)
+    assert.ok(dec > 0, `summary: ${line}`)
+    assert.equal(await p.locator('.skill-state', { hasText: 'עוד תשובה נכונה אחת' }).count(), 0, 'no "one more right" on the lesson end')
+    await p.waitForTimeout(500)
+    await p.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+    await p.locator('.icon-btn[aria-label="הפרופיל שלי"]').click()
+    const stat = async label => (await p.locator('.profile-stats div', { hasText: label }).locator('b').innerText()).trim()
+    assert.equal(Number(await stat('החלטות')), dec, 'profile decisions = lesson summary')
+    assert.equal(await stat('דיוק'), `${Math.round(100 * ok / dec)}%`, 'profile accuracy = lesson summary')
+    assert.ok((await p.locator('.profile').innerText()).includes('נקודה יושבת: ענית עליה נכון פעמיים ברצף'))
+    console.log(`✓ stage 1: lesson ${ok}/${dec} = profile ${dec} decisions · ${Math.round(100 * ok / dec)}%; "יושבת" explained; ${lucky} lucky-win card(s) seen`)
+    await ctx.close()
+  }
   assert.deepEqual(errors, [], 'no page errors')
   console.log('SMOKE USERTEST OK')
 } finally { await browser.close(); server.kill() }

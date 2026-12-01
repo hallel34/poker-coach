@@ -23,8 +23,15 @@ export function emptySpot(): SpotProgress {
 export function spotOf(p: TrainerProgress, idea: IdeaId, type: string): SpotProgress {
   return p[idea]?.[type] ?? emptySpot()
 }
+// ONE definition of "יושבת" (settled), used by every screen (user test 2026-12-01): two right
+// answers in a row, and still true now. A wrong answer unsettles the point; it settles again
+// after two more right in a row. `mastered` on the record only remembers "was settled once".
+export const SETTLE_STREAK = 2
+export function isSettled(sp: SpotProgress | undefined): boolean {
+  return !!sp && sp.streak >= SETTLE_STREAK
+}
 export function isMastered(p: TrainerProgress, idea: IdeaId, type: string): boolean {
-  return spotOf(p, idea, type).mastered
+  return isSettled(spotOf(p, idea, type))
 }
 
 // Record one answer. Returns a NEW progress object (does not mutate).
@@ -35,7 +42,7 @@ export function recordAnswer(p: TrainerProgress, idea: IdeaId, type: string, ok:
     streak,
     attempts: prev.attempts + 1,
     correct: prev.correct + (ok ? 1 : 0),
-    mastered: prev.mastered || streak >= 2,
+    mastered: prev.mastered || streak >= SETTLE_STREAK,
   }
   return { ...p, [idea]: { ...(p[idea] ?? {}), [type]: next } }
 }
