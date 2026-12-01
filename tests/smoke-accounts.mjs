@@ -142,8 +142,8 @@ try {
     for (let i = 0; i < 30; i++) { const x = await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1') ?? 'null')?.xp ?? 0); if (x === 240) break; await p.waitForTimeout(250) }
     await p.waitForLoadState('networkidle')
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).xp), 240, 'cloud progress downloaded')
-    await p.locator('.xp-bar').waitFor()
-    assert.ok((await p.locator('.xp-bar').innerText()).includes('240'), 'the app shows it after the reload')
+    await p.locator('.hs-pill.xp').waitFor()
+    assert.ok((await p.locator('.hs-pill.xp').innerText()).includes('240'), 'the app shows it after the reload')
     await ctx.close()
     console.log('✓ fresh device: the cloud progress is downloaded and shown')
   }

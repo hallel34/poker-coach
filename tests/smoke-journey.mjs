@@ -56,8 +56,14 @@ try {
   // ---------- A. perfect lesson → quests, achievements, XP, persistence ----------
   {
     const { ctx, page } = await newPage('A')
-    assert.ok(await page.locator('.player-card').isVisible(), 'player header on home')
+    assert.ok(await page.locator('.home-stats-row').isVisible(), 'stats row on home')
+    await page.evaluate(() => localStorage.setItem('poker-coach-settings-v1', JSON.stringify({ stakes: '50', dismissedSetup: true })))
+    await page.evaluate(() => localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ level: 'some', autoSpeak: false, termsSeen: {}, showOdds: true })))
+    await page.reload({ waitUntil: 'load' })
+    await page.locator('.today-btn').click()
+    assert.ok(await page.locator('.player-card').isVisible(), 'player header on "today"')
     assert.equal(await page.locator('.quest').count(), 3, 'three daily quests')
+    await page.locator('.tab-btn', { hasText: 'מסלול' }).click(); await page.waitForSelector('.pnode.current')
     const flash = await playPerfectLesson(page)
     assert.ok(flash, 'a right decision that continues the hand shows the flash')
     await page.waitForTimeout(400)
@@ -77,11 +83,11 @@ try {
     const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
     const { questsFor } = await import('/tmp/pokertest/journey.js')
     const perfectDay = questsFor(new Date(today + 'T12:00:00')).some(q => q.id === 'perfect')
-    if (perfectDay) assert.ok(await page.locator('.quest.done').count() >= 1, 'the perfect-lesson quest shows as done')
+    if (perfectDay) { await page.locator('.today-btn').click(); assert.ok(await page.locator('.quest.done').count() >= 1, 'the perfect-lesson quest shows as done'); await page.locator('.tab-btn', { hasText: 'מסלול' }).click() }
     assert.ok((j2.days[today]?.mok ?? 0) >= 3, `the "correct" quest moved: ${j2.days[today]?.mok}`)
     await page.screenshot({ path: `${ROOT}qa-shots/journey-home.png` })
-    // profile
-    await page.locator('.pc-id').click()
+    // profile (the header's profile button)
+    await page.locator('.icon-btn[aria-label="הפרופיל שלי"]').click()
     await page.waitForSelector('.profile')
     assert.equal(await page.locator('.ach.got').count(), Object.keys(j2.unlocked).length, 'profile lists the unlocked achievements')
     assert.ok(!(await page.locator('.look-opt.cb.cb-ruby').isDisabled()), 'perfect lesson unlocked the ruby card back')
@@ -103,7 +109,7 @@ try {
     const j = await ls(page, 'poker-coach-journey-v1')
     assert.equal(j.counters.dec, 4); assert.equal(j.counters.ok, 3)
     await page.evaluate(() => localStorage.setItem('poker-coach-journey-v1', '{not json'))
-    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.player-card')
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.pnode')
     assert.equal((await ls(page, 'poker-coach-journey-v1')).v, 1, 'malformed journey is rebuilt')
     console.log('✓ B: upgrading user seeded from mastery; malformed journey storage recovered')
     await ctx.close()
@@ -117,7 +123,7 @@ try {
       const old = Date.now() - 20 * 864e5
       localStorage.setItem('poker-coach-journey-v1', JSON.stringify({ v: 1, skills: { [`draws/${t}`]: { last: old, box: 0, seen: 3, ok: 1, wrong: 2 } } }))
     }, real)
-    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.coach-go')
+    await page.reload({ waitUntil: 'load' }); await page.locator('.today-btn').click(); await page.waitForSelector('.coach-go')
     await page.locator('.coach-go').click()
     await page.waitForSelector('.opt-btn')
     assert.equal(await page.locator('.tab-btn.on').innerText(), 'תרגול מהיר')
@@ -137,7 +143,7 @@ try {
     await ctx.close()
     for (const [w, h] of [[360, 740], [390, 844], [430, 932], [1280, 800], [1440, 900]]) {
       const { ctx: c2, page: p2 } = await newPage(`D${w}`, { width: w, height: h })
-      for (const go of [null, '.pc-id']) {
+      for (const go of [null, '.icon-btn[aria-label="הפרופיל שלי"]']) {
         if (go) { await p2.locator(go).click(); await p2.waitForSelector('.profile') }
         const sw = await p2.evaluate(() => document.documentElement.scrollWidth)
         assert.ok(sw <= w, `${w}x${h} ${go ? 'profile' : 'home'}: horizontal scroll (${sw})`)

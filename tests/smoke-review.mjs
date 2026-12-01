@@ -35,15 +35,15 @@ try {
   // ---------- #1 ----------
   for (const [w, h] of [[390, 844], [1440, 900]]) for (const returning of [false, true]) {
     const { ctx, p } = await page(w, h, returning)
+    // minimal home (2026-12-01): only the stats row and the path; secondary cards live on "today"
     const r = await p.evaluate(() => {
-      const cta = document.querySelector('.continue-btn'), stats = document.querySelector('.player-card'), side = document.querySelector('.home-side')
-      const b = cta.getBoundingClientRect()
-      return { inView: b.top >= 0 && b.bottom <= innerHeight, beforeStats: !!(cta.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING), beforeSide: !!(cta.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING), n: document.querySelectorAll('.continue-btn').length }
+      const cta = document.querySelector('.continue-btn'), b = cta.getBoundingClientRect(), tab = document.querySelector('.tabbar').getBoundingClientRect()
+      return { inView: b.top >= 0 && b.bottom <= tab.top, n: document.querySelectorAll('.continue-btn').length, secondary: document.querySelectorAll('.player-card, .goal-card, .weekly-card, .quests-card, .coach-card, .daily-card').length }
     })
-    assert.ok(r.n === 1 && r.inView && r.beforeStats && r.beforeSide, `${w}×${h} ${returning ? 'returning' : 'new'}: ${JSON.stringify(r)}`)
+    assert.ok(r.n === 1 && r.inView && r.secondary === 0, `${w}×${h} ${returning ? 'returning' : 'new'}: ${JSON.stringify(r)}`)
     await ctx.close()
   }
-  console.log('✓ #1 one next-step CTA, before stats and secondary cards, inside the first screen (390, 1440; new + returning)')
+  console.log('✓ #1 one start button on the first screen, no secondary cards on the home (390, 1440; new + returning)')
 
   // ---------- #4 streak label ----------
   for (const [days, want] of [[[key(0)], 'יום ברצף'], [[key(0), key(1), key(2)], 'ימים ברצף']]) {

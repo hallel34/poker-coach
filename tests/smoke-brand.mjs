@@ -46,8 +46,11 @@ try {
   // brand guide v2: League and Hall of Fame are reserved until those features exist; Player Card awaits confirmation
   for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not shown`)
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
-  for (const h of ['PokerBear Journey', 'Daily Quests', 'Poker Challenges', 'PokerBear Coach']) assert.ok(await page.getByText(h, { exact: true }).count() > 0, `home shows ${h}`)
-  for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not on home`)
+  await check('home (minimal)')
+  await page.locator('.level-opt').first().click(); await page.getByText('אחר כך').click() // finish onboarding → "today"
+  await page.locator('.today-btn').click(); await page.locator('.today').waitFor(); await check('today')
+  for (const h of ['Daily Quests', 'Poker Challenges', 'PokerBear Coach']) assert.ok(await page.getByText(h, { exact: true }).count() > 0, `"today" shows ${h}`)
+  for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not on "today"`)
   console.log(`✓ PokerBear naming on ${seen.length} screens, no old name; branded sections present, reserved names absent`)
   // bear renders load (decoded, transparent WebP) where they are used; the header mark is the head render
   const spades = await page.$$eval('img.mascot-char', ims => ims.map(i => [i.complete && i.naturalWidth > 0, i.getAttribute('src')]))
