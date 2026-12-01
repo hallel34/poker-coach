@@ -13,3 +13,12 @@ export function streakUnit(n: number): string {
 export function handsEnded(n: number): string {
   return n === 1 ? 'יד אחת הסתיימה' : `${n} ידיים הסתיימו`
 }
+// "+15 XP" inside Hebrew text: a leading "+" is direction-neutral and jumps to the other
+// side ("XP 15+"). Wrap the amount in an LTR isolate (U+2066 … U+2069) so it reads right.
+export function plusXp(n: number): string {
+  return `⁦+${n} XP⁩`
+}
+// "120 XP" inside a Hebrew sentence ("עוד 120 XP לרמה הבאה"), isolated LTR
+export function xpAmount(n: number): string {
+  return `\u2066${n} XP\u2069`
+}

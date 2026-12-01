@@ -8,6 +8,7 @@
 //   light sweep, staggered wordmark reveal, gold underline draw, taglines fade in.
 import { useEffect, useState } from 'react'
 import { BRAND } from './brand'
+import { plusXp } from './hebrew'
 import { BrandEmblem, BrandWordmark, Bear } from './Brand'
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -29,7 +30,7 @@ export function CorrectBurst({ xp, text = 'נכון!', onDone, ms = 3500 }: { xp
       <Particles />
       <Bear pose="celebrate" size={150} eager className="mo-pop" />
       <b className="mo-word">{text}</b>
-      {xp ? <span className="mo-xp">+{xp} XP</span> : null}
+      {xp ? <span className="mo-xp">{plusXp(xp)}</span> : null}
     </div>
   )
 }
@@ -48,7 +49,7 @@ export function AchievementBurst({ title, sub, xp, onDone }: { title: string; su
       <span className="mo-underline" aria-hidden="true" />
       <span className="mo-ach-title">{title}</span>
       {sub && <span className="mo-ach-sub">{sub}</span>}
-      <span className="mo-xp">+{xp} XP</span>
+      <span className="mo-xp">{plusXp(xp)}</span>
       <span className="mo-tap">נגיעה לסגירה</span>
     </div>
   )
