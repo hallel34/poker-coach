@@ -1,4 +1,4 @@
-import { streakDays } from './hebrew'
+import { streakDays, N } from './hebrew'
 // One place for UI strings added from 2026-11-29 on (preparing an English
 // version). Existing approved copy moves here gradually, word for word.
 // Content (lessons, hands, spots, rules) stays in its data modules.
@@ -52,9 +52,9 @@ export const S = {
     streakSub: 'רצף כזה הוא מה שהופך ידע להרגל בשולחן.',
   },
   hearts: {
-    outBody: (n: number) => `טעויות הן חלק מהלמידה. כל מה שעשית בשיעור נשמר: ממשיכים מאותה נקודה עם ${n} לבבות.`,
+    outBody: (n: number) => `טעויות הן חלק מהלמידה. כל מה שעשית בשיעור נשמר: ממשיכים מאותה נקודה עם ${N.heart(n)}.`,
     continue: 'להמשיך מאיפה שעצרתי',
-    lost: (n: number) => (n === 1 ? 'ירד לב אחד' : `ירדו ${n} לבבות`),
+    lost: (n: number) => (n === 1 ? 'ירד לב אחד' : `ירדו ${N.heart(n)}`),
   },
   stats: {
     explain: 'דיוק: כמה מההחלטות שלך היו נכונות. נקודה יושבת: ענית עליה נכון פעמיים ברצף. טעות מחזירה אותה לתרגול.',

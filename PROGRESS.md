@@ -113,3 +113,14 @@ Built on `fix/path-labels` (PR #33), so merging this PR brings both.
    - A point answered right shows "ענית נכון" plus one note on how a point settles, instead of "עוד תשובה נכונה אחת".
    - The drill counter reads "נקודה n מתוך N · c מתוך a נכונות".
 - **Tests:** 115 unit tests. `smoke-usertest` checks that the lesson summary = profile decisions and accuracy, and that there is no "עוד תשובה נכונה אחת". smoke-hands was updated for the lucky-win rule.
+
+### Stage 2 — Hebrew (P0) ✅
+1. **Broken fragments.** "דני ואבי דילג ו", "ה העלאה", "פלופ ." and "מעלים ," came from the glossary highlight, which split words in two ("[דילג]ו", "ה[העלאה]"). A highlighted term is now always the whole word, prefix and suffix letters included.
+   - The table's "אתה יושב ב: …" now reads "המקום שלך: …".
+2. **`plural(n, one, many)` / `N.*` / `unitOf`** (`hebrew.ts`) for every counter: "ירד לב אחד", "שיעור אחד", "יד אחת בשולחן", "משימה אחת פתוחה", and table chips.
+3. **Colons.** No case without a space found, in the content or in the JSX. The lint checks it everywhere.
+4. **Terms.** The table's raise button says "העלאה ל־30", like the coach (no "פתיחה" left in the table, the coach or its feedback). Once "מה המאמן אומר?" is asked in a hand, the coach line follows every street of that hand.
+5. **Bot names.** Bots never carry the player's name. The signed-in nickname is kept on the device (`pokerbear-nick`). A clashing bot gets a spare name and keeps its playing style.
+6. **Lint:**
+   - A unit test walks every content and UI string: space before punctuation, a lone letter, no space after ":", "1 + plural".
+   - `smoke-usertest` runs the same lint on the text on screen (home, today, lesson play and review, profile, table intro, four table hands).

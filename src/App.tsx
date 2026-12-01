@@ -32,7 +32,7 @@ import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
 import { earn, buy, applyFreezes, COINS } from './coins'
 import { AccountCard, useCloudSync } from './Account'
-import { streakUnit } from './hebrew'
+import { streakUnit, N } from './hebrew'
 import { BrandSheet, BrandLogo, BrandLoader, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
@@ -393,10 +393,10 @@ function HomeStats({ game, questsLeft, onToday }: { game: GameState; questsLeft:
       <button className={`hs-pill streak-btn${streak > 0 ? ' hot' : ''}`} onClick={() => setCal(true)} aria-haspopup="dialog" aria-label={`${streak} ${streakUnit(streak)} — לוח החודש`}>
         <IconFlame size={20} className="ic-flame" /><b>{streak}</b><span className="stat-sub sr-only">{streakUnit(streak)}</span>
       </button>
-      <span className="hs-pill hearts" aria-label={`${game.hearts} לבבות`}><IconHeart size={20} className="ic-heart" /><b>{game.hearts}</b></span>
+      <span className="hs-pill hearts" aria-label={N.heart(game.hearts)}><IconHeart size={20} className="ic-heart" /><b>{game.hearts}</b></span>
       <span className="hs-pill xp"><IconBolt size={20} className="ic-xp" /><b>{game.xp} XP</b></span>
       {onToday && (
-        <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft} משימות פתוחות` : 'היום שלי'}>
+        <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft === 1 ? 'משימה אחת פתוחה' : `${questsLeft} משימות פתוחות`}` : 'היום שלי'}>
           <IconGift size={20} /><span className="hs-label">היום</span>{questsLeft > 0 && <span className="hs-badge">{questsLeft}</span>}
         </button>
       )}

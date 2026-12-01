@@ -3,6 +3,7 @@
 // stays the default; nothing here is required.
 import { useEffect, useState } from 'react'
 import type { Account } from './cloud'
+import { rememberNickname } from './nick'
 import { cloudConfigured, googleEnabled, currentAccount, signInWithEmail, signInWithGoogle, signOut, deleteAccount, setNickname, validNickname, syncOnSignIn, startAutoSync, onAuthChange } from './cloud'
 
 // App-level: once a session exists, merge local ↔ cloud (once per sign-in) and keep saving.
@@ -15,6 +16,7 @@ export function useCloudSync(): void {
       const acc = await currentAccount().catch(() => null)
       stop?.(); stop = null
       if (!acc) return
+      if (acc.nickname) rememberNickname(acc.nickname)
       const flag = `pokerbear-synced:${acc.id}`
       if (!sessionStorage.getItem(flag)) {
         sessionStorage.setItem(flag, '1')
@@ -40,6 +42,7 @@ export function AccountCard() {
     const acc = await currentAccount().catch(() => null)
     setSt(acc ? { kind: 'in', acc } : { kind: 'out' })
     if (acc) setNick(acc.nickname ?? '')
+    if (acc?.nickname) rememberNickname(acc.nickname)
   }
   useEffect(() => { if (cloudConfigured()) void refresh() }, [])
   if (!cloudConfigured()) return null

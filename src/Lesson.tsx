@@ -29,7 +29,7 @@ import { play, soundEnabled } from './sound'
 import { CountUp, ShareButton } from './Journey'
 import type { ShareInput } from './share'
 import { S } from './strings'
-import { plusXp, xpAmount, leadSentence, restAfterLead } from './hebrew'
+import { plusXp, xpAmount, leadSentence, restAfterLead, N } from './hebrew'
 import { scoreHand } from './scoring'
 
 // "One fact per line" text: the first sentence carries the point; the
@@ -41,7 +41,7 @@ const restOf = (s: string) => restAfterLead(s)
 
 function Hearts({ n }: { n: number }) {
   return (
-    <div className="hearts" aria-label={`${n} לבבות`}>
+    <div className="hearts" aria-label={N.heart(n)}>
       <IconHeart size={18} />
       <span className="hearts-num">{n}</span>
     </div>

@@ -35,7 +35,11 @@ export const TERMS: TermDef[] = [
   { key: 'straight', label: 'רצף', def: 'חמישה קלפים שעולים אחד אחרי השני במספרים, כמו 5, 6, 7, 8, 9.', short: 'חמישה מספרים ברצף', re: 'רצף' },
 ]
 
-const COMBINED = new RegExp(TERMS.map(t => `(${t.re})`).join('|'), 'g')
+// A term is always a WHOLE word: attached prefix letters (ו/ה/ב/ל/מ/ש/כ) and suffix letters
+// ("דילגו", "ההעלאה", "שמקפלים") belong to it. Matching only the core split words in two —
+// on screen and in the read-aloud it came out as "דילג ו" and "ה העלאה" (user test 2026-12-01).
+const HE = 'א-ת׳'
+const COMBINED = new RegExp(TERMS.map(t => `((?<![${HE}])[ובהלמשכ]{0,3}(?:${t.re})[${HE}]*)`).join('|'), 'g')
 
 export interface TextPart { text: string; term?: TermDef }
 

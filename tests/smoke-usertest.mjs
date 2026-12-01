@@ -11,6 +11,29 @@ await new Promise(r => setTimeout(r, 1000))
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const errors = []
+// the same Hebrew lint as the unit test, on the text the player actually sees
+const lintIssues = []
+async function domLint(p, where) {
+  const lines = await p.evaluate(() => {
+    const skip = el => el.closest('.zz-letter, .day-num, .lg-num, .sm-flame, .gt-avatar, [aria-hidden="true"]')
+    const out = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (skip(n) || n.children.length > 0 && [...n.childNodes].every(c => c.nodeType !== 3)) continue
+      const t = n.innerText?.trim(); if (t && n.offsetParent !== null) out.push(t)
+    }
+    return out
+  })
+  for (const l of lines) for (const ln of l.split('\n')) {
+    const s = ln.trim(); if (!s) continue
+    const bad = []
+    if (/[^\s] +[.,:;!?](?!\d)/.test(s.replace(/\.\.\./g, ''))) bad.push('space before punctuation')
+    if (/(^|[\s(])[א-ת](?=[\s.,:;!?)]|$)/.test(s)) bad.push('lone letter')
+    if (/[א-ת]:(?=[^\s\d"'])/.test(s)) bad.push('no space after colon')
+    if (/(^|[^\d.])1 (ימים|שיעורים|לבבות|החלטות|ידיים|נקודות|תשובות|משימות|צ׳יפים)/.test(s)) bad.push('"1" + plural')
+    if (bad.length) lintIssues.push(`${where}: ${bad.join(', ')} :: ${s.slice(0, 100)}`)
+  }
+}
 export async function open(seed) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
   await ctx.addInitScript(([s, t]) => {
@@ -68,9 +91,10 @@ try {
     let guard = 0, lucky = 0
     while (!(await p.locator('.complete-screen').count()) && guard++ < 120) {
       if (await p.locator('.hearts-continue').count()) await p.locator('.hearts-continue').click()
-      else if (await p.locator('.action-dock .opt-btn').count()) await answer(p, guard % 2)
+      else if (await p.locator('.action-dock .opt-btn').count()) { await domLint(p, 'lesson play'); await answer(p, guard % 2) }
       else if (await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).count()) {
         lucky += await p.locator('.lucky-card').count()
+        await domLint(p, 'lesson review')
         await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).click(); await p.waitForTimeout(300)
       } else await p.waitForTimeout(200)
     }
@@ -85,9 +109,41 @@ try {
     assert.equal(Number(await stat('החלטות')), dec, 'profile decisions = lesson summary')
     assert.equal(await stat('דיוק'), `${Math.round(100 * ok / dec)}%`, 'profile accuracy = lesson summary')
     assert.ok((await p.locator('.profile').innerText()).includes('נקודה יושבת: ענית עליה נכון פעמיים ברצף'))
+    await domLint(p, 'profile')
     console.log(`✓ stage 1: lesson ${ok}/${dec} = profile ${dec} decisions · ${Math.round(100 * ok / dec)}%; "יושבת" explained; ${lucky} lucky-win card(s) seen`)
     await ctx.close()
   }
+
+  // ---- stage 2: the table speaks whole sentences; bots never use the player's name ----
+  {
+    const { ctx, p } = await open({ done: ['select-1'] })
+    await p.evaluate(() => localStorage.setItem('pokerbear-nick', 'דני הדוב'))
+    await p.reload({ waitUntil: 'networkidle' })
+    await domLint(p, 'home')
+    await p.locator('.today-btn').click(); await domLint(p, 'today'); await p.goBack()
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click()
+    await domLint(p, 'table intro')
+    await p.getByRole('button', { name: /שב לשולחן|חזור לשולחן/ }).click()
+    let hands = 0
+    for (let i = 0; i < 400 && hands < 4; i++) {
+      const seats = await p.evaluate(() => document.body.innerText)
+      const named = seats.replace(/דני הדוב/g, '').split('\n').filter(l => /(^|\s)דני([\s:,.]|$)/.test(l))
+      assert.deepEqual(named, [], 'a bot is called by the player\'s name')
+      if (await p.locator('.hint-btn').count() && i % 7 === 0) await p.locator('.hint-btn').click()
+      await domLint(p, 'table')
+      if (await p.getByRole('button', { name: 'יד הבאה' }).count()) { hands++; await p.getByRole('button', { name: 'יד הבאה' }).click() }
+      else if (await p.locator('.actions button.raise').count() && i % 3 === 0) await p.locator('.actions button.raise').first().click()
+      else if (await p.locator('.actions button.check').count()) await p.locator('.actions button.check').click()
+      else if (await p.locator('.actions button.call').count()) await p.locator('.actions button.call').first().click()
+      await p.waitForTimeout(150)
+    }
+    const raiseBtn = await p.evaluate(() => document.body.innerText.includes('פתיחה ל־30'))
+    assert.ok(!raiseBtn, 'the raise button says "העלאה ל־30", like the coach')
+    console.log(`✓ stage 2: ${hands} table hands, no bot named like the player, the coach and the button say "העלאה"`)
+    await ctx.close()
+  }
+  assert.deepEqual([...new Set(lintIssues)], [], 'Hebrew lint on screen')
+  console.log('✓ stage 2: Hebrew lint on every screen visited — no space before punctuation, lone letter or "1 ימים"')
   assert.deepEqual(errors, [], 'no page errors')
   console.log('SMOKE USERTEST OK')
 } finally { await browser.close(); server.kill() }

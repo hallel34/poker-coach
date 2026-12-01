@@ -1748,4 +1748,52 @@ t('"יושבת" = two right in a row, now: one right is "on the way"; a miss uns
   assert.equal(mastery.masteryPct(tp, 'select'), 0)
 })
 
+// ---- stage 2: Hebrew ----
+const hebrewLint = s => {
+  const out = []
+  if (/[^\s] +[.,:;!?](?!\d)/.test(s.replace(/\.\.\./g, ''))) out.push('space before punctuation')
+  if (/(^|[\s(])[א-ת](?=[\s.,:;!?)]|$)/.test(s)) out.push('lone letter')
+  if (/[א-ת]:(?=[^\s\n\d"'])/.test(s)) out.push('no space after colon')
+  if (/(^|[^\d.])1 (ימים|שיעורים|לבבות|החלטות|ידיים|נקודות|תשובות|משימות|צ׳יפים)/.test(s)) out.push('"1" + plural noun')
+  return out
+}
+{
+  const bad = [], seen = new Set()
+  const walk = (v, path) => {
+    if (typeof v === 'string') { const l = hebrewLint(v); if (l.length) bad.push(`${path}: ${l.join(', ')} :: ${v.slice(0, 90)}`); return }
+    if (typeof v === 'function') { for (const n of [1, 2, 3]) { try { const r = v(n, 'X'); if (typeof r === 'string') walk(r, `${path}(${n})`) } catch { /* not a text builder */ } } return }
+    if (!v || typeof v !== 'object' || seen.has(v)) return
+    seen.add(v)
+    for (const k of Object.keys(v)) if (k !== 'letter') walk(v[k], `${path}.${k}`)
+  }
+  for (const m of ['scenarios', 'hands', 'terms', 'data', 'coach', 'rules', 'cheatsheet', 'quizgen', 'exam', 'journey', 'game', 'skills', 'daily', 'coins', 'strings', 'hebrew']) walk(await import(`/tmp/pokertest/${m}.js`), m)
+  assert.deepEqual(bad, [], bad.join('\n'))
+  n++; console.log('✓ Hebrew lint: no space before punctuation, no lone letters, a space after ":", no "1 ימים" — in every content and UI string')
+}
+t('plural(): "יום אחד", "יומיים", "3 ימים", "החלטה אחת", "ירד לב אחד"', () => {
+  assert.equal(heb.N.day(1), 'יום אחד'); assert.equal(heb.N.day(2), 'יומיים'); assert.equal(heb.N.day(3), '3 ימים')
+  assert.equal(heb.N.lesson(1), 'שיעור אחד'); assert.equal(heb.N.decision(1), 'החלטה אחת'); assert.equal(heb.N.hand(1), 'יד אחת')
+  assert.equal(heb.plural(5, 'לב', 'לבבות'), '5 לבבות'); assert.equal(heb.unitOf(1, 'שיעור', 'שיעורים'), 'שיעור')
+})
+const termsMod2 = await import('/tmp/pokertest/terms.js')
+t('terms: a highlighted term is always a whole word (no "דילג ו" / "ה העלאה")', () => {
+  const parts = s => termsMod2.splitTerms(s).map(p => (p.term ? `[${p.text}]` : p.text)).join('')
+  assert.equal(parts('דני ואבי דילגו. התור שלך.'), 'דני ואבי [דילגו]. התור שלך.')
+  assert.equal(parts('ההעלאה של דני'), '[ההעלאה] של דני')
+  assert.equal(parts('מעלים, ומקפלים.'), '[מעלים], [ומקפלים].')
+  for (const h of handsMod.ALL_HANDS) for (const d of h.decisions) for (const p of termsMod2.splitTerms(d.situation)) {
+    if (!p.term) continue
+    const i = d.situation.indexOf(p.text)
+    assert.ok(!/[א-ת]/.test(d.situation[i - 1] ?? '') && !/[א-ת]/.test(d.situation[i + p.text.length] ?? ''), `${h.id}: "${p.text}" is part of a word`)
+  }
+})
+t('bots never carry the player\'s own name; the replacement keeps the style', () => {
+  assert.deepEqual(te.botNamesAvoiding(null), te.BOT_NAMES)
+  const names = te.botNamesAvoiding('דני הדוב')
+  assert.ok(!names.includes('דני') && names.length === 4 && new Set(names).size === 4, names.join(','))
+  te.setBotNames(names)
+  assert.equal(te.botBaseName(names[0]), 'דני')
+  te.setBotNames(te.BOT_NAMES)
+})
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
