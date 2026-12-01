@@ -14,7 +14,7 @@ import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
-import { streakUnit } from './hebrew'
+import { streakUnit, plusXp, xpAmount } from './hebrew'
 import { SHOP, FREEZE_MAX } from './coins'
 import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
@@ -73,7 +73,7 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
         <PlayerAvatar avatar={j.look.avatar} pct={pct} />
         <span className="pc-text">
           <span className="pc-rank">{rank.title}</span>
-          <span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${lvl.next.min - game.xp} XP לרמה הבאה` : 'רמה אחרונה'}</span>
+          <span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : 'רמה אחרונה'}</span>
         </span>
         <span className="pc-profile"><IconUser size={18} />פרופיל</span>
       </button>
@@ -150,7 +150,7 @@ export function QuestsCard({ j }: { j: Journey }) {
               <span className="q-title">{quest.title}</span>
               <span className="q-bar" role="progressbar" aria-label={quest.title} aria-valuenow={value} aria-valuemin={0} aria-valuemax={quest.target}><span style={{ width: `${(100 * value) / quest.target}%` }} /></span>
             </span>
-            <span className="q-side"><span className="q-num">{value}/{quest.target}</span><span className="q-xp">+{quest.xp} XP</span></span>
+            <span className="q-side"><span className="q-num">{value}/{quest.target}</span><span className="q-xp">{plusXp(quest.xp)}</span></span>
           </li>
         ))}
       </ul>
@@ -166,7 +166,7 @@ export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea
   return (
     <section className={`home-card weekly-card${w.done ? ' done' : ''}`}>
       <Eyebrow>Poker Challenges</Eyebrow>
-      <div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span><span className="wk-xp">+50 XP</span></div>
+      <div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span><span className="wk-xp">{plusXp(50)}</span></div>
       <h3 className="wk-title">{idea.title}</h3>
       <p className="hc-sub">לענות נכון על {w.target} נקודות שונות מהרעיון הזה עד סוף השבוע.</p>
       <div className="wk-steps" role="img" aria-label={`${w.value} מתוך ${w.target}`}>
@@ -187,7 +187,7 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
   return (
     <section className={`home-card daily-card${d.done ? ' done' : ''}`}>
       <Eyebrow>Poker Challenges</Eyebrow>
-      <div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span><span className="wk-xp">+{DAILY_XP} XP</span></div>
+      <div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span><span className="wk-xp">{plusXp(DAILY_XP)}</span></div>
       <h3 className="wk-title">{idea.title}</h3>
       {!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
       {!d.done && <button className="big-btn secondary daily-go" onClick={onOpen}>לאתגר של היום</button>}
@@ -310,7 +310,7 @@ export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: 
           <b>{cur.title}</b>
           {cur.sub && <span className="cel-sub">{cur.sub}</span>}
         </span>
-        {cur.xp > 0 && <span className="cel-xp">+{cur.xp} XP</span>}
+        {cur.xp > 0 && <span className="cel-xp">{plusXp(cur.xp)}</span>}
       </div>
     </div>
   )
@@ -339,7 +339,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         <PlayerAvatar avatar={j.look.avatar} pct={pct} size={84} />
         <div>
           <h1 className="page">{rank.title}</h1>
-          <div className="sub">{lvl.level.title} · {game.xp} XP{lvl.next ? ` · עוד ${lvl.next.min - game.xp} XP לרמה הבאה` : ''}</div>
+          <div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}</div>
           <div className="rank-line">דרגת מיומנות: {rank.done}/{rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
         </div>
       </section>
@@ -409,7 +409,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
               <span className="ach-icon">{got ? <AchIcon name={a.icon} /> : <IconLock size={18} />}</span>
               <b>{a.title}</b>
               <span className="ach-desc">{a.desc}</span>
-              <span className="ach-xp">{got ? `הושג · +${a.xp} XP` : `+${a.xp} XP`}</span>
+              <span className="ach-xp">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span>
             </div>
           )
         })}

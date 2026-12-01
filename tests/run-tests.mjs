@@ -1656,4 +1656,8 @@ t('cloud: nicknames — default "דוב <colour> <number>", 2–24 chars, no lin
   assert.equal(cloud.cloudConfigured(), false, 'not configured in tests (no env)')
 })
 
+t('"+15 XP" keeps its order inside Hebrew (LTR isolate)', () => {
+  assert.equal(heb.plusXp(15), '⁦+15 XP⁩')
+})
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

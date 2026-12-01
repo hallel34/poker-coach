@@ -10,6 +10,7 @@ import {
 import { CardView } from './App'
 import type { CardT } from './poker'
 import { DAILY_XP } from './daily'
+import { plusXp } from './hebrew'
 import { Bear } from './Brand'
 import { CorrectBurst } from './Motion'
 
@@ -282,7 +283,7 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
   return (
     <div className="daily-screen">
       {won && <CorrectBurst xp={DAILY_XP} onDone={() => setWon(false)} />}
-      <div className="progress-line">אתגר היום · {idea.title}{done ? ' · הושלם היום' : ` · +${DAILY_XP} XP בתשובה נכונה`}</div>
+      <div className="progress-line">אתגר היום · {idea.title}{done ? ' · הושלם היום' : ` · ${plusXp(DAILY_XP)} בתשובה נכונה`}</div>
       <DrillFelt hero={heroCards} board={boardCards} pot={spot.pot} cost={spot.cost} />
       <div className="q-text">{withCards(spot.situation)}</div>
       {spot.actions.map((a, k) => (

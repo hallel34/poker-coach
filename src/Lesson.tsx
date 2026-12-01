@@ -29,6 +29,7 @@ import { play, soundEnabled } from './sound'
 import { CountUp, ShareButton } from './Journey'
 import type { ShareInput } from './share'
 import { S } from './strings'
+import { plusXp, xpAmount } from './hebrew'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -376,7 +377,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             </li>
           ))}
         </ul>
-        {xp > 0 && <div className="xp-line">+<CountUp value={xp} /> XP</div>}
+        {xp > 0 && <div className="xp-line"><bdi dir="ltr">+<CountUp value={xp} /> XP</bdi></div>}
         {onShare && <ShareButton make={onShare} />}
 
         {reinforce ? (
@@ -454,9 +455,9 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           </ol>
           {handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
           <div className="hand-score">
-            <span className="hand-score-xp">+{lastHand?.xp ?? 0} XP מהיד הזאת</span>
+            <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת</span>
             {lastHand && lastHand.wrong > 0 && <span className="hand-score-hearts">ירדו {lastHand.wrong} {lastHand.wrong === 1 ? 'לב' : 'לבבות'}</span>}
-            {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {PERFECT_BONUS} XP</span>}
+            {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}</span>}
           </div>
         </div>
 
@@ -487,7 +488,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   return shell(
     <div className="lesson-play play-layout">
       {topBar(frac)}
-      {flash > 0 && <div key={flash} className="decision-flash" aria-live="polite"><IconCheck size={18} />החלטה נכונה · +{XP_PER_CORRECT} XP</div>}
+      {flash > 0 && <div key={flash} className="decision-flash" aria-live="polite"><IconCheck size={18} />החלטה נכונה · {plusXp(XP_PER_CORRECT)}</div>}
       <div className="play-scroll" ref={playScrollRef}>
         <div className="hand-meta">
           <span className="street-pill">{STREET_HE[decision.street]}</span>
