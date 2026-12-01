@@ -312,8 +312,12 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
   let pos = 0
   const renderNode = (node: PathNode) => {
     const st0 = states[PATH.indexOf(node)]
-    const freeTable = node.kind === 'table' && st0 === 'locked'
-    const st = freeTable ? 'open' : st0
+    // the practice table is always open (it is also a tab). Before the path reaches it, it
+    // shows as "open" even if a hand was already played — never a gold check among locks.
+    const idx = PATH.indexOf(node), cur = states.indexOf('current')
+    const ahead = cur >= 0 && idx > cur
+    const playedEarly = node.kind === 'table' && ahead && st0 === 'done'
+    const st = node.kind === 'table' && (st0 === 'locked' || playedEarly) ? 'open' : st0
     const open = () => (st === 'locked' ? tapLocked() : onNode(node))
     const off = OFFS[pos++ % OFFS.length]
     const isCur = st === 'current'
@@ -338,7 +342,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
         {!isCur && (
           <span className="zz-label" aria-hidden="true">
             {node.title}
-            <small>{st === 'done' ? 'הושלם' : st === 'open' ? 'פתוח תמיד' : st === 'locked' ? 'נעול' : ''}</small>
+            <small>{st === 'done' ? 'הושלם' : st === 'open' ? (playedEarly ? 'שיחקת · פתוח תמיד' : 'פתוח תמיד') : st === 'locked' ? 'נעול' : ''}</small>
           </span>
         )}
         {isCur && onboardingCard}
@@ -370,7 +374,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
           </section>
         ))}
         <section className="zz-section final">
-          <div className="zz-banner"><span className="zz-letter" aria-hidden="true">ו</span><span>הגמר — מוכן לערב המשחק</span></div>
+          <div className="zz-banner"><span className="zz-letter" aria-hidden="true"><IconTrophy size={18} /></span><span>הגמר — מוכן לערב המשחק</span></div>
           {PATH.filter(n => n.kind !== 'idea').map(renderNode)}
         </section>
       </div>
