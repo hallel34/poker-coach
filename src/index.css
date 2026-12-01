@@ -2144,3 +2144,15 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
   .topbar .icon-btn { min-width: 44px; }
 }
 @media (max-width: 350px) { .topbar .pokio-wordmark { height: 13px; } .topbar .coin-chip { padding: 0 8px; } }
+
+/* ---- accounts (stage ב) ---- */
+.account-card { margin: 6px 0 16px; }
+.acc-email, .acc-nick { display: grid; gap: 8px; margin: 6px 0; }
+.acc-email .date-input, .acc-nick .date-input { width: 100%; min-height: 48px; }
+.acc-google { margin: 4px 0 8px; }
+.acc-k { font-size: 13.5px; color: var(--text-2); }
+.acc-err { margin: 4px 0; color: var(--loss); font-size: 14px; }
+.acc-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.acc-danger { color: var(--loss); }
+.acc-confirm { display: grid; gap: 8px; width: 100%; font-size: 14px; color: var(--text-2); }
+.acc-danger-btn { background: linear-gradient(180deg, #e06454, #b8392b); color: #fff; }

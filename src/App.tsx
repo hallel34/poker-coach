@@ -32,6 +32,7 @@ import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopP
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
 import { earn, buy, applyFreezes, COINS } from './coins'
+import { AccountCard, useCloudSync } from './Account'
 import { BrandSheet, BrandLogo, BrandLoader, Eyebrow, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
@@ -244,6 +245,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
   return (
     <div>
       <h1 className="page">המשחק שלי</h1>
+      <AccountCard />
       <h3 className="settings-h">כמה אתה משחק?</h3>
       <LevelChoices value={prefs.level} onPick={l => { track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
       <label className="toggle-row">
@@ -582,6 +584,7 @@ export default function App() {
 }
 
 function PokioApp() {
+  useCloudSync()
   const [intro, setIntro] = useState(introWanted)
   const [view, setView] = useState<View>({ kind: 'path' })
   // Android / browser back: every inner screen adds one history entry; back

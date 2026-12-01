@@ -1,0 +1,34 @@
+# Accounts (stage ב) — setting up Supabase
+
+The code is ready and **off** until the build gets two values. Guest play always works.
+
+## 1. Create the tables (once)
+Supabase → your project → **SQL Editor** → New query → paste all of `supabase/schema.sql` → **Run**.
+It creates `profiles` (league nickname) and `progress` (one save per user) with Row Level
+Security (each user reads/writes only their own row), and `delete_my_account()`.
+
+## 2. Login settings
+**Authentication → URL Configuration**
+- Site URL: `https://poker-coach-levi.surge.sh`
+- Redirect URLs: add `https://poker-coach-levi.surge.sh/**` and `https://poker-coach-levi-preview.surge.sh/**`
+
+**Authentication → Providers → Email**: on (default). "Confirm email" can stay on — the login link is the confirmation.
+Optional: Authentication → Email Templates → "Magic Link" — Hebrew text, e.g. subject "הקישור שלך לכניסה ל־PokerBear".
+
+## 3. (Optional) Google login
+1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → *Web application*.
+2. Authorized redirect URI: `https://<your-project>.supabase.co/auth/v1/callback` (shown in Supabase → Providers → Google).
+3. Paste the Client ID + Secret into Supabase → Authentication → Providers → Google → Enable.
+4. Tell Claude — the build then gets `VITE_SUPABASE_GOOGLE=1` and the Google button appears.
+
+## 4. The two values for the build
+Project Settings → **API**:
+- Project URL → `VITE_SUPABASE_URL`
+- `anon` `public` key → `VITE_SUPABASE_ANON_KEY` (public by design; it is inside the app)
+- **Never** share the `service_role` key — it bypasses every security rule.
+
+## What is stored
+- Supabase Auth: the email (for login only).
+- `profiles`: the nickname. `progress`: the app's own saves (game, lessons, journey, settings).
+- Not stored: the analytics id, consent, anything else from the device.
+- "מחיקת החשבון" in the app deletes the auth user; profile and progress are deleted with it (cascade). The device keeps its local progress.

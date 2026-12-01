@@ -13,6 +13,7 @@
     "test": "node tests/compile-tests.mjs && node tests/run-tests.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.119.0",
     "posthog-js": "1.447.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
