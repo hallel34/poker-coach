@@ -176,6 +176,48 @@ try {
     console.log('✓ stage 5: tapping the achievement closes it; the lesson end stays (no next lesson opened)')
     await ctx.close()
   }
+
+  // ---- stage 6: lesson end buttons on the first screen; toast never blocks the tab bar; short table intro ----
+  {
+    const { ctx, p } = await open({ done: [], level: 'some' })
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click()
+    await p.getByRole('button', { name: 'שב לשולחן' }).waitFor()
+    const lines = await p.locator('.table-intro').evaluate(el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))
+    assert.ok(lines <= 3, `table intro: ${lines} lines`)
+    await p.getByRole('button', { name: 'שב לשולחן' }).click()
+    await p.waitForTimeout(300)
+    await p.reload({ waitUntil: 'networkidle' })
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click()
+    await p.getByRole('button', { name: 'חזור לשולחן' }).waitFor({ timeout: 5000 })
+    console.log(`✓ stage 6: table intro ${lines} lines; "שב לשולחן" first, "חזור לשולחן" only after sitting`)
+    // a toast on screen: the tab bar still works
+    await p.locator('.tab-btn', { hasText: 'מסלול' }).click()
+    await p.evaluate(() => {
+      const w = document.createElement('div'); w.className = 'celebrate-wrap'; w.innerHTML = '<div class="celebrate cel-quest" style="height:400px">משימה הושלמה</div>'; document.body.appendChild(w)
+    })
+    await p.locator('.tab-btn', { hasText: 'כלים' }).click({ timeout: 3000 })
+    await p.locator('.tool-list').waitFor({ timeout: 3000 })
+    console.log('✓ stage 6: with a toast showing, "כלים" in the tab bar still opens')
+    await p.locator('.tab-btn', { hasText: 'מסלול' }).click()
+    await p.evaluate(() => document.querySelectorAll('.celebrate-wrap').forEach(e => e.remove()))
+    await toPlay(p)
+    for (let g = 0; g < 150 && !(await p.locator('.complete-screen').count()); g++) {
+      if (await p.locator('.mo-ach').count()) await p.locator('.mo-ach').click()
+      else if (await p.locator('.hearts-continue').count()) await p.locator('.hearts-continue').click()
+      else if (await p.locator('.action-dock .opt-btn').count()) await answer(p, g % 2)
+      else if (await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).count()) {
+        const r = await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).boundingBox()
+        assert.ok(r.y + r.height <= 844, `"ליד הבאה" below the fold: ${r.y + r.height}`)
+        await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).click()
+      }
+      await p.waitForTimeout(200)
+    }
+    for (let i = 0; i < 20 && await p.locator('.mo-ach').count(); i++) { await p.locator('.mo-ach').click().catch(() => {}); await p.waitForTimeout(500) }
+    const below = await p.locator('.complete-dock .big-btn').evaluateAll(bs => bs.filter(b => b.getBoundingClientRect().bottom > innerHeight).length)
+    assert.equal(below, 0, 'every lesson-end button is on the first screen')
+    console.log('✓ stage 6: 390×844 — "ליד הבאה" and all lesson-end buttons above the fold')
+    await ctx.close()
+  }
   assert.deepEqual([...new Set(lintIssues)], [], 'Hebrew lint on screen')
   console.log('✓ stage 2: Hebrew lint on every screen visited — no space before punctuation, lone letter or "1 ימים"')
   assert.deepEqual(errors, [], 'no page errors')

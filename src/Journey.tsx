@@ -292,12 +292,13 @@ export function ShareButton({ make, className = 'big-btn secondary share-btn' }:
 
 // ---------- celebrations ----------
 export interface Celebration { id: string; kind: 'ach' | 'quest' | 'week'; title: string; sub: string; xp: number; icon: string }
+export const TOAST_MS = 2500
 export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: (id: string) => void }) {
   const cur = items[0]
   useEffect(() => {
     if (!cur) return
     if (cur.kind === 'ach') return // the achievement moment closes itself (4 s) or on tap
-    const t = window.setTimeout(() => onDone(cur.id), 2600)
+    const t = window.setTimeout(() => onDone(cur.id), TOAST_MS)
     return () => window.clearTimeout(t)
   }, [cur?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null

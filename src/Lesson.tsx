@@ -351,7 +351,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     return shell(
       <div className="pause-screen complete-screen">
         {!reinforce && <Confetti />}
-        <Mascot mood="cheer" size={56} />
+        <Mascot mood="cheer" size={44} />
         <h2>השיעור הושלם</h2>
         {streakMilestone && (
           <div className="streak-milestone" role="status">
@@ -384,15 +384,19 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
 
         {/* the same three buttons, same words and styles, in both endings: one gold
             primary, then "replay" and the other way on (owner, 2026-12-01) */}
-        {reinforce
-          ? <button className="big-btn" onClick={onPractice}>לתרגל את הנקודות האלה עכשיו</button>
-          : nextTitle
-            ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
-            : <button className="big-btn" onClick={onExit}>{S.complete.home}</button>}
-        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={restart}>{S.complete.replay}</button>
-        {reinforce
-          ? <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={nextTitle ? onNext : onExit}>{nextTitle ? S.complete.next(nextTitle) : S.complete.home}</button>
-          : nextTitle && <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>{S.complete.home}</button>}
+        {/* pinned to the bottom so the way on is always on the first screen (390×844, user test
+            2026-12-01); the points list scrolls above it */}
+        <div className="complete-dock">
+          {reinforce
+            ? <button className="big-btn" onClick={onPractice}>לתרגל את הנקודות האלה עכשיו</button>
+            : nextTitle
+              ? <button className="big-btn next-lesson-cta" onClick={onNext}>{S.complete.next(nextTitle)}</button>
+              : <button className="big-btn" onClick={onExit}>{S.complete.home}</button>}
+          <button className="big-btn secondary" onClick={restart}>{S.complete.replay}</button>
+          {reinforce
+            ? <button className="big-btn secondary" onClick={nextTitle ? onNext : onExit}>{nextTitle ? S.complete.next(nextTitle) : S.complete.home}</button>
+            : nextTitle && <button className="big-btn secondary" onClick={onExit}>{S.complete.home}</button>}
+        </div>
       </div>,
     )
   }

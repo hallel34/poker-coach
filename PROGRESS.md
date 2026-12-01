@@ -155,3 +155,21 @@ Built on `fix/path-labels` (PR #33), so merging this PR brings both.
    - A new round prefers deals not served recently (`leastRecent`, the last 60 ids on the device). The second round serves other deals of the same points.
    - Full lesson hands are 7–8 per idea. More of them is new poker content and waits for the reviewer.
 4. **Pro track: plan only** → `docs/pro-track-plan.md` (hand analysis from the home game, EV in ₪, decisions for the owner).
+
+### Stage 6 — layout and mobile ✅
+1. **The "משימה הושלמה" toast** never blocks a tap: it stays at the top, it and its contents have `pointer-events: none`, and it is gone after 2.5 s (`TOAST_MS`). Smoke: with a toast on screen, "כלים" opens.
+2. **Lesson end at 390×844:** the three buttons sit in a dock pinned to the bottom, and the head is smaller. Measured: every button ends ≤ 818 px (it used to be 884).
+   - "ליד הבאה" was already pinned in the review; the smoke checks it on every hand.
+3. **Table intro** is three lines, with the bots' current names (never the player's). "שב לשולחן" until the player has really sat down (`poker-coach-table-sat-v1`, or hands already played); then "חזור לשולחן".
+
+### Acceptance — `tests/acceptance-usertest.mjs` ✅
+Two full runs at 390×844:
+- **A — absolute beginner:** all 10 lessons.
+  - The sum of the lesson summaries = the profile's decisions and accuracy.
+  - XP is the same on the home and in the profile.
+  - "יושבות" is the same on the home banners and in the profile.
+- **B — experienced:** all 5 ideas skipped with the check.
+  - XP is on the home and in the profile, 30 decisions are counted, and today counts for the streak.
+- **Both runs:** the Hebrew lint on every screen ("1 ימים", a space before punctuation, a lone letter) finds nothing.
+
+**Totals:** 123 unit tests (3 known bugs reported: 2 table engine, 1 drill a9). 18 smokes plus the acceptance run. tsc, oxlint and the size budget pass.

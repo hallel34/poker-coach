@@ -17,7 +17,7 @@ import { BrandMark } from './Brand'
 import { track } from './analytics'
 import { IconSpeaker, IconMute } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { newHand, totalPot, applyAction, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesAvoiding, localNickname } from './tableEngine'
+import { newHand, totalPot, applyAction, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesAvoiding, localNickname, currentBotNames } from './tableEngine'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -89,6 +89,9 @@ function winVsRandom(hole: CardT[], board: CardT[], opponents: number, iters = 7
 }
 
 setBotNames(botNamesAvoiding(localNickname()))
+// "חזור לשולחן" only for someone who really sat down before (user test 2026-12-01)
+const SAT_KEY = 'poker-coach-table-sat-v1'
+const satBefore = () => { try { return !!localStorage.getItem(SAT_KEY) } catch { return false } }
 
 export default function Table({ onHandDone, sound, returning = false }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean } = {}) {
   const [h, setH] = useState<HSB | null>(null)
@@ -110,6 +113,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
 
   const start = () => {
     track('table_sit', { returning })
+    try { localStorage.setItem(SAT_KEY, '1') } catch { /* private mode */ }
     setSeated(true)
     if (h) setHandsPlayed(n => n + 1) // the previous hand just ended
     const stacks = h ? h.seats.map(s => s.stack) : [500, 500, 500, 500, 500]
@@ -189,8 +193,9 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
       <div>
         <div className="drill">
           <h3>שולחן אימון — 5 שחקנים</h3>
-          <p className="q-text">הימורי חובה של 5 ו־10 צ׳יפים ({shekel(0.5)} ו־{shekel(1)}), ולכל אחד 500 צ׳יפים ({shekel(50)}). מולך דני, אבי, יוסי ורון, וכל אחד משחק לפי הסגנון שלו מהשיעורים: רון משלם על הכול, יוסי נכנס עם כל אס, דני שקט, ואבי מהמר בגדול רק כשהוא חזק. מעל כפתורי הפעולה תמיד יש שורת הסבר פשוטה: מה קרה, מה יש לך, ומה כל כפתור עושה עכשיו. נתקעת בהחלטה? הכפתור "מה המאמן אומר?" נותן המלצה למצב המדויק — בכל רחוב, גם אחרי הפלופ. ובסוף הסשן תראה אילו טעויות חזרו אצלך שוב ושוב.</p>
-          <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning ? S.table.sitAgain : S.table.sit}</button>
+          {/* 2–3 short lines (user test 2026-12-01: the intro was a wall of text) */}
+          <p className="q-text table-intro">{S.table.intro(namesHe(currentBotNames()), shekel(50))}</p>
+          <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
         </div>
         {h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
       </div>

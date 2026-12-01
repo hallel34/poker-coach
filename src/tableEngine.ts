@@ -17,6 +17,7 @@ export function botNamesAvoiding(userName: string | null | undefined): string[] 
 }
 export { localNickname } from './nick'
 let botNames = BOT_NAMES
+export function currentBotNames(): string[] { return botNames }
 export function setBotNames(names: string[]): void { botNames = names.length === BOT_NAMES.length ? names : BOT_NAMES }
 // the original bot a (possibly renamed) seat stands for — its style stays the same
 export function botBaseName(name: string): string { const i = botNames.indexOf(name); return i >= 0 ? BOT_NAMES[i] : name }
