@@ -110,12 +110,13 @@ try {
   {
     for (const [w, h] of [[820, 1180], [1024, 768]]) {
       const { ctx, page } = await newPage(`13-${w}`, { width: w, height: h })
-      const cols = await page.locator('.home-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
-      assert.equal(cols, 2, `${w}px home has two columns`)
+      // the home is one centred path (owner 2026-12-01: minimal); the CTA is centred and on screen
+      const r = await page.locator('.continue-btn').evaluate(el => { const b = el.getBoundingClientRect(); return { mid: (b.left + b.right) / 2, bottom: b.bottom, w: innerWidth, h: innerHeight } })
+      assert.ok(Math.abs(r.mid - r.w / 2) < 120 && r.bottom < r.h, `${w}px: start button centred and visible ${JSON.stringify(r)}`)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= w)
       await ctx.close()
     }
-    console.log('✓ #13 tablet 820 and 1024: two-column home, no horizontal scroll')
+    console.log('✓ #13 tablet 820 and 1024: centred path with the start button on screen, no horizontal scroll')
     const { ctx, page } = await newPage('14')
     await page.locator('.level-opt').first().click()
     const small = await page.$$eval('button', bs => bs.filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' && (r.height < 43.5 || r.width < 43.5) }).map(b => `${b.className || b.textContent?.slice(0, 20)} ${Math.round(b.getBoundingClientRect().width)}x${Math.round(b.getBoundingClientRect().height)}`))

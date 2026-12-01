@@ -27,7 +27,8 @@ try {
   await page.waitForTimeout(3500) // let streak celebrations pass
   const xpNow = async () => page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).xp)
 
-  // ---- task 2: goal ----
+  // ---- task 2: goal (on "today") ----
+  await page.locator('.today-btn').click()
   await page.locator('.goal-opt', { hasText: 'לצבור' }).click()
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-prefs-v1')).dailyGoal), 'xp30', 'goal saved in settings')
   const goalBefore = await page.locator('.goal-card bdi').last().innerText()
@@ -47,18 +48,20 @@ try {
   await page.locator('.feedback.good').waitFor()
   await page.waitForTimeout(300)
   assert.equal(await xpNow(), xp0 + 15, '+15 XP on the right answer')
-  await page.getByRole('button', { name: 'חזרה למסלול' }).click()
+  await page.getByRole('button', { name: 'חזרה להיום שלי' }).click()
   await page.locator('.daily-card.done').waitFor()
   console.log(`✓ daily: point ${spot.id} (same for everyone today), wrong = no heart, right = +15 XP once, card shows done`)
   // the goal moved with the same XP event, live
   const goalAfter = await page.locator('.goal-card bdi').last().innerText()
   assert.notEqual(goalAfter, goalBefore, `goal progress updates live (${goalBefore} → ${goalAfter})`)
   await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.today-btn').click()
   assert.ok(await page.locator('.daily-card.done').isVisible(), 'done survives reload')
   assert.equal(await page.locator('.goal-card bdi').last().innerText(), goalAfter, 'goal + progress survive reload')
   console.log(`✓ goal: saved, progress ${goalBefore} → ${goalAfter} from the same XP event, kept after reload`)
 
-  // ---- task 2: calendar ----
+  // ---- task 2: calendar (the streak on the home's top row) ----
+  await page.locator('.tab-btn', { hasText: 'מסלול' }).click()
   await page.locator('.streak-btn').click()
   await page.locator('.cal-sheet').waitFor()
   assert.equal(await page.locator('.cal-day.today').count(), 1, 'today highlighted')

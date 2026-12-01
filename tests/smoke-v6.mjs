@@ -41,7 +41,7 @@ const setGame = (page, patch) => page.evaluate(p => {
   localStorage.setItem('poker-coach-game-v1', JSON.stringify({ ...g, ...p }))
 }, patch)
 const gameState = page => page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')))
-const heartsPill = page => page.locator('.hearts-pill b').innerText()
+const heartsPill = page => page.locator('.hs-pill.hearts b').innerText()
 
 async function enterCurrentNode(page) {
   // a DOM click: on short desktop windows the node can sit under the tab bar
@@ -147,10 +147,10 @@ try {
     const today = await page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).heartsDay)
     await setGame(page, { hearts: 0, heartsDay: today })
     await page.reload({ waitUntil: 'load' })
-    await page.waitForSelector('.stat-pill')
+    await page.waitForSelector('.hs-pill.hearts')
     assert.equal(await heartsPill(page), '0', 'starts the night with 0 hearts')
     await page.clock.fastForward('03:00') // past midnight, app still open
-    await page.waitForFunction(() => document.querySelector('.hearts-pill b')?.textContent === '5')
+    await page.waitForFunction(() => document.querySelector('.hs-pill.hearts b')?.textContent === '5')
     assert.equal((await gameState(page)).hearts, 5, 'refill was saved')
     console.log('✓ C: hearts refill to 5 after midnight without a reload')
     await ctx.close()
@@ -347,12 +347,11 @@ try {
     await page.waitForSelector('.pnode')
     const states = await page.locator('.pnode').evaluateAll(xs => xs.slice(0, 2).map(x => x.className))
     assert.ok(states[0].includes('done') && states[1].includes('current'), `next node unlocked: ${states}`)
-    assert.equal(await page.locator('.node-row').first().locator('.reinforce-tag').count(), 1, 'marker on the map')
-    await page.locator('.skills-toggle').first().click()
-    assert.ok(await page.locator('.skill-list.compact .skill-row.missed').count() >= 1, 'map skills list shows what to strengthen')
+    assert.equal(await page.locator('.zz-node').first().locator('.zz-flag').count(), 1, 'marker on the map')
+    // (the per-type list moved off the minimal home; the lesson end screen and the quick drill show it)
     await page.screenshot({ path: `${ROOT}qa-shots/v6-reinforce-map.png` })
     // path 2: practice now — replay the lesson badly again, then the quick drill opens for this idea
-    await page.locator('.node-row').first().evaluate(el => el.click())
+    await page.locator('.zz-node .pnode').first().evaluate(el => el.click())
     await page.waitForSelector('.opt-btn, .big-btn')
     if (await page.getByText('התחל שיעור').isVisible().catch(() => false)) await page.getByText('התחל שיעור').click()
     await playAll(page, false)
@@ -369,7 +368,7 @@ try {
     }, g.reinforce['select-1'])
     await page.reload({ waitUntil: 'load' })
     await page.waitForSelector('.pnode')
-    assert.equal(await page.locator('.node-row').first().locator('.reinforce-tag').count(), 0, 'marker cleared on mastery')
+    assert.equal(await page.locator('.zz-node').first().locator('.zz-flag').count(), 0, 'marker cleared on mastery')
     await ctx.close()
 
     // above the threshold: the normal end screen, no marker

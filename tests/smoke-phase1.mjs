@@ -90,8 +90,8 @@ try {
     await page.goto(`${BASE}#debug`, { waitUntil: 'load' }); await page.waitForSelector('.debug-panel')
     assert.ok((await page.locator('.debug-panel').innerText()).includes('OFF'), 'analytics are off in a normal build')
     console.log('✓ T1: analytics off in the production build; #debug panel reachable')
-    await page.goto(BASE, { waitUntil: 'load' }); await page.waitForSelector('.pc-id')
-    await page.locator('.pc-id').click(); await page.waitForSelector('.profile')
+    await page.goto(BASE, { waitUntil: 'load' }); await page.waitForSelector('.pnode')
+    await page.locator('.icon-btn[aria-label="הפרופיל שלי"]').click(); await page.waitForSelector('.profile')
     await axe(page, 'profile')
     await ctx.close()
   }
