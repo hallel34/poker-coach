@@ -52,6 +52,9 @@ export async function answer(p, right = true) {
     if (w === 'tie') await p.locator('.ww-tie').click(); else await p.locator(`.ww-hand.${w} .ww-name`).click()
   } else if (t === 'order-hands') {
     const want = right ? ex.answer : [...ex.answer].reverse()
+    // the check needs a touch: a list dealt already in order gets one swap first (then sorted back)
+    const ids0 = await p.locator('.ord-item').evaluateAll(els => els.map(e => [e.dataset.id, e.getBoundingClientRect().top]).sort((a, b) => a[1] - b[1]).map(x => x[0]))
+    if (ids0.join() === want.join()) { await p.locator(`.ord-item[data-id="${want[1]}"] .ord-btns button`).first().click(); await p.waitForTimeout(80) }
     for (let i = 0; i < want.length; i++) {
       for (let g = 0; g < 8; g++) {
         const ids = await p.locator('.ord-item').evaluateAll(els => els.map(e => [e.dataset.id, e.getBoundingClientRect().top]).sort((a, b) => a[1] - b[1]).map(x => x[0]))
