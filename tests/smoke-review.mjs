@@ -127,7 +127,7 @@ try {
   // ---------- #3 desktop decision screen ----------
   for (const [w, h] of [[1440, 900], [1920, 1080], [390, 844]]) {
     const { ctx, p } = await page(w, h, true)
-    await p.locator('.continue-btn').click()
+    await (await import(new URL('./ex-driver.mjs', import.meta.url))).openHands(p, 1) // the full-hand player (Tools)
     for (let i = 0; i < 8 && !(await p.locator('.action-dock .opt-btn:enabled').count()); i++) { await p.locator('.lesson-screen .big-btn:visible').first().click().catch(() => {}); await p.waitForTimeout(350) }
     const r = await p.evaluate(() => {
       const felt = document.querySelector('.felt-box').getBoundingClientRect(), dock = document.querySelector('.action-dock').getBoundingClientRect()

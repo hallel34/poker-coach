@@ -173,3 +173,120 @@ Two full runs at 390×844:
 - **Both runs:** the Hebrew lint on every screen ("1 ימים", a space before punctuation, a lone letter) finds nothing.
 
 **Totals:** 123 unit tests (3 known bugs reported: 2 table engine, 1 drill a9). 18 smokes plus the acceptance run. tsc, oxlint and the size budget pass.
+
+## Interactive lessons — "Duolingo level" (branch `feat/exercise-engine`, 2026-12-02)
+
+### E1 — exercise engine ✅
+- **Pure engine in `src/exercises/`:** model, generators, grading, lesson plans. See ARCHITECTURE.md → "Findings for the exercise engine".
+- **Rules:**
+  - Never two of the same type in a row; ≥ 4 types (path lessons: 12 exercises, ≥ 5 types).
+  - A miss returns at the end as a fresh variant until it is answered right.
+  - XP: 10 first try / 5 retry / +5 on a combo of 3+ / +10 for a perfect lesson.
+  - Only a wrong *decision* costs a heart.
+- **Every answer comes from an engine:** the best 5 of 7, who wins, the order of hands, outs, the pot odds %, the seat and the spot bank. A unit test fails if an exercise's stored answer differs from what the engine computes.
+- **Design-system files:** `motion.ts`, `haptics.ts`, and 5 new soft sounds in `sound.ts` (no slot-machine sounds).
+- **Tests:** 8 new unit tests (sequence, retry, XP, combo, accuracy, grading per type, variants). 131 pass. The test compiler now handles sub-folders.
+
+### E2 — twelve exercise types ✅
+All of them live in `src/exercises/ui/`, plus `SpeedRound.tsx`. Each has a sound, a vibration, an animation and a tap-only path. Screenshots at 390×844 are in `docs/interactive/`.
+1. **Build the hand** (`04-build-hand`): tap 5 of 7, the cards land in the row above, then pick the name from 3 chips.
+2. **Who wins?** (`07-who-wins`): swipe the winning hand to the middle, or tap "תיקו".
+3. **Order the hands** (`08-order`): drag with snap, plus ▲/▼. It never starts already in order.
+4. **Bet size** (`03-bet-size`):
+   - A chip stack and an RTL slider (a real range input); the amount updates live in ₪ and as % of the pot.
+   - Green = in the band, yellow = close, red = far.
+   - The band is shown after the check.
+5. **The decision** (`01-decision`):
+   - Swipe right = raise, left = fold, tap = call/check. The label grows in while dragging, with a stamp.
+   - Three buttons in tap-only mode, and always for screen readers.
+6. **Find the outs**: a compact 13×4 deck. The count and the 2-and-4 rule show after the check.
+7. **Match terms** (`06-match`): 5 pairs, a green flash and they disappear. A calm 30 s bar.
+8. **Fill the blank** (`05-fill-blank`): drag a word chip into the gap (tapping works too).
+9. **Seat at the table** (`02-seat`): 6 seats, with the button and both blinds animated in and the turn direction shown.
+10. **Pot odds**: drag the needle on an RTL dial; ±3% counts.
+11. **Spot the mistake** (`09-spot-mistake`): the hand is replayed line by line. "עצור!" at the moment of the mistake, then pick what was right.
+12. **Speed round** (`18-speed`, `19-speed-end`):
+    - A bonus after the lesson: 60 s of preflop swipes, multiplier ×2/×3/×4.
+    - No hearts.
+
+### E3 — the feedback loop ✅ (`ExerciseLesson.tsx`, `exercises.css`)
+- **One bottom button:** "בדיקה" (off until there is an answer), then "המשך".
+- **The sheet slides up** after the check:
+  - Green: 10 rotating lines ("יפה!", "בדיוק!", …).
+  - Red: "כמעט" plus the right answer.
+  - "הנקודה" in one line, and "למה?" opens the rule plus when it differs (`10-sheet-right`, `11-sheet-wrong`).
+- **Right answer:** pop (spring), a green flash, 10 ms vibration, a soft "ding".
+- **Wrong answer:** a 300 ms shake, a double vibration, a low gentle tone.
+- **Combo** (`12-combo`): 3 in a row → a flame on the bar and "3 ברצף!", 5 → the bar glows, and +5 XP per answer while on a combo.
+- **Progress bar and exit:** a spring progress bar; ✕ asks "בטוח? תאבד את ההתקדמות בשיעור" (`14-exit`).
+- **The bear in the corner:** idle / thinking (while choosing) / happy / disappointed (gently) / celebrating. These are the brand's own renders, with pop and bob transitions; no GIF.
+- **Hearts:**
+  - Only a wrong *decision* costs one: the swipe, bet size and spot-the-mistake cards. "Never played" players lose no heart for a bet-size miss in lessons 1–3.
+  - At 0 hearts: "תרגל כדי להחזיר לב" (`13-hearts-practice`). One right review card = one heart, then the lesson continues; there is no paywall.
+- **Celebrations wait:** quest toasts and achievements wait until the lesson is over (they used to cover the lesson header).
+
+### E4 — the lesson end ✅ (`LessonEnd.tsx`)
+1. **Score:** the bear celebrates; then XP (counts up), accuracy (a ring fills) and time come in one after the other. 100% → a "שיעור מושלם" badge and light confetti in brand colours (`15-end-score`).
+2. **Streak:** the flame with "+1", only on the first lesson of the day (`16-end-streak`).
+3. **Daily goal:** the goal ring plus the quests, each with an animated check (`17-end-goal`).
+- **Then:** "המשך: שיעור 2", "סבב מהיר בונוס", and share.
+- **Limits:** at most three screens; a tap anywhere skips ahead.
+
+### E5 — the path map ✅
+- **Units:** "יחידה 1: לא כל יד משחקים" … each with its own colour. The final section is "יחידה 6: הגמר".
+- **Node states:**
+  - locked (grey), done (gold)
+  - available: pulsing, with the bear standing beside it
+  - in progress: a green ring with the share of points on the way or settled (`20-map`)
+- **Extras** (they never gate the path; `21-map-extras`, `23-chest`, `24-challenge`):
+  - A **unit challenge** after each unit: 5 full hands against the bots at the practice table, with a counter in the table header; +30 XP.
+  - After units 2 and 4: a **treasure chest** (XP + chips, once) and a **review node** (the spaced-repetition review of the points that are due).
+- **Skip icon** on every unit not started (not for beginners): the short check, which gives XP and the streak day.
+- **Arrival:** a smooth scroll to the current node, and an **unlock animation** with the "node" sound when you come back from a finished lesson.
+- **Header:**
+  - Streak (opens the calendar).
+  - Hearts and XP open a short explanation.
+  - The XP pill has a ring for **today's goal** and says "היום: X XP · היעד: …" (`22-header-tip`).
+
+### E6 — habits ✅
+- **Daily goal in onboarding:** chips קל 5 דק׳ / רגיל 10 / רציני 20 on the first card, "רגיל" preselected (`25-onboarding-goal`). A lesson is about 5 minutes.
+- **Streak freeze:** earned at 7, 14, … days in a row (once per milestone, max 2), with a toast. It is used up automatically on a missed day (as before).
+- **Reminder** (`reminders.ts`, settings → "תזכורת יומית מהדוב"):
+  - The player chooses the time, and the lines rotate in the bear's voice with no guilt.
+  - When wrapped with Capacitor it is a real local notification.
+  - **Limit:** in the browser it only works while the app is open. A web page cannot wake itself without a push server.
+- **Daily hand:** the existing daily challenge (the same hand for everyone, shareable).
+
+### E7 — motion, sound, haptics ✅ (see E1)
+- **Motion:** every exercise animation uses the tokens; transform/opacity only.
+- **Reduced motion:** everything becomes a 100 ms fade; no confetti, no shake. Exercises switch to tap-only.
+- **Settings:** a "תרגילים בהקשה בלבד" switch.
+
+### E8 — content ✅
+- **Every path lesson** = 12 exercises of ≥ 5 types, built from its own spot types plus the idea's skills (`LESSON_MIX`). Each idea has two lessons, so ≥ 24 exercises per idea.
+- **Every answer comes from an engine:** best five, who wins, order, outs, pot odds, seats, and the approved spot bank for decisions and sizes.
+- **`npm run build` now runs the unit tests first** (`prebuild`): a stored answer that disagrees with the engine fails the build.
+- **Strings:** all of them are full templates with values plus `plural()`.
+
+### The full scripted hands
+They moved to Tools → "ידיים מלאות" (practice; they do not complete path nodes). Nothing was deleted.
+
+### Acceptance (2026-12-02)
+- **A full 12-card lesson at 390×844** (`smoke-exercises`): no screen where the only action is three text buttons, and every type is answered by touch.
+- **Response time:** the sheet appears right after the check. The tests check < 1.5 s end to end; the UI reacts in the same frame (state + CSS).
+- **Same numbers everywhere:**
+  - Lesson end → path → the next node opens with the animation.
+  - XP and hearts are the same on the lesson end, the home and the profile (`smoke-exercises`, `acceptance-usertest`: 10 beginner lessons, the profile = the sum of the lesson summaries).
+- **Accessibility:**
+  - Reduced motion and tap-only work. Exercise screens pass axe (no serious or critical issues).
+  - Screen readers get radio groups and labels for every card.
+  - Muting is the existing sound switch.
+- **Lighthouse mobile** (simulated 4× CPU, slow 4G, gzip as on surge):
+  - Performance **86**, Accessibility **100**.
+  - FCP 2.6 s, LCP 3.6 s, TBT 80 ms, CLS 0.008.
+  - Without compression (python http.server): 56.
+- **Video:** `docs/interactive/lesson-60s.webm`, a 57 s screen recording of a full lesson (`tests/record-video.mjs`).
+- **Tests:**
+  - 135 unit tests (3 known bugs reported).
+  - 20 browser tests, including the new `smoke-exercises` and the updated older ones.
+  - The size budget is 223/250 KB.

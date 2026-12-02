@@ -43,9 +43,15 @@ const setGame = (page, patch) => page.evaluate(p => {
 const gameState = page => page.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')))
 const heartsPill = page => page.locator('.hs-pill.hearts b').innerText()
 
+// Since 2026-12-02 path lessons are exercise lessons; the scripted full hands this file tests
+// are in Tools → "ידיים מלאות". Opens the hands of the path's current lesson.
+const { openHands } = await import(new URL('./ex-driver.mjs', import.meta.url))
+async function openCurrentHands(page) {
+  const idx = await page.evaluate(() => [...document.querySelectorAll('.zz-node[data-lesson]')].findIndex(n => n.classList.contains('current')))
+  await openHands(page, Math.max(0, idx))
+}
 async function enterCurrentNode(page) {
-  // a DOM click: on short desktop windows the node can sit under the tab bar
-  await page.locator('.pnode.current').evaluate(el => el.click())
+  await openCurrentHands(page)
   const intro = page.getByText('התחל שיעור')
   await page.waitForSelector('.opt-btn, .big-btn')
   if (await intro.isVisible().catch(() => false)) await intro.click()
@@ -98,14 +104,14 @@ try {
     assert.ok(hands.length >= 2, `lesson played ${hands.length} hands`)
     await page.screenshot({ path: `${ROOT}qa-shots/v6-complete.png` })
     const g = await gameState(page)
-    assert.ok(g.doneNodes.includes('select-1'), `select-1 done, got ${g.doneNodes}`)
+    assert.ok(!g.doneNodes.includes('select-1'), 'full hands are practice: the path lesson itself completes the node')
     assert.ok(g.xp > 0, 'xp awarded')
     // first-option play is random now (shuffled), so the end screen may be
     // the reinforcement variant — reload straight to the map either way
-    await page.reload({ waitUntil: 'load' })
-    await page.waitForSelector('.pnode.done')
+    await page.goto(BASE, { waitUntil: 'load' })
+    await page.waitForSelector('.pnode')
     assert.ok((await page.locator('body').innerText()).includes(`${g.xp} XP`), 'XP persists after reload')
-    console.log(`✓ A: select-1 played (${hands.length} hands), reviewed, completed, persisted`)
+    console.log(`✓ A: select-1 full hands played (${hands.length} hands), reviewed, XP persisted`)
     await ctx.close()
   }
 
@@ -336,27 +342,21 @@ try {
     await enterCurrentNode(page)
     await playAll(page, false)
     let g = await gameState(page)
-    assert.ok(g.doneNodes.includes('select-1'), 'an all-wrong lesson still completes')
+    assert.ok(!g.doneNodes.includes('select-1'), 'full hands are practice: they never complete the path node')
     assert.ok(g.reinforce['select-1']?.length > 0, 'label stored with the missed types')
     const missedRows = await page.locator('.skill-row.missed .skill-name').allInnerTexts()
     assert.ok(missedRows.length >= 1, 'missed spot-types are named on the end screen')
     assert.ok(await page.getByRole('button', { name: 'לתרגל את הנקודות האלה עכשיו' }).isVisible())
     assert.ok(await page.getByRole('button', { name: 'לשחק שוב את השיעור' }).isVisible())
     await page.screenshot({ path: `${ROOT}qa-shots/v6-reinforce-end.png`, fullPage: true })
-    // path 1: continue to the next lesson — it is open
-    await page.getByRole('button', { name: /^לשיעור הבא/ }).click()
-    await page.waitForSelector('.opt-btn')
-    await page.locator('.x-btn').click()
+    // the label shows on the map
+    await page.goto(BASE, { waitUntil: 'load' })
     await page.waitForSelector('.pnode')
-    const states = await page.locator('.pnode').evaluateAll(xs => xs.slice(0, 2).map(x => x.className))
-    assert.ok(states[0].includes('done') && states[1].includes('current'), `next node unlocked: ${states}`)
     assert.equal(await page.locator('.zz-node').first().locator('.zz-flag').count(), 1, 'marker on the map')
     // (the per-type list moved off the minimal home; the lesson end screen and the quick drill show it)
     await page.screenshot({ path: `${ROOT}qa-shots/v6-reinforce-map.png` })
     // path 2: practice now — replay the lesson badly again, then the quick drill opens for this idea
-    await page.locator('.zz-node .pnode').first().evaluate(el => el.click())
-    await page.waitForSelector('.opt-btn, .big-btn')
-    if (await page.getByText('התחל שיעור').isVisible().catch(() => false)) await page.getByText('התחל שיעור').click()
+    await enterCurrentNode(page)
     await playAll(page, false)
     await page.getByRole('button', { name: 'לתרגל את הנקודות האלה עכשיו' }).click()
     await page.waitForSelector('.tab-btn.on')
@@ -432,7 +432,7 @@ try {
     await page.getByText('כדאי לעבור את השיעורים').waitFor()
     assert.deepEqual((await gameState(page)).doneNodes, ['select-1', 'select-2'], 'failed check changes nothing')
     await page.getByRole('button', { name: 'להתחיל את השיעור' }).click()
-    await page.waitForSelector('.demo')
+    await page.waitForSelector('.ex-screen') // the lesson (an exercise lesson since 2026-12-02)
     await ctx.close()
 
     // a beginner: no skip offer, an animated demo, inline word hints, folded story, short review
@@ -441,7 +441,7 @@ try {
     assert.equal(await b.page.locator('.skip-card').count(), 0, 'beginners are not offered to skip')
     await setGame(b.page, { hearts: 99 })
     await b.page.reload({ waitUntil: 'load' })
-    await b.page.locator('.pnode.current').evaluate(el => el.click())
+    await openCurrentHands(b.page)
     await b.page.waitForSelector('.demo')
     const dots = await b.page.locator('.demo-dot').count()
     assert.ok(dots >= 4, `demo has ${dots} steps`)
@@ -474,7 +474,7 @@ try {
     const { ctx, page } = await newPage('K', { fixedRandom: 0.5 })
     await setGame(page, { hearts: 99, doneNodes: IDEA_NODES.slice(0, 8) }) // draws-1 is current
     await page.reload({ waitUntil: 'load' })
-    await page.locator('.pnode.current').evaluate(el => el.click())
+    await openCurrentHands(page)
     await page.waitForSelector('.demo')
     assert.equal(await page.locator('.demo .eq').count(), 1, 'demo shows both hands with win bars')
     assert.equal(await page.locator('.demo-villain .pcard').count(), 2, "the opponent's cards are face up in the demo")
@@ -497,7 +497,7 @@ try {
     // the setting turns it all off
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') || '{}'); p.showOdds = false; localStorage.setItem('poker-coach-prefs-v1', JSON.stringify(p)) })
     await page.reload({ waitUntil: 'load' })
-    await page.locator('.pnode.current').evaluate(el => el.click())
+    await openCurrentHands(page)
     await page.waitForSelector('.demo')
     assert.equal(await page.locator('.demo .eq').count(), 0, 'no bars when the setting is off')
     console.log(`✓ K: demo with both hands + win bar; price and chance to improve in the dock; ${bars} win bar(s) in the review; setting turns them off`)

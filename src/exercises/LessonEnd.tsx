@@ -1,0 +1,105 @@
+// Lesson end (stage 4): at most three short screens, each skippable with a tap.
+//  1. the bear celebrates; three cards come in one after the other — XP (counts up),
+//     accuracy (a ring fills), time. 100% → a "שיעור מושלם" badge and light confetti in brand colours.
+//  2. the streak: the flame with "+1" (only on the first lesson of the day).
+//  3. the daily goal ring and the quests finished, each with an animated check.
+// Then "המשך" (and "סבב מהיר" when offered).
+import { useEffect, useState } from 'react'
+import type { Idea } from '../scenarios'
+import { Bear } from '../Brand'
+import { IconFlame, IconCheck } from '../Icons'
+import { N } from '../hebrew'
+import { reducedMotion } from '../motion'
+import { play } from '../sound'
+import { haptic } from '../haptics'
+import type { LessonResult } from './ExerciseLesson'
+import { ShareButton } from '../Journey'
+import type { ShareInput } from '../share'
+
+export interface EndInfo {
+  streak: number
+  streakUp: boolean // the first lesson today moved the streak
+  goal: { value: number; target: number; label: string }
+  quests: { title: string; done: boolean }[]
+}
+
+function CountUp({ to, ms = 900 }: { to: number; ms?: number }) {
+  const [v, setV] = useState(reducedMotion() ? to : 0)
+  useEffect(() => {
+    if (reducedMotion()) { setV(to); return }
+    const t0 = performance.now(); let raf = 0
+    const tick = (t: number) => { const k = Math.min(1, (t - t0) / ms); setV(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(tick) }
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
+  }, [to, ms])
+  return <>{v}</>
+}
+function Ring({ pct, size = 64 }: { pct: number; size?: number }) {
+  const r = size / 2 - 6, c = 2 * Math.PI * r
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="end-ring" aria-hidden="true">
+      <circle cx={size / 2} cy={size / 2} r={r} className="er-track" />
+      <circle cx={size / 2} cy={size / 2} r={r} className="er-fill" style={{ strokeDasharray: c, ['--off' as string]: c * (1 - pct / 100), ['--c' as string]: c }} />
+    </svg>
+  )
+}
+const timeHe = (s: number) => (s < 60 ? `${s} שניות` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} דקות`)
+
+export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onSpeed, onShare, idea }: {
+  result: LessonResult; info: EndInfo; onNext?: () => void; nextTitle?: string | null; onExit: () => void; onSpeed?: () => void; onShare?: () => ShareInput; idea: Idea
+}) {
+  const steps = ['score', ...(info.streakUp ? ['streak'] : []), 'goal'] as const
+  const [i, setI] = useState(0)
+  const step = steps[Math.min(i, steps.length - 1)]
+  const last = i >= steps.length - 1
+  useEffect(() => { if (step === 'streak') { play('combo'); haptic('success') } }, [step])
+  const advance = () => { if (!last) setI(x => x + 1) }
+  return (
+    <div className="ex-screen end" role="dialog" aria-label="השיעור הושלם" onClick={advance}>
+      <div className="end-dots" aria-hidden="true">{steps.map((_, k) => <i key={k} className={k <= i ? 'on' : ''} />)}</div>
+      {step === 'score' && (
+        <section className="end-step" key="score">
+          {result.perfect && !reducedMotion() && <div className="end-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</div>}
+          <Bear pose="celebrate" size={150} eager className="end-bear" />
+          <h1 className="end-title">השיעור הושלם!</h1>
+          <p className="end-sub">{idea.title}</p>
+          {result.perfect && <div className="end-perfect">שיעור מושלם</div>}
+          <div className="end-cards">
+            <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP</span><b dir="ltr">+<CountUp to={result.xp} /></b></div>
+            <div className="end-card acc" style={{ ['--d' as string]: 1 }}><span>דיוק</span><div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
+            <div className="end-card time" style={{ ['--d' as string]: 2 }}><span>זמן</span><b>{timeHe(result.seconds)}</b></div>
+          </div>
+          <p className="end-line">{result.correct} תשובות נכונות מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}</p>
+        </section>
+      )}
+      {step === 'streak' && (
+        <section className="end-step" key="streak">
+          <div className="end-flame"><IconFlame size={96} /><span className="end-plus">+1</span></div>
+          <h1 className="end-title" dir="rtl">{N.day(info.streak)} ברצף</h1>
+          <p className="end-sub">שיעור אחד ביום שומר על הרצף. נתראה מחר!</p>
+        </section>
+      )}
+      {step === 'goal' && (
+        <section className="end-step" key="goal">
+          <div className="end-goal"><Ring pct={Math.min(100, Math.round((100 * info.goal.value) / Math.max(1, info.goal.target)))} size={120} /><b dir="ltr">{info.goal.value}/{info.goal.target}</b></div>
+          <h1 className="end-title sm">היעד היומי: {info.goal.label}</h1>
+          <ul className="end-quests">
+            {info.quests.map((q, k) => (
+              <li key={k} className={q.done ? 'done' : ''} style={{ ['--d' as string]: k }}>
+                <span className="eq-mark" aria-hidden="true">{q.done && <IconCheck size={14} />}</span>{q.title}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div className="end-actions" onClick={e => e.stopPropagation()}>
+        {!last
+          ? <button className="big-btn" onClick={advance}>המשך</button>
+          : <>
+              <button className="big-btn next-lesson-cta" onClick={onNext ?? onExit}>{nextTitle ? `המשך: ${nextTitle}` : 'המשך'}</button>
+              {onShare && <ShareButton make={onShare} />}
+              {onSpeed && <button className="big-btn secondary" onClick={onSpeed}>סבב מהיר בונוס · 60 שניות</button>}
+            </>}
+      </div>
+    </div>
+  )
+}

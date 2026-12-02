@@ -10,6 +10,7 @@ const PW_CORE = process.env.PW_CORE ?? '/home/hatch/workspace/pwtest-v5/node_mod
 const CHROME = process.env.CHROME ?? '/home/hatch/.cache/ms-playwright/chromium_headless_shell-1194/chrome-linux/headless_shell'
 const { chromium } = await import(PW_CORE)
 const { SCENARIOS } = await import('/tmp/pokertest/scenarios.js') // npm test compiles it
+const { step } = await import(new URL('./ex-driver.mjs', import.meta.url))
 const BASE = 'http://localhost:8962'
 const server = spawn('python3', ['-m', 'http.server', '8962', '-d', new URL('../dist', import.meta.url).pathname], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1000))
@@ -72,17 +73,16 @@ try {
       const title = await p.locator('.zz-bubble .zz-title').innerText()
       if (!/שיעור/.test(title)) break
       await p.locator('.continue-btn').click()
-      for (let g = 0; g < 400 && !(await p.locator('.complete-screen').count()); g++) {
-        if (await p.locator('.mo-ach').count()) await closeOverlays(p)
-        else if (await p.locator('.hearts-continue').count()) await p.locator('.hearts-continue').click()
-        else if (await p.locator('.action-dock .opt-btn').count()) { if (g % 5 === 0) await domLint(p, 'lesson play'); await p.locator('.action-dock .opt-btn').nth(g % 3 === 0 ? 1 : 0).click().catch(() => {}) }
-        else if (await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).count()) { await domLint(p, 'lesson review'); await p.getByRole('button', { name: /ליד הבאה|לסיום השיעור|^המשך$/ }).click().catch(() => {}) }
-        else await p.locator('.lesson-screen .big-btn:visible').first().click({ timeout: 600 }).catch(() => {})
-        await p.waitForTimeout(120)
+      await p.locator('.ex-screen').waitFor()
+      for (let g = 0; g < 60 && !(await p.locator('.ex-screen.end').count()); g++) {
+        await p.waitForTimeout(80)
+        if (g % 3 === 0) await domLint(p, 'exercise')
+        await step(p, g % 5 !== 3)
+        if (g % 3 === 0) await domLint(p, 'exercise sheet')
       }
-      await closeOverlays(p)
+      await p.locator('.end-line').waitFor()
       await domLint(p, 'lesson end')
-      const [ok, dec] = (await p.locator('.complete-line b').innerText()).split('/').map(Number)
+      const [ok, dec] = (await p.locator('.end-line').innerText()).match(/\d+/g).map(Number)
       sumOk += ok; sumDec += dec; lessons++
     }
     assert.equal(lessons, 10, 'all 10 lessons played')

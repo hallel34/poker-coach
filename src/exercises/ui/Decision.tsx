@@ -1,0 +1,76 @@
+// 5. "ההחלטה": the hand on a card in the middle. Swipe right = raise, swipe left = fold,
+// tap = call / check. The label grows in while dragging; past the threshold the card stays
+// tilted with a stamp. The tap-only version (screen reader, reduced motion or the setting)
+// shows three large buttons; screen readers always get them.
+import { useEffect, useRef, useState } from 'react'
+import { play } from '../../sound'
+import { haptic } from '../../haptics'
+import type { DecisionPayload, ActKind } from '../gen'
+import { PCard, CardRow, ils } from './common'
+import type { ExProps } from './common'
+import { withCards } from '../../RichText'
+
+const THRESH = 80
+const NAME: Record<ActKind, string> = { fold: 'קיפול', call: 'קריאה', raise: 'העלאה' }
+
+export default function Decision({ ex, locked, verdict, onChange, tapOnly }: ExProps<DecisionPayload, ActKind, ActKind>) {
+  const p = ex.payload
+  const [pick, setPick] = useState<ActKind | null>(null)
+  const [dx, setDx] = useState(0)
+  const drag = useRef<{ x: number; id: number; moved: boolean } | null>(null)
+  useEffect(() => { onChange(pick) }, [pick]) // eslint-disable-line react-hooks/exhaustive-deps
+  const label = (k: ActKind) => p.labels[k] ?? (k === 'call' ? (p.cost ? 'קריאה' : 'צ׳ק') : NAME[k])
+  const choose = (k: ActKind) => {
+    if (locked || !p.labels[k]) return
+    setPick(k); setDx(k === 'raise' ? THRESH + 30 : k === 'fold' ? -(THRESH + 30) : 0)
+    play(k === 'fold' ? 'fold' : k === 'raise' ? 'chip' : 'check'); haptic('medium')
+  }
+  // pointer swipe: screen x grows to the right in any direction (right = raise, left = fold)
+  const down = (e: React.PointerEvent) => { if (locked || tapOnly) return; drag.current = { x: e.clientX, id: e.pointerId, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) }
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current; if (!d || d.id !== e.pointerId) return
+    const nx = e.clientX - d.x
+    if (Math.abs(nx) > 6) d.moved = true
+    setDx(Math.max(-160, Math.min(160, nx)))
+  }
+  const up = (e: React.PointerEvent) => {
+    const d = drag.current; drag.current = null
+    if (!d || d.id !== e.pointerId) return
+    if (!d.moved) { choose('call'); return }
+    const nx = e.clientX - d.x
+    if (nx > THRESH && p.labels.raise) choose('raise')
+    else if (nx < -THRESH && p.labels.fold) choose('fold')
+    else setDx(pick === 'raise' ? THRESH + 30 : pick === 'fold' ? -(THRESH + 30) : 0)
+  }
+  const show = Math.min(1, Math.abs(dx) / THRESH)
+  const side: ActKind | null = dx > 10 ? 'raise' : dx < -10 ? 'fold' : null
+  const rightKind = ex.answer
+  return (
+    <div className={`ex-decision${verdict ? ` v-${verdict}` : ''}`}>
+      <div className="dc-hints" dir="ltr" aria-hidden="true">
+        <span className="dc-hint fold" style={{ opacity: p.labels.fold ? 1 : 0.25 }}>← {NAME.fold}</span>
+        <span className="dc-hint call">הקשה: {p.cost ? 'קריאה' : 'צ׳ק'}</span>
+        <span className="dc-hint raise" style={{ opacity: p.labels.raise ? 1 : 0.25 }}>{NAME.raise} →</span>
+      </div>
+      <div className="dc-stage">
+        <div className={`dc-card${pick ? ` picked-${pick}` : ''}${drag.current ? ' dragging' : ''}`}
+          style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0) }}
+          role="group" aria-label="היד והמצב">
+          <div className="dc-situation">{withCards(p.situation)}</div>
+          {p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
+          <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>
+          <div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · כדי להישאר: {ils(p.cost)}</> : null}</div>
+          {side && <span className={`dc-stamp ${side}`} style={{ opacity: show }}>{label(side)}</span>}
+          {!side && pick === 'call' && <span className="dc-stamp call">{label('call')}</span>}
+        </div>
+      </div>
+      <div className={`dc-buttons${tapOnly ? ' visible' : ''}`} role="radiogroup" aria-label="ההחלטה שלך">
+        {(['fold', 'call', 'raise'] as ActKind[]).filter(k => p.labels[k]).map(k => (
+          <button key={k} type="button" role="radio" aria-checked={pick === k} disabled={locked}
+            className={`chip-opt dc-btn ${k}${pick === k ? ' on' : ''}${locked && k === rightKind ? ' right' : ''}`} onClick={() => choose(k)}>{label(k)}</button>
+        ))}
+      </div>
+    </div>
+  )
+}

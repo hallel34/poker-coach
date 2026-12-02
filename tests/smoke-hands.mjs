@@ -31,8 +31,9 @@ try {
   })
   await page.reload({ waitUntil: 'networkidle' })
 
-  // first node on the path -> intro -> start
-  await page.locator('.pnode.current').evaluate(el => el.click()) // DOM click: the node may sit under the tab bar
+  // the full hands of the first lesson (Tools → ידיים מלאות since 2026-12-02) -> intro -> start
+  const { openHands } = await import(new URL('./ex-driver.mjs', import.meta.url))
+  await openHands(page, 0)
   await page.getByText('התחל שיעור').click()
   await page.waitForSelector('.opt-btn')
 

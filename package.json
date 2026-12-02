@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "content-review": "node tests/compile-tests.mjs && node scripts/content-review.mjs",
     "budget": "node tests/budget.mjs",
-    "test": "node tests/compile-tests.mjs && node tests/run-tests.mjs"
+    "test": "node tests/compile-tests.mjs && node tests/run-tests.mjs",
+    "prebuild": "node tests/compile-tests.mjs && node tests/run-tests.mjs > /dev/null"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",

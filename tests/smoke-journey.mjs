@@ -33,23 +33,17 @@ async function newPage(label, viewport = { width: 390, height: 844 }) {
   return { ctx, page }
 }
 const ls = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), key)
+// path lessons are exercise lessons (2026-12-02): every card answered right; the combo shows
 async function playPerfectLesson(page) {
-  await page.locator('.pnode.current').evaluate(el => el.click())
-  await page.getByText('התחל שיעור').click()
-  let flashSeen = false
-  for (let i = 0; i < 80; i++) {
-    if (await page.getByText('השיעור הושלם').isVisible().catch(() => false)) return flashSeen
-    if (await page.locator('.review-item').count() > 0) { await page.locator('.action-dock .big-btn').click(); await page.waitForTimeout(80); continue }
-    const title = await page.locator('.hand-title').innerText()
-    const sit = (await page.locator('.situation-card .q-text').innerText()).trim()
-    const d = SCRIPTED.find(h => h.title === title)?.decisions.find(x => x.situation.trim() === sit)
-    assert.ok(d, `decision not found: ${title}`)
-    const a = d.actions.find(x => x.correct)
-    await page.locator('.opt-btn', { hasText: a.label }).first().click()
-    if (!a.end && await page.locator('.decision-flash').count()) flashSeen = true
-    await page.waitForTimeout(80)
-  }
-  throw new Error('lesson never completed')
+  const { playLesson, finishEnd } = await import(new URL('./ex-driver.mjs', import.meta.url))
+  await page.locator('.continue-btn').click()
+  let combo = false
+  page.on('framenavigated', () => {})
+  const watch = setInterval(async () => { if (await page.locator('.ex-combo').count().catch(() => 0)) combo = true }, 100)
+  await playLesson(page)
+  clearInterval(watch)
+  await finishEnd(page)
+  return combo
 }
 
 try {
@@ -65,7 +59,7 @@ try {
     assert.equal(await page.locator('.quest').count(), 3, 'three daily quests')
     await page.locator('.tab-btn', { hasText: 'מסלול' }).click(); await page.waitForSelector('.pnode.current')
     const flash = await playPerfectLesson(page)
-    assert.ok(flash, 'a right decision that continues the hand shows the flash')
+    assert.ok(flash, 'three right answers in a row show the combo')
     await page.waitForTimeout(400)
     const j = await ls(page, 'poker-coach-journey-v1'), g = await ls(page, 'poker-coach-game-v1')
     assert.equal(j.counters.lessons, 1); assert.equal(j.counters.perfect, 1)

@@ -111,3 +111,13 @@ export const IconCalendar = ({ size, className }: P) => (
 export const IconShare = ({ size, className }: P) => (
   <svg {...base(size)} className={className}><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" /></svg>
 )
+// 2026-12-02: path extras
+export const IconChest = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M4 10a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v9H4z" /><path d="M4 12h16M11 12v3h2v-3" /></svg>
+)
+export const IconRepeat = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></svg>
+)
+export const IconJump = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M5 18c2-8 8-12 14-12" /><path d="M15 3l4 3-3 4" /><path d="M3 21h6" /></svg>
+)

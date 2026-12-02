@@ -22,12 +22,9 @@ try {
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(String(e)))
     await p.goto(`${BASE}/`, { waitUntil: 'networkidle' })
     assert.equal((await p.locator('.coin-chip b').innerText()).trim(), '0')
+    const { playLesson } = await import(new URL('./ex-driver.mjs', import.meta.url))
     await p.locator('.continue-btn').click()
-    for (let i = 0; i < 120 && !(await p.locator('.complete-screen').count()); i++) {
-      if (await p.locator('.opt-btn:enabled').count()) await p.locator('.opt-btn:enabled').first().click().catch(() => {})
-      else await p.locator('.lesson-screen .big-btn:visible, .action-dock .big-btn:visible').first().click({ timeout: 800 }).catch(() => {})
-      await p.waitForTimeout(60)
-    }
+    await playLesson(p, i => i % 4 !== 2) // a few misses: their retries are answered too
     await p.waitForTimeout(800)
     const g = await ls(p, 'poker-coach-game-v1'), j = await ls(p, 'poker-coach-journey-v1')
     assert.ok(j.wallet.coins >= g.xp && j.wallet.coins === j.wallet.earned, `chips ${j.wallet.coins} for ${g.xp} XP (+ right answers)`)
