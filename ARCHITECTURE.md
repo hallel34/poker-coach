@@ -43,3 +43,25 @@ When the store work starts: `src/content/` (ideas, hands, spots → JSON + schem
 (game, mastery, journey, bots, equity, poker), `src/ui/` (screens/components), `src/i18n/he.ts`
 (one strings file), `src/services/` (analytics, auth, sync, billing adapters behind flags).
 Move one area per PR, keeping the tests green.
+
+## Findings for the exercise engine (2026-12-02)
+- **Framework:** React 19 + Vite + TS, no router (a `view` state in `App.tsx`), plain CSS (`index.css`, tokens on `:root`). There are no animation or gesture libraries: pointer events + CSS transitions only.
+- **State:**
+  - All of it is in localStorage (table above).
+  - Every decision still goes through `saveTrainer` (mastery), and the journey diffs snapshots.
+  - Decisions that train no single spot type go through `recordExtraDecisions`. That keeps one source for the stats.
+- **Lessons today:** a path node = one or more scripted full hands (`hands-*.ts`) played as text with 3–4 option buttons (`Lesson.tsx`). The drill uses the 120-spot bank (`scenarios.ts`).
+- **XP / hearts / streak / spaced repetition:** see "Progress logic" above. The scoring rules for result vs decision are in `scoring.ts`.
+- **Brand:** the gold/green/ivory tokens in `index.css`, the bear renders in `src/assets/bear/*.webp` (poses wave, celebrate, thumbs, think, crown, rest), and the Heebo + Outfit fonts. None of these change.
+
+### What was added (stage 1)
+- **`src/exercises/model.ts`** (pure):
+  - The `Exercise` shape `{ id, type, conceptId, prompt, payload, answer, explanation{point, rule, whenDifferent}, difficulty, decision? }`.
+  - Its phases.
+  - `interleave`: no type twice in a row.
+  - The session: a queue; a miss returns at the end as a variant until it is right.
+  - XP (10 first try / 5 retry / +5 while on a combo of 3+ / +10 for a perfect lesson), accuracy, a seeded rng, and 10 praise lines.
+- **`src/exercises/gen.ts`** (pure): one generator per type. Every answer comes from an engine: the hand evaluator (`bestFive`, `evaluate7`), pot math, seat math, and the approved spot bank for decisions and bet sizes. `variantOf` makes the retry card.
+- **`src/exercises/grade.ts`** (pure): one grading function per type.
+- **`src/exercises/plan.ts`** (pure): `buildLesson(idea, types, seed)` makes 12 exercises with ≥ 5 types, from the node's own spot types plus the idea's skills (`LESSON_MIX`).
+- **`src/motion.ts`** (durations fast 150 / base 250 / slow 400, spring/out easings, reduced motion → 100 ms fade), **`src/haptics.ts`** (light / medium / success / error), and in **`src/sound.ts`**: ding, low, combo, card, node.

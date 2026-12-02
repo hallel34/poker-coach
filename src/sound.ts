@@ -3,7 +3,9 @@
 // first pointer/key event, and play() is a no-op until then or when muted.
 // The on/off preference lives in the journey state (journey.ts) and is
 // mirrored here by setSoundEnabled().
-export type Sfx = 'tap' | 'deal' | 'chip' | 'check' | 'fold' | 'correct' | 'wrong' | 'win' | 'unlock'
+// 2026-12-02: + ding (soft right answer), low (gentle miss), combo, card (placing a card), node (a path node opens).
+// Low volume by default; never a slot-machine sound.
+export type Sfx = 'tap' | 'deal' | 'chip' | 'check' | 'fold' | 'correct' | 'wrong' | 'win' | 'unlock' | 'ding' | 'low' | 'combo' | 'card' | 'node'
 
 let ctx: AudioContext | null = null
 let enabled = true
@@ -64,5 +66,10 @@ export function play(s: Sfx): void {
     case 'wrong': tone(300, t, 0.18, 'sine', 0.07, 200); break
     case 'win': [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.22, 'triangle', 0.06)); break
     case 'unlock': [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.07, 0.3, 'sine', 0.05)); break
+    case 'ding': tone(1320, t, 0.18, 'sine', 0.045); tone(1980, t + 0.02, 0.12, 'sine', 0.015); break
+    case 'low': tone(220, t, 0.16, 'sine', 0.045, 185); break
+    case 'combo': [880, 1175, 1480].forEach((f, i) => tone(f, t + i * 0.05, 0.14, 'triangle', 0.04)); break
+    case 'card': noise(t, 0.035, 0.07, 3000); tone(900, t, 0.03, 'triangle', 0.02); break
+    case 'node': tone(587, t, 0.12, 'sine', 0.04); tone(880, t + 0.1, 0.22, 'sine', 0.04); break
   }
 }

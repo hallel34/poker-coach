@@ -173,3 +173,16 @@ Two full runs at 390×844:
 - **Both runs:** the Hebrew lint on every screen ("1 ימים", a space before punctuation, a lone letter) finds nothing.
 
 **Totals:** 123 unit tests (3 known bugs reported: 2 table engine, 1 drill a9). 18 smokes plus the acceptance run. tsc, oxlint and the size budget pass.
+
+## Interactive lessons — "Duolingo level" (branch `feat/exercise-engine`, 2026-12-02)
+
+### E1 — exercise engine ✅
+- **Pure engine in `src/exercises/`:** model, generators, grading, lesson plans. See ARCHITECTURE.md → "Findings for the exercise engine".
+- **Rules:**
+  - Never two of the same type in a row; ≥ 4 types (path lessons: 12 exercises, ≥ 5 types).
+  - A miss returns at the end as a fresh variant until it is answered right.
+  - XP: 10 first try / 5 retry / +5 on a combo of 3+ / +10 for a perfect lesson.
+  - Only a wrong *decision* costs a heart.
+- **Every answer comes from an engine:** the best 5 of 7, who wins, the order of hands, outs, the pot odds %, the seat and the spot bank. A unit test fails if an exercise's stored answer differs from what the engine computes.
+- **Design-system files:** `motion.ts`, `haptics.ts`, and 5 new soft sounds in `sound.ts` (no slot-machine sounds).
+- **Tests:** 8 new unit tests (sequence, retry, XP, combo, accuracy, grading per type, variants). 131 pass. The test compiler now handles sub-folders.

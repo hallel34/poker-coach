@@ -1854,4 +1854,121 @@ t('drill: a new round prefers deals not served recently (24 deals per idea, ≥ 
   assert.equal(overlap, 0, 'the second round serves other deals of the same points')
 })
 
+// ==== exercise engine (2026-12-02) ====
+const exm = await import('/tmp/pokertest/exercises/model.js')
+const exg = await import('/tmp/pokertest/exercises/gen.js')
+const exr = await import('/tmp/pokertest/exercises/grade.js')
+const exp = await import('/tmp/pokertest/exercises/plan.js')
+const fakeEx = (type, i, decision = false) => ({ id: `${type}${i}`, type, conceptId: `c-${type}`, prompt: 'x', payload: {}, answer: 1, explanation: { point: 'p', rule: 'r' }, difficulty: 1, decision })
+t('exercises: interleave never puts two of the same type in a row when it can be avoided', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const items = [...[0, 1, 2, 3].map(i => fakeEx('decision', i)), ...[0, 1].map(i => fakeEx('build-hand', i)), ...[0, 1, 2].map(i => fakeEx('pot-odds', i)), fakeEx('match-terms', 0), fakeEx('bet-size', 0), fakeEx('seat-pick', 0)]
+    const out = exm.interleave(items, exm.rngFrom(seed))
+    assert.equal(out.length, items.length); assert.ok(!exm.hasAdjacentRepeat(out), out.map(x => x.type).join())
+  }
+})
+t('exercises: every path lesson = 12 exercises, ≥ 5 types, no type twice in a row, answers from the engines', () => {
+  for (const node of game.PATH.filter(n => n.kind === 'idea')) for (const seed of [1, 7, 42]) {
+    const L = exp.buildLesson(node.idea, node.types, seed)
+    assert.equal(L.length, exp.LESSON_SIZE, node.id)
+    assert.ok(exm.typeCount(L) >= 5, `${node.id}: ${exm.typeCount(L)} types`)
+    assert.ok(!exm.hasAdjacentRepeat(L), `${node.id}: ${L.map(x => x.type).join()}`)
+    assert.equal(new Set(L.map(x => x.id)).size, L.length, 'ids are unique')
+    for (const ex of L) {
+      assert.ok(ex.prompt && ex.explanation.point && ex.explanation.rule, `${ex.type}: text`)
+      if (ex.type === 'decision') { const sp = SCENARIOS.find(s => s.id === ex.payload.spotId); assert.equal(ex.answer, exg.actKind(sp.actions[sp.correct])); assert.equal(ex.decision, true) }
+      if (ex.type === 'bet-size') { const sp = SCENARIOS.find(s => s.id === ex.payload.spotId); const tgt = exg.amountOf(sp.actions[sp.correct]); assert.ok(ex.answer.lo <= tgt && tgt <= ex.answer.hi, `${sp.id}: ${tgt} in [${ex.answer.lo}, ${ex.answer.hi}]`) }
+    }
+  }
+})
+t('exercises: a miss comes back at the end as a variant (same type and concept) until it is right', () => {
+  const L = [fakeEx('decision', 0, true), fakeEx('build-hand', 0), fakeEx('pot-odds', 0)]
+  let s = exm.startSession(L)
+  const variant = ex => ({ ...ex, id: `${ex.id}v`, variantOf: ex.variantOf ?? ex.id })
+  let r = exm.applyVerdict(s, 'incorrect', variant); s = r.session
+  assert.equal(r.attempt.heart, true, 'a wrong decision costs a heart')
+  assert.deepEqual(s.queue.map(x => x.id), ['build-hand0', 'pot-odds0', 'decision0v'])
+  s = exm.applyVerdict(s, 'correct', variant).session
+  r = exm.applyVerdict(s, 'incorrect', variant); s = r.session
+  assert.equal(r.attempt.heart, false, 'a knowledge card never costs a heart')
+  assert.deepEqual(s.queue.map(x => x.id), ['decision0v', 'pot-odds0v'])
+  s = exm.applyVerdict(s, 'incorrect', variant).session // the retry missed again → back once more
+  assert.deepEqual(s.queue.map(x => x.id), ['pot-odds0v', 'decision0vv'])
+  assert.equal(s.queue[1].variantOf, 'decision0', 'a retry remembers the original')
+  s = exm.applyVerdict(s, 'correct', variant).session; s = exm.applyVerdict(s, 'correct', variant).session
+  assert.ok(exm.finished(s)); assert.equal(s.done, 3); assert.equal(exm.progress01(s), 1)
+  assert.deepEqual(s.missed, ['c-decision', 'c-pot-odds'])
+})
+t('exercises: XP — 10 first try, 5 a retry, +5 per answer on a combo of 3+, +10 for a perfect lesson; accuracy = right checks / all', () => {
+  const L = [0, 1, 2, 3, 4].map(i => fakeEx(i % 2 ? 'build-hand' : 'decision', i))
+  let s = exm.startSession(L)
+  const v = ex => ({ ...ex, id: `${ex.id}v`, variantOf: ex.id })
+  for (let i = 0; i < 5; i++) s = exm.applyVerdict(s, 'correct', v).session
+  assert.equal(s.xp, 10 * 5 + 5 * 3, 'combo bonus on answers 3, 4, 5'); assert.equal(s.bestCombo, 5)
+  assert.ok(exm.isPerfect(s)); assert.equal(exm.totalXp(s), 65 + 10); assert.equal(exm.accuracy(s), 100)
+  let t2 = exm.startSession(L.slice(0, 2))
+  t2 = exm.applyVerdict(t2, 'incorrect', v).session
+  assert.equal(t2.combo, 0)
+  t2 = exm.applyVerdict(t2, 'correct', v).session; t2 = exm.applyVerdict(t2, 'correct', v).session
+  assert.equal(t2.xp, 10 + 5, 'first try 10, the retry 5, no combo yet'); assert.equal(exm.totalXp(t2), 15, 'no perfect bonus')
+  assert.equal(exm.accuracy(t2), 67)
+})
+t('exercises: build-hand — the answer is the evaluator\'s best five; any 5 cards that reach it are right', () => {
+  const rng = exm.rngFrom(3)
+  for (let k = 0; k < 40; k++) {
+    const ex = exg.genBuildHand(rng)
+    const all = [...ex.payload.hole, ...ex.payload.board]
+    const { score, picks } = exg.bestFive(all)
+    assert.deepEqual(ex.answer.score, score); assert.equal(ex.answer.category, score[0])
+    assert.ok(ex.payload.names.includes(score[0]) && ex.payload.names.length === 3)
+    for (const p of picks) assert.equal(exr.gradeBuildHand(ex, { picked: p, category: score[0] }), 'correct')
+    const worse = exg.combos(7, 5).find(c => compareScores(evaluate7(c.map(i => all[i])), score) < 0)
+    if (worse) assert.equal(exr.gradeBuildHand(ex, { picked: worse, category: score[0] }), 'incorrect')
+    assert.equal(exr.gradeBuildHand(ex, { picked: picks[0], category: ex.payload.names.find(n => n !== score[0]) }), 'incorrect')
+  }
+})
+t('exercises: who-wins, order-hands, outs, pot odds and seats are graded by the engines', () => {
+  const rng = exm.rngFrom(11)
+  for (let k = 0; k < 30; k++) {
+    const w = exg.genWhoWins(rng), b = w.payload.board
+    const d = compareScores(evaluate7([...w.payload.a, ...b]), evaluate7([...w.payload.b, ...b]))
+    assert.equal(w.answer, d > 0 ? 'a' : d < 0 ? 'b' : 'tie')
+    const o = exg.genOrderHands(rng)
+    const sc = id => evaluate7(o.payload.hands.find(h => h.id === id).cards)
+    for (let i = 1; i < o.answer.length; i++) assert.ok(compareScores(sc(o.answer[i - 1]), sc(o.answer[i])) > 0)
+    const p = exg.genPotOdds(rng)
+    assert.equal(p.answer, Math.round(100 * p.payload.call / (p.payload.pot + p.payload.call)))
+    assert.equal(exr.gradePotOdds(p, p.answer + 3), 'correct'); assert.equal(exr.gradePotOdds(p, p.answer - 5), 'close'); assert.equal(exr.gradePotOdds(p, p.answer + 12), 'incorrect')
+    const st = exg.genSeat(rng)
+    assert.equal(exr.gradeSeat(st, exg.seatAnswer(st.payload)), 'correct')
+  }
+  for (let k = 0; k < 10; k++) {
+    const f = exg.genFindOuts(rng)
+    const seen = [...f.payload.hole, ...f.payload.board]
+    for (const key of f.answer) {
+      const c = { r: Number(key.slice(0, -1)), s: key.slice(-1) }
+      assert.ok(evaluate7([...seen, c])[0] >= f.payload.target, 'an out completes the hand')
+      assert.ok(evaluate7([...f.payload.board, c])[0] < f.payload.target, 'and uses your cards')
+    }
+    assert.equal(exr.gradeOuts(f, f.answer), 'correct')
+  }
+  assert.equal(exg.seatAnswer({ seats: 6, button: 4, ask: 'big-blind' }), 0)
+  assert.equal(exg.seatAnswer({ seats: 6, button: 4, ask: 'first-before-flop' }), 1)
+})
+t('exercises: bet size — in the band is green, near is yellow, far is red', () => {
+  const ex = exg.betSizeFromSpot(SCENARIOS.find(exg.sizedSpot))
+  const { lo, hi } = ex.answer, pot = ex.payload.pot
+  assert.equal(exr.gradeBetSize(ex, lo, pot), 'correct'); assert.equal(exr.gradeBetSize(ex, hi, pot), 'correct')
+  assert.equal(exr.gradeBetSize(ex, hi + 0.1 * pot, pot), 'close')
+  assert.equal(exr.gradeBetSize(ex, hi + 3 * pot, pot), 'incorrect')
+})
+t('exercises: a retry is a fresh variant of the same type and concept', () => {
+  const L = exp.buildLesson('draws', game.PATH.find(n => n.idea === 'draws').types, 5)
+  for (const ex of L) {
+    const v = exg.variantOf(ex, 99)
+    assert.equal(v.type, ex.type); assert.equal(v.variantOf, ex.id); assert.notEqual(v.id, ex.id)
+    if (ex.type === 'decision' || ex.type === 'bet-size' || ex.type === 'fill-blank') assert.equal(v.conceptId, ex.conceptId)
+  }
+})
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
