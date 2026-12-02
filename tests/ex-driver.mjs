@@ -98,14 +98,19 @@ export async function step(p, right = true, shot = null) {
 // the skip check (placement) shows the same cards: answer, "בדיקה", "הבא" for each question
 export async function answerPlacement(p, right = true, each = null) {
   await p.locator('.placement').waitFor()
+  // an achievement can open mid-check (a point settles): close it like a player does
+  const closeAch = async () => { for (let g = 0; g < 4 && await p.locator('.mo-ach').count(); g++) { await p.locator('.mo-ach').click().catch(() => {}); await p.waitForTimeout(500) } }
   for (let k = 0; k < 6 && await p.locator('.placement-card').count(); k++) {
+    await closeAch()
     if (each) await each(k)
     await answer(p, typeof right === 'function' ? right(k) : right)
-    await p.locator('.placement-main:not([disabled])').click()
+    await p.locator('.placement-main:not([disabled])').click({ timeout: 5000 }).catch(async e => { const ex = await p.evaluate(() => window.__pbEx); await p.screenshot({ path: '/tmp/claude-0/-home-user/fb23b9ea-010f-5f58-82a1-32dea9533e15/scratchpad/place-fail.png' }); throw new Error(`placement ${k}: ${ex?.type} ${JSON.stringify(ex?.answer)} ${JSON.stringify(ex?.payload?.choices ?? ex?.payload?.labels)} — the check button stayed off`) })
     await p.locator('.placement .feedback').waitFor()
+    await closeAch()
     await p.locator('.placement-main').click()
     await p.waitForTimeout(120)
   }
+  await closeAch()
 }
 
 // The full scripted hands (the earlier lesson player) live in Tools → "ידיים מלאות" since

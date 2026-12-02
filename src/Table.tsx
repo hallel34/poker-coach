@@ -472,7 +472,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           return (
             <div className="dock-meta gt-odds">
               <span>{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{' '}{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-              {odds.improveNext !== null && <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>}
+              {odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
             </div>
           )
         })()}
