@@ -93,7 +93,7 @@ setBotNames(botNamesAvoiding(localNickname()))
 const SAT_KEY = 'poker-coach-table-sat-v1'
 const satBefore = () => { try { return !!localStorage.getItem(SAT_KEY) } catch { return false } }
 
-export default function Table({ onHandDone, sound, returning = false }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean } = {}) {
+export default function Table({ onHandDone, sound, returning = false, goal }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number } } = {}) {
   const [h, setH] = useState<HSB | null>(null)
   const handDoneFired = useRef(0)
   const [rebuys, setRebuys] = useState(0)
@@ -339,7 +339,7 @@ export default function Table({ onHandDone, sound, returning = false }: { onHand
     <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
         <button className="x-btn" onClick={() => setSeated(false)} aria-label="יציאה מהשולחן">✕</button>
-        <div className="gt-title">שולחן אימון <span>· יד {h.handNo}</span></div>
+        <div className="gt-title">{goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo}</span></>}</div>
         {sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
         <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
       </div>

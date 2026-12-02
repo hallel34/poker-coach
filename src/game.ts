@@ -116,6 +116,7 @@ export interface GameState {
   // Lessons whose last play ended below REINFORCE_BELOW: nodeId -> the
   // spot-types missed in that play. A label only — it never gates the path.
   reinforce: Record<string, string[]>
+  extras?: string[] // path extras done: 'chest:1', 'challenge:select' (2026-12-02)
 }
 
 export function todayKey(d: Date = new Date()): string {
@@ -320,4 +321,32 @@ export const CHEERS: string[] = [
 ]
 export function cheerFor(dayIndex: number): string {
   return CHEERS[Math.abs(dayIndex) % CHEERS.length]
+}
+
+// ---------------- path extras (2026-12-02, stage 5) ----------------
+// Each idea is a UNIT: its lessons, then the unit challenge (5 full hands against the bots at
+// the practice table). After units 2 and 4: a treasure chest and a review node (spaced
+// repetition). Extras never gate the path — they are rewards and practice along the way.
+export const CHALLENGE_HANDS = 5
+export const CHALLENGE_XP = 30
+export const CHESTS: { id: string; afterUnit: number; xp: number; coins: number }[] = [
+  { id: 'chest:1', afterUnit: 1, xp: 25, coins: 20 },
+  { id: 'chest:2', afterUnit: 3, xp: 40, coins: 40 },
+]
+export const REVIEW_AFTER_UNITS = [1, 3]
+export function unitDone(doneNodes: string[], idea: IdeaId): boolean {
+  return PATH.filter(n => n.kind === 'idea' && n.idea === idea).every(n => doneNodes.includes(n.id))
+}
+export function extraDone(g: GameState, id: string): boolean { return (g.extras ?? []).includes(id) }
+export function markExtra(g: GameState, id: string, xp = 0): GameState {
+  return extraDone(g, id) ? g : { ...g, extras: [...(g.extras ?? []), id], xp: g.xp + xp }
+}
+// a chest opens once, when the unit before it is done
+export function chestState(g: GameState, chest: { afterUnit: number; id: string }, unitIdeas: IdeaId[]): 'locked' | 'ready' | 'opened' {
+  if (extraDone(g, chest.id)) return 'opened'
+  return unitDone(g.doneNodes, unitIdeas[chest.afterUnit]) ? 'ready' : 'locked'
+}
+export function challengeState(g: GameState, idea: IdeaId): 'locked' | 'ready' | 'done' {
+  if (extraDone(g, `challenge:${idea}`)) return 'done'
+  return unitDone(g.doneNodes, idea) ? 'ready' : 'locked'
 }
