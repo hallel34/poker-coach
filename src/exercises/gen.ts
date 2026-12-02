@@ -9,6 +9,7 @@ import { TERMS } from '../terms'
 import { SPOT_RULES } from '../rules'
 import { SPOT_LABEL } from '../skills'
 import { leadSentence } from '../hebrew'
+import { ALL_HANDS } from '../hands'
 import type { Exercise, ExerciseType, Explanation } from './model'
 import { pick, shuffled, rngFrom } from './model'
 
@@ -99,6 +100,11 @@ export function genWhoWins(rng: () => number): Exercise<WhoWinsPayload, WhoWinsA
 }
 
 // ---------- 3. order the hands ----------
+// the starting order is never already the answer (there must be something to do)
+function startOrder<T extends { id: string }>(items: T[], answer: string[], rng: () => number): T[] {
+  for (let k = 0; k < 20; k++) { const s = shuffled(items, rng); if (s.map(x => x.id).join() !== answer.join()) return s }
+  return [...items].sort((a, b) => answer.indexOf(b.id) - answer.indexOf(a.id))
+}
 export interface OrderPayload { hands: { id: string; cards: CardT[] }[] } // 5-card hands
 export function genOrderHands(rng: () => number, n = 4): Exercise<OrderPayload, string[]> {
   for (let tries = 0; tries < 400; tries++) {
@@ -116,7 +122,7 @@ export function genOrderHands(rng: () => number, n = 4): Exercise<OrderPayload, 
     return {
       id: nextId('order-hands'), type: 'order-hands', conceptId: 'hand-rank', difficulty: 2,
       prompt: 'סדר את הידיים מהחזקה (למעלה) לחלשה (למטה).',
-      payload: { hands: shuffled(hands.map(h => ({ id: h.id, cards: h.cards })), rng) }, answer: order,
+      payload: { hands: startOrder(hands.map(h => ({ id: h.id, cards: h.cards })), order, rng) }, answer: order,
       explanation: {
         point: `הסדר: ${order.map(id => CATEGORY_HE[hands.find(h => h.id === id)!.score[0]]).join(', ')}.`,
         rule: 'מהחזק לחלש: רצף בצבע, רביעייה, פול האוס, צבע, רצף, שלישייה, שני זוגות, זוג, קלף גבוה.',
@@ -331,8 +337,50 @@ export function variantOf(ex: Exercise, seed: number): Exercise {
     case 'find-outs': return base(genFindOuts(rng))
     case 'fill-blank': return base(genFill(rng, [ex.conceptId]))
     case 'seat-pick': return base(genSeat(rng))
+    case 'spot-mistake': return base(genSpotMistake(rng, ex.idea))
     default: return base({ ...ex, id: nextId(ex.type) })
   }
 }
 export const cardKey = (c: CardT) => `${c.r}${c.s}`
 export const cardText = (c: CardT) => cardDisplay(c)
+
+// ---------- 12. speed round (bonus, after a lesson) ----------
+// 60 seconds of preflop decisions by swipe; each right answer in a row grows the multiplier.
+export const SPEED_SECONDS = 60
+export function speedDeck(rng: () => number): Exercise<DecisionPayload, ActKind>[] {
+  const pre = SCENARIOS.filter(s => !s.board && swipeable(s))
+  return shuffled(pre, rng).map(decisionFromSpot)
+}
+export function speedMultiplier(streak: number): number { return streak >= 8 ? 4 : streak >= 5 ? 3 : streak >= 3 ? 2 : 1 }
+export const SPEED_XP = 2 // per right answer, times the multiplier
+
+// ---------- 11. spot the mistake ----------
+// A bot's hand is replayed line by line from the scripted hands; at one decision the bot
+// takes a wrong action. Tap "עצור!" while that line is on screen, then pick what was right.
+export interface MistakePayload { title: string; lines: { text: string; mistake: boolean }[]; options: string[] }
+export function genSpotMistake(rng: () => number, idea?: string): Exercise<MistakePayload, string> {
+  const pool = ALL_HANDS.filter(h => (!idea || h.idea === idea) && h.decisions.some(d => d.actions.some(a => !a.correct)))
+  const h = pick(pool.length ? pool : ALL_HANDS, rng)
+  const k = Math.floor(rng() * h.decisions.length)
+  const lines: { text: string; mistake: boolean }[] = []
+  for (const l of (h.intro ?? []).slice(-2)) lines.push({ text: l, mistake: false })
+  for (let i = 0; i < k; i++) {
+    const d = h.decisions[i], a = d.actions.find(x => x.correct && !x.end) ?? d.actions.find(x => !x.end)
+    if (!a) break
+    lines.push({ text: d.situation.split('\n').slice(-2).join(' '), mistake: false })
+    lines.push({ text: `הבחירה: ${a.label}.`, mistake: false })
+  }
+  const d = h.decisions[Math.min(k, h.decisions.length - 1)]
+  const wrong = pick(d.actions.filter(a => !a.correct), rng)
+  const right = d.actions.find(a => a.correct)!
+  lines.push({ text: d.situation.split('\n').slice(-2).join(' '), mistake: false })
+  lines.push({ text: `הבחירה: ${wrong.label}.`, mistake: true })
+  lines.push({ text: wrong.end ? 'היד נגמרת כאן.' : 'היד ממשיכה…', mistake: false })
+  const r = d.type ? SPOT_RULES[d.type] : undefined
+  return {
+    id: nextId('spot-mistake'), type: 'spot-mistake', conceptId: d.type ?? 'hand-play', idea: h.idea, decision: false, difficulty: 3,
+    prompt: 'שחזור יד: כך שוחקה היד הזאת. לחץ "עצור!" ברגע של הטעות, ואז בחר מה היה נכון.',
+    payload: { title: h.title, lines, options: shuffled(d.actions.map(a => a.label), rng) }, answer: right.label,
+    explanation: { point: `הטעות: ${wrong.label}. נכון היה: ${right.label}. ${leadSentence(right.why)}`, rule: r?.rule ?? leadSentence(wrong.why), whenDifferent: r?.unless },
+  }
+}

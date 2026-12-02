@@ -4,15 +4,15 @@
 import type { IdeaId } from '../scenarios'
 import type { Exercise, ExerciseType } from './model'
 import { interleave, rngFrom, hasAdjacentRepeat, typeCount } from './model'
-import { genBuildHand, genWhoWins, genOrderHands, genDecision, genBetSize, genMatch, genPotOdds, genFindOuts, genFill, genSeat, swipeable, sizedSpot } from './gen'
+import { genBuildHand, genWhoWins, genOrderHands, genDecision, genBetSize, genMatch, genPotOdds, genFindOuts, genFill, genSeat, genSpotMistake, swipeable, sizedSpot } from './gen'
 import { SCENARIOS } from '../scenarios'
 
 type Mix = Partial<Record<ExerciseType, number>>
 export const LESSON_MIX: Record<IdeaId, Mix> = {
   select: { 'decision': 4, 'seat-pick': 2, 'fill-blank': 1, 'build-hand': 1, 'match-terms': 1, 'bet-size': 1, 'order-hands': 1, 'who-wins': 1 },
   raise: { 'decision': 3, 'bet-size': 3, 'fill-blank': 1, 'match-terms': 1, 'build-hand': 1, 'pot-odds': 1, 'who-wins': 1, 'seat-pick': 1 },
-  weakace: { 'decision': 4, 'who-wins': 2, 'build-hand': 2, 'order-hands': 1, 'fill-blank': 1, 'match-terms': 1, 'bet-size': 1 },
-  reads: { 'decision': 4, 'bet-size': 1, 'fill-blank': 1, 'who-wins': 1, 'build-hand': 1, 'match-terms': 1, 'pot-odds': 1, 'order-hands': 1, 'seat-pick': 1 },
+  weakace: { 'decision': 4, 'who-wins': 2, 'build-hand': 1, 'spot-mistake': 1, 'order-hands': 1, 'fill-blank': 1, 'match-terms': 1, 'bet-size': 1 },
+  reads: { 'decision': 4, 'bet-size': 1, 'fill-blank': 1, 'who-wins': 1, 'build-hand': 1, 'match-terms': 1, 'pot-odds': 1, 'spot-mistake': 1, 'seat-pick': 1 },
   draws: { 'decision': 3, 'find-outs': 2, 'pot-odds': 3, 'fill-blank': 1, 'match-terms': 1, 'build-hand': 1, 'bet-size': 1 },
 }
 export const LESSON_SIZE = 12
@@ -39,6 +39,7 @@ export function buildLesson(idea: IdeaId, types: string[], seed: number = Date.n
   for (let i = 0; i < (mix['pot-odds'] ?? 0); i++) out.push(genPotOdds(rng))
   for (let i = 0; i < (mix['find-outs'] ?? 0); i++) out.push(genFindOuts(rng))
   for (let i = 0; i < (mix['seat-pick'] ?? 0); i++) out.push(genSeat(rng))
+  for (let i = 0; i < (mix['spot-mistake'] ?? 0); i++) out.push(genSpotMistake(rng, idea))
   let lesson = interleave(out, rng)
   for (let k = 0; k < 20 && hasAdjacentRepeat(lesson); k++) lesson = interleave(out, rng)
   if (typeCount(lesson) < 4) throw new Error(`lesson ${idea} has ${typeCount(lesson)} types`)

@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync, copyFileSync } from 'node:fs'
 
-const SRC = ['shuffle', 'stakes', 'poker', 'scenarios', 'mastery', 'quizgen', 'data', 'coach', 'game', 'exam', 'equity', 'rules', 'skills', 'prefs', 'speech', 'demo', 'terms', 'hands', 'hands-select', 'hands-raise', 'hands-weakace', 'hands-reads', 'hands-draws', 'cheatsheet', 'journey', 'bots', 'analytics', 'posthog', 'tableEngine', 'daily', 'share', 'wordmark', 'brand', 'hebrew', 'coins', 'cloud', 'scoring', 'strings', 'nick', 'motion', 'haptics', 'exercises/model', 'exercises/gen', 'exercises/grade', 'exercises/plan']
+const SRC = ['shuffle', 'stakes', 'poker', 'scenarios', 'mastery', 'quizgen', 'data', 'coach', 'game', 'exam', 'equity', 'rules', 'skills', 'prefs', 'speech', 'demo', 'terms', 'hands', 'hands-select', 'hands-raise', 'hands-weakace', 'hands-reads', 'hands-draws', 'cheatsheet', 'journey', 'bots', 'analytics', 'posthog', 'tableEngine', 'daily', 'share', 'wordmark', 'brand', 'hebrew', 'coins', 'cloud', 'scoring', 'strings', 'nick', 'reminders', 'motion', 'haptics', 'exercises/model', 'exercises/gen', 'exercises/grade', 'exercises/plan']
 const BUILD = '/tmp/pokertest-build'
 const OUT = '/tmp/pokertest'
 rmSync(BUILD, { recursive: true, force: true })

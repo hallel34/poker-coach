@@ -1936,6 +1936,7 @@ t('exercises: who-wins, order-hands, outs, pot odds and seats are graded by the 
     const o = exg.genOrderHands(rng)
     const sc = id => evaluate7(o.payload.hands.find(h => h.id === id).cards)
     for (let i = 1; i < o.answer.length; i++) assert.ok(compareScores(sc(o.answer[i - 1]), sc(o.answer[i])) > 0)
+    assert.notEqual(o.payload.hands.map(h => h.id).join(), o.answer.join(), 'never starts already in order')
     const p = exg.genPotOdds(rng)
     assert.equal(p.answer, Math.round(100 * p.payload.call / (p.payload.pot + p.payload.call)))
     assert.equal(exr.gradePotOdds(p, p.answer + 3), 'correct'); assert.equal(exr.gradePotOdds(p, p.answer - 5), 'close'); assert.equal(exr.gradePotOdds(p, p.answer + 12), 'incorrect')
@@ -1969,6 +1970,55 @@ t('exercises: a retry is a fresh variant of the same type and concept', () => {
     assert.equal(v.type, ex.type); assert.equal(v.variantOf, ex.id); assert.notEqual(v.id, ex.id)
     if (ex.type === 'decision' || ex.type === 'bet-size' || ex.type === 'fill-blank') assert.equal(v.conceptId, ex.conceptId)
   }
+})
+
+t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is preflop decisions; multiplier ×1…×4', () => {
+  const rng = exm.rngFrom(21)
+  for (let k = 0; k < 30; k++) {
+    const m = exg.genSpotMistake(rng)
+    assert.equal(m.payload.lines.filter(l => l.mistake).length, 1)
+    assert.ok(m.payload.options.includes(m.answer))
+    assert.equal(exr.gradeMistake(m, { stoppedRight: true, pick: m.answer }), 'correct')
+    assert.equal(exr.gradeMistake(m, { stoppedRight: false, pick: m.answer }), 'incorrect')
+  }
+  const deck = exg.speedDeck(rng)
+  assert.ok(deck.length >= 30 && deck.every(d => d.type === 'decision' && d.payload.board.length === 0))
+  assert.deepEqual([0, 2, 3, 5, 8, 20].map(exg.speedMultiplier), [1, 1, 2, 3, 4, 4])
+})
+
+t('path extras: a chest opens once after its unit; the unit challenge unlocks with the unit; neither gates the path', () => {
+  const units = IDEAS.map(i => i.id)
+  let g = game.emptyGame()
+  const c = game.CHESTS[0]
+  assert.equal(game.chestState(g, c, units), 'locked')
+  g = { ...g, doneNodes: game.PATH.filter(n => n.kind === 'idea' && (n.idea === 'select' || n.idea === 'raise')).map(n => n.id) }
+  assert.equal(game.chestState(g, c, units), 'ready')
+  assert.equal(game.challengeState(g, 'raise'), 'ready'); assert.equal(game.challengeState(g, 'weakace'), 'locked')
+  const before = g.xp
+  g = game.markExtra(g, c.id, c.xp)
+  assert.equal(g.xp, before + c.xp); assert.equal(game.chestState(g, c, units), 'opened')
+  assert.equal(game.markExtra(g, c.id, c.xp), g, 'a chest pays once')
+  assert.equal(game.nodeStates(g.doneNodes).indexOf('current'), game.PATH.findIndex(n => n.id === 'weakace-1'), 'extras never change the path')
+})
+
+t('streak freeze: one is earned at 7, 14, … days in a row — once per milestone, never above the max', async () => {
+  const coins = await import('/tmp/pokertest/coins.js')
+  let w = { coins: 0, earned: 0, items: [], freezes: 0 }
+  assert.equal(coins.freezeForStreak(w, 6).earned, false)
+  let r = coins.freezeForStreak(w, 7); assert.ok(r.earned); assert.equal(r.wallet.freezes, 1)
+  assert.equal(coins.freezeForStreak(r.wallet, 7).earned, false, 'once per milestone')
+  r = coins.freezeForStreak(r.wallet, 14); assert.equal(r.wallet.freezes, 2)
+  assert.equal(coins.freezeForStreak(r.wallet, 21).earned, false, `max ${coins.FREEZE_MAX}`)
+  assert.equal(coins.sanitizeWallet(r.wallet).freezeAt, 14)
+})
+
+t('reminder: the next hh:mm (today or tomorrow); a rotating line in the bear\'s voice, never guilt', async () => {
+  const rem = await import('/tmp/pokertest/reminders.js')
+  const now = new Date(2026, 11, 2, 19, 0)
+  assert.equal(rem.msUntil('20:00', now), 60 * 60 * 1000)
+  assert.equal(rem.msUntil('18:30', now), 23.5 * 60 * 60 * 1000)
+  for (const l of rem.REMINDER_LINES) assert.ok(!/פספסת|אכזבת|חבל ש|למה לא/.test(l), l)
+  assert.notEqual(rem.reminderLine(new Date(2026, 11, 2)), rem.reminderLine(new Date(2026, 11, 3)))
 })
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

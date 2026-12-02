@@ -35,5 +35,6 @@ export function gradeOuts(ex: Exercise<OutsPayload, string[]>, picked: string[])
   const hit = [...got].filter(k => want.has(k)).length
   return hit >= want.size - 1 && got.size <= want.size + 1 ? 'close' : 'incorrect'
 }
+export const gradeMistake = (ex: Exercise<unknown, string>, a: { stoppedRight: boolean; pick: string | null }): Verdict => (a.stoppedRight && a.pick === ex.answer ? 'correct' : 'incorrect')
 export const gradeFill = (ex: Exercise<unknown, string>, w: string): Verdict => (w === ex.answer ? 'correct' : 'incorrect')
 export const gradeSeat = (ex: Exercise<SeatPayload, number>, seat: number): Verdict => (seat === ex.answer ? 'correct' : 'incorrect')
