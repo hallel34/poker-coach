@@ -43,20 +43,16 @@ try {
     }, mode)
     const page = await ctx.newPage()
     await page.goto('http://localhost:8955/', { waitUntil: 'networkidle' })
+    const { playLesson } = await import(new URL('./ex-driver.mjs', import.meta.url))
     await page.locator('.continue-btn').click()
-    for (let i = 0; i < 80 && !(await page.locator('.complete-screen').count()); i++) {
-      const b = page.locator('.lesson-screen .big-btn:visible, .lesson-inner .big-btn:visible').first()
-      if (await page.locator('.opt-btn:enabled').count()) await page.locator('.opt-btn:enabled').first().click()
-      else if (await b.count()) await b.click().catch(() => {})
-      await page.waitForTimeout(80)
-    }
-    await page.locator('.complete-screen').waitFor({ timeout: 5000 })
+    await playLesson(page)
+    for (let k = 0; k < 3 && !(await page.locator('.share-btn').count()); k++) { await page.locator('.end-actions .big-btn').first().click(); await page.waitForTimeout(300) }
     if (mode === 'share') {
       await page.locator('.share-btn').click()
       await page.waitForFunction(() => window.__shared.length === 1)
       const s = (await page.evaluate(() => window.__shared))[0]
       assert.equal(s.type, 'image/png'); assert.ok(s.size > 20000, `png size ${s.size}`)
-      assert.ok(/סיימתי את/.test(s.text) && s.text.includes('localhost:8955'), `share text: ${s.text}`)
+      assert.ok(/סיימתי את|עליתי רמה/.test(s.text) && s.text.includes('localhost:8955'), `share text: ${s.text}`)
       console.log(`✓ lesson complete → navigator.share with ${s.name} (${Math.round(s.size / 1024)} KB): "${s.text.slice(0, 60)}…"`)
     } else {
       const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.share-btn').click()])

@@ -49,26 +49,24 @@ try {
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' })
   assert.ok(await page.locator('.consent-card').isVisible(), 'consent card shown when a key is configured')
   await page.locator('.level-opt').first().click()
+  const { step } = await import(new URL('./ex-driver.mjs', import.meta.url))
   await page.locator('.pnode.current').evaluate(el => el.click())
-  await page.getByText('התחל שיעור').click()
-  await page.locator('.opt-btn').first().click()
+  await page.locator('.ex-screen').waitFor()
+  await step(page, true)
   await page.waitForTimeout(1500)
   assert.equal(libLoads.length, 0, 'analytics library not loaded before consent')
   assert.equal(sent.length, 0, 'nothing sent before consent')
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' })
   await page.locator('.consent-card .big-btn', { hasText: 'מסכים' }).click()
   await page.locator('.pnode.current').evaluate(el => el.click())
-  await page.waitForSelector('.opt-btn, .lesson-screen .big-btn')
-  if (await page.getByText('התחל שיעור').isVisible().catch(() => false)) await page.getByText('התחל שיעור').click()
-  await page.locator('.opt-btn').first().click()
+  await page.locator('.ex-screen').waitFor()
+  await step(page, true)
   // PostHog batches ~3 s; the answer can land in a later batch than the lesson start.
   // An answer is recorded when the hand's decision is saved, so keep playing until one is sent.
   for (let i = 0; i < 40 && !sent.some(x => x.path.startsWith('/e') && x.body.includes('decision_answered')); i++) {
     await page.waitForTimeout(500)
     if (i % 4 !== 3) continue
-    const opt = page.locator('.opt-btn:enabled')
-    if (await opt.count()) await opt.first().click().catch(() => {})
-    else await page.locator('.action-dock .big-btn:visible').first().click({ timeout: 1000 }).catch(() => {})
+    if (await page.locator('.ex-main').count()) await step(page, true).catch(() => {})
   }
   const events = sent.filter(s => s.path.startsWith('/e')).flatMap(s => { const b = JSON.parse(s.body); return Array.isArray(b) ? b : (b.batch ?? [b]) })
   const names = [...new Set(events.map(e => e.event))]

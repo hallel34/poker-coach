@@ -56,8 +56,10 @@ async function answer(p, n = 0) {
   await b.nth(Math.min(n, (await b.count()) - 1)).click()
   await p.waitForTimeout(250)
 }
+// the full-hand player (Tools → ידיים מלאות since 2026-12-02); path lessons are exercise lessons
+const { openHands } = await import(new URL('./ex-driver.mjs', import.meta.url))
 async function toPlay(p) {
-  await p.locator('.continue-btn').click()
+  await openHands(p, 0)
   for (let i = 0; i < 8 && !(await p.locator('.action-dock .opt-btn').count()); i++) { await p.locator('.lesson-screen .big-btn:visible').first().click().catch(() => {}); await p.waitForTimeout(300) }
 }
 try {

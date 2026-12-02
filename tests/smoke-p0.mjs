@@ -34,8 +34,9 @@ try {
   await page.locator('.setup-card .link-btn.muted').click()
   assert.equal(await page.locator('.setup-card').count(), 0)
 
-  // lesson 1: right on odd hands, one wrong answer on even hands
-  await page.locator('.pnode.current').evaluate(el => el.click())
+  // lesson 1's full hands (Tools → ידיים מלאות): right on odd hands, one wrong answer on even hands
+  const { openHands, playLesson, finishEnd } = await import(new URL('./ex-driver.mjs', import.meta.url))
+  await openHands(page, 0)
   await page.getByText('התחל שיעור').click()
   let hand = 0, decisions = 0, newHandChecks = 0
   for (let i = 0; i < 90; i++) {
@@ -67,14 +68,11 @@ try {
   }
   assert.ok(decisions >= 3 && newHandChecks >= 1, `played ${decisions} decisions, ${newHandChecks} new hands`)
 
-  // back to the map
-  await page.locator('.x-btn').first().click().catch(() => {})
-  // the end screen has "חזרה למסלול" unless the lesson asks to reinforce (then: practice / replay / next) — go home either way
-  await page.locator('.pnode, .complete-screen').first().waitFor()
-  if (!(await page.locator('.pnode').count())) {
-    const home = page.getByRole('button', { name: 'חזרה למסלול' })
-    if (await home.count()) await home.first().click(); else await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' })
-  }
+  // back to the map, then lesson 1 itself (an exercise lesson since 2026-12-02)
+  await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' })
+  await page.locator('.continue-btn').click()
+  await playLesson(page, i => i % 3 !== 1)
+  await finishEnd(page)
   await page.waitForSelector('.pnode.done')
   // (1) the stake card stays gone, also after a reload
   assert.equal(await page.locator('.setup-card').count(), 0, 'stake card came back after lesson 1')
