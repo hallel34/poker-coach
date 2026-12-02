@@ -60,7 +60,8 @@ try {
   await page.goto(`${BASE}/#intro`); await page.reload({ waitUntil: 'networkidle' }) // a hash change alone does not reload
   await page.locator('.mo-intro').waitFor()
   assert.ok(await page.locator('.mo-intro .pokio-emblem').isVisible() && (await page.locator('.mo-intro').innerText()).includes('PLAY SMART. THINK DEEP.'))
-  await page.locator('.mo-skip').click()
+  assert.equal(await page.locator('.mo-skip').count(), 0, 'no "דלג" on the splash (round 3) — a tap still ends it')
+  await page.locator('.mo-intro').click()
   await page.locator('.mo-intro').waitFor({ state: 'detached' })
   assert.equal(await page.evaluate(() => localStorage.getItem('poker-coach-intro-v1')), 'seen')
   console.log(`✓ bear renders (${spades.length} on screen), head mark in the header, intro plays and skips`)

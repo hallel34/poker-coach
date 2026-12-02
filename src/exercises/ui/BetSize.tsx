@@ -27,21 +27,21 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
   return (
     <div className={`ex-bet${verdict ? ` v-${verdict}` : ''}`}>
       <div className="ex-situation">{withCards(p.situation)}</div>
-      <div className="bet-felt">
+      {' '}<div className="bet-felt">
         <div className="bet-pot" aria-label={`בקופה ${p.pot} שקלים`}><span className="bet-pot-chips" aria-hidden="true" />בקופה {ils(p.pot)}</div>
-        <div className="bet-cards">
+        {' '}<div className="bet-cards">
           {p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
         </div>
-        <div className="bet-stack" style={{ ['--n' as string]: chips, insetInlineStart: `${8 + frac(v) * 60}%` }} aria-hidden="true">
+        {' '}<div className="bet-stack" style={{ ['--n' as string]: chips, insetInlineStart: `${8 + frac(v) * 60}%` }} aria-hidden="true">
           {Array.from({ length: chips }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}
         </div>
       </div>
-      <div className="bet-readout" aria-live="polite">
+      {' '}<div className="bet-readout" aria-live="polite">
         <b>{amt === null ? 'גרור את הצ׳יפים' : ils(v)}</b>
-        {amt !== null && <span>{pctOfPot}% מהקופה</span>}
+        {amt !== null && <>{' '}<span>{pctOfPot}% מהקופה</span></>}
       </div>
-      <div className="bet-track-wrap">
+      {' '}<div className="bet-track-wrap">
         {locked && (
           <span className="bet-band" style={{ insetInlineStart: `${frac(ex.answer.lo) * 100}%`, width: `${(frac(ex.answer.hi) - frac(ex.answer.lo)) * 100}%` }} aria-hidden="true" />
         )}

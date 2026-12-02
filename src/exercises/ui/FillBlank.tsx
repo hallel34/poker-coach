@@ -41,9 +41,9 @@ export default function FillBlank({ ex, locked, verdict, onChange }: ExProps<Fil
   return (
     <div className={`ex-fill${verdict ? ` v-${verdict}` : ''}`}>
       <p className="fill-sentence">
-        {before}<span ref={gap} className={`fill-gap${word ? ' full' : ''}${drag && overGap(drag.x, drag.y) ? ' hot' : ''}`} aria-live="polite">{word ?? '_____'}</span>{after}
+        {before}{' '}<span ref={gap} className={`fill-gap${word ? ' full' : ''}${drag && overGap(drag.x, drag.y) ? ' hot' : ''}`} aria-live="polite">{word ?? '_____'}</span>{' '}{after}
       </p>
-      <div className="fill-chips" role="group" aria-label="מילים להשלמה">
+      {' '}<div className="fill-chips" role="group" aria-label="מילים להשלמה">
         {chips.map(w => (
           <button key={w} type="button" disabled={locked} aria-pressed={word === w}
             className={`chip-opt fill-chip${word === w ? ' used' : ''}${drag?.w === w ? ' lifting' : ''}${locked && w === ex.answer ? ' right' : ''}`}

@@ -177,7 +177,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         <div className="term-pop-backdrop" onClick={() => setTermPop(null)}>
           <div className="term-pop" role="dialog" aria-label={termPop.label} onClick={e => e.stopPropagation()}>
             <div className="term-pop-title">{termPop.label}</div>
-            <div className="term-pop-def">{termPop.def}</div>
+            {' '}<div className="term-pop-def">{termPop.def}</div>
             <button className="big-btn term-pop-btn" onClick={() => setTermPop(null)}>הבנתי</button>
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       <div className="lesson-intro">
         {topBar(0)}
         <h1 className="page">רעיון {idea.letter} · {idea.title}</h1>
-        <p className="intro-tagline">{idea.tagline}</p>
+        {' '}<p className="intro-tagline">{idea.tagline}</p>
         {demo && (
           <>
             <h3 className="intro-h">צפה ביד אחת, משוחקת נכון</h3>
@@ -330,7 +330,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       <div className="pause-screen">
         <Mascot mood="sad" size={64} />
         <h2>נגמרו הלבבות</h2>
-        <p>{S.hearts.outBody(CONTINUE_HEARTS)}</p>
+        {' '}<p>{S.hearts.outBody(CONTINUE_HEARTS)}</p>
         <button className="big-btn hearts-continue" onClick={continueAfterHearts}>{S.hearts.continue}</button>
         <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
       </div>,
@@ -356,7 +356,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {streakMilestone && (
           <div className="streak-milestone" role="status">
             <span className="sm-flame" aria-hidden="true">{streakMilestone}</span>
-            <span><b>{S.complete.streakMilestone(streakMilestone)}</b><span>{S.complete.streakSub}</span></span>
+            {' '}<span><b>{S.complete.streakMilestone(streakMilestone)}</b>{' '}<span>{S.complete.streakSub}</span></span>
           </div>
         )}
         <p className="complete-line">
@@ -373,8 +373,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {rows.map(r => (
             <li key={r.type} className={`skill-row ${r.status}`}>
               <span className={`skill-mark ${r.status}`} aria-hidden="true">{r.status === 'mastered' || r.status === 'progress' ? <IconCheck size={13} /> : r.status === 'missed' ? <IconX size={13} /> : null}</span>
-              <span className="skill-name">{spotLabel(r.type)}</span>
-              <span className="skill-state">{r.status === 'missed' ? 'טעית כאן — כדאי לחזק' : r.status === 'progress' ? S.complete.answeredRight : STATUS_HE[r.status]}</span>
+              {' '}<span className="skill-name">{spotLabel(r.type)}</span>
+              {' '}<span className="skill-state">{r.status === 'missed' ? 'טעית כאן — כדאי לחזק' : r.status === 'progress' ? S.complete.answeredRight : STATUS_HE[r.status]}</span>
             </li>
           ))}
         </ul>
@@ -417,7 +417,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         <div className="play-scroll" ref={playScrollRef}>
           <div className={`hand-result ${won ? 'won' : 'lost'}`}>
             <div className="hand-result-kicker">{hand.title}</div>
-            <div className="hand-result-title">{won ? `לקחת את הקופה — ${fmtILS(lastHand?.finalPot ?? 0)}` : 'היד הלכה ליריב'}</div>
+            {' '}<div className="hand-result-title">{won ? `לקחת את הקופה — ${fmtILS(lastHand?.finalPot ?? 0)}` : 'היד הלכה ליריב'}</div>
             {end?.showdown && end.villainHand && (
               <div className="hand-result-sub">בחשיפה: {end.villainName ? `${end.villainName} עם ` : ''}{withCards(end.villainHand)}</div>
             )}
@@ -432,7 +432,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {lastHand?.lucky && (
             <div className="lucky-card" role="note">
               <b>{S.result.luckyTitle}</b>
-              <span>{S.result.luckyBody}</span>
+              {' '}<span>{S.result.luckyBody}</span>
             </div>
           )}
           {lastHand && !lastHand.lucky && lastHand.forgiven > 0 && <p className="forgiven-note">{S.result.forgivenSizing}</p>}
@@ -441,8 +441,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
               <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
                 <div className="review-head">
                   <span className={`review-mark ${r.action.correct ? 'ok' : 'bad'}`}>{r.action.correct ? <IconCheck size={14} /> : <IconX size={14} />}</span>
-                  <span className="review-pick">{r.action.label}</span>
-                  <span className="street-chip">{STREET_HE[r.decision.street]}</span>
+                  {' '}<span className="review-pick">{r.action.label}</span>
+                  {' '}<span className="street-chip">{STREET_HE[r.decision.street]}</span>
                 </div>
                 {reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
@@ -491,7 +491,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const heroBlock = (
     <div className="felt-hero">
       <div className="felt-hero-cards">{heroCards.map((c, k) => <CardView key={k} c={c} />)}</div>
-      <div className="felt-label">היד שלך</div>
+      {' '}<div className="felt-label">היד שלך</div>
     </div>
   )
   return shell(
@@ -501,9 +501,9 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       <div className="play-scroll" ref={playScrollRef}>
         <div className="hand-meta">
           <span className="street-pill">{STREET_HE[decision.street]}</span>
-          <span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
+          {' '}<span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
         </div>
-        <h1 className="hand-title">{hand.title}</h1>
+        {' '}<h1 className="hand-title">{hand.title}</h1>
         {history.length > 0 && (
           <button type="button" className="hh-toggle" aria-expanded={histOpen} onClick={() => setHistOpen(o => !o)}>
             {histOpen ? 'להסתיר את מה שקרה עד עכשיו' : `מה קרה ביד עד עכשיו (${history.length})`}
@@ -530,23 +530,23 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       <div className="play-fixed">
         <div className={`felt-box${decision.seats ? ' with-seats' : ''}`}>
           <div className="pot-line"><TermText text={`בקופה: ${fmtILS(decision.potBefore)}`} onTerm={setTermPop} /></div>
-          <div className="felt-row">
+          {' '}<div className="felt-row">
             {heroBlock}
             {decision.seats
               ? <SeatDiagram seats={decision.seats} />
               : boardCards.length > 0 && (
                 <div className="felt-board-wrap">
                   <div className="felt-board">{boardCards.map((c, k) => <CardView key={k} c={c} />)}</div>
-                  <div className="felt-label">על הלוח</div>
+                  {' '}<div className="felt-label">על הלוח</div>
                 </div>
               )}
           </div>
         </div>
-        <div className="action-dock">
+        {' '}<div className="action-dock">
           <div className="dock-meta">
-            <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
+            <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
             {odds && odds.improveNext !== null
-              ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>
+              ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>
               : <span className="muted">ההסבר בסוף היד</span>}
           </div>
           {shownActions.map(a => (

@@ -13,7 +13,37 @@ import { withCards } from '../../RichText'
 const THRESH = 80
 const NAME: Record<ActKind, string> = { fold: 'קיפול', call: 'קריאה', raise: 'העלאה' }
 
-export default function Decision({ ex, locked, verdict, onChange, tapOnly }: ExProps<DecisionPayload, ActKind, ActKind>) {
+export default function Decision(props: ExProps<DecisionPayload, ActKind, ActKind>) {
+  if (props.ex.payload.choices) return <Choice {...(props as unknown as ExProps<DecisionPayload, string, string>)} />
+  return <SwipeDecision {...props} />
+}
+
+// two bets / a bet and an all-in: the same card, one button per option, no swipe
+function Choice({ ex, locked, verdict, onChange }: ExProps<DecisionPayload, string, string>) {
+  const p = ex.payload
+  const [pick, setPick] = useState<string | null>(null)
+  useEffect(() => { onChange(pick) }, [pick]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={`ex-decision${verdict ? ` v-${verdict}` : ''}`}>
+      <div className="dc-stage">
+        <div className="dc-card" role="group" aria-label="היד והמצב">
+          <div className="dc-situation">{withCards(p.situation)}</div>
+          {' '}{p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
+          {' '}<CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>
+          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · כדי להישאר: {ils(p.cost)}</> : null}</div>
+        </div>
+      </div>
+      <div className="dc-buttons visible choices" role="group" aria-label="ההחלטה שלך">
+        {p.choices!.map(c => (
+          <button key={c} type="button" aria-pressed={pick === c} disabled={locked}
+            className={`chip-opt dc-btn${pick === c ? ' on' : ''}${locked && c === ex.answer ? ' right' : ''}`} onClick={() => { if (!locked) { setPick(c); play('chip'); haptic('medium') } }}>{c}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<DecisionPayload, ActKind, ActKind>) {
   const p = ex.payload
   const [pick, setPick] = useState<ActKind | null>(null)
   const [dx, setDx] = useState(0)
@@ -51,14 +81,14 @@ export default function Decision({ ex, locked, verdict, onChange, tapOnly }: ExP
     <div className={`ex-decision${verdict ? ` v-${verdict}` : ''}`}>
       <div className="dc-hints" dir="ltr" aria-hidden="true">
         <span className="dc-hint fold" style={{ opacity: p.labels.fold ? 1 : 0.25 }}>← {NAME.fold}</span>
-        <span className="dc-hint call">הקשה: {p.cost ? 'קריאה' : 'צ׳ק'}</span>
-        <span className="dc-hint raise" style={{ opacity: p.labels.raise ? 1 : 0.25 }}>{NAME.raise} →</span>
+        {' '}<span className="dc-hint call">הקשה: {p.cost ? 'קריאה' : 'צ׳ק'}</span>
+        {' '}<span className="dc-hint raise" style={{ opacity: p.labels.raise ? 1 : 0.25 }}>{NAME.raise} →</span>
       </div>
       {/* while dragging, the label grows ABOVE the card (it used to cover the story) */}
       <div className="dc-stamp-row" aria-hidden="true">
         {side ? <span className={`dc-stamp ${side}`} style={{ opacity: show }}>{label(side)}</span> : pick ? <span className={`dc-stamp ${pick} set`}>{label(pick)}</span> : null}
       </div>
-      <div className="dc-stage">
+      {' '}<div className="dc-stage">
         <div className={`dc-card${pick ? ` picked-${pick}` : ''}${drag.current ? ' dragging' : ''}`}
           style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0) }}

@@ -20,7 +20,10 @@ export async function answer(p, right = true) {
   const ex = await p.evaluate(() => window.__pbEx)
   if (!ex) return answerAny(p)
   const t = ex.type
-  if (t === 'decision') {
+  if (t === 'decision' && ex.payload.choices) {
+    const c = right ? ex.answer : ex.payload.choices.find(x => x !== ex.answer)
+    await p.locator('.dc-btn').filter({ hasText: new RegExp(`^${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first().click()
+  } else if (t === 'decision') {
     const kinds = Object.keys(ex.payload.labels)
     const k = right ? ex.answer : kinds.find(x => x !== ex.answer)
     if (k === 'call') await p.locator('.dc-card').click()
@@ -90,6 +93,19 @@ export async function step(p, right = true, shot = null) {
   await p.locator('.ex-main').click()
   await p.waitForTimeout(120)
   return t
+}
+
+// the skip check (placement) shows the same cards: answer, "בדיקה", "הבא" for each question
+export async function answerPlacement(p, right = true, each = null) {
+  await p.locator('.placement').waitFor()
+  for (let k = 0; k < 6 && await p.locator('.placement-card').count(); k++) {
+    if (each) await each(k)
+    await answer(p, typeof right === 'function' ? right(k) : right)
+    await p.locator('.placement-main:not([disabled])').click()
+    await p.locator('.placement .feedback').waitFor()
+    await p.locator('.placement-main').click()
+    await p.waitForTimeout(120)
+  }
 }
 
 // The full scripted hands (the earlier lesson player) live in Tools → "ידיים מלאות" since

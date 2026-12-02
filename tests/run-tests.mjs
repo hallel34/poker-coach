@@ -2072,12 +2072,38 @@ t('practice table: chips are conserved in every hand, and a winner gets exactly 
     for (let g = 0; g < 80 && h.street !== 'done' && h.street !== 'showdown' && h.toAct !== null; g++) {
       const i = h.toAct
       const before = te.totalPot(h)
-      h = te.applyAction(h, i, i === 0 ? ['call', 'raise', 'check', 'fold', 'shove'][(k + g) % 5] : te.botDecide(h, i))
+      const kind = i === 0 ? ['call', 'raise', 'check', 'fold', 'shove', 'bet'][(k + g) % 6] : te.botDecide(h, i)
+      // the hero sometimes picks an amount with the slider (round 3), sometimes the default size
+      const amount = i === 0 && (kind === 'raise' || kind === 'bet') && h.street !== 'preflop' && (k + g) % 2 ? 10 + ((k * 7 + g * 13) % 40) * 10 : undefined
+      h = te.applyAction(h, i, kind, undefined, undefined, amount)
       if (h.street !== 'done' && h.street !== 'showdown') assert.ok(te.totalPot(h) >= before, 'the pot never shrinks mid-hand')
     }
     const after = h.seats.reduce((a, s) => a + s.stack, 0) + (h.street === 'done' || h.street === 'showdown' ? 0 : te.totalPot(h))
     assert.equal(after, total, `hand ${k}: chips ${total} → ${after} (${h.result})`)
   } } finally { Math.random = rnd }
+})
+
+t('practice table: the slider amount — a bet or raise TO the chosen total, at least the minimum, at most all-in (round 3, items 18–19)', () => {
+  const toFlop = () => run(scriptedTable([500, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣'), [[3, 'fold'], [4, 'fold'], [0, 'call'], [1, 'fold'], [2, 'check']])
+  let h = toFlop()
+  assert.equal(h.street, 'flop'); assert.equal(te.totalPot(h), 25)
+  h = te.applyAction(h, 2, 'bet') // the bot's default: half the pot
+  assert.equal(h.currentBet, 12); assert.equal(te.minRaiseTo(h), 24)
+  h = te.applyAction(h, 0, 'raise', undefined, undefined, 36) // a 3× raise from the slider
+  assert.equal(h.seats[0].cRound, 36); assert.equal(h.seats[0].stack, 454); assert.equal(h.currentBet, 36)
+  assert.ok(h.seats[0].last.startsWith('העלה ל־'), h.seats[0].last)
+  assert.equal(h.toAct, 2, 'the bettor acts again')
+  h = te.applyAction(h, 2, 'call')
+  assert.equal(h.street, 'turn'); assert.equal(te.totalPot(h), 25 + 36 + 36)
+  // below the minimum: raised to the minimum
+  h = te.applyAction(te.applyAction(toFlop(), 2, 'bet'), 0, 'raise', undefined, undefined, 5)
+  assert.equal(h.seats[0].cRound, 24)
+  // more than the stack: all-in
+  h = te.applyAction(te.applyAction(toFlop(), 2, 'bet'), 0, 'raise', undefined, undefined, 5000)
+  assert.equal(h.seats[0].stack, 0); assert.ok(h.seats[0].allin)
+  // a bet with nothing in front: exactly the chosen amount
+  h = te.applyAction(te.applyAction(toFlop(), 2, 'check'), 0, 'bet', undefined, undefined, 20)
+  assert.equal(h.seats[0].cRound, 20); assert.equal(h.currentBet, 20); assert.ok(h.seats[0].last.startsWith('הימר'), h.seats[0].last)
 })
 
 t('exercises: a missed card comes back at most twice, never more than once straight after itself; the bar counts retries', () => {

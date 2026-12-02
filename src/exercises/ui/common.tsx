@@ -16,7 +16,7 @@ export function PCard({ c, size = 'md', selected, dim, onTap, mark, label, class
 }) {
   const red = c.s === 'h' || c.s === 'd'
   const cls = `xcard ${size}${red ? ' red' : ''}${selected ? ' sel' : ''}${dim ? ' dim' : ''}${mark ? ` mark-${mark}` : ''} ${className}`
-  const face = <><span className="xr" aria-hidden="true">{rankDisplay(c.r)}</span><span className="xs" aria-hidden="true">{SUIT[c.s]}</span></>
+  const face = <><span className="xr" aria-hidden="true">{rankDisplay(c.r)}</span>{' '}<span className="xs" aria-hidden="true">{SUIT[c.s]}</span></>
   if (!onTap) return <span className={cls} role="img" aria-label={label ?? cardName(c)}>{face}</span>
   return <button type="button" className={cls} onClick={onTap} aria-pressed={!!selected} aria-label={label ?? cardName(c)}>{face}</button>
 }

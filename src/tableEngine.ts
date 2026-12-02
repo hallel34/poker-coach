@@ -97,7 +97,10 @@ export function nextToAct(h: HSB, from: number): number | null {
   return null
 }
 
-export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', coachLine?: string, postLine?: string): HSB {
+// amount (round 3): the total the player bets/raises TO this street (the slider at the table);
+// clamped to the legal range: at least the minimum bet/raise, at most all the chips.
+export function minRaiseTo(h: HSB): number { return h.currentBet === 0 ? 10 : h.currentBet * 2 }
+export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', coachLine?: string, postLine?: string, amount?: number): HSB {
   const h: HSB = JSON.parse(JSON.stringify(h0)) as HSB
   const s = h.seats[idx]
   const pot = totalPot(h)
@@ -109,11 +112,14 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     if (s.stack === 0) s.allin = true
   }
   if (kind === 'raise' || kind === 'bet') {
-    const target = h.street === 'preflop'
-      ? (h.currentBet <= 10 ? OPEN_TO : THREEBET_TO)
-      : s.cRound + Math.max(10, Math.floor(pot / 2))
+    const target = amount !== undefined
+      ? Math.max(minRaiseTo(h), Math.round(amount))
+      : h.street === 'preflop'
+        ? (h.currentBet <= 10 ? OPEN_TO : THREEBET_TO)
+        : s.cRound + Math.max(10, Math.floor(pot / 2))
     // facing a bet already bigger than our raise size (a big all-in): it is a call
     if (target <= h.currentBet) return applyAction(h0, idx, 'call', coachLine, postLine)
+    const facing = h.currentBet > 0
     const a = Math.min(target - s.cRound, s.stack)
     s.stack -= a; s.cRound += a; s.inv = (s.inv ?? 0) + a
     // a short stack that cannot reach the bet is all-in for less: the bet stays as it is
@@ -122,7 +128,7 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
       h.currentBet = s.cRound; h.raises++
       h.seats.forEach(x => { if (!x.folded && !x.allin) x.acted = false })
     }
-    s.last = h.street === 'preflop' ? `העלה ל־${chipsILS(s.cRound)}` : `הימר ${chipsILS(a)}`
+    s.last = h.street === 'preflop' || facing ? `העלה ל־${chipsILS(s.cRound)}` : `הימר ${chipsILS(a)}`
     if (s.stack === 0) s.allin = true
   }
   if (kind === 'shove') {

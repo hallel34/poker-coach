@@ -51,22 +51,22 @@ export default function HandDemo({ demo, autoSpeak, showOdds = true }: { demo: D
         {demo.villain && showOdds && (
           <div className="demo-villain">
             <span className="demo-vname">{demo.villain.name}</span>
-            <div className="demo-vcards">{parseCards(demo.villain.cards).map((c, k) => <div key={k} className="demo-card small"><CardView c={c} /></div>)}</div>
+            {' '}<div className="demo-vcards">{parseCards(demo.villain.cards).map((c, k) => <div key={k} className="demo-card small"><CardView c={c} /></div>)}</div>
           </div>
         )}
         <div className="demo-pot" key={`p${f.pot}`}>בקופה: {fmtILS(f.pot)}</div>
-        <div className="demo-board">
+        {' '}<div className="demo-board">
           {board.map((c, k) => <div key={`${k}-${f.board.split(' ')[k]}`} className="demo-card board" style={{ animationDelay: `${k * 90}ms` }}><CardView c={c} /></div>)}
           {board.length === 0 && <div className="demo-empty">הלוח עוד ריק</div>}
         </div>
-        <div className="demo-hero">
+        {' '}<div className="demo-hero">
           {hero.map((c, k) => <div key={k} className="demo-card hero" style={{ animationDelay: `${k * 140}ms` }}><CardView c={c} /></div>)}
         </div>
         {f.action && <div className="demo-action" key={`a${i}`}>✓ {withCards(f.action)}</div>}
       </div>
       {eqs[i] && <EquityBar eq={eqs[i]!} name={demo.villain!.name} />}
       <p className="demo-caption" key={`c${i}`}>{withCards(f.caption)}</p>
-      <div className="demo-controls">
+      {' '}<div className="demo-controls">
         <button type="button" className="demo-btn" onClick={() => (i === last && !playing ? (go(0), setPlaying(true)) : setPlaying(p => !p))} aria-label={playing ? 'השהה' : 'נגן'}>
           {i === last && !playing ? <IconReplay size={18} /> : playing ? <IconPause size={18} /> : <IconPlay size={16} />}
         </button>

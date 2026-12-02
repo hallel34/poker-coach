@@ -1,18 +1,31 @@
 import { useMemo, useState } from 'react'
+import type React from 'react'
 import type { Idea } from './scenarios'
-import { parseCards, fmtILS } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import { recordAnswer } from './mastery'
 import { pickPlacement, placementPassed, PLACEMENT_PASS, PLACEMENT_QUESTIONS } from './game'
-import { shuffleArr } from './shuffle'
-import { CardView } from './App'
-import { withCards } from './RichText'
+import type { Scenario } from './scenarios'
+import type { Exercise, Verdict } from './exercises/model'
+import type { ExProps } from './exercises/ui/common'
+import type { BetSizePayload, BetSizeAnswer, ActKind } from './exercises/gen'
+import { decisionFromSpot, betSizeFromSpot, swipeable, sizedSpot } from './exercises/gen'
+import { gradeDecision, gradeBetSize } from './exercises/grade'
+import Decision from './exercises/ui/Decision'
+import BetSize from './exercises/ui/BetSize'
+import { play } from './sound'
+import { haptic } from './haptics'
 import Mascot from './Mascot'
 
 // The short check for experienced players: one deal from each of six spot
 // types. Pass it and the idea's lessons are marked done; either way the
 // answers count toward mastery like any other answer.
-export default function Placement({ idea, progress, onSave, onPass, onStartLesson, onExit }: {
+const cards = new Map<string, Exercise>()
+function cardOf(q: Scenario): Exercise {
+  if (!cards.has(q.id)) cards.set(q.id, !swipeable(q) && sizedSpot(q) ? betSizeFromSpot(q) : decisionFromSpot(q))
+  return cards.get(q.id)!
+}
+export default function Placement({ idea, progress, onSave, onPass, onStartLesson, onExit, tapOnly = false }: {
+  tapOnly?: boolean
   idea: Idea
   progress: TrainerProgress
   onSave: (p: TrainerProgress) => void
@@ -22,23 +35,24 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
 }) {
   const qs = useMemo(() => pickPlacement(idea.id), [idea.id])
   const [i, setI] = useState(0)
-  const [picked, setPicked] = useState<number | null>(null)
+  const [value, setValue] = useState<unknown>(null)
+  const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [right, setRight] = useState(0)
   const [tp, setTp] = useState(progress)
   const done = i >= qs.length
   const q = qs[i]
-  const order = useMemo(() => (q ? shuffleArr(q.actions.map((_, k) => k)) : []), [q])
-
-  const answer = (k: number) => {
-    if (picked !== null) return
-    setPicked(k)
-    const ok = k === q.correct
-    if (ok) setRight(r => r + 1)
+  const check = () => {
+    if (verdict || value === null) return
+    const ex = cardOf(q)
+    const v = ex.type === 'bet-size' ? gradeBetSize(ex as Exercise<BetSizePayload, BetSizeAnswer>, value as number, (ex.payload as BetSizePayload).pot) : gradeDecision(ex as Exercise<unknown, ActKind>, value as ActKind)
+    setVerdict(v)
+    const ok = v === 'correct'
+    if (ok) { setRight(r => r + 1); play('ding'); haptic('light') } else { play('low'); haptic('error') }
     const next = recordAnswer(tp, idea.id, q.type, ok)
     setTp(next); onSave(next)
   }
   const nextQ = () => {
-    setPicked(null)
+    setVerdict(null); setValue(null)
     if (i + 1 >= qs.length && placementPassed(right, qs.length)) onPass(right, qs.length)
     setI(x => x + 1)
   }
@@ -49,8 +63,8 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
       <div className="pause-screen">
         <Mascot mood={passed ? 'cheer' : 'idle'} size={56} />
         <h2>{passed ? 'עברת את הבדיקה' : 'כדאי לעבור את השיעורים'}</h2>
-        <p className="complete-line"><b>{right}/{qs.length}</b> תשובות נכונות</p>
-        <p>{passed ? `השיעורים של "${idea.title}" סומנו כהושלמו, וקיבלת עליהם XP. היום נספר ברצף וביעד היומי. אפשר תמיד לחזור אליהם מהמסלול.` : `צריך ${PLACEMENT_PASS} נכונות כדי לדלג. השיעורים עוברים מהר למי שכבר מכיר.`}</p>
+        {' '}<p className="complete-line"><b>{right}/{qs.length}</b> תשובות נכונות</p>
+        {' '}<p>{passed ? `השיעורים של "${idea.title}" סומנו כהושלמו, וקיבלת עליהם XP. היום נספר ברצף וביעד היומי. אפשר תמיד לחזור אליהם מהמסלול.` : `צריך ${PLACEMENT_PASS} נכונות כדי לדלג. השיעורים עוברים מהר למי שכבר מכיר.`}</p>
         {passed
           ? <button className="big-btn" onClick={onExit}>חזרה למסלול</button>
           : <>
@@ -61,33 +75,22 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
     )
   }
 
-  const hero = parseCards(q.hero)
-  const board = q.board ? parseCards(q.board) : []
+  // the same cards as the lessons (round 3): swipe or tap the decision, the slider for an amount
+  const ex = cardOf(q)
+  if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as { __pbEx?: unknown }).__pbEx = ex
+  const Comp = (ex.type === 'bet-size' ? BetSize : Decision) as unknown as React.ComponentType<ExProps<unknown, unknown, unknown>>
+  const ok = verdict === 'correct'
   return (
     <div className="placement">
       <h1 className="page">בדיקה קצרה · {idea.title}</h1>
-      <div className="sub">שאלה {i + 1} מתוך {qs.length} · {PLACEMENT_PASS} נכונות מתוך {PLACEMENT_QUESTIONS} ומדלגים</div>
-      <div className="situation-card"><div className="q-text">{withCards(q.situation)}</div></div>
-      <div className="felt-box placement-felt">
-        <div className="pot-line">בקופה: {fmtILS(q.pot)}{q.cost ? ` · כדי להישאר: ${fmtILS(q.cost)}` : ''}</div>
-        <div className="felt-row">
-          <div className="felt-hero"><div className="felt-hero-cards">{hero.map((c, k) => <CardView key={k} c={c} />)}</div><div className="felt-label">היד שלך</div></div>
-          {board.length > 0 && <div className="felt-board-wrap"><div className="felt-board">{board.map((c, k) => <CardView key={k} c={c} />)}</div><div className="felt-label">על הלוח</div></div>}
-        </div>
-      </div>
-      {order.map(k => (
-        <button key={k}
-          className={`opt-btn${picked !== null && k === q.correct ? ' correct' : ''}${picked === k && k !== q.correct ? ' wrong' : ''}`}
-          disabled={picked !== null} onClick={() => answer(k)}>
-          {q.actions[k]}
-        </button>
-      ))}
-      {picked !== null && (
-        <>
-          <div className={`feedback ${picked === q.correct ? 'good' : 'bad'}`}>{picked === q.correct ? '✓ נכון.' : '✗ לא הפעם — התשובה הנכונה מסומנת.'}</div>
-          <button className="big-btn" style={{ marginTop: 10 }} onClick={nextQ}>{i + 1 >= qs.length ? 'לתוצאה' : 'הבא'}</button>
-        </>
-      )}
+      {' '}<div className="sub">שאלה {i + 1} מתוך {qs.length} · {PLACEMENT_PASS} נכונות מתוך {PLACEMENT_QUESTIONS} ומדלגים</div>
+      {' '}<section key={q.id} className="ex-card-wrap placement-card">
+        <h2 className="ex-prompt">{ex.prompt}</h2>
+        <Comp ex={ex as Exercise<unknown, unknown>} locked={verdict !== null} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
+      </section>
+      {verdict && <div className={`feedback ${ok ? 'good' : 'bad'}`}>{ok ? '✓ נכון.' : '✗ לא הפעם. התשובה הנכונה מסומנת.'}</div>}
+      <button className={`big-btn placement-main${verdict ? (ok ? ' good' : ' bad') : ''}`} style={{ marginTop: 10 }} disabled={!verdict && value === null}
+        onClick={verdict ? nextQ : check}>{verdict ? (i + 1 >= qs.length ? 'לתוצאה' : 'הבא') : 'בדיקה'}</button>
     </div>
   )
 }

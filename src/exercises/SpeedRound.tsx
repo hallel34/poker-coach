@@ -45,11 +45,11 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
       <div className="ex-screen end speed-end" role="dialog" aria-label="הסבב המהיר נגמר">
         <Bear pose="crown" size={130} eager className="end-bear" />
         <h1 className="end-title">הסבב נגמר!</h1>
-        <div className="end-cards two">
-          <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span><b dir="ltr">+{xp}</b></div>
-          <div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span><b>{right} מתוך {i}</b></div>
+        {' '}<div className="end-cards two">
+          <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span>{' '}<b dir="ltr">+{xp}</b></div>
+          {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span>{' '}<b>{right} מתוך {i}</b></div>
         </div>
-        <div className="end-actions"><button className="big-btn" onClick={() => onDone(xp, right, i)}>המשך</button></div>
+        {' '}<div className="end-actions"><button className="big-btn" onClick={() => onDone(xp, right, i)}>המשך</button></div>
       </div>
     )
   }
@@ -57,13 +57,13 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
     <div className="ex-screen speed" role="dialog" aria-label="סבב מהיר">
       <header className="ex-top speed-top">
         <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות</span>
-        <span className={`speed-mult m${mult}`} aria-live="polite">×{mult}</span>
-        <span className="speed-xp" dir="ltr">+{xp} XP</span>
+        {' '}<span className={`speed-mult m${mult}`} aria-live="polite">×{mult}</span>
+        {' '}<span className="speed-xp" dir="ltr">+{xp} XP</span>
       </header>
       <div className="speed-bar" aria-hidden="true"><span style={{ transform: `scaleX(${left / total})` }} /></div>
       <main className="ex-body speed-body">
-        <div className="dc-hints" dir="ltr" aria-hidden="true"><span className="dc-hint fold">← קיפול</span><span className="dc-hint call">הקשה: קריאה</span><span className="dc-hint raise">העלאה →</span></div>
-        <div className="dc-stage">
+        <div className="dc-hints" dir="ltr" aria-hidden="true"><span className="dc-hint fold">← קיפול</span>{' '}<span className="dc-hint call">הקשה: קריאה</span>{' '}<span className="dc-hint raise">העלאה →</span></div>
+        {' '}<div className="dc-stage">
           <div key={i} className={`dc-card speed-card${flash ? ` f-${flash}` : ''}`} style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }}
             onPointerDown={e => { if (tapOnly) return; drag.current = { x: e.clientX, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) }}
             onPointerMove={e => { const d = drag.current; if (!d) return; const m = e.clientX - d.x; if (Math.abs(m) > 6) d.moved = true; setDx(Math.max(-160, Math.min(160, m))) }}
@@ -72,7 +72,7 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
             <CardRow label="הקלפים שלך">{ex.payload.hero.map((c, k) => <PCard key={k} c={c} size="lg" />)}</CardRow>
           </div>
         </div>
-        <div className="dc-buttons visible" dir="ltr" role="group" aria-label="ההחלטה">
+        {' '}<div className="dc-buttons visible" dir="ltr" role="group" aria-label="ההחלטה">
           {(['fold', 'call', 'raise'] as ActKind[]).filter(k => ex.payload.labels[k]).map(k => (
             <button key={k} type="button" className={`chip-opt dc-btn ${k}`} onClick={() => answer(k)}>{ex.payload.labels[k]}</button>
           ))}

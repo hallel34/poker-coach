@@ -36,7 +36,7 @@ export function BrandLogo({ variant = 'horizontal', size = 36, tone = 'dark', ta
   return (
     <span className={`pokio-logo ${variant} tone-${tone}`} role="img" aria-label={tagline ? `${BRAND.name} — ${BRAND.tagline}` : BRAND.name} style={{ gap: Math.round(size * (variant === 'stacked' ? 0.2 : 0.26)) }}>
       <BrandMark size={size} />
-      {tagline ? <span className="pokio-words">{word}<span className="pokio-tagline" aria-hidden="true">{BRAND.tagline}</span></span> : word}
+      {tagline ? <span className="pokio-words">{word}{' '}<span className="pokio-tagline" aria-hidden="true">{BRAND.tagline}</span></span> : word}
     </span>
   )
 }
@@ -68,8 +68,8 @@ export function BrandLoader({ label = 'טוען…', size = 72 }: { label?: stri
   return (
     <div className="pokio-loader" role="status">
       <span className="pl-emblem"><BrandEmblem size={size} /></span>
-      <span className="pl-line" aria-hidden="true"><i /></span>
-      <span className="pl-label">{label}</span>
+      {' '}<span className="pl-line" aria-hidden="true"><i /></span>
+      {' '}<span className="pl-label">{label}</span>
     </div>
   )
 }
@@ -80,9 +80,9 @@ export function BrandSheet() {
   return (
     <div className="brand-sheet" dir="ltr">
       <div className="bs-row" style={{ background: BRAND.green }}><BrandLogo size={72} tagline /><BrandLogo size={36} /><BrandMark size={32} /><BrandMark size={16} /><BrandEmblem size={140} /></div>
-      <div className="bs-row" style={{ background: BRAND.ivory }}><BrandLogo size={72} tone="light" tagline /><BrandLogo size={36} tone="light" /><BrandMark size={48} /></div>
-      <div className="bs-row" style={{ background: BRAND.midnight }}><BrandLoader /><BrandLogo variant="stacked" size={64} tagline /></div>
-      <div className="bs-row" style={{ background: BRAND.green }}>{poses.map(p => <Bear key={p} pose={p} size={150} eager />)}</div>
+      {' '}<div className="bs-row" style={{ background: BRAND.ivory }}><BrandLogo size={72} tone="light" tagline /><BrandLogo size={36} tone="light" /><BrandMark size={48} /></div>
+      {' '}<div className="bs-row" style={{ background: BRAND.midnight }}><BrandLoader /><BrandLogo variant="stacked" size={64} tagline /></div>
+      {' '}<div className="bs-row" style={{ background: BRAND.green }}>{poses.map(p => <Bear key={p} pose={p} size={150} eager />)}</div>
     </div>
   )
 }

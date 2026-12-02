@@ -10,7 +10,7 @@ const PW_CORE = process.env.PW_CORE ?? '/home/hatch/workspace/pwtest-v5/node_mod
 const CHROME = process.env.CHROME ?? '/home/hatch/.cache/ms-playwright/chromium_headless_shell-1194/chrome-linux/headless_shell'
 const { chromium } = await import(PW_CORE)
 const { SCENARIOS } = await import('/tmp/pokertest/scenarios.js') // npm test compiles it
-const { step } = await import(new URL('./ex-driver.mjs', import.meta.url))
+const { step, answerPlacement } = await import(new URL('./ex-driver.mjs', import.meta.url))
 const BASE = 'http://localhost:8962'
 const server = spawn('python3', ['-m', 'http.server', '8962', '-d', new URL('../dist', import.meta.url).pathname], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1000))
@@ -66,6 +66,7 @@ try {
   {
     const { ctx, p } = await fresh()
     await p.locator('.level-opt', { hasText: 'אף פעם לא שיחקתי' }).click()
+    await p.locator('.setup-later').click() // the simple step 2 (round 3)
     await p.locator('.today-btn').waitFor()
     let lessons = 0, sumOk = 0, sumDec = 0
     while (lessons < 10) {
@@ -105,16 +106,7 @@ try {
       await p.goto(`${BASE}/`, { waitUntil: 'networkidle' }); await closeOverlays(p)
       if (!(await p.locator('.skip-btn').count())) break
       await p.locator('.skip-btn').click()
-      await p.locator('.placement').waitFor()
-      for (let q = 0; q < 6; q++) {
-        const sit = (await p.locator('.placement .q-text').innerText()).trim()
-        const btns = (await p.locator('.placement .opt-btn').allInnerTexts()).map(x => x.trim()).sort().join('|')
-        const s = SCENARIOS.find(x => x.situation.trim() === sit && [...x.actions].sort().join('|') === btns)
-        assert.ok(s, `placement spot not found: ${sit.slice(0, 40)}`)
-        await domLint(p, 'skip check')
-        await p.locator('.placement .opt-btn').filter({ hasText: s.actions[s.correct] }).first().click()
-        await p.locator('.placement .big-btn').click()
-      }
+      await answerPlacement(p, true, async () => domLint(p, 'skip check'))
       await p.getByText('עברת את הבדיקה').waitFor()
       await domLint(p, 'skip passed')
       skipped++

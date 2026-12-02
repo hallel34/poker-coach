@@ -25,7 +25,7 @@ export default function FindOuts({ ex, locked, verdict, onChange }: ExProps<Outs
         <CardRow label="הלוח">{board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
         <CardRow label="הקלפים שלך">{hole.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
       </div>
-      <div className="outs-grid" dir="ltr" role="group" aria-label="החפיסה">
+      {' '}<div className="outs-grid" dir="ltr" role="group" aria-label="החפיסה">
         {SUITS.map(s => (
           <div key={s} className="outs-row">
             {Array.from({ length: 13 }, (_, i) => 14 - i).map(r => {
@@ -35,14 +35,14 @@ export default function FindOuts({ ex, locked, verdict, onChange }: ExProps<Outs
               return (
                 <button key={k} data-k={k} type="button" disabled={locked || used} aria-pressed={on} aria-label={cardName(c)}
                   className={`outs-cell${s === 'h' || s === 'd' ? ' red' : ''}${used ? ' used' : ''}${on ? ' on' : ''}${mark}`} onClick={() => toggle(k)}>
-                  <span>{rankDisplay(r)}</span><i>{SYM[s]}</i>
+                  <span>{rankDisplay(r)}</span>{' '}<i>{SYM[s]}</i>
                 </button>
               )
             })}
           </div>
         ))}
       </div>
-      <p className="outs-count" aria-live="polite">{locked ? `${right.size} קלפים משלימים · בערך ${right.size * 2}% לקלף האחרון` : `בחרת ${picked.length === 1 ? 'קלף אחד' : `${picked.length} קלפים`}`}</p>
+      {' '}<p className="outs-count" aria-live="polite">{locked ? `${right.size} קלפים משלימים · בערך ${right.size * 2}% לקלף האחרון` : `בחרת ${picked.length === 1 ? 'קלף אחד' : `${picked.length} קלפים`}`}</p>
     </div>
   )
 }

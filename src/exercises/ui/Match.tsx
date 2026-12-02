@@ -44,21 +44,21 @@ export default function Match({ ex, locked, onChange }: ExProps<MatchPayload, st
   return (
     <div className="ex-match">
       <div className="match-time" aria-hidden="true"><span style={{ animationDuration: `${seconds}s`, animationPlayState: locked || done ? 'paused' : 'running' }} /></div>
-      <div className="match-cols">
+      {' '}<div className="match-cols">
         <div className="match-col" role="group" aria-label="המילים">
           {pairs.map(p => (
             <button key={p.id} data-pair={p.id} type="button" disabled={locked || found.includes(p.id)} aria-pressed={term === p.id}
               className={`${cls(p.id, 'term', term === p.id)}${bad[0] === p.id ? ' shake' : ''}`} onClick={() => { setTerm(p.id); play('tap') }}>{p.term}</button>
           ))}
         </div>
-        <div className="match-col" role="group" aria-label="ההסברים">
+        {' '}<div className="match-col" role="group" aria-label="ההסברים">
           {defs.map(p => (
             <button key={p.id} data-pair={p.id} type="button" disabled={locked || found.includes(p.id)} aria-pressed={def === p.id}
               className={`${cls(p.id, 'def', def === p.id)}${bad[1] === p.id ? ' shake' : ''}`} onClick={() => { setDef(p.id); play('tap') }}>{p.def}</button>
           ))}
         </div>
       </div>
-      <p className="match-note" aria-live="polite">{done ? 'כל הזוגות נמצאו!' : timedOut ? 'הזמן עבר. נחזור לזה בסוף השיעור.' : `${found.length} מתוך ${pairs.length} זוגות`}</p>
+      {' '}<p className="match-note" aria-live="polite">{done ? 'כל הזוגות נמצאו!' : timedOut ? 'הזמן עבר. נחזור לזה בסוף השיעור.' : `${found.length} מתוך ${pairs.length} זוגות`}</p>
     </div>
   )
 }

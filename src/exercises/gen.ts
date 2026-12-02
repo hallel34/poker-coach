@@ -164,12 +164,21 @@ function spotsFor(idea: IdeaId | undefined, types: string[] | undefined, ok: (s:
 }
 
 // ---------- 5. the decision (swipe) ----------
-export interface DecisionPayload { situation: string; hero: CardT[]; board: CardT[]; pot: number; cost: number; labels: Partial<Record<ActKind, string>>; spotId: string }
+export interface DecisionPayload { situation: string; hero: CardT[]; board: CardT[]; pot: number; cost: number; labels: Partial<Record<ActKind, string>>; spotId: string; choices?: string[] } // choices: spots with two bets/raises — tap only
 // Every amount on a card comes from ONE source: the spot's numbers in the reference game
 // (₪0.50/₪1), times the player's stake factor (round 3, 2026-12-02: a ₪1/₪2 player saw ₪0.50/₪1
 // pots next to ₪2 bets). The labels are already scaled when the content loads (applyStakes).
 export function decisionFromSpot(s: Scenario, factor: number = FACTOR): Exercise<DecisionPayload, ActKind> {
   const labels: Partial<Record<ActKind, string>> = {}
+  // a spot with two bet sizes (or a bet and an all-in) cannot map to one swipe each: a choice card
+  if (!swipeable(s)) {
+    return {
+      id: nextId('decision'), type: 'decision', conceptId: s.type, idea: s.idea, decision: true, difficulty: 2,
+      prompt: 'מה עושים? בחר את ההחלטה.',
+      payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot: s.pot * factor, cost: (s.cost ?? 0) * factor, labels, spotId: s.id, choices: [...s.actions] },
+      answer: s.actions[s.correct] as unknown as ActKind, explanation: spotExplanation(s),
+    }
+  }
   s.actions.forEach(a => { labels[actKind(a)!] = a })
   return {
     id: nextId('decision'), type: 'decision', conceptId: s.type, idea: s.idea, decision: true, difficulty: 2,

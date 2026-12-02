@@ -49,7 +49,7 @@ const ACT_HE: Record<ActKind, string> = { fold: 'קיפול', call: 'קריאה'
 export const KINDS: Partial<Record<ExerciseType, Kind>> = {
   'build-hand': { title: 'בנה את היד', Comp: BuildHand, grade: G.gradeBuildHand, answerText: ex => { const e = ex as Exercise<BuildHandPayload, BuildHandAnswer>; return describeScore(e.answer.score, e.payload.hole, e.payload.board) } },
   'bet-size': { title: 'גודל ההימור', Comp: BetSize, grade: (ex, v) => G.gradeBetSize(ex, v, ex.payload.pot), answerText: ex => { const a = ex.answer as BetSizeAnswer; return `בין ${ils(a.lo)} ל־${ils(a.hi)}` } },
-  'decision': { title: 'ההחלטה', Comp: Decision, grade: G.gradeDecision, answerText: ex => (ex.payload as DecisionPayload).labels[ex.answer as ActKind] ?? ACT_HE[ex.answer as ActKind] },
+  'decision': { title: 'ההחלטה', Comp: Decision, grade: G.gradeDecision, answerText: ex => (ex.payload as DecisionPayload).labels[ex.answer as ActKind] ?? ACT_HE[ex.answer as ActKind] ?? String(ex.answer) },
   'match-terms': { title: 'התאם מושגים', Comp: Match, grade: (_ex, v) => G.gradeMatch(v), answerText: () => 'כל זוג: מילה וההסבר שלה' },
   'pot-odds': { title: 'קופה וסיכויים', Comp: PotOdds, grade: G.gradePotOdds, answerText: ex => `בערך ${ex.answer}%` },
   'who-wins': { title: 'מי מנצח?', Comp: WhoWins, grade: G.gradeWhoWins, answerText: ex => { const a = ex.answer as WhoWinsAnswer; return a === 'tie' ? 'תיקו' : (ex.payload as WhoWinsPayload).names[a === 'a' ? 0 : 1] } },
@@ -67,7 +67,7 @@ const POSE: Record<Mood, BearPose> = { idle: 'wave', think: 'think', happy: 'thu
 
 export interface LessonResult { xp: number; correct: number; decisions: number; accuracy: number; perfect: boolean; seconds: number; missedTypes: string[]; bestCombo: number }
 
-export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, tapOnly = false, gentleSizing = false, exercises }: {
+export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, noHearts = false, finishable = false, title, tapOnly = false, gentleSizing = false, exercises }: {
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -82,6 +82,9 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   nextTitle?: string | null
   onShare?: () => ShareInput
   onBonusXp?: (xp: number) => void // the speed round after the lesson
+  noHearts?: boolean // the quick drill: practice, no hearts
+  finishable?: boolean // a "סיים" button that ends early with a summary (the quick drill)
+  title?: string
   endInfo: () => EndInfo // read after the lesson is saved: streak, daily goal, quests
   tapOnly?: boolean
   gentleSizing?: boolean // 'never played' + lessons 1–3: a bet-size miss costs no heart
@@ -93,6 +96,9 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [why, setWhy] = useState(false)
   const [mood, setMood] = useState<Mood>('idle')
+  // the bear reacts for a moment (right / wrong / a combo of 5), then rests again (round 3)
+  const moodTimer = useRef<number | null>(null)
+  const react = (m: Mood) => { setMood(m); if (moodTimer.current) clearTimeout(moodTimer.current); moodTimer.current = window.setTimeout(() => setMood('idle'), 1000) }
   const [comboMsg, setComboMsg] = useState<string | null>(null)
   const [confirmExit, setConfirmExit] = useState(false)
   const [heartsLeft, setHeartsLeft] = useState(hearts)
@@ -115,6 +121,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   const kind = ex ? KINDS[ex.type] : undefined
 
   useEffect(() => { if (value !== null && verdict === null) setMood('think') }, [value, verdict])
+  useEffect(() => () => { if (moodTimer.current) clearTimeout(moodTimer.current) }, [])
 
   const record = (e: Exercise, right: boolean) => {
     if (e.idea && SPOT_TYPES.has(e.conceptId)) { tp.current = recordAnswer(tp.current, e.idea as Idea['id'], e.conceptId, right); onTrainerSave(tp.current) }
@@ -127,13 +134,13 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     setVerdict(v); setChecked(ex); checks.current++
     const right = v === 'correct'
     record(ex, right)
-    if (right) { play('ding'); haptic('light'); setMood('happy') } else { play('low'); haptic('error'); setMood('sad') }
+    if (right) { play('ding'); haptic('light'); react('happy') } else { play('low'); haptic('error'); react('sad') }
     if (practice) { extra.current = { dec: extra.current.dec + 1, ok: extra.current.ok + (right ? 1 : 0) }; return }
     const { session, attempt } = applyVerdict(s, v, e => variantOf(e, seed.current++))
     if (attempt.combo === COMBO_AT || attempt.combo === COMBO_GLOW || (attempt.combo > COMBO_GLOW && attempt.combo % 5 === 0)) {
-      setComboMsg(`${attempt.combo} ברצף!`); play('combo'); window.setTimeout(() => setComboMsg(null), 1600)
+      setComboMsg(`${attempt.combo} ברצף!`); play('combo'); if (attempt.combo >= COMBO_GLOW) react('party'); window.setTimeout(() => setComboMsg(null), 1600)
     }
-    if (attempt.heart && !(gentleSizing && ex.type === 'bet-size')) { onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1)) }
+    if (!noHearts && attempt.heart && !(gentleSizing && ex.type === 'bet-size')) { onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1)) }
     setS(session)
   }
 
@@ -146,15 +153,17 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       setVerdict(null); setCardKey(); return
     }
     setVerdict(null)
-    if (finished(s)) {
+    if (finished(s)) { end(); return }
+    if (!noHearts && heartsLeft <= 0) { setPractice(variantOf(s.queue[0], seed.current++)); setCardKey(); return }
+    setCardKey(); play('card')
+  }
+  function end() {
+    {
       const correct = s.attempts.filter(a => a.verdict === 'correct').length + extra.current.ok
       const decisions = s.attempts.length + extra.current.dec
       const r: LessonResult = { xp: totalXp(s), correct, decisions, accuracy: extra.current.dec ? Math.round((100 * correct) / decisions) : accuracy(s), perfect: isPerfect(s), seconds: Math.round((Date.now() - t0.current) / 1000), missedTypes: s.missed.filter(c => SPOT_TYPES.has(c)), bestCombo: s.bestCombo }
       onComplete(r); play('win'); haptic('success'); setMood('party'); setDone(r)
-      return
     }
-    if (heartsLeft <= 0) { setPractice(variantOf(s.queue[0], seed.current++)); setCardKey(); return }
-    setCardKey(); play('card')
   }
 
   // Enter / Space = the bottom button (keyboard)
@@ -171,23 +180,24 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   const sheet = verdict && ex && kind
   const right = verdict === 'correct'
   return (
-    <div className="ex-screen" role="dialog" aria-label={`שיעור: ${idea.title} · ${node.title}`}>
+    <div className="ex-screen" role="dialog" aria-label={title ?? `שיעור: ${idea.title} · ${node.title}`}>
       <header className="ex-top">
         <button className="ex-x" onClick={() => setConfirmExit(true)} aria-label="יציאה מהשיעור"><IconClose size={22} /></button>
         <div className={`ex-bar${glow ? ' glow' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label="ההתקדמות בשיעור" ref={progressRef}>
           <span className="ex-bar-fill" style={{ transform: `scaleX(${Math.max(0.02, p)})` }} />
           {s.combo >= COMBO_AT && <span className="ex-flame" style={{ insetInlineStart: `calc(${Math.max(2, p * 100)}% - 12px)` }} aria-hidden="true"><IconFlame size={20} /></span>}
         </div>
-        <span className="ex-hearts" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span>
+        {finishable && s.attempts.length > 0 && <button className="ex-finish" onClick={() => { setChecked(null); setVerdict(null); end() }}>סיים</button>}
+        {!noHearts && <>{' '}<span className="ex-hearts" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span></>}
       </header>
       {comboMsg && <div className="ex-combo" role="status">{comboMsg}</div>}
 
       <main className="ex-body" tabIndex={0} aria-label="התרגיל">
-        {practice && <div className="ex-practice-note" role="status"><b>תרגל כדי להחזיר לב</b><span>תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</span></div>}
+        {practice && <div className="ex-practice-note" role="status"><b>תרגל כדי להחזיר לב</b>{' '}<span>תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</span></div>}
         {ex && kind ? (
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>
-            <h2 className="ex-prompt">{ex.prompt}</h2>
+            {' '}<h2 className="ex-prompt">{ex.prompt}</h2>
             <kind.Comp ex={ex as AnyEx} locked={!!verdict} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
           </section>
         ) : null}
@@ -219,7 +229,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
           <div className="ex-confirm">
             <Bear pose="rest" size={70} />
             <h3>בטוח שאתה רוצה לצאת?</h3>
-            <p>תאבד את ההתקדמות בשיעור הזה.</p>
+            {' '}<p>תאבד את ההתקדמות בשיעור הזה.</p>
             <button className="big-btn" onClick={() => setConfirmExit(false)}>להמשיך ללמוד</button>
             <button className="big-btn secondary ex-leave" onClick={onExit}>לצאת</button>
           </div>

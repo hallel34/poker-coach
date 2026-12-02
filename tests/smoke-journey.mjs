@@ -119,7 +119,7 @@ try {
     }, real)
     await page.reload({ waitUntil: 'load' }); await page.locator('.today-btn').click(); await page.waitForSelector('.coach-go')
     await page.locator('.coach-go').click()
-    await page.waitForSelector('.opt-btn')
+    await page.waitForSelector('.ex-screen')
     assert.equal(await page.locator('.tab-btn.on').innerText(), 'תרגול מהיר')
     console.log('✓ C: adaptive review → quick drill opens straight on the due spot-types')
     await ctx.close()
