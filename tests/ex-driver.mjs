@@ -104,6 +104,11 @@ export async function answerPlacement(p, right = true, each = null) {
     await closeAch()
     if (each) await each(k)
     await answer(p, typeof right === 'function' ? right(k) : right)
+    // an achievement that opened a moment late swallowed the answer: close it and answer again
+    for (let g = 0; g < 2; g++) {
+      if (await p.locator('.placement-main:not([disabled])').waitFor({ timeout: 1500 }).then(() => true, () => false)) break
+      await closeAch(); await answer(p, typeof right === 'function' ? right(k) : right)
+    }
     await p.locator('.placement-main:not([disabled])').click({ timeout: 5000 }).catch(async e => { const ex = await p.evaluate(() => window.__pbEx); await p.screenshot({ path: '/tmp/claude-0/-home-user/fb23b9ea-010f-5f58-82a1-32dea9533e15/scratchpad/place-fail.png' }); throw new Error(`placement ${k}: ${ex?.type} ${JSON.stringify(ex?.answer)} ${JSON.stringify(ex?.payload?.choices ?? ex?.payload?.labels)} — the check button stayed off`) })
     await p.locator('.placement .feedback').waitFor()
     await closeAch()

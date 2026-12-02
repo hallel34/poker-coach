@@ -25,8 +25,9 @@ function cardOf(q: Scenario): Exercise {
   if (!cards.has(q.id)) cards.set(q.id, !swipeable(q) && sizedSpot(q) ? betSizeFromSpot(q) : decisionFromSpot(q))
   return cards.get(q.id)!
 }
-export default function Placement({ idea, progress, onSave, onPass, onStartLesson, onExit, tapOnly = false }: {
+export default function Placement({ idea, progress, onSave, onPass, onStartLesson, onExit, tapOnly = false, onOver }: {
   tapOnly?: boolean
+  onOver?: () => void
   idea: Idea
   progress: TrainerProgress
   onSave: (p: TrainerProgress) => void
@@ -54,6 +55,7 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
   }
   const nextQ = () => {
     setVerdict(null); setValue(null)
+    if (i + 1 >= qs.length) onOver?.()
     if (i + 1 >= qs.length && placementPassed(right, qs.length)) onPass(right, qs.length)
     setI(x => x + 1)
   }

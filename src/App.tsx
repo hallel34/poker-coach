@@ -638,6 +638,7 @@ function PokioApp() {
   }
   const tpRef = useRef(trainerProgress)
   const [celebs, setCelebs] = useState<Celebration[]>([])
+  const [placementOver, setPlacementOver] = useState(false) // celebrations wait until the skip check ends
   const awarded = useRef<Set<string>>(new Set())
   useEffect(() => { setSoundEnabled(journey.sound) }, [journey.sound])
   useEffect(() => {
@@ -887,7 +888,7 @@ function PokioApp() {
           onTool={v => setView({ kind: v })}
           journey={journey}
           onToday={() => setView({ kind: 'today' })}
-          onPlacement={idea => setView({ kind: 'placement', idea })}
+          onPlacement={idea => { setPlacementOver(false); setView({ kind: 'placement', idea }) }}
           fromNode={view.from}
           onChest={id => {
             const c = CHESTS.find(x => x.id === id)!
@@ -1026,6 +1027,7 @@ function PokioApp() {
         <Suspense fallback={<ScreenLoading />}><Placement
           key={view.idea}
           tapOnly={prefs.tapOnly === true || reducedMotion()}
+          onOver={() => setPlacementOver(true)}
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
           onSave={p => saveTrainer(p)}
@@ -1036,7 +1038,8 @@ function PokioApp() {
       )}
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
-      <Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
+      {/* round 3: no celebration over the skip check's cards — they wait for its result screen */}
+      <Celebrations items={view.kind === 'placement' && !placementOver ? [] : celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       <DebugPanel />
     </main>
   )
