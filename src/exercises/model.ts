@@ -61,7 +61,7 @@ export const MIN_TYPES = 4
 export function typeCount(items: { type: string }[]): number { return new Set(items.map(x => x.type)).size }
 
 // ---------- session ----------
-export interface Attempt { exId: string; conceptId: string; type: ExerciseType; verdict: Verdict; retry: boolean; xp: number; combo: number; heart: boolean }
+export interface Attempt { exId: string; root: string; conceptId: string; type: ExerciseType; verdict: Verdict; retry: boolean; xp: number; combo: number; heart: boolean }
 export interface Session {
   queue: Exercise[] // everything still to play, the current one first
   done: number // exercises answered right (the progress bar)
@@ -84,7 +84,8 @@ export function startSession(exercises: Exercise[]): Session {
 }
 export function current(s: Session): Exercise | null { return s.queue[0] ?? null }
 export function finished(s: Session): boolean { return s.queue.length === 0 }
-export function progress01(s: Session): number { return s.total ? Math.min(1, s.done / s.total) : 0 }
+// the bar counts what is left, retries included (round 3: it lagged at 92% with cards to go)
+export function progress01(s: Session): number { const all = s.done + s.queue.length; return all ? Math.min(1, s.done / all) : 0 }
 
 // Apply a checked answer. `variant` makes the retry card for a miss (other cards/numbers);
 // it is put at the END of the queue. Returns the new session and what happened.
@@ -95,14 +96,19 @@ export function applyVerdict(s: Session, verdict: Verdict, variant: (ex: Exercis
   const right = verdict === 'correct'
   const combo = right ? s.combo + 1 : 0
   const xp = right ? (retry ? XP_RETRY : XP_FIRST) + (combo >= COMBO_AT ? XP_COMBO : 0) : 0
-  const attempt: Attempt = { exId: ex.id, conceptId: ex.conceptId, type: ex.type, verdict, retry, xp, combo, heart: !right && !!ex.decision }
+  const root = ex.variantOf ?? ex.id
+  const attempt: Attempt = { exId: ex.id, root, conceptId: ex.conceptId, type: ex.type, verdict, retry, xp, combo, heart: costsHeart(ex, verdict) }
   const rest = s.queue.slice(1)
-  const queue = right ? rest : [...rest, variant(ex)]
+  // a miss comes back at the end, at most twice — and it may follow itself directly only once
+  // (round 3: one card came back 4 times in a row)
+  const misses = s.attempts.filter(a => a.root === root && a.verdict !== 'correct').length
+  const again = !right && (rest.length > 0 ? misses < 2 : misses < 1)
+  const queue = again ? [...rest, variant(ex)] : rest
   return {
     attempt,
     session: {
       ...s, queue, attempts: [...s.attempts, attempt], combo, bestCombo: Math.max(s.bestCombo, combo),
-      xp: s.xp + xp, done: s.done + (right ? 1 : 0),
+      xp: s.xp + xp, done: s.done + (right || !again ? 1 : 0),
       missed: right || s.missed.includes(ex.conceptId) ? s.missed : [...s.missed, ex.conceptId],
     },
   }
@@ -127,7 +133,23 @@ export function shuffled<T>(arr: readonly T[], rng: () => number): T[] {
 }
 
 // ---------- praise (10 rotating lines) ----------
-export const PRAISE = ['יפה!', 'בדיוק!', 'מעולה!', 'נכון מאוד!', 'כל הכבוד!', 'ככה משחקים!', 'החלטה של מקצוען!', 'מדויק!', 'בול!', 'יופי של קריאה!']
+// Hearts (round 3): every wrong answer costs one — except "close" on an amount, and the
+// word-matching card (a wrong tap there only flashes red and vibrates).
+export function costsHeart(ex: Exercise, verdict: Verdict): boolean {
+  return verdict === 'incorrect' && ex.type !== 'match-terms'
+}
+// Praise that fits what was done (round 3: "יופי של קריאה!" came after a raise).
+export const PRAISE = ['יפה!', 'בדיוק!', 'מעולה!', 'נכון מאוד!', 'כל הכבוד!', 'מדויק!', 'בול!', 'ככה עושים את זה!']
+export const PRAISE_BY: Record<'fold' | 'call' | 'raise' | 'size', string[]> = {
+  fold: ['קיפול חכם!', 'בדיוק, מוותרים כאן!', 'יפה, חסכת כסף!'],
+  call: ['יופי של קריאה!', 'בדיוק, משלמים כאן!', 'קריאה נכונה!'],
+  raise: ['העלאה נכונה!', 'בדיוק, מעלים!', 'יפה, לקחת את ההובלה!'],
+  size: ['גודל מדויק!', 'בול בסכום!', 'סכום של מקצוען!'],
+}
+export function praiseOf(ex: Exercise, n: number): string {
+  const list = ex.type === 'decision' ? PRAISE_BY[ex.answer as 'fold' | 'call' | 'raise'] ?? PRAISE : ex.type === 'bet-size' ? PRAISE_BY.size : PRAISE
+  return list[((n % list.length) + list.length) % list.length]
+}
 export const CLOSE_LINE = 'קרוב! עוד קצת'
 export const MISS_LINE = 'כמעט'
 export function praiseFor(n: number): string { return PRAISE[((n % PRAISE.length) + PRAISE.length) % PRAISE.length] }

@@ -2274,3 +2274,53 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .reminder-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .reminder-row label { display: flex; align-items: center; gap: 10px; }
 .reminder-time { width: auto; min-height: 44px; direction: ltr; }
+.hand-count-note.reward { background: var(--accent-soft); color: var(--gold-hi); }
+.gt-avatar::before { content: attr(data-initial); }
+
+/* ---- practice table on small phones (round 3) ---- */
+/* the table may shrink so the coach text above the action bar always gets room and can scroll */
+.gt-table-area { flex: 1 1 auto; min-height: clamp(250px, 46dvh, 480px); }
+.gt-info { flex: 0 1 auto; min-height: 0; max-height: 34dvh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(10px + env(safe-area-inset-bottom)); scroll-padding-bottom: 10px; }
+.gt-dock { position: relative; z-index: 4; }
+.gt-info .hint-panel { margin-bottom: 4px; }
+@media (max-height: 760px) { .gt-hero-cards { height: 78px; } .gt-hero-cards .pcard { width: 56px; } }
+/* landscape phones: table and text side by side would be ideal; at least nothing is cut */
+/* landscape phones: two columns — the table on one side, the text and the buttons on the other */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-screen { display: grid; max-width: none; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .game-screen > .gt-top { grid-column: 1 / -1; }
+  .game-screen > .gt-table-area { grid-column: 1; grid-row: 2 / 4; min-height: 0; margin-bottom: 6px; }
+  .game-screen > .gt-info { grid-column: 2; grid-row: 2; max-height: none; min-height: 0; }
+  .game-screen > .gt-dock { grid-column: 2; grid-row: 3; border-radius: 14px 14px 0 0; padding-top: 4px; }
+  .gt-dock .actions button { min-height: 44px; }
+  .gt-odds-tag { top: auto; bottom: -66px; right: calc(100% + 10px); transform: none; }
+  .gt-seat.edge-l .gt-badge { align-self: flex-end; margin-inline: 0; }
+  .gt-seat.edge-r .gt-badge { align-self: flex-start; margin-inline: 0; }
+  .gt-seat.edge-l .gt-badge, .gt-seat.edge-r .gt-badge { font-size: 11px; max-width: 112px; white-space: normal; line-height: 1.25; }
+  .gt-hero-cards { height: 70px; } .gt-hero-cards .pcard { width: 50px; }
+}
+.gt-center .pot-line { position: relative; z-index: 3; }
+/* small phones: the hero's "% לנצח" tag sits low, beside the name plate, clear of the side seats' bet labels (round 3) */
+@media (max-width: 420px) { .gt-odds-tag { top: auto; bottom: -66px; right: calc(100% + 10px); transform: none; } }
+@media (max-width: 420px) {
+  /* RTL: flex-end is the physical left */
+  .gt-seat.edge-l .gt-badge { align-self: flex-end; margin-inline: 0; }
+  .gt-seat.edge-r .gt-badge { align-self: flex-start; margin-inline: 0; }
+  .gt-seat.edge-l .gt-badge, .gt-seat.edge-r .gt-badge { font-size: 11px; max-width: 112px; white-space: normal; line-height: 1.25; }
+}
+
+/* round 3 (items 18–19): the bet / raise slider at the table, after the flop */
+.gt-dock .actions.gt-sizer { flex-direction: column; flex-wrap: nowrap; gap: 8px; padding: 10px 12px; border-radius: 16px; background: rgba(10, 14, 12, .82); border: 1px solid rgba(201, 151, 63, .45); }
+.gt-sizer .sizer-amount { text-align: center; font-size: 15px; color: var(--text); }
+.gt-sizer .sizer-amount b { font-size: 22px; color: #ffd98a; font-variant-numeric: tabular-nums; margin-inline: 4px; }
+.gt-sizer .sizer-chips { display: flex; gap: 6px; }
+.gt-dock .actions.gt-sizer .sizer-chips button { flex: 1 1 0; min-height: 44px; padding: 6px 4px; border-radius: 999px; font-size: 14px; font-weight: 800; color: var(--text); background: rgba(255, 255, 255, .08); border: 1px solid rgba(244, 236, 217, .22); box-shadow: none; }
+.gt-dock .actions.gt-sizer .sizer-chips button.on { background: var(--foil-btn); color: #1d1405; border-color: transparent; }
+.gt-bet-range { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; accent-color: #c9973f; touch-action: none; }
+.gt-bet-range::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #3b4540, #c9973f); }
+.gt-bet-range::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; margin-top: -13px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #f9dd93, #c3913c); border: 3px solid #8a6424; box-shadow: 0 4px 10px rgba(0, 0, 0, .5); }
+.gt-bet-range::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #3b4540, #c9973f); }
+.gt-bet-range::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #f9dd93, #c3913c); border: 3px solid #8a6424; }
+.gt-sizer .sizer-btns { display: flex; gap: 6px; }
+.gt-dock .actions.gt-sizer .sizer-btns button { min-height: 52px; }
+.gt-dock .actions.gt-sizer .sizer-btns .sizer-go { flex: 2 1 0; }

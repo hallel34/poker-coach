@@ -53,7 +53,7 @@ export function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => Quiz
     return (
       <div className="score-end">
         <div className="big">{score}/{questions.length}</div>
-        <p>{score >= questions.length * 0.8 ? 'מצוין — החומר יושב.' : score >= questions.length * 0.55 ? 'בסדר — שווה לעבור שוב על ההסברים.' : 'לא נורא — עברו שוב על השיעור ונסו שוב. השאלות והמספרים יתחלפו, אז הפעם זה יהיה מהבנה, לא מזיכרון.'}</p>
+        {' '}<p>{score >= questions.length * 0.8 ? 'מצוין — החומר יושב.' : score >= questions.length * 0.55 ? 'בסדר — שווה לעבור שוב על ההסברים.' : 'לא נורא — עברו שוב על השיעור ונסו שוב. השאלות והמספרים יתחלפו, אז הפעם זה יהיה מהבנה, לא מזיכרון.'}</p>
         <button className="big-btn" onClick={restart}>נסה שוב — שאלות חדשות</button>
       </div>
     )
@@ -72,7 +72,7 @@ export function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => Quiz
   return (
     <div>
       <div className="progress-line">שאלה {i + 1} מתוך {questions.length} · ניקוד: {score}{variant ? ' · שאלת תרגול נוספת — אותו רעיון, מספרים חדשים' : ''}</div>
-      <div className="q-text">{withCards(quizDisplay(cur, cur.q))}</div>
+      {' '}<div className="q-text">{withCards(quizDisplay(cur, cur.q))}</div>
       {cur.options.map((op, k) => (
         <button key={k} className={`opt-btn${curPicked !== null && k === cur.answer ? ' correct' : ''}${curPicked === k && k !== cur.answer ? ' wrong' : ''}`}
           disabled={curPicked !== null}
@@ -139,7 +139,7 @@ function PreflopTrainer({ onDone }: { onDone: (score: number, total: number) => 
     return (
       <div className="score-end">
         <div className="big">{score}/{TOTAL}</div>
-        <p>{score >= 8 ? 'הטווחים יושבים בראש. ככה בדיוק משחקים בערב המשחק.' : 'חזרה על טבלת הטווחים וסיבוב נוסף יסדרו את זה.'}</p>
+        {' '}<p>{score >= 8 ? 'הטווחים יושבים בראש. ככה בדיוק משחקים בערב המשחק.' : 'חזרה על טבלת הטווחים וסיבוב נוסף יסדרו את זה.'}</p>
         <button className="big-btn" onClick={() => { setRound(0); setScore(0); setPicked(null); setSc(genScenario()); setFinished(false) }}>סיבוב נוסף</button>
       </div>
     )
@@ -147,13 +147,13 @@ function PreflopTrainer({ onDone }: { onDone: (score: number, total: number) => 
   return (
     <div>
       <div className="progress-line">החלטה {round + 1} מתוך {TOTAL} · ניקוד: {score}</div>
-      <div style={{ textAlign: 'center', margin: '6px 0' }}>
+      {' '}<div style={{ textAlign: 'center', margin: '6px 0' }}>
         {sc.hand.map((c, k) => <CardView key={k} c={c} />)}
       </div>
-      <div className="q-text" style={{ textAlign: 'center' }}>
+      {' '}<div className="q-text" style={{ textAlign: 'center' }}>
         {sc.kind === 'open'
           ? <>אתה <b>{POSITION_HE[sc.pos]}</b>, ואף אחד עוד לא הימר. היד שלך: <b>{plain}</b>. מה עושים?</>
-          : <>שחקן שיושב ב<b>{POSITION_HE[sc.raiser]}</b>{money(" פתח ל־30 צ׳יפים (₪3). היד שלך: ")}<b>{plain}</b>. מה עושים?</>}
+          : <>שחקן שיושב ב<b>{POSITION_HE[sc.raiser]}</b>{' '}{money(" פתח ל־30 צ׳יפים (₪3). היד שלך: ")}<b>{plain}</b>. מה עושים?</>}
       </div>
       {options.map(o => (
         <button key={o.k} className={`opt-btn${picked !== null && o.k === correct ? ' correct' : ''}${picked === o.k && o.k !== correct ? ' wrong' : ''}`}
@@ -191,15 +191,15 @@ export function RangesPage() {
   return (
     <div>
       <h1 className="page">טבלת טווחי פתיחה — אילו ידיים פותחים מכל מקום</h1>
-      <div className="sub">{money("התאים הזהובים = ידיים שפותחים איתן ל־25–30 צ׳יפים (₪2.50–3) מהמקום הזה. איך קוראים יד: A = אס, K = מלך, Q = מלכה, J = נסיך, ו־10 הוא פשוט 10 (בטקסטים של פוקר באנגלית לפעמים כותבים T במקום 10 — אצלנו כתוב 10). האות הקטנה: s = שני הקלפים באותו צבע, o = לא באותו צבע. האלכסון (AA, KK...) = זוגות — ככה זוג עשיריות נכתב 1010; מעל האלכסון = באותו צבע; מתחת = לא באותו צבע. שורה תחתונה: ככל שאתה מדבר מאוחר יותר — פותחים יותר ידיים.")}</div>
-      <div className="pos-tabs">
+      {' '}<div className="sub">{money("התאים הזהובים = ידיים שפותחים איתן ל־25–30 צ׳יפים (₪2.50–3) מהמקום הזה. איך קוראים יד: A = אס, K = מלך, Q = מלכה, J = נסיך, ו־10 הוא פשוט 10 (בטקסטים של פוקר באנגלית לפעמים כותבים T במקום 10 — אצלנו כתוב 10). האות הקטנה: s = שני הקלפים באותו צבע, o = לא באותו צבע. האלכסון (AA, KK...) = זוגות — ככה זוג עשיריות נכתב 1010; מעל האלכסון = באותו צבע; מתחת = לא באותו צבע. שורה תחתונה: ככל שאתה מדבר מאוחר יותר — פותחים יותר ידיים.")}</div>
+      {' '}<div className="pos-tabs">
         {POSITIONS_ORDER.map(p => (
           <button key={p} className={pos === p ? 'on' : ''} onClick={() => setPos(p)}>
             {POSITION_HE[p]} · {POSITION_PCT[p]}
           </button>
         ))}
       </div>
-      <div className="grid13">
+      {' '}<div className="grid13">
         {ranks.map(r1 => ranks.map(r2 => {
           const cls = r1 === r2
             ? RANK_CHARS[r1 - 2] + RANK_CHARS[r2 - 2]
@@ -210,16 +210,16 @@ export function RangesPage() {
           return <div key={cls} className={`cell${inn ? ' in' : ''}${r1 === r2 ? ' pair' : ''}`}>{classDisplay(cls)}</div>
         }))}
       </div>
-      <div className="lesson" style={{ marginTop: 14 }}>
+      {' '}<div className="lesson" style={{ marginTop: 14 }}>
         <h3>ואם אתה הביג בליינד?</h3>
-        <p>{money("כבר שמת 10 צ׳יפים (₪1), אז אתה לא \"פותח\" — אתה מגן. אם כולם רק השלימו ל־10 צ׳יפים (₪1): עם יד חלשה פשוט עושים צ׳ק (דילוג) ורואים פלופ בחינם; עם יד חזקה באמת (זוג גבוה, אס־מלך וכדומה) מעלים ל־30 צ׳יפים (₪3). אם מישהו העלה ל־30 צ׳יפים (₪3): משלמים רק עם ידיים טובות באמת, כי להשלים עולה לך עוד 20 צ׳יפים (₪2) — יד בינונית לא שווה את זה.")}</p>
+        {' '}<p>{money("כבר שמת 10 צ׳יפים (₪1), אז אתה לא \"פותח\" — אתה מגן. אם כולם רק השלימו ל־10 צ׳יפים (₪1): עם יד חלשה פשוט עושים צ׳ק (דילוג) ורואים פלופ בחינם; עם יד חזקה באמת (זוג גבוה, אס־מלך וכדומה) מעלים ל־30 צ׳יפים (₪3). אם מישהו העלה ל־30 צ׳יפים (₪3): משלמים רק עם ידיים טובות באמת, כי להשלים עולה לך עוד 20 צ׳יפים (₪2) — יד בינונית לא שווה את זה.")}</p>
       </div>
-      <div className="lesson" style={{ marginTop: 14 }}>
+      {' '}<div className="lesson" style={{ marginTop: 14 }}>
         <h3>{money("מול פתיחה של יריב (הוא פתח ל־30 צ׳יפים — ₪3)")}</h3>
-        <p><b>{money("העלאה חוזרת מעליו (3־בט, ל־90–100 צ׳יפים — ₪9–10):")}</b> {plainify('QQ, KK, AA ו־AK')} תמיד. מול פותח שמדבר מאוחר (הכפתור או השני מהסוף) — גם {plainify('JJ ו־AQ')}.</p>
-        <p><b>קריאה (לשלם ולהישאר):</b> {plainify('זוגות 22–TT (משחקים כדי לפגוע בשלישייה בפלופ), AJs, KQs')}. מול פותח מאוחר גם {plainify('ATs, KJs, QJs, JTs')}.</p>
-        <p><b>קיפול:</b> כל השאר — ובמיוחד ידיים כמו {plainify('KQo או AJo')} מול פותח שדיבר ראשון. הוא חזק; אל תשלם 30 רק כדי "לראות".</p>
-        <p><b>אם העלו מעליך בחזרה:</b> ממשיכים רק עם {plainify('JJ ומעלה ו־AK')}{money(". כל השאר — קיפול בלי כאב. פתחת, העלו מעליך, קיפלת: הפסדת 30 צ׳יפים (₪3). זה זול. להתעקש עלול לעלות 500 צ׳יפים (₪50).")}</p>
+        {' '}<p><b>{money("העלאה חוזרת מעליו (3־בט, ל־90–100 צ׳יפים — ₪9–10):")}</b> {plainify('QQ, KK, AA ו־AK')} תמיד. מול פותח שמדבר מאוחר (הכפתור או השני מהסוף) — גם {plainify('JJ ו־AQ')}.</p>
+        {' '}<p><b>קריאה (לשלם ולהישאר):</b> {plainify('זוגות 22–TT (משחקים כדי לפגוע בשלישייה בפלופ), AJs, KQs')}. מול פותח מאוחר גם {plainify('ATs, KJs, QJs, JTs')}.</p>
+        {' '}<p><b>קיפול:</b> כל השאר — ובמיוחד ידיים כמו {plainify('KQo או AJo')} מול פותח שדיבר ראשון. הוא חזק; אל תשלם 30 רק כדי "לראות".</p>
+        {' '}<p><b>אם העלו מעליך בחזרה:</b> ממשיכים רק עם {plainify('JJ ומעלה ו־AK')}{money(". כל השאר — קיפול בלי כאב. פתחת, העלו מעליך, קיפלת: הפסדת 30 צ׳יפים (₪3). זה זול. להתעקש עלול לעלות 500 צ׳יפים (₪50).")}</p>
       </div>
     </div>
   )
@@ -237,8 +237,8 @@ export function ChecklistPage() {
   return (
     <div>
       <h1 className="page">צ׳קליסט לערב המשחק{gameDateLabel() ? ` — ${gameDateLabel()}` : ''}</h1>
-      <div className="sub">המשחק שלך: {STAKE_LINE()}.</div>
-      <h3 style={{ color: 'var(--gold)' }}>חמשת כללי הזהב</h3>
+      {' '}<div className="sub">המשחק שלך: {STAKE_LINE()}.</div>
+      {' '}<h3 style={{ color: 'var(--gold)' }}>חמשת כללי הזהב</h3>
       {GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {withCards(plainify(r))}</div>)}
       <h3 style={{ color: 'var(--gold)', marginTop: 16 }}>לפני ובזמן המשחק</h3>
       {CHECKLIST.map((c, i) => (
@@ -259,7 +259,7 @@ export function DayView({ n, progress, save }: { n: number; progress: Progress; 
   return (
     <div>
       <h1 className="page">יום {n} · {day.title}</h1>
-      <div className="sub">{day.dateLabel} · {day.minutes}{best ? ` · שיא בתרגיל: ${best.score}/${best.total}` : ''}</div>
+      {' '}<div className="sub">{day.dateLabel} · {day.minutes}{best ? ` · שיא בתרגיל: ${best.score}/${best.total}` : ''}</div>
       {day.lesson.map((s, i) => (
         <div key={i} className="lesson">
           <h3>{s.h}</h3>
@@ -289,7 +289,7 @@ export function CheatSheetPage() {
   return (
     <div>
       <h1 className="page">דף עזר: המתמטיקה של פוקר</h1>
-      <div className="sub">{CHEAT_DISCLAIMER}</div>
+      {' '}<div className="sub">{CHEAT_DISCLAIMER}</div>
       {CHEAT_SHEET.map((sec, i) => (
         <section key={i} className="cheat-section">
           <h2 className="settings-h">{sec.h}</h2>
@@ -310,11 +310,11 @@ export function GlossaryPage() {
   return (
     <div>
       <h1 className="page">מילון בקטנה</h1>
-      <div className="sub">כל מילה של פוקר שתפגוש כאן — במשפט אחד פשוט. נתקעת על מילה בשיעור? היא פה.</div>
+      {' '}<div className="sub">כל מילה של פוקר שתפגוש כאן — במשפט אחד פשוט. נתקעת על מילה בשיעור? היא פה.</div>
       {buildGlossary(GLOSSARY).map((g, i) => (
         <div key={i} className="lesson">
           <h3>{g.term}</h3>
-          <p>{g.plain}</p>
+          {' '}<p>{g.plain}</p>
         </div>
       ))}
     </div>
@@ -327,17 +327,17 @@ export function LessonsPage({ progress, rec, onDay }: { progress: Progress; rec:
   return (
     <>
       <h1 className="page">השיעורים המלאים</h1>
-      <div className="sub">התוכנית המקורית של ששת הימים — למי שרוצה לקרוא את ההסברים המלאים מאחורי הרעיונות. האימון עצמו נמצא במסך הבית.</div>
-      <div className="day-list">
+      {' '}<div className="sub">התוכנית המקורית של ששת הימים — למי שרוצה לקרוא את ההסברים המלאים מאחורי הרעיונות. האימון עצמו נמצא במסך הבית.</div>
+      {' '}<div className="day-list">
         {DAYS.map(d => {
           const best = progress.drills[`day${d.n}`]
           const done = best && best.score >= best.total * 0.7
           return (
             <button key={d.n} className={`day-card${done ? ' done' : ''}`} onClick={() => onDay(d.n)}>
               <div className="day-num">{done ? '✓' : d.n}</div>
-              <div>
+              {' '}<div>
                 <div className="t">{d.title}{d.n === rec && <span className="rec-tag">היום שלך</span>}</div>
-                <div className="s">{d.dateLabel} · {d.minutes} · {d.drillTitle}{best ? ` · שיא: ${best.score}/${best.total}` : ''}</div>
+                {' '}<div className="s">{d.dateLabel} · {d.minutes} · {d.drillTitle}{best ? ` · שיא: ${best.score}/${best.total}` : ''}</div>
               </div>
             </button>
           )

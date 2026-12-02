@@ -45,7 +45,7 @@ const heartsPill = page => page.locator('.hs-pill.hearts b').innerText()
 
 // Since 2026-12-02 path lessons are exercise lessons; the scripted full hands this file tests
 // are in Tools → "ידיים מלאות". Opens the hands of the path's current lesson.
-const { openHands } = await import(new URL('./ex-driver.mjs', import.meta.url))
+const { openHands, step: stepCard, answerPlacement: answerPlacementCards } = await import(new URL('./ex-driver.mjs', import.meta.url))
 async function openCurrentHands(page) {
   const idx = await page.evaluate(() => [...document.querySelectorAll('.zz-node[data-lesson]')].findIndex(n => n.classList.contains('current')))
   await openHands(page, Math.max(0, idx))
@@ -168,13 +168,18 @@ try {
     await page.locator('.tab-btn', { hasText: 'תרגול מהיר' }).click()
     await page.locator('.day-card').first().click()
     await page.getByText('בוא נתאמן').click()
-    await page.waitForSelector('.opt-btn')
-    await page.locator('.opt-btn').first().click()
-    await page.getByRole('button', { name: /^הבא$|לסיכום/ }).waitFor()
-    const box = await page.locator('.rule-box').innerText()
-    assert.ok(box.includes('הכלל:') && box.includes('מתי זה אחרת:'), 'the rule and when it changes follow the answer')
+    // round 3: the quick drill runs on the lesson cards (swipe / slider), no hearts, a "סיים" button
+    await page.locator('.ex-screen').waitFor()
+    assert.equal(await page.locator('.ex-hearts').count(), 0, 'no hearts in the quick drill')
+    await stepCard(page, true, async () => {
+      const box = await page.locator('.ex-sheet').innerText()
+      assert.ok(box.length > 20, 'the explanation follows the answer')
+    })
+    assert.ok(await page.locator('.ex-finish').isVisible(), 'a finish button after the first answer')
+    await page.locator('.ex-finish').click()
+    await page.locator('.ex-screen.end').waitFor()
     await page.screenshot({ path: `${ROOT}qa-shots/v9-drill-rule.png`, fullPage: true })
-    console.log('✓ D: quick drill — spot answered, feedback, the rule + when it changes, next button')
+    console.log('✓ D: quick drill — a lesson card answered, explanation, "סיים" ends with a summary')
     await ctx.close()
   }
 
@@ -394,17 +399,7 @@ try {
   // ---------- J. easier lessons: level question, placement skip, demo, term hints, folded text ----------
   {
     const { SCENARIOS } = await import('/tmp/pokertest/scenarios.js')
-    const answerPlacement = async (page, wantCorrect) => {
-      for (let k = 0; k < 6; k++) {
-        const sit = (await page.locator('.placement .q-text').innerText()).trim()
-        const btns = (await page.locator('.placement .opt-btn').allInnerTexts()).map(x => x.trim()).sort().join('|')
-        const s = SCENARIOS.find(x => x.situation.trim() === sit && [...x.actions].sort().join('|') === btns)
-        assert.ok(s, `placement spot not found: ${sit.slice(0, 40)}`)
-        const idx = wantCorrect ? s.correct : (s.correct + 1) % s.actions.length
-        await page.locator('.placement .opt-btn').filter({ hasText: s.actions[idx] }).first().click()
-        await page.locator('.placement .big-btn').click()
-      }
-    }
+    const answerPlacement = (page, wantCorrect) => answerPlacementCards(page, wantCorrect) // round 3: the same cards as the lessons
     // a regular player skips "select" with a passed check
     const { ctx, page } = await newPage('J')
     assert.ok(await page.locator('.level-card').isVisible())

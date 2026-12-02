@@ -32,19 +32,23 @@ try {
   await page.locator('.today-btn').tap()
   assert.ok(await page.locator('.weekly-card').isVisible(), 'the weekly card is on "today" after onboarding')
   console.log('✓ new profile: start button first, questions under it, "today" after both answers')
-  // "never played": no stake question at all — ₪50 and ₪0.50/₪1 by default
+  // "never played" (round 3): the same step 2 in a simple version — "לא יודע? השאר ₪50" 
   {
     const c3 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
     await c3.addInitScript(() => localStorage.setItem('poker-coach-intro-v1', 'seen'))
     const p3 = await c3.newPage()
     await p3.goto('http://localhost:8953/', { waitUntil: 'networkidle' })
     await p3.locator('.level-opt', { hasText: 'אף פעם לא שיחקתי' }).click()
+    assert.ok((await p3.locator('.setup-card .ob-step').innerText()).includes('שלב 2 מתוך 2'), 'step 2 is shown')
+    assert.ok((await p3.locator('.setup-title').innerText()).includes('על כמה כסף משחקים'), 'the simple wording')
+    assert.equal(await p3.locator('.setup-defs').count(), 0, 'no definitions list for a beginner')
+    assert.ok(await p3.locator('.stake-opt.on', { hasText: '₪50' }).isVisible(), '₪50 is already chosen')
+    await p3.locator('.setup-later').click()
     await p3.locator('.today-btn').waitFor()
-    assert.equal(await p3.locator('.stake-opt').count(), 0, 'no stake question for a beginner')
     const st = await p3.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-settings-v1')))
     assert.equal(st.stakes, 's50'); assert.equal(st.dismissedSetup, true)
     await c3.close()
-    console.log('✓ "never played": no stake question, ₪50 game by default')
+    console.log('✓ "never played": a simple step 2 ("לא יודע? השאר ₪50"), ₪50 chosen')
   }
   // a profile with history but no onboarding answers (from before onboarding existed): no change
   const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })

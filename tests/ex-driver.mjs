@@ -20,7 +20,10 @@ export async function answer(p, right = true) {
   const ex = await p.evaluate(() => window.__pbEx)
   if (!ex) return answerAny(p)
   const t = ex.type
-  if (t === 'decision') {
+  if (t === 'decision' && ex.payload.choices) {
+    const c = right ? ex.answer : ex.payload.choices.find(x => x !== ex.answer)
+    await p.locator('.dc-btn').filter({ hasText: new RegExp(`^${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first().click()
+  } else if (t === 'decision') {
     const kinds = Object.keys(ex.payload.labels)
     const k = right ? ex.answer : kinds.find(x => x !== ex.answer)
     if (k === 'call') await p.locator('.dc-card').click()
@@ -49,6 +52,9 @@ export async function answer(p, right = true) {
     if (w === 'tie') await p.locator('.ww-tie').click(); else await p.locator(`.ww-hand.${w} .ww-name`).click()
   } else if (t === 'order-hands') {
     const want = right ? ex.answer : [...ex.answer].reverse()
+    // the check needs a touch: a list dealt already in order gets one swap first (then sorted back)
+    const ids0 = await p.locator('.ord-item').evaluateAll(els => els.map(e => [e.dataset.id, e.getBoundingClientRect().top]).sort((a, b) => a[1] - b[1]).map(x => x[0]))
+    if (ids0.join() === want.join()) { await p.locator(`.ord-item[data-id="${want[1]}"] .ord-btns button`).first().click(); await p.waitForTimeout(80) }
     for (let i = 0; i < want.length; i++) {
       for (let g = 0; g < 8; g++) {
         const ids = await p.locator('.ord-item').evaluateAll(els => els.map(e => [e.dataset.id, e.getBoundingClientRect().top]).sort((a, b) => a[1] - b[1]).map(x => x[0]))
@@ -90,6 +96,29 @@ export async function step(p, right = true, shot = null) {
   await p.locator('.ex-main').click()
   await p.waitForTimeout(120)
   return t
+}
+
+// the skip check (placement) shows the same cards: answer, "בדיקה", "הבא" for each question
+export async function answerPlacement(p, right = true, each = null) {
+  await p.locator('.placement').waitFor()
+  // an achievement can open mid-check (a point settles): close it like a player does
+  const closeAch = async () => { for (let g = 0; g < 4 && await p.locator('.mo-ach').count(); g++) { await p.locator('.mo-ach').click().catch(() => {}); await p.waitForTimeout(500) } }
+  for (let k = 0; k < 6 && await p.locator('.placement-card').count(); k++) {
+    await closeAch()
+    if (each) await each(k)
+    await answer(p, typeof right === 'function' ? right(k) : right)
+    // an achievement that opened a moment late swallowed the answer: close it and answer again
+    for (let g = 0; g < 2; g++) {
+      if (await p.locator('.placement-main:not([disabled])').waitFor({ timeout: 1500 }).then(() => true, () => false)) break
+      await closeAch(); await answer(p, typeof right === 'function' ? right(k) : right)
+    }
+    await p.locator('.placement-main:not([disabled])').click({ timeout: 5000 }).catch(async e => { const ex = await p.evaluate(() => window.__pbEx); await p.screenshot({ path: '/tmp/claude-0/-home-user/fb23b9ea-010f-5f58-82a1-32dea9533e15/scratchpad/place-fail.png' }); throw new Error(`placement ${k}: ${ex?.type} ${JSON.stringify(ex?.answer)} ${JSON.stringify(ex?.payload?.choices ?? ex?.payload?.labels)} — the check button stayed off`) })
+    await p.locator('.placement .feedback').waitFor()
+    await closeAch()
+    await p.locator('.placement-main').click()
+    await p.waitForTimeout(120)
+  }
+  await closeAch()
 }
 
 // The full scripted hands (the earlier lesson player) live in Tools → "ידיים מלאות" since

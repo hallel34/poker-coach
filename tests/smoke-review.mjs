@@ -104,7 +104,7 @@ try {
       }
       const j = await ls(p, 'poker-coach-journey-v1')
       counted = (j?.counters?.hands ?? 0) >= 1
-      if (counted) assert.equal(await p.locator('.hand-count-note').count(), 0, 'no note on a counted hand')
+      if (counted) assert.equal(await p.locator('.hand-count-note:not(.reward)').count(), 0, 'no "not counted" note on a counted hand (round 3: a reward note instead)')
     }
     assert.ok(counted, 'a hand that reaches the flop counts')
     const g2 = await ls(p, 'poker-coach-game-v1')

@@ -52,12 +52,12 @@ export function AchievementBurst({ title, sub, xp, onDone }: { title: string; su
         <Particles kind="coin" />
         <Bear pose="crown" size={190} eager className="mo-pop" />
       </div>
-      <b className="mo-ach-h">הישג חדש!</b>
-      <span className="mo-underline" aria-hidden="true" />
-      <span className="mo-ach-title">{title}</span>
-      {sub && <span className="mo-ach-sub">{sub}</span>}
-      <span className="mo-xp">{plusXp(xp)}</span>
-      <span className="mo-tap">נגיעה לסגירה</span>
+      {' '}<b className="mo-ach-h">הישג חדש!</b>
+      {' '}<span className="mo-underline" aria-hidden="true" />
+      {' '}<span className="mo-ach-title">{title}</span>
+      {sub && <>{' '}<span className="mo-ach-sub">{sub}</span></>}
+      {' '}<span className="mo-xp">{plusXp(xp)}</span>
+      {' '}<span className="mo-tap">נגיעה לסגירה</span>
     </div>
   )
 }
@@ -77,11 +77,10 @@ export function Intro({ onDone }: { onDone: () => void }) {
     <div className={`mo-intro${out ? ' out' : ''}`} onClick={finish} role="dialog" aria-label={`${BRAND.name} — ${BRAND.tagline}`}>
       <span className="mo-sweep" aria-hidden="true" />
       <div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
-      <div className="mo-intro-word"><BrandWordmark height={30} /></div>
-      <span className="mo-intro-line" aria-hidden="true" />
+      {' '}<div className="mo-intro-word"><BrandWordmark height={30} /></div>
+      {' '}<span className="mo-intro-line" aria-hidden="true" />
       <span className="mo-intro-tag">{BRAND.tagline}</span>
-      <span className="mo-intro-tag2">{BRAND.tagline2}</span>
-      <button className="mo-skip" onClick={e => { e.stopPropagation(); finish() }}>דלג</button>
+      {' '}<span className="mo-intro-tag2">{BRAND.tagline2}</span>
     </div>
   )
 }

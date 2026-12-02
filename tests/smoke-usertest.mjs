@@ -145,15 +145,7 @@ try {
     await ctx.close()
   }
 
-  // ---- stage 3: the intro's "skip" sits top-right (RTL start), like every close button ----
-  {
-    const { ctx, p } = await open({ done: [] })
-    await p.goto(`${BASE}/#intro`); await p.reload({ waitUntil: 'networkidle' })
-    const r = await p.locator('.mo-skip').boundingBox()
-    assert.ok(r && r.x + r.width > 390 - 40 && r.y < 80, `skip at ${JSON.stringify(r)}`)
-    console.log('✓ stage 3: "דלג" on the intro is in the top-right corner')
-    await ctx.close()
-  }
+  // (stage 3's "skip" button was removed from the splash in round 3; a tap still ends it)
 
   // ---- stage 5: a tap on the achievement closes it and never opens the next lesson ----
   {

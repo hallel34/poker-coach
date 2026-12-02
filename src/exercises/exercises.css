@@ -240,3 +240,27 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 .speed-card { animation: ex-in var(--m-fast, 150ms) var(--e-out, ease) both; }
 .speed-card.f-ok { box-shadow: 0 0 0 3px var(--win); } .speed-card.f-bad { box-shadow: 0 0 0 3px var(--loss); animation: ex-shake 250ms ease; }
 .end-cards.two { grid-template-columns: repeat(2, 1fr); }
+
+/* round 3: decision buttons always visible and above everything; the card returns to rest; the stamp sits above the card */
+.dc-stamp-row { position: relative; z-index: 3; display: flex; justify-content: center; min-height: 34px; margin-bottom: -6px; }
+.dc-stamp-row .dc-stamp { position: static; transform: none; font-size: 16px; padding: 4px 12px; }
+.dc-stamp.set { animation: ex-pop var(--m-base, 250ms) var(--e-spring, ease) both; }
+.dc-stamp.raise { color: var(--gold-hi); } .dc-stamp.fold { color: #ff9a8c; } .dc-stamp.call { color: #9be8c0; }
+.ex-decision, .speed-body { overflow-x: clip; }
+.dc-card { transition: transform var(--m-slow, 400ms) var(--e-spring, ease); }
+.dc-buttons.visible { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.dc-btn { min-height: 52px; border-radius: var(--r-md); padding: 8px 6px; font-size: 14.5px; line-height: 1.25; }
+.dc-btn.fold.on, .dc-btn.fold[aria-pressed="true"] { border-color: #ff9a8c; background: var(--loss-soft); color: #ffd1ca; }
+.dc-btn.call[aria-pressed="true"] { border-color: var(--win); background: var(--win-soft); color: #c9f3dd; }
+.dc-btn.raise[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--gold-hi); }
+.dc-btn[aria-pressed="true"] { transform: scale(1.03); box-shadow: 0 0 0 2px currentColor; }
+.fill-chip { touch-action: none; user-select: none; -webkit-user-select: none; }
+.fill-chip.lifting { opacity: .35; }
+.fill-ghost { position: fixed; z-index: 20; transform: translate(-50%, -60%) scale(1.08); pointer-events: none; border-color: var(--accent); box-shadow: 0 12px 24px rgba(0, 0, 0, .5); }
+.fill-hint { text-align: center; color: var(--gold-hi); font-size: 14px; margin-top: 10px; }
+/* round 3: the bear sits up by the question, never over the answers */
+.ex-mascot { top: calc(64px + env(safe-area-inset-top)); bottom: auto; inset-inline-end: 6px; }
+.ex-prompt { padding-inline-end: 44px; }
+.dc-buttons.visible .dc-btn { direction: rtl; }
+.dc-buttons.visible.choices { grid-template-columns: 1fr; }
+.ex-finish { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; }

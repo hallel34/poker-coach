@@ -8,7 +8,7 @@ import { IDEAS, ideaOf, spotTypesOfIdea } from './scenarios'
 import { typesProgress, progressLabel } from './skills'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { loadTrainerProgress, saveTrainerProgress, masteryPct } from './mastery'
+import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea } from './mastery'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
@@ -18,7 +18,6 @@ import {
 import type { Level, Prefs, DailyGoal } from './prefs'
 import { loadPrefs, savePrefs, LEVEL_HE, TIME_GOALS, DEFAULT_GOAL } from './prefs'
 import { canSpeak } from './speech'
-import Placement from './Placement'
 import type { Journey } from './journey'
 import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, recordExtraDecisions, newlyUnlocked, questProgress, goalProgress, GOAL_HE, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
 import type { Celebration } from './Journey'
@@ -45,6 +44,7 @@ import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
 import { GENTLE_LESSONS } from './scoring'
 const Trainer = lazy(() => import('./Trainer'))
+const Placement = lazy(() => import('./Placement'))
 const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
   RangesPage: lazy(() => import('./Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => import('./Tools').then(m => ({ default: m.ChecklistPage }))),
@@ -63,7 +63,7 @@ function loadProgress(): Progress {
 export function CardView({ c }: { c: CardT }) {
   const red = c.s === 'h' || c.s === 'd'
   const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
-  return <span className={`pcard${red ? ' red' : ''}`} role="img" aria-label={cardName(c)}><span aria-hidden="true">{rankDisplay(c.r)}</span><span aria-hidden="true">{sym}</span></span>
+  return <span className={`pcard${red ? ' red' : ''}`} role="img" aria-label={cardName(c)}><span aria-hidden="true">{rankDisplay(c.r)}</span>{' '}<span aria-hidden="true">{sym}</span></span>
 }
 // "אס פיק", "10 לב" — the accessible name of a card
 export function cardName(c: CardT): string { return `${RANK_HE[c.r]} ${S.cards.suit[c.s]}` }
@@ -81,7 +81,7 @@ function StakeChoices({ onPick }: { onPick: (id: typeof STAKES[number]['id']) =>
       {STAKES.map(s => (
         <button key={s.id} className={`stake-opt${s.id === STAKE.id ? ' on' : ''}`} onClick={() => onPick(s.id)} aria-pressed={s.id === STAKE.id}>
           <b>{label(s.buyIn)}</b>
-          <span>הימורי חובה {blindsLabel(s)}</span>
+          {' '}<span>הימורי חובה {blindsLabel(s)}</span>
         </button>
       ))}
     </div>
@@ -96,7 +96,7 @@ function LevelChoices({ value, onPick }: { value: Level | null; onPick: (l: Leve
       {(Object.keys(LEVEL_HE) as Level[]).map(l => (
         <button key={l} className={`level-opt${value === l ? ' on' : ''}`} aria-pressed={value === l} onClick={() => onPick(l)}>
           <b>{LEVEL_HE[l].title}</b>
-          <span>{LEVEL_HE[l].sub}</span>
+          {' '}<span>{LEVEL_HE[l].sub}</span>
         </button>
       ))}
     </div>
@@ -121,7 +121,7 @@ function LevelCard({ onPick, value = null, goal, onGoal }: { onPick: (l: Level) 
         <Bear pose="wave" size={84} eager />
         <div>
           <div className="setup-title">ברוך הבא ל־PokerBear. כמה אתה משחק פוקר?</div>
-          <div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
+          {' '}<div className="setup-sub">ככה נדע כמה להסביר, ומה אפשר לדלג.</div>
         </div>
       </div>
       {/* the daily goal, by time (stage 6): preselected "רגיל", one tap to change */}
@@ -129,7 +129,7 @@ function LevelCard({ onPick, value = null, goal, onGoal }: { onPick: (l: Level) 
         <span className="ob-goal-q">כמה זמן ביום?</span>
         {TIME_GOALS.map(g => (
           <button key={g} type="button" role="radio" aria-checked={goal === g} className={`goal-chip${goal === g ? ' on' : ''}`} onClick={() => onGoal(g)}>
-            <b>{g === 'easy' ? 'קל' : g === 'regular' ? 'רגיל' : 'רציני'}</b><span>{g === 'easy' ? '5 דק׳' : g === 'regular' ? '10 דק׳' : '20 דק׳'}</span>
+            <b>{g === 'easy' ? 'קל' : g === 'regular' ? 'רגיל' : 'רציני'}</b>{' '}<span>{g === 'easy' ? '5 דק׳' : g === 'regular' ? '10 דק׳' : '20 דק׳'}</span>
           </button>
         ))}
       </div>
@@ -187,8 +187,8 @@ function ConsentCard() {
   return (
     <section className="home-card consent-card" aria-labelledby="consent-h">
       <h3 id="consent-h" className="hc-h">{S.consent.title}</h3>
-      <p className="hc-sub">{S.consent.body}</p>
-      <div className="consent-actions">
+      {' '}<p className="hc-sub">{S.consent.body}</p>
+      {' '}<div className="consent-actions">
         <button className="big-btn" onClick={() => answer('yes')}>{S.consent.yes}</button>
         <button className="big-btn secondary" onClick={() => answer('no')}>{S.consent.no}</button>
       </div>
@@ -213,12 +213,12 @@ function ConsentSetting() {
         <input type="checkbox" checked={on} onChange={e => { const v = e.target.checked; setOn(v); setConsent(v ? 'yes' : 'no'); if (v) void startPosthogIfAllowed().then(() => setId(getAnonId())); else void stopPosthog() }} />
         <span>{S.consent.setting}</span>
       </label>
-      <div className="anon-id-box">
+      {' '}<div className="anon-id-box">
         <div className="aid-title">{S.consent.idTitle}</div>
         {id ? (
           <>
             <div className="aid-row"><code id="anon-id" dir="ltr">{id}</code><button className="big-btn secondary aid-copy" onClick={copy}>{copied ? S.consent.copied : S.consent.copy}</button></div>
-            <div className="aid-help">{S.consent.idHelp}</div>
+            {' '}<div className="aid-help">{S.consent.idHelp}</div>
           </>
         ) : <div className="aid-help">{S.consent.noId}</div>}
       </div>
@@ -238,12 +238,12 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
         <input type="checkbox" checked={prefs.showOdds !== false} onChange={e => onPrefs({ ...prefs, showOdds: e.target.checked })} />
         <span>להציג אחוזים: כמה צריך לנצח, וסיכויי הניצחון בסוף היד</span>
       </label>
-      <div className="toggle-row reminder-row">
+      {' '}<div className="toggle-row reminder-row">
         <label><input type="checkbox" checked={!!prefs.reminder} onChange={async e => { if (e.target.checked) { const ok = await askPermission(); onPrefs({ ...prefs, reminder: ok ? (prefs.reminder ?? '20:00') : null }) } else onPrefs({ ...prefs, reminder: null }) }} />
         <span>תזכורת יומית מהדוב</span></label>
         {prefs.reminder && <input type="time" className="acc-input reminder-time" value={prefs.reminder} onChange={e => onPrefs({ ...prefs, reminder: e.target.value || '20:00' })} aria-label="שעת התזכורת" />}
       </div>
-      <label className="toggle-row">
+      {' '}<label className="toggle-row">
         <input type="checkbox" checked={prefs.tapOnly === true} onChange={e => onPrefs({ ...prefs, tapOnly: e.target.checked })} />
         <span>תרגילים בהקשה בלבד, בלי גרירה והחלקה (מופעל לבד כשהמכשיר מבקש פחות תנועה)</span>
       </label>
@@ -255,11 +255,11 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
       )}
       <ConsentSetting />
       <div className="sub">כל הסכומים בשיעורים יותאמו לגובה המשחק שלך. ההחלטות והאחוזים זהים בכל הרמות.</div>
-      <h3 className="settings-h">כמה עולה כניסה אצלכם?</h3>
+      {' '}<h3 className="settings-h">כמה עולה כניסה אצלכם?</h3>
       <StakeChoices onPick={pick} />
       <h3 className="settings-h">מתי המשחק הבא?</h3>
-      <div className="sub">לא חובה. עם תאריך, המפה מסמנת איזה שיעור מתאים להיום, והצ׳קליסט מוכן לערב עצמו.</div>
-      <div className="date-row">
+      {' '}<div className="sub">לא חובה. עם תאריך, המפה מסמנת איזה שיעור מתאים להיום, והצ׳קליסט מוכן לערב עצמו.</div>
+      {' '}<div className="date-row">
         <DateField value={SETTINGS.gameDate} onSave={iso => saveSettings({ gameDate: iso, dismissedSetup: true })} />
         {SETTINGS.gameDate && <button className="link-btn" onClick={() => saveSettings({ gameDate: null })}>בלי תאריך</button>}
       </div>
@@ -267,7 +267,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
   )
 }
 
-function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: () => void; onDone: () => void }) {
+function SetupCard({ onMore, onBack, onDone, simple = false }: { onMore: () => void; onBack?: () => void; onDone: () => void; simple?: boolean }) {
   const [hidden, setHiddenState] = useState(SETTINGS.dismissedSetup)
   const setHidden = (v: boolean) => { setHiddenState(v); if (v) onDone() }
   if (hidden) return null
@@ -281,12 +281,12 @@ function SetupCard({ onMore, onBack, onDone }: { onMore: () => void; onBack?: ()
         {onBack && <button className="link-btn ob-back" onClick={onBack} aria-label={S.onboarding.changeLevel}><IconChevron size={16} className="flip" />{S.onboarding.back}</button>}
         <StepDots n={2} of={2} />
       </div>
-      <div className="setup-title">כמה עולה כניסה אצלכם?</div>
-      <div className="setup-sub">כל הסכומים בשיעורים יותאמו למשחק שלך. אפשר לשנות אחר כך בהגדרות.</div>
-      <ul className="setup-defs">
+      {' '}<div className="setup-title">{simple ? 'על כמה כסף משחקים אצלכם?' : 'כמה עולה כניסה אצלכם?'}</div>
+      {' '}<div className="setup-sub">{simple ? 'לא יודע? השאר ₪50. אפשר לשנות אחר כך בהגדרות.' : 'כל הסכומים בשיעורים יותאמו למשחק שלך. אפשר לשנות אחר כך בהגדרות.'}</div>
+      {!simple && <ul className="setup-defs">
         <li><b>כניסה:</b> הסכום שמשלמים בתחילת הערב, ומקבלים תמורתו צ׳יפים.</li>
         <li><b>הימורי חובה:</b> שני סכומים קטנים ששני שחקנים חייבים לשים לפני שמחלקים קלפים, כדי שיהיה על מה לשחק.</li>
-      </ul>
+      </ul>}
       <StakeChoices onPick={pick} />
       <div className="setup-foot">
         <button className="link-btn setup-date" onClick={() => { saveSettings({ dismissedSetup: true }, false); onMore() }}>להוסיף תאריך משחק</button>
@@ -403,10 +403,9 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
       {prefs.level === null || editLevel
         ? <LevelCard value={prefs.level} goal={prefs.dailyGoal ?? DEFAULT_GOAL} onGoal={g => onPrefs({ ...prefs, dailyGoal: g })} onPick={l => {
             setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l, dailyGoal: prefs.dailyGoal ?? DEFAULT_GOAL })
-            // "never played": no stake question — the reference game (₪50, ₪0.50/₪1) until changed in settings
-            if (l === 'new') { if (STAKE.id !== 's50') saveSettings({ stakes: 's50', dismissedSetup: true }); else { saveSettings({ dismissedSetup: true }, false); setSetupDone(true) } }
+            // "never played" gets the same step 2 in a simple version (round 3: it used to vanish)
           }} />
-        : <SetupCard onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
+        : <SetupCard simple={prefs.level === 'new'} onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
     </div>
   ) : null
   const qs = questProgress(journey)
@@ -426,7 +425,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
             <section key={idea.id} className={`zz-section unit-${ui}`} data-idea={idea.id}>
               <div className="zz-banner">
                 <span className="zz-letter" aria-hidden="true">{ui + 1}</span>
-                <span className="zz-bt"><span>יחידה {ui + 1}: {idea.title}</span><small className="zz-sub">{progressLabel(typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)))}</small></span>
+                {' '}<span className="zz-bt"><span>יחידה {ui + 1}: {idea.title}</span>{' '}<small className="zz-sub">{progressLabel(typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)))}</small></span>
                 {canJump && <button className="zz-jump" onClick={() => onPlacement(idea.id)} aria-label={`בדיקה קצרה ודילוג על יחידה ${ui + 1}`}><IconJump size={22} /></button>}
               </div>
               {ideaNodes(idea.id).map(renderNode)}
@@ -459,7 +458,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
           )
         })}
         <section className="zz-section final">
-          <div className="zz-banner"><span className="zz-letter" aria-hidden="true"><IconTrophy size={18} /></span><span>יחידה 6: הגמר — מוכן לערב המשחק</span></div>
+          <div className="zz-banner"><span className="zz-letter" aria-hidden="true"><IconTrophy size={18} /></span>{' '}<span>יחידה 6: הגמר — מוכן לערב המשחק</span></div>
           {PATH.filter(n => n.kind !== 'idea').map(renderNode)}
         </section>
       </div>
@@ -479,22 +478,22 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
     <div className="home-stats-row">
       {cal && <StreakCalendar days={[...game.lessonDays, ...(game.frozenDays ?? [])]} streak={streak} onClose={() => setCal(false)} />}
       <button className={`hs-pill streak-btn${streak > 0 ? ' hot' : ''}`} onClick={() => setCal(true)} aria-haspopup="dialog" aria-label={`${streak} ${streakUnit(streak)} — לוח החודש`}>
-        <IconFlame size={20} className="ic-flame" /><b>{streak}</b><span className="stat-sub sr-only">{streakUnit(streak)}</span>
+        <IconFlame size={20} className="ic-flame" /><b>{streak}</b>{' '}<span className="stat-sub sr-only">{streakUnit(streak)}</span>
       </button>
       <button className="hs-pill hearts" aria-label={`${N.heart(game.hearts)} — הסבר`} aria-expanded={tip === 'hearts'} onClick={() => setTip(t => (t === 'hearts' ? null : 'hearts'))}><IconHeart size={20} className="ic-heart" /><b>{game.hearts}</b></button>
       <button className="hs-pill xp" aria-label={`${game.xp} XP, היעד היומי ${gp.value} מתוך ${gp.target} — הסבר`} aria-expanded={tip === 'xp'} onClick={() => setTip(t => (t === 'xp' ? null : 'xp'))}>
-        <span className="hs-goal" style={{ ['--g' as string]: `${gpct * 3.6}deg` }} aria-hidden="true"><IconBolt size={16} className="ic-xp" /></span><b>{game.xp} XP</b>
+        <span className="hs-goal" style={{ ['--g' as string]: `${gpct * 3.6}deg` }} aria-hidden="true"><IconBolt size={16} className="ic-xp" /></span>{' '}<b>{game.xp} XP</b>
       </button>
       {tip && (
         <div className="hs-tip" role="dialog" aria-label={tip === 'hearts' ? 'לבבות' : 'XP והיעד היומי'} onClick={() => setTip(null)}>
           {tip === 'hearts'
-            ? <><b>{N.heart(game.hearts)}</b><span>לב יורד רק על החלטה לא נכונה, אף פעם לא על מזל. נגמרו? תרגיל חזרה אחד מחזיר לב, והלבבות מתמלאים מחדש כל יום.</span></>
-            : <><b>היום: {todayXp} XP · היעד: {GOAL_HE[goal].title} ({gp.value}/{gp.target})</b><span>XP מקבלים על כל תשובה נכונה, עם בונוס על רצף ועל שיעור מושלם. סך הכול: {game.xp} XP.</span></>}
+            ? <><b>{N.heart(game.hearts)}</b>{' '}<span>לב יורד רק על החלטה לא נכונה, אף פעם לא על מזל. נגמרו? תרגיל חזרה אחד מחזיר לב, והלבבות מתמלאים מחדש כל יום.</span></>
+            : <><b>היום: {todayXp} XP · היעד: {GOAL_HE[goal].title} ({gp.value}/{gp.target})</b>{' '}<span>XP מקבלים על כל תשובה נכונה, עם בונוס על רצף ועל שיעור מושלם. סך הכול: {game.xp} XP.</span></>}
         </div>
       )}
       {onToday && (
         <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft === 1 ? 'משימה אחת פתוחה' : `${questsLeft} משימות פתוחות`}` : 'היום שלי'}>
-          <IconGift size={20} /><span className="hs-label">היום</span>{questsLeft > 0 && <span className="hs-badge">{questsLeft}</span>}
+          <IconGift size={20} /><span className="hs-label">היום</span>{' '}{questsLeft > 0 && <span className="hs-badge">{questsLeft}</span>}
         </button>
       )}
     </div>
@@ -535,23 +534,23 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
   return (
     <div>
       <h1 className="page">כלים</h1>
-      <div className="tool-list">
+      {' '}<div className="tool-list">
         {tools.map(x => (
           <button key={x.v} className="tool-btn" onClick={() => onTool(x.v)}>
             <span className="tool-ic">{x.icon}</span>
-            <span className="tool-text"><span className="tool-title">{x.title}</span><span className="tool-sub">{x.sub}</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">{x.title}</span>{' '}<span className="tool-sub">{x.sub}</span></span>
             <IconChevron size={18} className="node-chev" />
           </button>
         ))}
         {/* brief task 6: the owner's companion app for running the home game (chip count + settle-up). Opens outside the app. */}
         <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
           <span className="tool-ic"><IconCards /></span>
-          <span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span><span className="tool-sub">{S.tools.nashSub}</span></span>
-          <span className="tool-ext-tag" aria-hidden="true">↗</span>
-          <span className="sr-only">{S.tools.opensOutside}</span>
+          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span>{' '}<span className="tool-sub">{S.tools.nashSub}</span></span>
+          {' '}<span className="tool-ext-tag" aria-hidden="true">↗</span>
+          {' '}<span className="sr-only">{S.tools.opensOutside}</span>
         </a>
       </div>
-      <div className="foot">{money('האימון הוא על כסף דמיוני. במשחק האמיתי: תקציב מקסימום 3 כניסות (₪150), הוחלט מראש — ואין הבטחה לרווח, רק פחות טעויות.')}</div>
+      {' '}<div className="foot">{money('האימון הוא על כסף דמיוני. במשחק האמיתי: תקציב מקסימום 3 כניסות (₪150), הוחלט מראש — ואין הבטחה לרווח, רק פחות טעויות.')}</div>
     </div>
   )
 }
@@ -639,6 +638,7 @@ function PokioApp() {
   }
   const tpRef = useRef(trainerProgress)
   const [celebs, setCelebs] = useState<Celebration[]>([])
+  const [placementOver, setPlacementOver] = useState(false) // celebrations wait until the skip check ends
   const awarded = useRef<Set<string>>(new Set())
   useEffect(() => { setSoundEnabled(journey.sound) }, [journey.sound])
   useEffect(() => {
@@ -867,7 +867,7 @@ function PokioApp() {
           <BrandLogo size={40} />
           <span className="logo-stake">{STAKE_LINE()}</span>
         </div>
-        <div className="topbar-end">
+        {' '}<div className="topbar-end">
           {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
           <CoinChip coins={journey.wallet.coins} onClick={() => setView({ kind: 'shop' })} />
           {view.kind !== 'profile' && <button className="icon-btn" onClick={() => setView({ kind: 'profile' })} aria-label="הפרופיל שלי"><IconUser size={20} /></button>}
@@ -888,7 +888,7 @@ function PokioApp() {
           onTool={v => setView({ kind: v })}
           journey={journey}
           onToday={() => setView({ kind: 'today' })}
-          onPlacement={idea => setView({ kind: 'placement', idea })}
+          onPlacement={idea => { setPlacementOver(false); setView({ kind: 'placement', idea }) }}
           fromNode={view.from}
           onChest={id => {
             const c = CHESTS.find(x => x.id === id)!
@@ -916,12 +916,12 @@ function PokioApp() {
       {view.kind === 'handsList' && (
         <div>
           <h1 className="page">ידיים מלאות</h1>
-          <div className="sub">יד שלמה מהחלוקה ועד הסוף, עם ניתוח של כל ההחלטות שלך.</div>
-          <div className="hands-list">
+          {' '}<div className="sub">יד שלמה מהחלוקה ועד הסוף, עם ניתוח של כל ההחלטות שלך.</div>
+          {' '}<div className="hands-list">
             {PATH.filter(n => n.kind === 'idea').map(n => (
               <button key={n.id} className="tool-btn hands-node" onClick={() => setView({ kind: 'hands', nodeId: n.id })}>
                 <span className="tool-ic"><IconCards /></span>
-                <span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span><span className="tool-sub">{n.title}</span></span>
+                {' '}<span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span>{' '}<span className="tool-sub">{n.title}</span></span>
                 <IconChevron size={18} className="node-chev" />
               </button>
             ))}
@@ -935,8 +935,8 @@ function PokioApp() {
         {view.challenge && (
           <div className={`challenge-strip${challengeHands >= CHALLENGE_HANDS ? ' done' : ''}`} role="status" aria-live="polite">
             <b>{challengeHands >= CHALLENGE_HANDS ? 'האתגר הושלם!' : `${Math.min(challengeHands, CHALLENGE_HANDS)} מתוך ${CHALLENGE_HANDS} ידיים מלאות`}</b>
-            <span>{ideaOf(view.challenge).title} · יד נספרת כשנשארים בה עד הפלופ</span>
-            <span className="cs-dots" aria-hidden="true">{Array.from({ length: CHALLENGE_HANDS }, (_, i) => <i key={i} className={i < challengeHands ? 'on' : ''} />)}</span>
+            {' '}<span>{ideaOf(view.challenge).title} · יד נספרת כשנשארים בה עד הפלופ</span>
+            {' '}<span className="cs-dots" aria-hidden="true">{Array.from({ length: CHALLENGE_HANDS }, (_, i) => <i key={i} className={i < challengeHands ? 'on' : ''} />)}</span>
           </div>
         )}
         <Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onHandDone={() => {
@@ -956,8 +956,8 @@ function PokioApp() {
       {view.kind === 'exam' && (
         <>
           <h1 className="page">מבחן מסכם</h1>
-          <div className="sub">15 מצבים מהשולחן, 3 מכל רעיון. סיום המבחן משלים את השלב במפה.</div>
-          <div className="drill">
+          {' '}<div className="sub">15 מצבים מהשולחן, 3 מכל רעיון. סיום המבחן משלים את השלב במפה.</div>
+          {' '}<div className="drill">
             <h3>המבחן</h3>
             <Suspense fallback={<ScreenLoading />}><Tools.Quiz makeQuestions={() => buildPathExam()} onDone={() => completeNodeOnce('exam', EXAM_XP)} cta="לסיום" /></Suspense>
           </div>
@@ -966,16 +966,16 @@ function PokioApp() {
       {view.kind === 'drill' && (
         <>
           <h1 className="page">תרגול מהיר</h1>
-          <div className="sub">המצבים הקצרים, אחד אחד, עם הסבר מיד אחרי כל החלטה. השיעורים במפה משחקים ידיים מלאות; כאן מתאמנים על נקודה אחת בכל פעם.</div>
-          <div className="day-list">
+          {' '}<div className="sub">המצבים הקצרים, אחד אחד, עם הסבר מיד אחרי כל החלטה. השיעורים במפה משחקים ידיים מלאות; כאן מתאמנים על נקודה אחת בכל פעם.</div>
+          {' '}<div className="day-list">
             {IDEAS.map(idea => {
               const pct = masteryPct(trainerProgress, idea.id)
               return (
                 <button key={idea.id} className="day-card" onClick={() => setView({ kind: 'drillIdea', idea: idea.id })}>
                   <div className="day-num">{idea.letter}</div>
-                  <div>
+                  {' '}<div>
                     <div className="t">{idea.title}</div>
-                    <div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות</div>
+                    {' '}<div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות</div>
                   </div>
                 </button>
               )
@@ -1006,6 +1006,14 @@ function PokioApp() {
           progress={trainerProgress}
           onSave={saveTrainer}
           onBack={() => setView({ kind: 'drill' })}
+          onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
+          onXp={xp => updateGame(g => ({ ...g, xp: g.xp + xp }))}
+          endInfo={() => ({
+            streak: streakOf(game),
+            streakUp: false,
+            goal: { ...goalProgress(prefs.dailyGoal ?? 'lesson', journey), label: GOAL_HE[prefs.dailyGoal ?? 'lesson'].title },
+            quests: questProgress(journey).map(q => ({ title: q.quest.title, done: q.done })),
+          })}
         />
         </Suspense>
       )}
@@ -1016,19 +1024,22 @@ function PokioApp() {
       {view.kind === 'settings' && <SettingsPage prefs={prefs} onPrefs={updatePrefs} />}
       {view.kind === 'shop' && <ShopPage j={journey} onBuy={id => updateJourney(j => { const r = buy(j.wallet, id); return r.ok ? { ...j, wallet: r.wallet } : j })} onWear={look => updateJourney(j => ({ ...j, look }))} />}
       {view.kind === 'placement' && (
-        <Placement
+        <Suspense fallback={<ScreenLoading />}><Placement
           key={view.idea}
+          tapOnly={prefs.tapOnly === true || reducedMotion()}
+          onOver={() => setPlacementOver(true)}
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
           onSave={p => saveTrainer(p)}
-          onPass={(right, total) => { updateGame(g => skipIdea(g, view.idea)); updateJourney(j => recordLesson(j, `בדיקה ודילוג: ${ideaOf(view.idea).title}`, right, total)) }}
+          onPass={(right, total) => { const st = settleIdea(tpRef.current, view.idea); tpRef.current = st; setTrainerProgress(st); saveTrainerProgress(st); updateGame(g => skipIdea(g, view.idea)); updateJourney(j => recordLesson(j, `בדיקה ודילוג: ${ideaOf(view.idea).title}`, right, total)) }}
           onStartLesson={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
           onExit={() => setView({ kind: 'path' })}
-        />
+        /></Suspense>
       )}
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
-      <Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
+      {/* round 3: no celebration over the skip check's cards — they wait for its result screen */}
+      <Celebrations items={view.kind === 'placement' && !placementOver ? [] : celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       <DebugPanel />
     </main>
   )

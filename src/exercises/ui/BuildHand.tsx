@@ -34,19 +34,19 @@ export default function BuildHand({ ex, locked, verdict, onChange }: ExProps<Bui
           })}
         </CardRow>
       </div>
-      <div className="bh-group">
+      {' '}<div className="bh-group">
         <span className="bh-label">על הלוח</span>
         <CardRow label="חמשת הקלפים שעל הלוח">
           {board.map((c, k) => { const i = k + 2; return <PCard key={i} c={c} selected={picked.includes(i)} onTap={locked ? undefined : () => toggle(i)} /> })}
         </CardRow>
       </div>
-      <div className="bh-group">
+      {' '}<div className="bh-group">
         <span className="bh-label">הקלפים שלך</span>
         <CardRow label="שני הקלפים שלך">
           {hole.map((c, i) => <PCard key={i} c={c} selected={picked.includes(i)} onTap={locked ? undefined : () => toggle(i)} />)}
         </CardRow>
       </div>
-      <div className={`bh-names${picked.length === 5 ? ' on' : ''}`} role="radiogroup" aria-label="איך קוראים ליד הזאת?">
+      {' '}<div className={`bh-names${picked.length === 5 ? ' on' : ''}`} role="radiogroup" aria-label="איך קוראים ליד הזאת?">
         {names.map(n => (
           <button key={n} type="button" role="radio" aria-checked={cat === n} disabled={locked || picked.length < 5}
             className={`chip-opt${cat === n ? ' on' : ''}${locked && n === ex.answer.category ? ' right' : ''}`}
