@@ -193,7 +193,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
         ) : null}
       </main>
 
-      <div className="ex-mascot" aria-hidden="true"><Bear key={mood} pose={POSE[mood]} size={56} eager className={`mood-${mood}`} /></div>
+      <div className="ex-mascot" aria-hidden="true"><Bear key={mood} pose={POSE[mood]} size={50} eager className={`mood-${mood}`} /></div>
 
       <footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
         {sheet && (

@@ -233,8 +233,8 @@ const coach = await import('/tmp/pokertest/coach.js')
 t('parseCards + fmtILS', () => {
   assert.deepEqual(parseCards('A♦ 4♣'), [{ r: 14, s: 'd' }, { r: 4, s: 'c' }])
   assert.deepEqual(parseCards('10♠ K♥'), [{ r: 10, s: 's' }, { r: 13, s: 'h' }])
-  assert.equal(fmtILS(3), '₪3'); assert.equal(fmtILS(2.5), '₪2.5')
-  assert.equal(fmtILS(7.5), '₪7.5'); assert.equal(fmtILS(2.25), '₪2.25')
+  assert.equal(fmtILS(3), '₪3'); assert.equal(fmtILS(2.5), '₪2.50') // one money format (round 3)
+  assert.equal(fmtILS(7.5), '₪7.50'); assert.equal(fmtILS(2.25), '₪2.25')
 })
 
 t('scenarios: >=40 total, >=8 per idea, structure and ₪ consistency', () => {
@@ -1507,7 +1507,7 @@ t('practice table: all-in with equal stacks — board runs out, the winner takes
   assert.deepEqual(stacksOf(h), [1005, 495, 0, 500, 500])
 })
 
-known('practice table: a short all-in can win only what it covered (side pot)', () => {
+t('practice table: a short all-in can win only what it covered (side pot)', () => {
   // the hero is all-in for 100 with the best hand; two bots keep betting each other with 400 more
   let h = scriptedTable([100, 500, 500, 500, 500], ['A♠ A♥', null, null, 'K♦ K♥', 'Q♠ Q♣'], '2♣ 7♦ 9♠ 3♥ 4♣')
   h = run(h, [[3, 'call'], [4, 'call'], [0, 'shove'], [1, 'fold'], [2, 'fold'], [3, 'call'], [4, 'call']])
@@ -1518,7 +1518,7 @@ known('practice table: a short all-in can win only what it covered (side pot)', 
   assert.equal(h.seats[3].stack, 800, 'kings win the 800 side pot from the queens')
 })
 
-known('practice table: a "raise" facing an all-in bigger than the 3-bet size puts in at least the amount to call', () => {
+t('practice table: a "raise" facing an all-in bigger than the 3-bet size puts in at least the amount to call', () => {
   let h = scriptedTable([200, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣')
   h = run(h, [[3, 'fold'], [4, 'fold'], [0, 'shove'], [1, 'fold']])
   assert.equal(h.currentBet, 200)
@@ -2019,6 +2019,73 @@ t('reminder: the next hh:mm (today or tomorrow); a rotating line in the bear\'s 
   assert.equal(rem.msUntil('18:30', now), 23.5 * 60 * 60 * 1000)
   for (const l of rem.REMINDER_LINES) assert.ok(!/פספסת|אכזבת|חבל ש|למה לא/.test(l), l)
   assert.notEqual(rem.reminderLine(new Date(2026, 11, 2)), rem.reminderLine(new Date(2026, 11, 3)))
+})
+
+// ==== round 3 (2026-12-02 evening) ====
+t('stakes: every exercise amount follows the chosen game — ₪50, ₪100, ₪200 (pot, to stay, the right range, % of the pot)', async () => {
+  const st = await import('/tmp/pokertest/stakes.js')
+  for (const f of [1, 2, 4]) {
+    const money = st.makeMoney(f)
+    for (const sp of SCENARIOS.filter(exg.swipeable)) {
+      const scaled = { ...sp, actions: sp.actions.map(money), situation: money(sp.situation) }
+      const d = exg.decisionFromSpot(scaled, f)
+      assert.equal(d.payload.pot, sp.pot * f, `${sp.id} ×${f}: pot`)
+      assert.equal(d.payload.cost, (sp.cost ?? 0) * f, `${sp.id} ×${f}: to stay`)
+      // "בקופה ₪X" in the story = the pot (or the pot before the bet you face)
+      for (const m of scaled.situation.matchAll(/בקופה(?: יש)?(?: כבר)?:? ₪⁠?(\d+(?:\.\d+)?)/g)) {
+        const v = +m[1]; assert.ok([d.payload.pot, d.payload.pot - d.payload.cost].some(c => Math.abs(c - v) < 1e-9), `${sp.id} ×${f}: text ₪${v} vs pot ₪${d.payload.pot}`)
+      }
+      // what it costs to stay = the bet you face minus what you already put in, as the label says
+      const callLabel = d.payload.labels.call
+      const callAmt = callLabel && exg.amountOf(callLabel)
+      if (callAmt && /קריאה|לשלם|משלמ/.test(callLabel)) assert.equal(callAmt, d.payload.cost, `${sp.id} ×${f}: call label ${callLabel} vs to stay ₪${d.payload.cost}`)
+    }
+    for (const sp of SCENARIOS.filter(exg.sizedSpot)) {
+      const scaled = { ...sp, actions: sp.actions.map(money) }
+      const b = exg.betSizeFromSpot(scaled, f)
+      const tgt = exg.amountOf(scaled.actions[sp.correct])
+      assert.ok(Math.abs(b.answer.target - tgt) < 1e-9, `${sp.id} ×${f}: target ${b.answer.target} vs label ${tgt}`)
+      assert.ok(b.answer.lo <= tgt && tgt <= b.answer.hi, `${sp.id} ×${f}: ${tgt} in [${b.answer.lo}, ${b.answer.hi}]`)
+      assert.equal(b.payload.pot, sp.pot * f)
+      assert.equal(Math.round(100 * b.answer.target / b.payload.pot), Math.round(100 * exg.betTargetRef(sp, 1) / sp.pot), `${sp.id}: % of the pot is the same at every level`)
+      assert.ok(b.payload.step >= 0.5 * f && b.answer.lo % b.payload.step < 1e-9, 'steps fit the game')
+    }
+    const po = exg.genPotOdds(exm.rngFrom(9), f)
+    assert.equal(po.answer, Math.round(100 * po.payload.call / (po.payload.pot + po.payload.call)))
+    assert.ok(po.payload.call % f === 0 && po.payload.pot % f === 0, 'pot odds amounts fit the game')
+  }
+})
+
+t('practice table: chips are conserved in every hand, and a winner gets exactly the pot (200 random hands with bots)', () => {
+  for (let k = 0; k < 200; k++) {
+    let h = te.newHand(null, [500, 500, 500, 500, 500].map((v, i) => (k % 7 === i ? 60 + (k % 5) * 30 : v)), k % 5, k + 1); h.banked = 0
+    const total = h.seats.reduce((a, s) => a + s.stack, 0) + te.totalPot(h)
+    for (let g = 0; g < 80 && h.street !== 'done' && h.street !== 'showdown' && h.toAct !== null; g++) {
+      const i = h.toAct
+      const before = te.totalPot(h)
+      h = te.applyAction(h, i, i === 0 ? ['call', 'raise', 'check', 'fold', 'shove'][(k + g) % 5] : te.botDecide(h, i))
+      if (h.street !== 'done' && h.street !== 'showdown') assert.ok(te.totalPot(h) >= before, 'the pot never shrinks mid-hand')
+    }
+    const after = h.seats.reduce((a, s) => a + s.stack, 0) + (h.street === 'done' || h.street === 'showdown' ? 0 : te.totalPot(h))
+    assert.equal(after, total, `hand ${k}: chips ${total} → ${after} (${h.result})`)
+  }
+})
+
+t('exercises: a missed card comes back at most twice, never more than once straight after itself; the bar counts retries', () => {
+  const v = ex => ({ ...ex, id: `${ex.id}v`, variantOf: ex.variantOf ?? ex.id })
+  let s = exm.startSession([fakeEx('fill-blank', 0)])
+  s = exm.applyVerdict(s, 'incorrect', v).session
+  assert.equal(s.queue.length, 1, 'comes back once even when it is the last card')
+  assert.equal(exm.progress01(s), 0)
+  s = exm.applyVerdict(s, 'incorrect', v).session
+  assert.equal(s.queue.length, 0, 'not a second time in a row'); assert.ok(exm.finished(s))
+  let t2 = exm.startSession([fakeEx('fill-blank', 0), fakeEx('decision', 1)])
+  t2 = exm.applyVerdict(t2, 'incorrect', v).session // fill → end
+  assert.equal(exm.progress01(t2), 0)
+  t2 = exm.applyVerdict(t2, 'correct', v).session
+  assert.equal(exm.progress01(t2), 0.5, '1 of 2 left (the retry counts)')
+  t2 = exm.applyVerdict(t2, 'incorrect', v).session // second miss, nothing else left → no third time
+  assert.ok(exm.finished(t2)); assert.equal(exm.progress01(t2), 1)
 })
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

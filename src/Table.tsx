@@ -349,7 +349,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
 
         <div className="gt-center" key={`c-${h.handNo}`}>
           {handOver && pot === 0
-            ? <div className="pot-line won">{(() => { const w = h.seats.map((x, i) => (isWinner(i) ? x.name : '')).filter(Boolean); return w.length === 1 && w[0] === 'אתה' ? 'הקופה שלך' : w.length ? `הקופה עברה ל${namesHe(w.map(n => (n === 'אתה' ? 'ך' : n)))}` : 'היד נגמרה' })()}</div>
+            ? <div className="pot-line won">{(() => { const w = h.seats.map((x, i) => (isWinner(i) ? x.name : '')).filter(Boolean); const amt = h.finalPot ? ` (${h.finalPot} צ׳יפים, ${shekel(h.finalPot / 10)})` : ''; return w.length === 1 && w[0] === 'אתה' ? `הקופה שלך${amt}` : w.length ? `הקופה${amt} עברה ל${namesHe(w.map(n => (n === 'אתה' ? 'ך' : n)))}` : 'היד נגמרה' })()}</div>
             : <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>}
           <div className="board" dir="ltr">
             {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}

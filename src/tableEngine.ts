@@ -27,9 +27,11 @@ export const THREEBET_TO = 90
 export interface Seat {
   name: string; isHero: boolean; stack: number; hole: [CardT, CardT] | null
   folded: boolean; allin: boolean; cRound: number; acted: boolean; last: string
+  inv?: number // everything this seat put in during the hand (side pots, round 3)
 }
 export type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown' | 'done'
 export interface HS {
+  finalPot?: number // the whole pot awarded when the hand ended (shown with the winner)
   seats: Seat[]; button: number; board: CardT[]; deck: CardT[]
   currentBet: number; raises: number; toAct: number | null; street: Street
   log: string[]; coach: string; result: string; handNo: number
@@ -64,7 +66,7 @@ export function newHand(prev: HS | null, stacks: number[], button: number, handN
   const post = (idx: number, amt: number) => {
     const s = seats[idx]
     const a = Math.min(amt, s.stack)
-    s.stack -= a; s.cRound += a
+    s.stack -= a; s.cRound += a; s.inv = (s.inv ?? 0) + a
     if (s.stack === 0) s.allin = true
     s.last = `הימור חובה ${chipsILS(a)}`
   }
@@ -103,15 +105,17 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
   if (kind === 'check') { s.last = 'צ׳ק' }
   if (kind === 'call') {
     const a = Math.min(h.currentBet - s.cRound, s.stack)
-    s.stack -= a; s.cRound += a; s.last = `שילם ${chipsILS(a)}`
+    s.stack -= a; s.cRound += a; s.inv = (s.inv ?? 0) + a; s.last = `שילם ${chipsILS(a)}`
     if (s.stack === 0) s.allin = true
   }
   if (kind === 'raise' || kind === 'bet') {
     const target = h.street === 'preflop'
       ? (h.currentBet <= 10 ? OPEN_TO : THREEBET_TO)
       : s.cRound + Math.max(10, Math.floor(pot / 2))
+    // facing a bet already bigger than our raise size (a big all-in): it is a call
+    if (target <= h.currentBet) return applyAction(h0, idx, 'call', coachLine, postLine)
     const a = Math.min(target - s.cRound, s.stack)
-    s.stack -= a; s.cRound += a
+    s.stack -= a; s.cRound += a; s.inv = (s.inv ?? 0) + a
     h.currentBet = s.cRound; h.raises++
     h.seats.forEach(x => { if (!x.folded && !x.allin) x.acted = false })
     s.last = h.street === 'preflop' ? `העלה ל־${chipsILS(s.cRound)}` : `הימר ${chipsILS(a)}`
@@ -119,7 +123,7 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
   }
   if (kind === 'shove') {
     const a = s.stack
-    s.cRound += a; s.stack = 0; s.allin = true
+    s.cRound += a; s.stack = 0; s.allin = true; s.inv = (s.inv ?? 0) + a
     if (s.cRound > h.currentBet) {
       h.currentBet = s.cRound; h.raises++
       h.seats.forEach(x => { if (!x.folded && !x.allin && x !== s) x.acted = false })
@@ -141,8 +145,8 @@ export function progress(h: HSB, lastIdx: number): HSB {
   if (alive.length === 1) {
     const w = alive[0]
     const pot = totalPot(h)
-    w.stack += pot
-    h.banked = 0; h.seats.forEach(s => { s.cRound = 0 })
+    w.stack += pot; h.finalPot = pot
+    h.banked = 0; h.seats.forEach(s => { s.cRound = 0; s.inv = 0 })
     h.street = 'done'; h.toAct = null
     h.result = resultLine([w.name], pot, ', כי כל השאר קיפלו.')
     h.log = [...h.log, h.result]
@@ -175,24 +179,53 @@ export function progress(h: HSB, lastIdx: number): HSB {
   return h
 }
 
+// Pots by contribution level (round 3: a short all-in won chips it never covered, and a
+// winner could be paid more than the pot). Each layer goes to the best hand among the players
+// still in who put in at least that much; a layer nobody else matched goes back to its owner.
+export interface PotShare { amount: number; winners: number[]; returned?: boolean } // returned: only its owner put chips in this layer
+export function splitPots(seats: Seat[], board: CardT[]): PotShare[] {
+  const levels = [...new Set(seats.map(s => s.inv ?? 0).filter(v => v > 0))].sort((a, b) => a - b)
+  const out: PotShare[] = []
+  let prev = 0
+  for (const L of levels) {
+    const amount = seats.reduce((sum, s) => sum + Math.max(0, Math.min(s.inv ?? 0, L) - prev), 0)
+    const contributors = seats.filter(s => (s.inv ?? 0) > prev).length
+    const eligible = seats.map((s, i) => ({ s, i })).filter(x => !x.s.folded && (x.s.inv ?? 0) >= L)
+    prev = L
+    if (!amount || !eligible.length) continue
+    let best: number[] | null = null
+    const scored = eligible.map(x => { const sc = evaluate7([...x.s.hole!, ...board]); if (!best || compareScores(sc, best) > 0) best = sc; return { ...x, sc } })
+    const winners = scored.filter(x => compareScores(x.sc, best!) === 0).map(x => x.i)
+    const returned = contributors === 1
+    const last = out[out.length - 1]
+    if (last && last.winners.join() === winners.join() && !!last.returned === returned) last.amount += amount
+    else out.push({ amount, winners, ...(returned ? { returned } : {}) })
+  }
+  return out
+}
 export function showdown(h: HSB): HSB {
   const pot = h.banked
-  const contenders = h.seats.map((s, i) => ({ s, i })).filter(x => !x.s.folded)
-  let best: number[] | null = null
-  const scored = contenders.map(x => {
-    const sc = evaluate7([...x.s.hole!, ...h.board])
-    if (!best || compareScores(sc, best) > 0) best = sc
-    return { ...x, sc }
-  })
-  const winners = scored.filter(x => compareScores(x.sc, best!) === 0)
-  const share = Math.floor(pot / winners.length)
-  let rem = pot - share * winners.length
-  winners.forEach(w => { w.s.stack += share + (rem > 0 ? 1 : 0); if (rem > 0) rem-- })
+  const pots = splitPots(h.seats, h.board)
+  h.finalPot = pots.reduce((a, p) => a + p.amount, 0)
+  for (const p of pots) {
+    const share = Math.floor(p.amount / p.winners.length)
+    let rem = p.amount - share * p.winners.length
+    p.winners.forEach(i => { h.seats[i].stack += share + (rem > 0 ? 1 : 0); if (rem > 0) rem-- })
+  }
   h.banked = 0
   h.street = 'showdown'; h.toAct = null
-  const desc = describeScore(best!, winners[0].s.hole!, h.board)
-  h.result = resultLine(winners.map(w => w.s.name), pot, `, עם ${desc}.`)
+  // contested pots only in the line (a returned uncalled bet is not "won")
+  const contested = pots.filter(p => !p.returned)
+  const main = contested[0] ?? pots[0]
+  const mw = main.winners.map(i => h.seats[i])
+  const best = evaluate7([...mw[0].hole!, ...h.board])
+  const desc = describeScore(best, mw[0].hole!, h.board)
+  const side = contested.slice(1).filter(p => p.amount > 0)
+  h.result = side.length
+    ? `${resultLine(mw.map(s => s.name), main.amount, `, עם ${desc}.`)} ${side.map(p => `קופת צד של ${chipsILS(p.amount)}: ${namesHe(p.winners.map(i => h.seats[i].name))}.`).join(' ')}`
+    : resultLine(mw.map(s => s.name), pots.reduce((a, p) => a + p.amount, 0) || pot, `, עם ${desc}.`)
   h.log = [...h.log, `חושפים קלפים. ${h.result}`]
+  h.seats.forEach(s => { s.inv = 0 })
   return h
 }
 

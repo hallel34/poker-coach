@@ -9,6 +9,7 @@ import { TERMS } from '../terms'
 import { SPOT_RULES } from '../rules'
 import { SPOT_LABEL } from '../skills'
 import { leadSentence } from '../hebrew'
+import { FACTOR } from '../stakes'
 import { ALL_HANDS } from '../hands'
 import type { Exercise, ExerciseType, Explanation } from './model'
 import { pick, shuffled, rngFrom } from './model'
@@ -164,13 +165,16 @@ function spotsFor(idea: IdeaId | undefined, types: string[] | undefined, ok: (s:
 
 // ---------- 5. the decision (swipe) ----------
 export interface DecisionPayload { situation: string; hero: CardT[]; board: CardT[]; pot: number; cost: number; labels: Partial<Record<ActKind, string>>; spotId: string }
-export function decisionFromSpot(s: Scenario): Exercise<DecisionPayload, ActKind> {
+// Every amount on a card comes from ONE source: the spot's numbers in the reference game
+// (₪0.50/₪1), times the player's stake factor (round 3, 2026-12-02: a ₪1/₪2 player saw ₪0.50/₪1
+// pots next to ₪2 bets). The labels are already scaled when the content loads (applyStakes).
+export function decisionFromSpot(s: Scenario, factor: number = FACTOR): Exercise<DecisionPayload, ActKind> {
   const labels: Partial<Record<ActKind, string>> = {}
   s.actions.forEach(a => { labels[actKind(a)!] = a })
   return {
     id: nextId('decision'), type: 'decision', conceptId: s.type, idea: s.idea, decision: true, difficulty: 2,
     prompt: 'מה עושים? החלק ימינה להעלאה, שמאלה לקיפול, או הקש לקריאה.',
-    payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot: s.pot, cost: s.cost ?? 0, labels, spotId: s.id },
+    payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot: s.pot * factor, cost: (s.cost ?? 0) * factor, labels, spotId: s.id },
     answer: actKind(s.actions[s.correct])!, explanation: spotExplanation(s),
   }
 }
@@ -189,15 +193,21 @@ export function betBand(target: number, step: number): { lo: number; hi: number 
   const r = (x: number) => Math.round(x / step) * step
   return { lo: r(target * 0.85), hi: Math.max(r(target * 1.2), r(target * 0.85) + step) }
 }
-export function betSizeFromSpot(s: Scenario): Exercise<BetSizePayload, BetSizeAnswer> {
-  const target = amountOf(s.actions[s.correct])!
-  const step = target >= 10 ? 1 : 0.5
+// the reference amount of the right bet: raiseTo when the spot has it, else read from the
+// (already scaled) label and brought back to the reference game
+export function betTargetRef(s: Scenario, factor: number = FACTOR): number {
+  return s.raiseTo ?? amountOf(s.actions[s.correct])! / factor
+}
+export function betSizeFromSpot(s: Scenario, factor: number = FACTOR): Exercise<BetSizePayload, BetSizeAnswer> {
+  const target = betTargetRef(s, factor) * factor
+  const step = (target >= 10 * factor ? 1 : 0.5) * factor
   const { lo, hi } = betBand(target, step)
-  const max = Math.max(Math.ceil((s.pot * 1.5) / step) * step, hi * 2)
+  const pot = s.pot * factor
+  const max = Math.max(Math.ceil((pot * 1.5) / step) * step, hi * 2)
   return {
     id: nextId('bet-size'), type: 'bet-size', conceptId: s.type, idea: s.idea, decision: true, difficulty: 2,
     prompt: 'גרור את הצ׳יפים לקופה: כמה להמר כאן?',
-    payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot: s.pot, cost: s.cost ?? 0, min: step, max, step, spotId: s.id },
+    payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot, cost: (s.cost ?? 0) * factor, min: step, max, step, spotId: s.id },
     answer: { lo, hi, target }, explanation: spotExplanation(s),
   }
 }
@@ -223,10 +233,10 @@ export function genMatch(rng: () => number): Exercise<MatchPayload, string[]> {
 // ---------- 10. pot odds ----------
 export interface PotOddsPayload { pot: number; call: number } // pot already includes the bet you face
 export function potOddsNeed(pot: number, call: number): number { return Math.round((100 * call) / (pot + call)) }
-export function genPotOdds(rng: () => number): Exercise<PotOddsPayload, number> {
-  const before = pick([6, 8, 10, 12, 15, 20, 24, 30, 40], rng)
+export function genPotOdds(rng: () => number, factor: number = FACTOR): Exercise<PotOddsPayload, number> {
+  const before = pick([6, 8, 10, 12, 15, 20, 24, 30, 40], rng) * factor
   const frac = pick([1 / 3, 1 / 2, 2 / 3, 3 / 4, 1], rng)
-  const bet = Math.max(1, Math.round(before * frac))
+  const bet = Math.max(factor, Math.round((before * frac) / factor) * factor)
   const pot = before + bet, call = bet
   const need = potOddsNeed(pot, call)
   return {

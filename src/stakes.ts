@@ -62,18 +62,16 @@ const MARK = '⁠'
 
 export function fmtNum(n: number): string {
   if (Number.isInteger(n)) return `${n}`
-  return n.toFixed(2).replace(/0$/, '')
+  return n.toFixed(2) // one format for money: "₪1.50", never "₪1.5" (round 3)
 }
 export function shekel(n: number, factor: number = FACTOR): string {
   return factor === 1 ? `₪${fmtNum(n)}` : `₪${MARK}${fmtNum(n * factor)}`
 }
 
-// Keeps the writer's style: "₪0.50" stays two-decimal, "₪7.5" stays one.
+// One format for money (round 3): whole shekels, or two decimals ("₪7.50").
 function scaleLiteral(lit: string, factor: number): string {
   const v = Number(lit) * factor
-  if (Number.isInteger(v)) return `${v}`
-  const decimals = lit.includes('.') ? lit.split('.')[1].length : 2
-  return v.toFixed(Math.max(decimals, v * 10 % 1 === 0 ? 1 : 2))
+  return Number.isInteger(v) ? `${v}` : v.toFixed(2)
 }
 
 // "שקל" in the content always means one big blind ("נכנס ליד בשקל אחד").

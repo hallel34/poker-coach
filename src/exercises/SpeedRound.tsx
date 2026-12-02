@@ -72,7 +72,7 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
             <CardRow label="הקלפים שלך">{ex.payload.hero.map((c, k) => <PCard key={k} c={c} size="lg" />)}</CardRow>
           </div>
         </div>
-        <div className={`dc-buttons${tapOnly ? ' visible' : ''}`} role="group" aria-label="ההחלטה">
+        <div className="dc-buttons visible" dir="ltr" role="group" aria-label="ההחלטה">
           {(['fold', 'call', 'raise'] as ActKind[]).filter(k => ex.payload.labels[k]).map(k => (
             <button key={k} type="button" className={`chip-opt dc-btn ${k}`} onClick={() => answer(k)}>{ex.payload.labels[k]}</button>
           ))}
