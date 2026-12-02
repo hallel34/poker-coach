@@ -7,6 +7,7 @@ export interface Wallet {
   coins: number      // balance
   earned: number     // lifetime earned (for stats; never decreases)
   items: string[]    // bought shop items, e.g. 'cardBack:gold'
+  freezeAt?: number  // the streak length that last earned a free freeze (2026-12-02)
   freezes: number    // streak freezes held (max FREEZE_MAX)
 }
 export const emptyWallet = (): Wallet => ({ coins: 0, earned: 0, items: [], freezes: 0 })
@@ -77,5 +78,11 @@ export function applyFreezes(w: Wallet, activeDays: string[], today: Date): { wa
 export function sanitizeWallet(raw: unknown): Wallet {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Wallet>
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0)
-  return { coins: n(r.coins), earned: n(r.earned), items: Array.isArray(r.items) ? r.items.filter(i => typeof i === 'string' && SHOP.some(s => s.id === i)) : [], freezes: Math.min(FREEZE_MAX, n(r.freezes)) }
+  return { coins: n(r.coins), earned: n(r.earned), items: Array.isArray(r.items) ? r.items.filter(i => typeof i === 'string' && SHOP.some(s => s.id === i)) : [], freezes: Math.min(FREEZE_MAX, n(r.freezes)), ...(r.freezeAt ? { freezeAt: n(r.freezeAt) } : {}) }
+}
+
+// Every 7 days in a row earn one streak freeze (max FREEZE_MAX). Once per milestone.
+export function freezeForStreak(w: Wallet, streak: number): { wallet: Wallet; earned: boolean } {
+  if (streak <= 0 || streak % 7 !== 0 || w.freezeAt === streak || w.freezes >= FREEZE_MAX) return { wallet: w, earned: false }
+  return { wallet: { ...w, freezes: w.freezes + 1, freezeAt: streak }, earned: true }
 }

@@ -421,6 +421,9 @@ export function recordXp(j: Journey, gain: number, d: Date = new Date()): Journe
 // Daily goal (brief task 2): progress comes from the same day stats the rest of
 // the app records — lessons finished, XP earned (every source), answers given.
 export const GOAL_HE: Record<DailyGoal, { title: string; target: number; unit: string }> = {
+  easy: { title: 'קל · 5 דקות ביום (שיעור אחד)', target: 1, unit: 'שיעורים' },
+  regular: { title: 'רגיל · 10 דקות ביום (2 שיעורים)', target: 2, unit: 'שיעורים' },
+  serious: { title: 'רציני · 20 דקות ביום (4 שיעורים)', target: 4, unit: 'שיעורים' },
   lesson: { title: 'לסיים שיעור אחד', target: 1, unit: 'שיעורים' },
   xp30: { title: 'לצבור 30 XP', target: 30, unit: 'XP' },
   answers10: { title: 'לענות על 10 שאלות תרגול', target: 10, unit: 'תשובות' },
@@ -428,7 +431,7 @@ export const GOAL_HE: Record<DailyGoal, { title: string; target: number; unit: s
 export function goalProgress(goal: DailyGoal, j: Journey, d: Date = new Date()): { value: number; target: number; done: boolean } {
   const day = j.days[todayKey(d)]
   const target = GOAL_HE[goal].target
-  const raw = goal === 'lesson' ? (day?.lessons ?? 0) : goal === 'xp30' ? (day?.xp ?? 0) : (day?.dec ?? 0)
+  const raw = goal === 'lesson' || goal === 'easy' || goal === 'regular' || goal === 'serious' ? (day?.lessons ?? 0) : goal === 'xp30' ? (day?.xp ?? 0) : (day?.dec ?? 0)
   return { value: Math.min(raw, target), target, done: raw >= target }
 }
 
