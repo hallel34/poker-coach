@@ -1,3 +1,4 @@
+import './exercises/exercises.css'
 import { useMemo, useState } from 'react'
 import type React from 'react'
 import type { Idea } from './scenarios'

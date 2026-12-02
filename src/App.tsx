@@ -18,7 +18,6 @@ import {
 import type { Level, Prefs, DailyGoal } from './prefs'
 import { loadPrefs, savePrefs, LEVEL_HE, TIME_GOALS, DEFAULT_GOAL } from './prefs'
 import { canSpeak } from './speech'
-import Placement from './Placement'
 import type { Journey } from './journey'
 import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, recordExtraDecisions, newlyUnlocked, questProgress, goalProgress, GOAL_HE, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
 import type { Celebration } from './Journey'
@@ -45,6 +44,7 @@ import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
 import { GENTLE_LESSONS } from './scoring'
 const Trainer = lazy(() => import('./Trainer'))
+const Placement = lazy(() => import('./Placement'))
 const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
   RangesPage: lazy(() => import('./Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => import('./Tools').then(m => ({ default: m.ChecklistPage }))),
@@ -1023,15 +1023,16 @@ function PokioApp() {
       {view.kind === 'settings' && <SettingsPage prefs={prefs} onPrefs={updatePrefs} />}
       {view.kind === 'shop' && <ShopPage j={journey} onBuy={id => updateJourney(j => { const r = buy(j.wallet, id); return r.ok ? { ...j, wallet: r.wallet } : j })} onWear={look => updateJourney(j => ({ ...j, look }))} />}
       {view.kind === 'placement' && (
-        <Placement
+        <Suspense fallback={<ScreenLoading />}><Placement
           key={view.idea}
+          tapOnly={prefs.tapOnly === true || reducedMotion()}
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
           onSave={p => saveTrainer(p)}
           onPass={(right, total) => { const st = settleIdea(tpRef.current, view.idea); tpRef.current = st; setTrainerProgress(st); saveTrainerProgress(st); updateGame(g => skipIdea(g, view.idea)); updateJourney(j => recordLesson(j, `בדיקה ודילוג: ${ideaOf(view.idea).title}`, right, total)) }}
           onStartLesson={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
           onExit={() => setView({ kind: 'path' })}
-        />
+        /></Suspense>
       )}
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />

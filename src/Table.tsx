@@ -425,15 +425,15 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
 
         {/* you: cards above, your plate below (never overlapping), chips beside it */}
         <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
-          {isWinner(0) && <div className="gt-badge k-win">זוכה</div>}
+          {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
             {hero.hole && !hero.folded && (
-              <span className="gt-odds-tag" dir="rtl">
+              <>{' '}<span className="gt-odds-tag" dir="rtl">
                 <span className="ot-hand">{h.board.length ? describeScore(evaluate7([...hero.hole, ...h.board]), hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
                 {!handOver && winPct !== null && <>{' '}</>}
                 {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח</span>}
-              </span>
+              </span></>
             )}
           </div>
           {' '}<div className="gt-hero-row">

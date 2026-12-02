@@ -69,7 +69,7 @@ try {
         assert.ok(await p.locator('.ex-sheet-why').isVisible(), '"למה?" opens the rule')
         await p.screenshot({ path: `${SHOTS}/sheet-wrong.png` })
         missedOnce = true
-        if (ex.decision) heartLoss++
+        if (t !== 'match-terms' && !/close/.test(sheet)) heartLoss++ // round 3: every mistake costs a heart (not a "close" amount, not matching)
         types.push(`${t}✗`)
       } else {
         assert.ok(/good/.test(sheet), `${t}: a right answer gives the green sheet (${sheet}) ${JSON.stringify(ex.answer)}`)
