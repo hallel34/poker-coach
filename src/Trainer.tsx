@@ -128,7 +128,7 @@ function Session({ idea, progressRef, applyAnswer, onExit, onRestart, focusTypes
 
   return (
     <div>
-      {burst > 0 && <CorrectBurst key={burst} text="נכון! הנקודה יושבת" onDone={() => setBurst(0)} />}
+      {burst > 0 && <CorrectBurst key={burst} text="נכון פעמיים ברצף: הנקודה יושבת" onDone={() => setBurst(0)} />}
       <div className="progress-line">
         {counter.kind === 'point'
           ? <>נקודה {counter.n} מתוך {counter.of}</>

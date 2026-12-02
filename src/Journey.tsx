@@ -352,7 +352,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         <div><b>{j.counters.dec}</b><span>{unitOf(j.counters.dec, 'החלטה', 'החלטות')}</span></div>
         <div><b>{acc === null ? '—' : `${acc}%`}</b><span>דיוק באימון</span></div>
         <div><b>{rank.done}/{rank.total}</b><span>נקודות יושבות</span></div>
-        <div><b>{j.counters.hands}</b><span>{unitOf(j.counters.hands, 'יד בשולחן', 'ידיים בשולחן')}</span></div>
+        <div><b>{j.counters.hands}</b><span>{unitOf(j.counters.hands, 'יד שהגיעה לפלופ', 'ידיים שהגיעו לפלופ')}</span></div>
       </div>
       <h2 className="settings-h">הדרגה שלך</h2>
       <ol className="league" aria-label="דרגות המיומנות">

@@ -116,8 +116,12 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     if (target <= h.currentBet) return applyAction(h0, idx, 'call', coachLine, postLine)
     const a = Math.min(target - s.cRound, s.stack)
     s.stack -= a; s.cRound += a; s.inv = (s.inv ?? 0) + a
-    h.currentBet = s.cRound; h.raises++
-    h.seats.forEach(x => { if (!x.folded && !x.allin) x.acted = false })
+    // a short stack that cannot reach the bet is all-in for less: the bet stays as it is
+    // (round 3: it lowered the bet, and the next "call" took chips back out of the pot)
+    if (s.cRound > h.currentBet) {
+      h.currentBet = s.cRound; h.raises++
+      h.seats.forEach(x => { if (!x.folded && !x.allin) x.acted = false })
+    }
     s.last = h.street === 'preflop' ? `העלה ל־${chipsILS(s.cRound)}` : `הימר ${chipsILS(a)}`
     if (s.stack === 0) s.allin = true
   }

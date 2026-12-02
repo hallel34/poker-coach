@@ -1518,6 +1518,14 @@ t('practice table: a short all-in can win only what it covered (side pot)', () =
   assert.equal(h.seats[3].stack, 800, 'kings win the 800 side pot from the queens')
 })
 
+t('practice table: a short "raise" for less than the bet is an all-in and does not lower the bet', () => {
+  let h = scriptedTable([25, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣')
+  h = run(h, [[3, 'call'], [4, 'call'], [0, 'call'], [1, 'call'], [2, 'check']])
+  h = run(h, [[1, 'check'], [2, 'check'], [3, 'bet']])
+  const bet = h.currentBet
+  h = te.applyAction(h, 4, 'call'); h = te.applyAction(h, 0, 'raise')
+  assert.ok(h.seats[0].allin); assert.equal(h.currentBet, bet, 'the bet stays')
+})
 t('practice table: a "raise" facing an all-in bigger than the 3-bet size puts in at least the amount to call', () => {
   let h = scriptedTable([200, 500, 500, 500, 500], [], 'K♣ 9♦ 4♠ 3♥ J♣')
   h = run(h, [[3, 'fold'], [4, 'fold'], [0, 'shove'], [1, 'fold']])
@@ -1890,7 +1898,7 @@ t('exercises: a miss comes back at the end as a variant (same type and concept) 
   assert.deepEqual(s.queue.map(x => x.id), ['build-hand0', 'pot-odds0', 'decision0v'])
   s = exm.applyVerdict(s, 'correct', variant).session
   r = exm.applyVerdict(s, 'incorrect', variant); s = r.session
-  assert.equal(r.attempt.heart, false, 'a knowledge card never costs a heart')
+  assert.equal(r.attempt.heart, true, 'round 3: every wrong answer costs a heart')
   assert.deepEqual(s.queue.map(x => x.id), ['decision0v', 'pot-odds0v'])
   s = exm.applyVerdict(s, 'incorrect', variant).session // the retry missed again → back once more
   assert.deepEqual(s.queue.map(x => x.id), ['pot-odds0v', 'decision0vv'])
@@ -2056,8 +2064,9 @@ t('stakes: every exercise amount follows the chosen game — ₪50, ₪100, ₪2
   }
 })
 
-t('practice table: chips are conserved in every hand, and a winner gets exactly the pot (200 random hands with bots)', () => {
-  for (let k = 0; k < 200; k++) {
+t('practice table: chips are conserved in every hand, and a winner gets exactly the pot (2,000 hands with bots, seeded)', () => {
+  let seed = 7; const rnd = Math.random; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  try { for (let k = 0; k < 2000; k++) {
     let h = te.newHand(null, [500, 500, 500, 500, 500].map((v, i) => (k % 7 === i ? 60 + (k % 5) * 30 : v)), k % 5, k + 1); h.banked = 0
     const total = h.seats.reduce((a, s) => a + s.stack, 0) + te.totalPot(h)
     for (let g = 0; g < 80 && h.street !== 'done' && h.street !== 'showdown' && h.toAct !== null; g++) {
@@ -2068,7 +2077,7 @@ t('practice table: chips are conserved in every hand, and a winner gets exactly 
     }
     const after = h.seats.reduce((a, s) => a + s.stack, 0) + (h.street === 'done' || h.street === 'showdown' ? 0 : te.totalPot(h))
     assert.equal(after, total, `hand ${k}: chips ${total} → ${after} (${h.result})`)
-  }
+  } } finally { Math.random = rnd }
 })
 
 t('exercises: a missed card comes back at most twice, never more than once straight after itself; the bar counts retries', () => {
@@ -2086,6 +2095,28 @@ t('exercises: a missed card comes back at most twice, never more than once strai
   assert.equal(exm.progress01(t2), 0.5, '1 of 2 left (the retry counts)')
   t2 = exm.applyVerdict(t2, 'incorrect', v).session // second miss, nothing else left → no third time
   assert.ok(exm.finished(t2)); assert.equal(exm.progress01(t2), 1)
+})
+
+t('hearts (round 3): every wrong answer costs one, except "close" on an amount and the word-matching card; praise fits the action', () => {
+  assert.equal(exm.costsHeart(fakeEx('build-hand', 0), 'incorrect'), true)
+  assert.equal(exm.costsHeart(fakeEx('bet-size', 0), 'close'), false)
+  assert.equal(exm.costsHeart(fakeEx('match-terms', 0), 'incorrect'), false)
+  assert.equal(exm.costsHeart(fakeEx('decision', 0), 'correct'), false)
+  const raise = { ...fakeEx('decision', 0), answer: 'raise' }, fold = { ...fakeEx('decision', 1), answer: 'fold' }
+  for (let k = 0; k < 6; k++) {
+    assert.ok(exm.PRAISE_BY.raise.includes(exm.praiseOf(raise, k)))
+    assert.ok(exm.PRAISE_BY.fold.includes(exm.praiseOf(fold, k)))
+    assert.ok(!/קריאה/.test(exm.praiseOf(raise, k)) && !/קריאה/.test(exm.praiseOf(fakeEx('who-wins', 0), k)), 'no "call" praise for a raise or a who-wins card')
+  }
+})
+
+t('a passed skip check settles every point of the idea (the banner counts them), without counting answers twice', () => {
+  let tp = mastery.recordAnswer({}, 'raise', 'size-matters', true)
+  const before = tp.raise['size-matters'].attempts
+  tp = mastery.settleIdea(tp, 'raise')
+  for (const t of spotTypesOfIdea('raise')) assert.ok(mastery.isMastered(tp, 'raise', t), t)
+  assert.equal(tp.raise['size-matters'].attempts, before)
+  assert.equal(skills.typesProgress(tp, 'raise', spotTypesOfIdea('raise')).mastered, spotTypesOfIdea('raise').length)
 })
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

@@ -296,6 +296,12 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
   const statusNodes = (): ReactNode[] => {
     if (handOver || !hero.hole) return []
     const parts: ReactNode[] = []
+    // after the player folds: only who is still playing (round 3 — it kept saying "יש לך כרגע…")
+    if (hero.folded) {
+      const others = h.seats.filter(s => !s.isHero && !s.folded).map(s => s.name)
+      parts.push(others.length > 1 ? `קיפלת. היד ממשיכה בין ${namesHe(others)}.` : 'קיפלת. היד נגמרת.')
+      return parts
+    }
     parts.push(streetHe[h.street] + '. ')
     if (h.board.length > 0) {
       // The board list is one bidi-isolated LTR run: each "10♣" reads
@@ -431,6 +437,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         {h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text">{money(h.coach)}</span><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{S.table.notCounted}</p>}
+        {handOver && countsAsFullHand(h as HSB) && <p className="hand-count-note reward" role="status">{S.table.reward}</p>}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
         {rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}

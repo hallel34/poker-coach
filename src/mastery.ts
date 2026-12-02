@@ -48,6 +48,13 @@ export function recordAnswer(p: TrainerProgress, idea: IdeaId, type: string, ok:
 }
 
 // Mastery % of an idea = mastered spot-types / all spot-types in the idea.
+// A passed skip check settles every point of the idea (round 3: the banner still read
+// "0/8 יושבות" after the unit was skipped). Attempts are not touched — nothing is counted twice.
+export function settleIdea(p: TrainerProgress, idea: IdeaId): TrainerProgress {
+  const next: Record<string, SpotProgress> = { ...(p[idea] ?? {}) }
+  for (const t of spotTypesOfIdea(idea)) { const sp = next[t] ?? emptySpot(); next[t] = { ...sp, streak: Math.max(sp.streak, 2), mastered: true } }
+  return { ...p, [idea]: next }
+}
 export function masteryPct(p: TrainerProgress, idea: IdeaId): number {
   const types = spotTypesOfIdea(idea)
   if (types.length === 0) return 0

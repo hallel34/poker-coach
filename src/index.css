@@ -2274,3 +2274,4 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .reminder-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .reminder-row label { display: flex; align-items: center; gap: 10px; }
 .reminder-time { width: auto; min-height: 44px; direction: ltr; }
+.hand-count-note.reward { background: var(--accent-soft); color: var(--gold-hi); }

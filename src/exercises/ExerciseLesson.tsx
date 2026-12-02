@@ -20,7 +20,7 @@ import type { BearPose } from '../Brand'
 import { IconClose, IconFlame, IconHeart } from '../Icons'
 import { N, plural } from '../hebrew'
 import type { Exercise, ExerciseType, Session, Verdict } from './model'
-import { startSession, current, applyVerdict, finished, progress01, praiseFor, CLOSE_LINE, MISS_LINE, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
+import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
 import { buildLesson } from './plan'
 import { variantOf } from './gen'
 import type { BuildHandPayload, BuildHandAnswer, BetSizeAnswer, ActKind, DecisionPayload, WhoWinsPayload, WhoWinsAnswer, SeatPayload } from './gen'
@@ -198,7 +198,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       <footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
         {sheet && (
           <div className="ex-sheet" role="status" aria-live="assertive" tabIndex={0}>
-            <div className="ex-sheet-h">{right ? praiseFor(checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : MISS_LINE}</div>
+            <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : MISS_LINE}</div>
             {!right && <div className="ex-sheet-answer">התשובה הנכונה: <b>{kind.answerText(ex as AnyEx)}</b></div>}
             <div className="ex-sheet-point"><span>הנקודה:</span> {ex.explanation.point}</div>
             {why ? (

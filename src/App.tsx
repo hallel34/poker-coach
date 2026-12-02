@@ -8,7 +8,7 @@ import { IDEAS, ideaOf, spotTypesOfIdea } from './scenarios'
 import { typesProgress, progressLabel } from './skills'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { loadTrainerProgress, saveTrainerProgress, masteryPct } from './mastery'
+import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea } from './mastery'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
@@ -1021,7 +1021,7 @@ function PokioApp() {
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
           onSave={p => saveTrainer(p)}
-          onPass={(right, total) => { updateGame(g => skipIdea(g, view.idea)); updateJourney(j => recordLesson(j, `בדיקה ודילוג: ${ideaOf(view.idea).title}`, right, total)) }}
+          onPass={(right, total) => { const st = settleIdea(tpRef.current, view.idea); tpRef.current = st; setTrainerProgress(st); saveTrainerProgress(st); updateGame(g => skipIdea(g, view.idea)); updateJourney(j => recordLesson(j, `בדיקה ודילוג: ${ideaOf(view.idea).title}`, right, total)) }}
           onStartLesson={() => { const nx = nextNode(); if (nx) openNode(nx); else setView({ kind: 'path' }) }}
           onExit={() => setView({ kind: 'path' })}
         />
