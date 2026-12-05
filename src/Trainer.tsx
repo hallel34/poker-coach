@@ -17,6 +17,7 @@ import { DAILY_XP } from './daily'
 import { plusXp } from './hebrew'
 import { Bear } from './Brand'
 import { CorrectBurst } from './Motion'
+import { MarkText } from './Icons'
 
 // ---------- one training session over an idea's spots ----------
 // Missed spots are re-inserted a few spots later (a different deal of the
@@ -50,8 +51,8 @@ export function IdeaIntro({ idea, mode = 'spots' }: { idea: Idea; mode?: 'spots'
       {' '}<div className="lesson">
         <h3>איך מתאמנים</h3>
         {mode === 'hands'
-          ? <p>משחקים ידיים אמיתיות, מההתחלה עד הסוף: אתה בוחר פעולה — והיד פשוט ממשיכה, בלי תשובה נכונה או לא נכונה באמצע. רק בסוף היד עוברים על כל ההחלטות שלך, אחת אחת. נקודה שטעית בה תחזור בתוך יד אחרת, עד שתענה עליה נכון פעמיים ברצף.</p>
-          : <p>סדרה של החלטות אמיתיות מהשולחן שלך, עם כסף על כל אחת. ענית לא נכון? הנקודה תחזור שוב — עם קלפים אחרים — עד שתענה עליה נכון פעמיים ברצף. רק אז היא נספרת כ"יושבת בראש".</p>}
+          ? <p>משחקים ידיים אמיתיות, מההתחלה עד הסוף: אתה בוחר פעולה — והיד פשוט ממשיכה, בלי תשובה נכונה או לא נכונה באמצע. רק בסוף היד עוברים על כל ההחלטות שלך, אחת אחת. נקודה שטעית בה תחזור בתוך יד אחרת, עד שתענה עליה נכון פעמיים ברצף, בשני ימים שונים.</p>
+          : <p>סדרה של החלטות אמיתיות מהשולחן שלך, עם כסף על כל אחת. ענית לא נכון? הנקודה תחזור שוב — עם קלפים אחרים — עד שתענה עליה נכון פעמיים ברצף, בשני ימים שונים. רק אז היא נספרת כ"יושבת בראש".</p>}
       </div>
     </>
   )
@@ -67,7 +68,8 @@ export function drillExercises(idea: Idea['id'], progress: TrainerProgress, focu
   if (focusTypes?.length) { const rank = (s: Scenario) => { const i = focusTypes.indexOf(s.type); return i < 0 ? focusTypes.length : i }; q = [...q].sort((a, b) => rank(a) - rank(b)) }
   return q.map(s => (!swipeable(s) && sizedSpot(s) ? betSizeFromSpot(s) : decisionFromSpot(s)))
 }
-export default function Trainer({ idea, progress, onSave, onBack, focusTypes, endInfo, onUntypedDecisions, onXp }: {
+export default function Trainer({ idea, progress, onSave, onBack, focusTypes, endInfo, onUntypedDecisions, onXp, onFinish }: {
+  onFinish?: (accuracy: number, xp: number) => void // round 4: settles the round's chips (none under 60%)
   endInfo: () => EndInfo
   onUntypedDecisions: (dec: number, ok: number) => void
   onXp: (xp: number) => void
@@ -110,12 +112,11 @@ export default function Trainer({ idea, progress, onSave, onBack, focusTypes, en
           onTrainerSave={p => { progressRef.current = p; onSave(p); force(x => x + 1) }}
           onUntypedDecisions={onUntypedDecisions}
           hearts={5} onLoseHeart={() => {}} onRefillHearts={() => {}}
-          noHearts finishable
-          onComplete={r => { if (r.xp > 0) onXp(r.xp) }}
+          noHearts finishable isDrill
+          onComplete={r => { onFinish?.(r.accuracy, r.xp); if (r.xp > 0) onXp(r.xp) }}
           endInfo={endInfo}
           onExit={onBack}
           onNext={() => setSessionKey(k => k + 1)}
-          nextTitle="עוד סבב"
         />
       )}
     </div>
@@ -163,7 +164,7 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
           <div className="mascot-row daily-result">
             <Bear pose={ok ? 'celebrate' : 'thumbs'} size={88} eager />
             <div className={`feedback ${ok ? 'good' : 'bad'}`}>
-              {ok ? <>✓ נכון. {withCards(spot.why)}</> : <>✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם.</>}
+              {ok ? <><MarkText text="✓ נכון." /> {withCards(spot.why)}</> : <MarkText text="✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם." />}
             </div>
           </div>
           {ok && <RuleBox type={spot.type} />}

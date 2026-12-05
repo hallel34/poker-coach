@@ -6,6 +6,7 @@ import { haptic } from '../../haptics'
 import type { OrderPayload } from '../gen'
 import { PCard, CardRow } from './common'
 import type { ExProps } from './common'
+import { IconArrowUp, IconArrowDown } from '../../Icons'
 
 const ROW = 74
 export default function OrderHands({ ex, locked, verdict, onChange }: ExProps<OrderPayload, string[], string[]>) {
@@ -36,8 +37,8 @@ export default function OrderHands({ ex, locked, verdict, onChange }: ExProps<Or
               <CardRow label={`יד ${i + 1}`}>{byId(id).cards.map((c, k) => <PCard key={k} c={c} size="sm" />)}</CardRow>
               {locked && rightPos !== i && <span className="ord-fix" aria-hidden="true">{rightPos + 1}</span>}
               <span className="ord-btns">
-                <button type="button" aria-label={`להזיז את יד ${i + 1} למעלה`} disabled={locked || i === 0} onClick={() => move(id, i - 1)}>▲</button>
-                <button type="button" aria-label={`להזיז את יד ${i + 1} למטה`} disabled={locked || i === order.length - 1} onClick={() => move(id, i + 1)}>▼</button>
+                <button type="button" aria-label={`להזיז את יד ${i + 1} למעלה`} disabled={locked || i === 0} onClick={() => move(id, i - 1)}><IconArrowUp /></button>
+                <button type="button" aria-label={`להזיז את יד ${i + 1} למטה`} disabled={locked || i === order.length - 1} onClick={() => move(id, i + 1)}><IconArrowDown /></button>
               </span>
             </li>
           )

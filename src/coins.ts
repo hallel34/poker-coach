@@ -18,6 +18,8 @@ export const COINS = {
   perCorrect: 1,       // every right answer (lessons, quick drill, daily challenge)
   perHand: 5,          // every counted practice-table hand (reached the flop)
 } as const
+// round 4: a lesson / practice round pays its chips only at this accuracy or above
+export const PASS_ACCURACY = 60
 export function earn(w: Wallet, amount: number): Wallet {
   const a = Math.max(0, Math.floor(amount))
   return a ? { ...w, coins: w.coins + a, earned: w.earned + a } : w

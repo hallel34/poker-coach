@@ -12,6 +12,8 @@ export interface SpotProgress {
   attempts: number
   correct: number
   mastered: boolean
+  okDays?: string[] // round 4: the days (YYYY-MM-DD) of the right answers in the current streak, last two
+  placed?: boolean // settled by a passed skip check
 }
 export type TrainerProgress = Partial<Record<IdeaId, Record<string, SpotProgress>>>
 
@@ -26,24 +28,33 @@ export function spotOf(p: TrainerProgress, idea: IdeaId, type: string): SpotProg
 // ONE definition of "יושבת" (settled), used by every screen (user test 2026-12-01): two right
 // answers in a row, and still true now. A wrong answer unsettles the point; it settles again
 // after two more right in a row. `mastered` on the record only remembers "was settled once".
+// Round 4: and on two DIFFERENT days (two right answers in one sitting settled a point — the text
+// promised "פעמיים ברצף", the player saw it after what felt like one). Records from before round 4
+// have no okDays and keep their old state.
 export const SETTLE_STREAK = 2
 export function isSettled(sp: SpotProgress | undefined): boolean {
-  return !!sp && sp.streak >= SETTLE_STREAK
+  if (!sp || sp.streak < SETTLE_STREAK) return false
+  return sp.placed === true || sp.okDays === undefined || sp.okDays.length >= 2
 }
+const localDay = (d: Date = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export function isMastered(p: TrainerProgress, idea: IdeaId, type: string): boolean {
   return isSettled(spotOf(p, idea, type))
 }
 
 // Record one answer. Returns a NEW progress object (does not mutate).
-export function recordAnswer(p: TrainerProgress, idea: IdeaId, type: string, ok: boolean): TrainerProgress {
+export function recordAnswer(p: TrainerProgress, idea: IdeaId, type: string, ok: boolean, day: string = localDay()): TrainerProgress {
   const prev = spotOf(p, idea, type)
   const streak = ok ? prev.streak + 1 : 0
+  const okDays = ok ? [...new Set([...(prev.okDays ?? []), day])].slice(-2) : []
   const next: SpotProgress = {
     streak,
     attempts: prev.attempts + 1,
     correct: prev.correct + (ok ? 1 : 0),
-    mastered: prev.mastered || streak >= SETTLE_STREAK,
+    mastered: false,
+    okDays,
+    ...(ok && prev.placed ? { placed: true } : {}),
   }
+  next.mastered = prev.mastered || isSettled(next)
   return { ...p, [idea]: { ...(p[idea] ?? {}), [type]: next } }
 }
 
@@ -52,7 +63,7 @@ export function recordAnswer(p: TrainerProgress, idea: IdeaId, type: string, ok:
 // "0/8 יושבות" after the unit was skipped). Attempts are not touched — nothing is counted twice.
 export function settleIdea(p: TrainerProgress, idea: IdeaId): TrainerProgress {
   const next: Record<string, SpotProgress> = { ...(p[idea] ?? {}) }
-  for (const t of spotTypesOfIdea(idea)) { const sp = next[t] ?? emptySpot(); next[t] = { ...sp, streak: Math.max(sp.streak, 2), mastered: true } }
+  for (const t of spotTypesOfIdea(idea)) { const sp = next[t] ?? emptySpot(); next[t] = { ...sp, streak: Math.max(sp.streak, 2), mastered: true, placed: true } }
   return { ...p, [idea]: next }
 }
 export function masteryPct(p: TrainerProgress, idea: IdeaId): number {
@@ -154,4 +165,20 @@ export type RoundCounter = { kind: 'point'; n: number; of: number } | { kind: 'r
 export function roundCounter(queueIds: string[], idx: number, originalIds: ReadonlySet<string>): RoundCounter {
   if (!originalIds.has(queueIds[idx])) return { kind: 'repeat' }
   return { kind: 'point', n: queueIds.slice(0, idx + 1).filter(id => originalIds.has(id)).length, of: originalIds.size }
+}
+
+// "חיזוק אישי" (Phase 3, 2026-12-05): the idea and the up-to-3 points the player misses most.
+// Order: lowest accuracy among points tried (at least 2 tries), then points tried but not settled.
+// null = nothing tried yet (the drill then starts from the first idea as usual).
+export function personalFocus(p: TrainerProgress, ideas: IdeaId[]): { idea: IdeaId; types: string[] } | null {
+  const rows: { idea: IdeaId; type: string; acc: number; tries: number }[] = []
+  for (const idea of ideas) for (const [type, s] of Object.entries(p[idea] ?? {})) {
+    if (!s || s.attempts === 0 || s.placed) continue
+    if (s.attempts >= 2 && s.correct / s.attempts >= 0.9 && s.streak >= 2) continue // solid: skip
+    rows.push({ idea, type, acc: s.correct / s.attempts, tries: s.attempts })
+  }
+  if (!rows.length) return null
+  rows.sort((a, b) => a.acc - b.acc || b.tries - a.tries)
+  const idea = rows[0].idea
+  return { idea, types: rows.filter(r => r.idea === idea).slice(0, 3).map(r => r.type) }
 }

@@ -23,7 +23,7 @@ const word = (h, fill = BRAND.ivory) => `<svg height="${h}" width="${Math.round(
 // loading screen inside index.html (replaced when the app mounts)
 {
   const html = new URL('index.html', ROOT)
-  const splash = `<!--splash--><div class="pk-splash" role="status" aria-label="PokerBear נטען"><img class="pk-emblem" src="/brand/emblem.webp" width="128" height="134" alt=""><div class="pk-word">${word(24)}</div><div class="pk-tag">PLAY SMART. THINK DEEP.</div><div class="pk-bar"><i></i></div></div><!--/splash-->`
+  const splash = `<!--splash--><div class="pk-splash" role="status" aria-label="PokerBear נטען"><img class="pk-emblem" src="/brand/emblem.webp" width="128" height="134" alt=""><div class="pk-word">${word(24)}</div><div class="pk-tag">PokerBear · משחקים חכם</div><div class="pk-bar"><i></i></div></div><!--/splash-->`
   writeFileSync(html, readFileSync(html, 'utf8').replace(/<!--splash-->[\s\S]*<!--\/splash-->/, splash))
 }
 

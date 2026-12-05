@@ -75,3 +75,33 @@ export function tableOdds(hero: CardT[], board: CardT[], cost: number | undefine
   const river = board.length === 3 ? chart(1 - ((47 - o.outs) / 47) * ((46 - o.outs) / 46)) : null
   return { price, improveNext: next, improveRiver: river, outs: o.outs }
 }
+
+// Display only: how often your hand wins against RANDOM hands of everyone
+// still in (ties count half, like the lessons' win bars). Never looks at the
+// bots' real cards. A seeded sampler keeps the number steady between renders.
+// Round 4: 2,000 deals (±1–2 points); the label says it is against random hands, and how many.
+export function winVsRandom(hole: CardT[], board: CardT[], opponents: number, iters = 2000): number {
+  if (opponents < 1) return 100
+  const key = (c: CardT) => c.r * 4 + 'shdc'.indexOf(c.s)
+  const used = new Set([...hole, ...board].map(key))
+  const rest = newDeck().filter(c => !used.has(key(c)))
+  let seed = [...hole, ...board].reduce((a, c) => (a * 31 + key(c) + 7) >>> 0, 2166136261)
+  const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
+  let score = 0
+  const need = 5 - board.length
+  for (let it = 0; it < iters; it++) {
+    const d = rest.slice()
+    const take = () => d.splice(Math.floor(rnd() * d.length), 1)[0]
+    const full = [...board]
+    for (let k = 0; k < need; k++) full.push(take())
+    const mine = evaluate7([...hole, ...full])
+    let lose = false, ties = 0
+    for (let o = 0; o < opponents && !lose; o++) {
+      const c = compareScores(mine, evaluate7([take(), take(), ...full]))
+      if (c < 0) lose = true; else if (c === 0) ties++
+    }
+    if (!lose) score += ties > 0 ? 1 / (ties + 1) : 1
+  }
+  return Math.round((score / iters) * 100)
+}
+

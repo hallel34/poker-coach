@@ -22,7 +22,13 @@ import { N, plural } from '../hebrew'
 import type { Exercise, ExerciseType, Session, Verdict } from './model'
 import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
 import { buildLesson } from './plan'
-import { variantOf } from './gen'
+import { variantOf as variantOfBase } from './gen'
+import { whyFacts, whyLines } from '../why'
+import type { Position } from '../poker'
+import { isRuleExercise, ruleVariant, rulesOfExercise } from '../content/smartExercises'
+import { loadRuleProgress, saveRuleProgress, recordRuleAnswer } from '../content/ruleMastery'
+// a rule exercise (כללי המשחק החכם) gets its retry from the rules generator
+const variantOf = (e: Exercise, seed: number): Exercise => isRuleExercise(e) ? ruleVariant(e, seed) : variantOfBase(e, seed)
 import type { BuildHandPayload, BuildHandAnswer, BetSizeAnswer, ActKind, DecisionPayload, WhoWinsPayload, WhoWinsAnswer, SeatPayload } from './gen'
 import * as G from './grade'
 import type { ExProps } from './ui/common'
@@ -67,7 +73,7 @@ const POSE: Record<Mood, BearPose> = { idle: 'wave', think: 'think', happy: 'thu
 
 export interface LessonResult { xp: number; correct: number; decisions: number; accuracy: number; perfect: boolean; seconds: number; missedTypes: string[]; bestCombo: number }
 
-export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, noHearts = false, finishable = false, title, tapOnly = false, gentleSizing = false, exercises }: {
+export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, noHearts = false, finishable = false, isDrill = false, title, tapOnly = false, gentleSizing = false, exercises }: {
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -84,6 +90,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   onBonusXp?: (xp: number) => void // the speed round after the lesson
   noHearts?: boolean // the quick drill: practice, no hearts
   finishable?: boolean // a "סיים" button that ends early with a summary (the quick drill)
+  isDrill?: boolean // round 4: the quick drill says "התרגול", ends with "חזרה למסלול" + "עוד סבב"
   title?: string
   endInfo: () => EndInfo // read after the lesson is saved: streak, daily goal, quests
   tapOnly?: boolean
@@ -124,6 +131,11 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   useEffect(() => () => { if (moodTimer.current) clearTimeout(moodTimer.current) }, [])
 
   const record = (e: Exercise, right: boolean) => {
+    if (isRuleExercise(e)) {
+      let p = loadRuleProgress()
+      for (const id of rulesOfExercise(e)) p = recordRuleAnswer(p, id, e.type, right)
+      saveRuleProgress(p)
+    }
     if (e.idea && SPOT_TYPES.has(e.conceptId)) { tp.current = recordAnswer(tp.current, e.idea as Idea['id'], e.conceptId, right); onTrainerSave(tp.current) }
     else onUntypedDecisions(1, right ? 1 : 0)
   }
@@ -136,7 +148,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     record(ex, right)
     if (right) { play('ding'); haptic('light'); react('happy') } else { play('low'); haptic('error'); react('sad') }
     if (practice) { extra.current = { dec: extra.current.dec + 1, ok: extra.current.ok + (right ? 1 : 0) }; return }
-    const { session, attempt } = applyVerdict(s, v, e => variantOf(e, seed.current++))
+    const { session, attempt } = applyVerdict(s, v, e => variantOf(e, seed.current++), ex.type === 'match-terms' ? (value as { mistakes?: number } | null)?.mistakes ?? 0 : 0)
     if (attempt.combo === COMBO_AT || attempt.combo === COMBO_GLOW || (attempt.combo > COMBO_GLOW && attempt.combo % 5 === 0)) {
       setComboMsg(`${attempt.combo} ברצף!`); play('combo'); if (attempt.combo >= COMBO_GLOW) react('party'); window.setTimeout(() => setComboMsg(null), 1600)
     }
@@ -173,7 +185,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   })
 
   if (speed) return <SpeedRound tapOnly={tapOnly} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
-  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} />
+  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
 
   const p = progress01(s)
   const glow = s.combo >= COMBO_GLOW
@@ -182,8 +194,8 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   return (
     <div className="ex-screen" role="dialog" aria-label={title ?? `שיעור: ${idea.title} · ${node.title}`}>
       <header className="ex-top">
-        <button className="ex-x" onClick={() => setConfirmExit(true)} aria-label="יציאה מהשיעור"><IconClose size={22} /></button>
-        <div className={`ex-bar${glow ? ' glow' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label="ההתקדמות בשיעור" ref={progressRef}>
+        <button className="ex-x" onClick={() => setConfirmExit(true)} aria-label={isDrill ? 'יציאה מהתרגול' : 'יציאה מהשיעור'}><IconClose size={22} /></button>
+        <div className={`ex-bar${glow ? ' glow' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label={isDrill ? 'ההתקדמות בתרגול' : 'ההתקדמות בשיעור'} ref={progressRef}>
           <span className="ex-bar-fill" style={{ transform: `scaleX(${Math.max(0.02, p)})` }} />
           {s.combo >= COMBO_AT && <span className="ex-flame" style={{ insetInlineStart: `calc(${Math.max(2, p * 100)}% - 12px)` }} aria-hidden="true"><IconFlame size={20} /></span>}
         </div>
@@ -211,10 +223,17 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
             <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : MISS_LINE}</div>
             {!right && <div className="ex-sheet-answer">התשובה הנכונה: <b>{kind.answerText(ex as AnyEx)}</b></div>}
             <div className="ex-sheet-point"><span>הנקודה:</span> {ex.explanation.point}</div>
+            {!right && ruleMistake(ex) && (
+              <div className="ex-sheet-why ex-rule-miss">
+                <p><b>הטעות הנפוצה:</b> {ruleMistake(ex)!.mistake}</p>
+                {' '}<p><b>למה:</b> {ruleMistake(ex)!.why}</p>
+              </div>
+            )}
             {why ? (
               <div className="ex-sheet-why">
                 <p><b>הכלל:</b> {ex.explanation.rule}</p>
                 {ex.explanation.whenDifferent && <p><b>מתי זה אחרת:</b> {ex.explanation.whenDifferent}</p>}
+                {whyOf(ex).map(l => <p key={l} className="ex-why-fact">{l}</p>)}
               </div>
             ) : <button type="button" className="ex-why-btn" onClick={() => setWhy(true)}>למה?</button>}
           </div>
@@ -225,11 +244,11 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       </footer>
 
       {confirmExit && (
-        <div className="ex-confirm-back" role="dialog" aria-modal="true" aria-label="לצאת מהשיעור?">
+        <div className="ex-confirm-back" role="dialog" aria-modal="true" aria-label={isDrill ? 'לצאת מהתרגול?' : 'לצאת מהשיעור?'}>
           <div className="ex-confirm">
             <Bear pose="rest" size={70} />
             <h3>בטוח שאתה רוצה לצאת?</h3>
-            {' '}<p>תאבד את ההתקדמות בשיעור הזה.</p>
+            {' '}<p>{isDrill ? 'תאבד את ההתקדמות בתרגול הזה.' : 'תאבד את ההתקדמות בשיעור הזה.'}</p>
             <button className="big-btn" onClick={() => setConfirmExit(false)}>להמשיך ללמוד</button>
             <button className="big-btn secondary ex-leave" onClick={onExit}>לצאת</button>
           </div>
@@ -240,3 +259,19 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
 }
 function useN(): [number, () => void] { const [n, setN] = useState(0); return [n, () => setN(x => x + 1)] }
 export { rngFrom }
+
+// a smart-rule exercise carries the rule's common mistake and its reason (smartExercises.ts)
+function ruleMistake(ex: Exercise): { mistake: string; why: string } | null {
+  const e = ex.explanation as Exercise['explanation'] & { mistake?: string; why?: string }
+  return e.mistake && e.why ? { mistake: e.mistake, why: e.why } : null
+}
+
+// Phase 3: the numbers behind a decision card (pot odds % and ratio, the seat when it has one)
+function whyOf(ex: Exercise): string[] {
+  const y = ex.payload as { pot?: number; toCall?: number; call?: number; pos?: Position }
+  if (ex.type !== 'decision' && ex.type !== 'pot-odds') return []
+  // a decision card: only the price of the call (its tap), never the cost of a raise
+  const pot = y.pot ?? 0, call = ex.type === 'pot-odds' ? y.call ?? 0 : y.toCall ?? 0
+  if (!(pot > 0 && call > 0) && !y.pos) return []
+  return whyLines(whyFacts({ pos: y.pos, pot, call }))
+}

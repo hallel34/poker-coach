@@ -78,14 +78,14 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
         </span>
         {' '}<span className="pc-profile"><IconUser size={18} />פרופיל</span>
       </button>
-      <div className="stats-bar">
+      {' '}<div className="stats-bar">
         <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" onClick={() => setCal(true)}>
           <IconFlame size={18} className="ic-flame" /><b>{streak}</b>{' '}<span className="stat-sub">{streakUnit(streak)}</span>
         </button>
-        <div className="stat-pill" title="נקודות ניסיון">
+        {' '}<div className="stat-pill" title="נקודות ניסיון">
           <IconBolt size={18} className="ic-xp" /><b className={game.xp >= 10000 ? "xp-long" : undefined}><CountUp value={game.xp} />{" "}{' '}<small className="stat-unit">XP</small></b>{' '}<span className="stat-sub">{lvl.level.title}</span>
         </div>
-        {' '}<div className="stat-pill hearts-pill" title="לבבות — מתמלאים שוב בחצות">
+        {' '}<div className="stat-pill hearts-pill" title="לבבות — לב חדש כל 30 דקות, ומלא בכל יום חדש">
           <IconHeart size={18} className="ic-heart" /><b>{game.hearts}</b>{' '}<span className="stat-sub">לבבות</span>
         </div>
       </div>
@@ -104,7 +104,7 @@ export function CoachCard({ j, onDrill, flagged = [] }: { j: Journey; onDrill: (
   if (!anyData) {
     return (
       <section className="home-card coach-card">
-        <Eyebrow>PokerBear Coach</Eyebrow>
+        <Eyebrow>המאמן של PokerBear</Eyebrow>
         <div className="mascot-row">
           <Bear pose="think" size={84} />
           <div>
@@ -118,7 +118,7 @@ export function CoachCard({ j, onDrill, flagged = [] }: { j: Journey; onDrill: (
   const trend = c.recent.thisWeek !== null && c.recent.lastWeek !== null ? c.recent.thisWeek - c.recent.lastWeek : null
   return (
     <section className="home-card coach-card">
-      <Eyebrow>PokerBear Coach</Eyebrow>
+      <Eyebrow>המאמן של PokerBear</Eyebrow>
       <h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       {' '}<div className="coach-grid">
         <div className="cg-item good"><span className="cg-k">החוזקה שלך</span>{' '}<b>{strong ? ideaOf(strong.idea).title : 'עוד אין רעיון שיושב חזק'}</b>{' '}{strong && <span className="cg-v">{strengthLabel(strong.acc!, false)}</span>}</div>
@@ -141,7 +141,7 @@ export function QuestsCard({ j }: { j: Journey }) {
   const doneN = qs.filter(q => q.done).length
   return (
     <section className="home-card quests-card">
-      <Eyebrow>Daily Quests</Eyebrow>
+      <Eyebrow>משימות יומיות</Eyebrow>
       <h3 className="hc-h"><IconGift size={18} />משימות היום{' '}<span className="hc-count">{doneN}/{qs.length}</span></h3>
       <ul className="quest-list">
         {qs.map(({ quest, value, done }) => (
@@ -166,7 +166,7 @@ export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea
   const idea = ideaOf(w.idea)
   return (
     <section className={`home-card weekly-card${w.done ? ' done' : ''}`}>
-      <Eyebrow>Poker Challenges</Eyebrow>
+      <Eyebrow>אתגרי פוקר</Eyebrow>
       <div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span>{' '}<span className="wk-xp">{plusXp(50)}</span></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
       {' '}<p className="hc-sub">לענות נכון על {N.point(w.target)} שונות מהרעיון הזה עד סוף השבוע.</p>
@@ -187,7 +187,7 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
   const idea = ideaOf(spot.idea)
   return (
     <section className={`home-card daily-card${d.done ? ' done' : ''}`}>
-      <Eyebrow>Poker Challenges</Eyebrow>
+      <Eyebrow>אתגרי פוקר</Eyebrow>
       <div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span>{' '}<span className="wk-xp">{plusXp(DAILY_XP)}</span></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
       {!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
@@ -361,7 +361,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           const current = rank.title === r.title
           return (
             <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}>
-              <span className="lg-num">{i + 1}</span>{' '}<b>{r.title}</b>{' '}<span className="lg-min">{r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}</span>
+              <span className="lg-num">{i + 1}</span>{' '}<b>{r.title}</b>{' '}<span className="lg-min">{r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}</span>{' '}
             </li>
           )
         })}
@@ -498,10 +498,10 @@ export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string)
                 <b>{it.title}</b>
                 {' '}<small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? (worn ? 'בשימוש' : 'שלך') : 'משנה רק את המראה'}</small>
               </span>
-              {has
+              {' '}{has
                 ? (worn ? <span className="shop-tag">בשימוש</span> : <button className="big-btn secondary shop-btn" onClick={() => { if (it.kind !== 'freeze') onWear({ ...j.look, [it.kind]: it.value }) }}>ללבוש</button>)
                 : <button className="big-btn shop-btn" disabled={short || full} onClick={() => onBuy(it.id)} aria-label={`לקנות ${it.title} ב־${it.price} צ׳יפים`}>
-                    {full ? 'מלא' : <><CoinIcon size={16} />{it.price}</>}
+                    {full ? 'מלא' : <><CoinIcon size={16} />{' '}{it.price}</>}
                   </button>}
             </li>
           )

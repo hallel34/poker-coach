@@ -1,5 +1,5 @@
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
 import type { CardT } from './poker'
@@ -8,11 +8,11 @@ import { IDEAS, ideaOf, spotTypesOfIdea } from './scenarios'
 import { typesProgress, progressLabel } from './skills'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea } from './mastery'
+import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea, personalFocus } from './mastery'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
-  loseHeart, refillHearts, refreshHearts, MAX_HEARTS, awardCompletion, levelOf, todayKey, streakOf,
+  loseHeart, refillHearts, refreshHearts, minutesToNextHeart, MAX_HEARTS, awardCompletion, levelOf, todayKey, streakOf,
   EXAM_XP, TABLE_XP, FINISH_XP, CHESTS, CHALLENGE_HANDS, CHALLENGE_XP, REVIEW_AFTER_UNITS, chestState, challengeState, unitDone, markExtra, currentNodeId, skippableIdea, skipIdea, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
 import type { Level, Prefs, DailyGoal } from './prefs'
@@ -23,15 +23,15 @@ import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetwee
 import type { Celebration } from './Journey'
 import { ShopPage, CoinChip, StreakCalendar, PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
-import { IconUser, IconCalendar, IconChest, IconRepeat, IconJump } from './Icons'
+import { IconUser, IconCalendar, IconChest, IconRepeat, IconJump, IconExternal, IconSpeaker, IconMute } from './Icons'
 import { S } from './strings'
 import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
-import { earn, buy, applyFreezes, freezeForStreak, COINS } from './coins'
+import { earn, buy, applyFreezes, freezeForStreak, COINS, PASS_ACCURACY } from './coins'
 import { AccountCard, useCloudSync } from './Account'
-import { streakUnit, N } from './hebrew'
+import { streakUnit, N, kv } from './hebrew'
 import { BrandSheet, BrandLogo, BrandLoader, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
@@ -39,6 +39,8 @@ import { dailySpot, DAILY_XP } from './daily'
 const Table = lazy(() => import('./Table'))
 const Lesson = lazy(() => import('./Lesson'))
 const ExerciseLesson = lazy(() => import('./exercises/ExerciseLesson'))
+const RuleLesson = lazy(() => import('./content/RuleLesson'))
+const RulesPath = lazy(() => import('./content/RulesPath'))
 import { reducedMotion } from './motion'
 import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
@@ -367,11 +369,12 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
     const off = OFFS[pos++ % OFFS.length]
     const isCur = st === 'current'
     return (
-      <div key={node.id} ref={isCur ? curRef : undefined} data-lesson={node.kind === 'idea' ? node.id : undefined} className={`zz-node ${st}${isCur && unlocking ? ' unlocking' : ''}`} style={{ ['--zz-off' as string]: `${off}px` }}>
+      <Fragment key={node.id}>
+      <div ref={isCur ? curRef : undefined} data-lesson={node.kind === 'idea' ? node.id : undefined} className={`zz-node ${st}${isCur && unlocking ? ' unlocking' : ''}`} style={{ ['--zz-off' as string]: `${off}px` }}>
         {isCur && (
           <div className="zz-bubble">
             <span className="zz-title">{node.title}</span>
-            <button className="big-btn continue-btn" onClick={open}><IconPlay size={15} />{game.doneNodes.length === 0 ? 'התחל' : 'המשך'}</button>
+            {' '}<button className="big-btn continue-btn" onClick={open}><IconPlay size={15} />{game.doneNodes.length === 0 ? 'התחל' : 'המשך'}</button>
             {skip && node.idea === skip && (
               <div className="skip-card zz-skip">
                 <span>כבר מכיר את "{ideaOf(skip).title}"?</span>
@@ -389,17 +392,20 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
         {!isCur && (
           <span className="zz-label" aria-hidden="true">
             {node.title}
-            <small>{st === 'done' ? 'הושלם' : st === 'open' ? (playedEarly ? 'שיחקת · פתוח תמיד' : 'פתוח תמיד') : st === 'locked' ? 'נעול' : ''}</small>
+            {' '}<small>{st === 'done' ? 'הושלם' : st === 'open' ? (playedEarly ? 'שיחקת · פתוח תמיד' : 'פתוח תמיד') : st === 'locked' ? 'נעול' : ''}</small>
           </span>
         )}
-        {isCur && onboardingCard}
       </div>
+      {/* round 4: the first-visit questions sit in the flow right after the current node, in
+          their own stacking context (the next nodes and the bear drew over the card) */}
+      {isCur && onboardingCard}
+      </Fragment>
     )
   }
   // new players: the two short questions sit right under the first lesson's start button (T3:
   // the first lesson is one tap away and stays on the first screen)
   const onboardingCard = onboarding ? (
-    <div className="zz-onboarding">
+    <div className="zz-onboarding" role="region" aria-label="היכרות קצרה">
       {prefs.level === null || editLevel
         ? <LevelCard value={prefs.level} goal={prefs.dailyGoal ?? DEFAULT_GOAL} onGoal={g => onPrefs({ ...prefs, dailyGoal: g })} onPick={l => {
             setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l, dailyGoal: prefs.dailyGoal ?? DEFAULT_GOAL })
@@ -425,15 +431,15 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
             <section key={idea.id} className={`zz-section unit-${ui}`} data-idea={idea.id}>
               <div className="zz-banner">
                 <span className="zz-letter" aria-hidden="true">{ui + 1}</span>
-                {' '}<span className="zz-bt"><span>יחידה {ui + 1}: {idea.title}</span>{' '}<small className="zz-sub">{progressLabel(typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)))}</small></span>
+                {' '}<span className="zz-bt"><span>{kv(`יחידה ${ui + 1}`, idea.title)}</span>{' '}<small className="zz-sub">{progressLabel(typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)))}</small></span>
                 {canJump && <button className="zz-jump" onClick={() => onPlacement(idea.id)} aria-label={`בדיקה קצרה ודילוג על יחידה ${ui + 1}`}><IconJump size={22} /></button>}
               </div>
-              {ideaNodes(idea.id).map(renderNode)}
+              {' '}{ideaNodes(idea.id).map(renderNode)}
               <div className={`zz-node extra challenge ${ch}`} style={{ ['--zz-off' as string]: `${OFFS[pos++ % OFFS.length]}px` }}>
                 <button className={`pnode ${ch === 'done' ? 'done' : ch === 'ready' ? 'open' : 'locked'}`} onClick={() => (ch === 'locked' ? tapLocked() : onChallenge(idea.id))} aria-label={`אתגר היחידה: ${CHALLENGE_HANDS} ידיים מול הבוטים${ch === 'done' ? ' — הושלם' : ch === 'locked' ? ' — נעול' : ''}`}>
                   {ch === 'done' ? <IconCheck size={26} /> : <IconCards size={26} />}
                 </button>
-                <span className="zz-label" aria-hidden="true">אתגר היחידה<small>{ch === 'done' ? 'הושלם' : ch === 'ready' ? `${CHALLENGE_HANDS} ידיים מול הבוטים` : 'נעול'}</small></span>
+                <span className="zz-label" aria-hidden="true">אתגר היחידה{' '}<small>{ch === 'done' ? 'הושלם' : ch === 'ready' ? `${CHALLENGE_HANDS} ידיים מול הבוטים` : 'נעול'}</small></span>
               </div>
               {CHESTS.filter(c => c.afterUnit === ui).map(c => {
                 const cs = chestState(game, c, IDEAS.map(i => i.id))
@@ -480,22 +486,22 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
       <button className={`hs-pill streak-btn${streak > 0 ? ' hot' : ''}`} onClick={() => setCal(true)} aria-haspopup="dialog" aria-label={`${streak} ${streakUnit(streak)} — לוח החודש`}>
         <IconFlame size={20} className="ic-flame" /><b>{streak}</b>{' '}<span className="stat-sub sr-only">{streakUnit(streak)}</span>
       </button>
-      <button className="hs-pill hearts" aria-label={`${N.heart(game.hearts)} — הסבר`} aria-expanded={tip === 'hearts'} onClick={() => setTip(t => (t === 'hearts' ? null : 'hearts'))}><IconHeart size={20} className="ic-heart" /><b>{game.hearts}</b></button>
-      <button className="hs-pill xp" aria-label={`${game.xp} XP, היעד היומי ${gp.value} מתוך ${gp.target} — הסבר`} aria-expanded={tip === 'xp'} onClick={() => setTip(t => (t === 'xp' ? null : 'xp'))}>
+      {' '}<button className="hs-pill hearts" aria-label={`${N.heart(game.hearts)} — הסבר`} aria-expanded={tip === 'hearts'} onClick={() => setTip(t => (t === 'hearts' ? null : 'hearts'))}><IconHeart size={20} className="ic-heart" /><b>{game.hearts}</b></button>
+      {' '}<button className="hs-pill xp" aria-label={`${game.xp} XP, היעד היומי ${gp.value} מתוך ${gp.target} — הסבר`} aria-expanded={tip === 'xp'} onClick={() => setTip(t => (t === 'xp' ? null : 'xp'))}>
         <span className="hs-goal" style={{ ['--g' as string]: `${gpct * 3.6}deg` }} aria-hidden="true"><IconBolt size={16} className="ic-xp" /></span>{' '}<b>{game.xp} XP</b>
       </button>
       {tip && (
         <div className="hs-tip" role="dialog" aria-label={tip === 'hearts' ? 'לבבות' : 'XP והיעד היומי'} onClick={() => setTip(null)}>
           {tip === 'hearts'
-            ? <><b>{N.heart(game.hearts)}</b>{' '}<span>לב יורד רק על החלטה לא נכונה, אף פעם לא על מזל. נגמרו? תרגיל חזרה אחד מחזיר לב, והלבבות מתמלאים מחדש כל יום.</span></>
-            : <><b>היום: {todayXp} XP · היעד: {GOAL_HE[goal].title} ({gp.value}/{gp.target})</b>{' '}<span>XP מקבלים על כל תשובה נכונה, עם בונוס על רצף ועל שיעור מושלם. סך הכול: {game.xp} XP.</span></>}
+            ? <><b>{N.heart(game.hearts)}</b>{' '}<span>לב יורד רק על החלטה לא נכונה, אף פעם לא על מזל. נגמרו? תרגיל חזרה אחד מחזיר לב. לב חדש מגיע כל 30 דקות{minutesToNextHeart(game) !== null ? ` (הבא בעוד ${minutesToNextHeart(game)} דקות)` : ''}, ובכל יום חדש הלבבות מתמלאים.</span></>
+            : <><b>{kv('היום', `${todayXp} XP`)} · {kv('היעד', `${GOAL_HE[goal].title} (${gp.value}/${gp.target})`)}</b>{' '}<span>XP מקבלים על כל תשובה נכונה, עם בונוס על רצף ועל שיעור מושלם. סך הכול: {game.xp} XP.</span></>}
         </div>
       )}
-      {onToday && (
+      {onToday && (<>{' '}
         <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft === 1 ? 'משימה אחת פתוחה' : `${questsLeft} משימות פתוחות`}` : 'היום שלי'}>
           <IconGift size={20} /><span className="hs-label">היום</span>{' '}{questsLeft > 0 && <span className="hs-badge">{questsLeft}</span>}
         </button>
-      )}
+      </>)}
     </div>
   )
 }
@@ -546,7 +552,7 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
         <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
           <span className="tool-ic"><IconCards /></span>
           {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span>{' '}<span className="tool-sub">{S.tools.nashSub}</span></span>
-          {' '}<span className="tool-ext-tag" aria-hidden="true">↗</span>
+          {' '}<span className="tool-ext-tag" aria-hidden="true"><IconExternal /></span>
           {' '}<span className="sr-only">{S.tools.opensOutside}</span>
         </a>
       </div>
@@ -574,7 +580,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' }
+type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'ruleLesson'; lessonId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' }
 
 export default function App() {
   if (typeof location !== 'undefined' && location.hash === '#brand') return <BrandSheet />
@@ -592,6 +598,7 @@ function PokioApp() {
   const pushed = useRef(0)
   const fromPop = useRef(false)
   const skipPop = useRef(0)
+  const [ruleLock, setRuleLock] = useState<string | null>(null)
   const isRoot = (k: View['kind']) => k === 'path' || k === 'drill' || k === 'table' || k === 'tools'
   const backOf = (v: View): View => v.kind === 'day' ? { kind: 'lessons' }
     : v.kind === 'hands' ? { kind: 'handsList' }
@@ -683,12 +690,45 @@ function PokioApp() {
   const rec = recommendedDay()
   void rec
 
+  // ---- round 4: chips for a lesson or a practice round are held until it ends, and paid only at
+  // ≥ 60% accuracy (a round with 3 mistakes out of 4 paid chips and XP before) ----
+  const coinSession = useRef<{ coins: number; right: number; total: number; settled?: boolean } | null>(null)
+  const xpSettled = useRef(0)
+  const earnCoins = (n: number) => {
+    if (n <= 0) return
+    // after a session was paid (the end screen), its late bonuses are paid at once, not held
+    if (coinSession.current && !coinSession.current.settled) coinSession.current.coins += n
+    else updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
+  }
+  const tallyAnswers = (right: number, total: number) => { if (coinSession.current) { coinSession.current.settled = false; coinSession.current.right += right; coinSession.current.total += total } }
+  // a finished lesson/round: pay its chips (incl. the completion XP's) at ≥ 60%, then start afresh
+  const finishCoinSession = (accuracy: number, xp: number) => {
+    const c = coinSession.current
+    xpSettled.current += xp
+    const coins = (c?.coins ?? 0) + COINS.perXp * xp
+    if (accuracy >= PASS_ACCURACY && coins > 0) updateJourney(j => ({ ...j, wallet: earn(j.wallet, coins) }))
+    if (c) coinSession.current = { coins: 0, right: 0, total: 0, settled: true }
+  }
+  const sessionKey = view.kind === 'lesson' ? `lesson:${view.nodeId}` : view.kind === 'ruleLesson' ? `rules:${view.lessonId}` : view.kind === 'drillIdea' ? `drill:${view.idea}` : null
+  useEffect(() => {
+    if (!sessionKey) return
+    coinSession.current = { coins: 0, right: 0, total: 0 }
+    return () => {
+      // left before the end: pay what was earned only if the answers so far reach 60%
+      const c = coinSession.current; coinSession.current = null
+      if (c && c.coins > 0 && c.total > 0 && (100 * c.right) / c.total >= PASS_ACCURACY) updateJourney(j => ({ ...j, wallet: earn(j.wallet, c.coins) }))
+    }
+  }, [sessionKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // XP earned per day (daily goal): every XP gain, whatever its source, is added to today
   const seenXp = useRef(game.xp)
   useEffect(() => {
     const gain = game.xp - seenXp.current
     seenXp.current = game.xp
-    if (gain > 0) updateJourney(j => recordXp({ ...j, wallet: earn(j.wallet, COINS.perXp * gain) }, gain))
+    if (gain <= 0) return
+    // XP a finished session already paid its chips for (or withheld them, under 60%) is not paid twice
+    const paid = Math.min(gain, xpSettled.current); xpSettled.current -= paid
+    updateJourney(j => recordXp(j, gain))
+    earnCoins(COINS.perXp * (gain - paid))
   }, [game.xp]) // eslint-disable-line react-hooks/exhaustive-deps
   // every 7 days in a row earns a streak freeze (stage 6, 2026-12-02)
   useEffect(() => {
@@ -734,8 +774,9 @@ function PokioApp() {
     updateJourney(j => {
       const answers = answersBetween(prev, p, j)
       const next = recordAnswers(j, answers, new Date(), checkOnly)
-      return checkOnly ? next : { ...next, wallet: earn(next.wallet, COINS.perCorrect * answers.filter(a => a.ok).length) }
+      return next
     })
+    if (!checkOnly) { const ans = answersBetween(prev, p, journey); const ok = ans.filter(a => a.ok).length; tallyAnswers(ok, ans.length); earnCoins(COINS.perCorrect * ok) }
     setTrainerProgress(p)
     saveTrainerProgress(p)
     updateGame(g => clearSettledReinforcement(g, p))
@@ -782,13 +823,13 @@ function PokioApp() {
         idea={idea}
         trainerProgress={trainerProgress}
         onTrainerSave={saveTrainer}
-        onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
         hearts={game.hearts}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
         tapOnly={prefs.tapOnly === true || reducedMotion()}
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={n => updateGame(g => refillHearts(g, new Date(), Math.min(MAX_HEARTS, g.hearts + n)))}
-        onComplete={r => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); updateGame(g => recordLessonResult(awardCompletion(g, node.id, r.xp), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${idea.title} · ${node.title}`, r.correct, r.decisions)) }}
+        onComplete={r => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); finishCoinSession(r.accuracy, r.xp); updateGame(g => recordLessonResult(awardCompletion(g, node.id, r.xp), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${idea.title} · ${node.title}`, r.correct, r.decisions)) }}
         onShare={() => {
           const st = streakOf(game)
           const leveled = levelOf(game.xp).level.title !== levelOf(lessonStartXp.current).level.title
@@ -813,6 +854,36 @@ function PokioApp() {
     )
   }
 
+  // a lesson of "כללי המשחק החכם" (2026-12-05): the same full-screen lesson, rule exercises inside
+  if (view.kind === 'ruleLesson') {
+    const lessonId = view.lessonId
+    return (
+      <Suspense fallback={<ScreenLoading />}>
+      <RuleLesson
+        key={lessonId}
+        lessonId={lessonId}
+        idea={ideaOf(IDEAS[0].id)}
+        trainerProgress={trainerProgress}
+        onTrainerSave={saveTrainer}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+        hearts={game.hearts}
+        tapOnly={prefs.tapOnly === true || reducedMotion()}
+        onLoseHeart={() => updateGame(g => loseHeart(g))}
+        onRefillHearts={n => updateGame(g => refillHearts(g, new Date(), Math.min(MAX_HEARTS, g.hearts + n)))}
+        onComplete={r => { finishCoinSession(r.accuracy, r.xp); updateGame(g => ({ ...g, xp: g.xp + r.xp })); updateJourney(j => recordLesson(j, 'כללי המשחק החכם', r.correct, r.decisions)) }}
+        endInfo={() => ({
+          streak: streakOf(game),
+          streakUp: (journey.days[todayKey()]?.lessons ?? 0) === 1,
+          goal: { ...goalProgress(prefs.dailyGoal ?? 'lesson', journey), label: GOAL_HE[prefs.dailyGoal ?? 'lesson'].title },
+          quests: questProgress(journey).map(q => ({ title: q.quest.title, done: q.done })),
+        })}
+        onExit={() => setView({ kind: 'path', from: lessonId })}
+        onNext={() => setView({ kind: 'path', from: lessonId })}
+      />
+      </Suspense>
+    )
+  }
+
   // the full scripted hands (the earlier lesson player), one tap away in the tools
   if (view.kind === 'hands') {
     const node = nodeById(view.nodeId)
@@ -829,7 +900,7 @@ function PokioApp() {
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={(n?: number) => updateGame(g => refillHearts(g, new Date(), n))}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
-        onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
         onComplete={(gain, r) => { updateGame(g => ({ ...recordLessonResult(g, node.id, r.correct, r.decisions, r.missedTypes), xp: g.xp + gain })); updateJourney(j => recordLesson(j, `ידיים מלאות · ${ideaOf(node.idea!).title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
         onShare={() => {
@@ -869,6 +940,7 @@ function PokioApp() {
         </div>
         {' '}<div className="topbar-end">
           {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
+          <button className="icon-btn sound-toggle" onClick={() => updateJourney(j => ({ ...j, sound: !j.sound }))} aria-pressed={journey.sound} aria-label={journey.sound ? 'השתקת צלילים' : 'הפעלת צלילים'}>{journey.sound ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>
           <CoinChip coins={journey.wallet.coins} onClick={() => setView({ kind: 'shop' })} />
           {view.kind !== 'profile' && <button className="icon-btn" onClick={() => setView({ kind: 'profile' })} aria-label="הפרופיל שלי"><IconUser size={20} /></button>}
         </div>
@@ -899,6 +971,14 @@ function PokioApp() {
           onChallenge={idea => setView({ kind: 'table', challenge: idea })}
           onReview={() => { const due = IDEAS.map(i => ({ i: i.id, n: dueTypes(journey, i.id).length })).sort((a, b) => b.n - a.n)[0]; setView({ kind: 'drillIdea', idea: due.i, focus: dueTypes(journey, due.i) }) }}
         />
+     
+      )}
+      {/* the smart rules open after the first lesson (not during the first-run questions) */}
+      {view.kind === 'path' && (game.doneNodes.length > 0 || game.xp > 0) && (
+        <Suspense fallback={null}>
+          {ruleLock && <div className="lock-msg" role="status">{ruleLock}</div>}
+          <RulesPath onLesson={id => setView({ kind: 'ruleLesson', lessonId: id })} onLocked={m => { setRuleLock(m); window.setTimeout(() => setRuleLock(null), 2600) }} />
+        </Suspense>
       )}
       {view.kind === 'today' && (
         <TodayPage game={game} trainerProgress={trainerProgress} prefs={prefs} onPrefs={updatePrefs} journey={journey}
@@ -968,6 +1048,21 @@ function PokioApp() {
           <h1 className="page">תרגול מהיר</h1>
           {' '}<div className="sub">המצבים הקצרים, אחד אחד, עם הסבר מיד אחרי כל החלטה. השיעורים במפה משחקים ידיים מלאות; כאן מתאמנים על נקודה אחת בכל פעם.</div>
           {' '}<div className="day-list">
+            {(() => {
+              // "חיזוק אישי": the points this player misses most, in one short round (Phase 3)
+              const f = personalFocus(trainerProgress, IDEAS.map(i => i.id))
+              if (!f) return null
+              const idea = ideaOf(f.idea)
+              return (
+                <button className="day-card personal-drill" onClick={() => setView({ kind: 'drillIdea', idea: f.idea, focus: f.types })}>
+                  <div className="day-num"><IconTarget size={24} /></div>
+                  {' '}<div>
+                    <div className="t">חיזוק אישי</div>
+                    {' '}<div className="s">{`${f.types.length === 1 ? 'הנקודה שהכי קשה לך עכשיו' : `${N.point(f.types.length)} שהכי קשות לך עכשיו`} · ${idea.title}`}</div>
+                  </div>
+                </button>
+              )
+            })()}
             {IDEAS.map(idea => {
               const pct = masteryPct(trainerProgress, idea.id)
               return (
@@ -1005,9 +1100,10 @@ function PokioApp() {
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
           onSave={saveTrainer}
-          onBack={() => setView({ kind: 'drill' })}
-          onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
+          onBack={() => setView({ kind: 'path' })}
+          onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
           onXp={xp => updateGame(g => ({ ...g, xp: g.xp + xp }))}
+          onFinish={finishCoinSession}
           endInfo={() => ({
             streak: streakOf(game),
             streakUp: false,

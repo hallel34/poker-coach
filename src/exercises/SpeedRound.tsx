@@ -1,16 +1,18 @@
 // 12. "סבב מהיר" (bonus after a lesson): 60 seconds of preflop decisions. Swipe right = raise,
-// left = fold, tap = call. Right answers in a row grow the multiplier (×2 at 3, ×3 at 5,
-// ×4 at 8). No hearts here — it is a bonus. Tap-only: three buttons.
+// left = fold, tap = call. Right answers in a row grow the multiplier (×2 at 3, ×3 at 6,
+// ×4 at 10); a wrong answer resets it and says so. No hearts here — it is a bonus. Tap-only: three buttons.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { play } from '../sound'
 import { haptic } from '../haptics'
 import { reducedMotion } from '../motion'
-import { speedDeck, speedMultiplier, SPEED_SECONDS, SPEED_XP } from './gen'
+import { speedDeck, speedMultiplier, SPEED_SECONDS, SPEED_XP, callWord } from './gen'
 import type { ActKind } from './gen'
 import { rngFrom } from './model'
 import { PCard, CardRow } from './ui/common'
 import { withCards } from '../RichText'
 import { Bear } from '../Brand'
+import { IconArrowLeft, IconArrowRight } from '../Icons'
+import { kv } from '../hebrew'
 
 export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; tapOnly?: boolean }) {
   const deck = useMemo(() => speedDeck(rngFrom(Date.now() % 1e9)), [])
@@ -23,6 +25,7 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
   const [right, setRight] = useState(0)
   const [flash, setFlash] = useState<'ok' | 'bad' | null>(null)
   const [dx, setDx] = useState(0)
+  const [reset, setReset] = useState(false) // "המכפיל אופס" shows for a moment
   const drag = useRef<{ x: number; moved: boolean } | null>(null)
   const over = left <= 0
   useEffect(() => {
@@ -35,7 +38,7 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
     if (over || !ex.payload.labels[k]) return
     const ok = k === ex.answer
     if (ok) { const m = speedMultiplier(streak + 1); setXp(x => x + SPEED_XP * m); setRight(r => r + 1); setStreak(s => s + 1); play('ding'); haptic('light') }
-    else { setStreak(0); play('low'); haptic('error') }
+    else { if (speedMultiplier(streak) > 1) { setReset(true); window.setTimeout(() => setReset(false), 1100) } setStreak(0); play('low'); haptic('error') }
     setFlash(ok ? 'ok' : 'bad'); setDx(0)
     window.setTimeout(() => { setFlash(null); setI(n => n + 1) }, reducedMotion() ? 100 : 260)
   }
@@ -57,12 +60,13 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
     <div className="ex-screen speed" role="dialog" aria-label="סבב מהיר">
       <header className="ex-top speed-top">
         <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות</span>
-        {' '}<span className={`speed-mult m${mult}`} aria-live="polite">×{mult}</span>
+        {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}</span>
+        {reset && <span className="speed-reset" role="status">המכפיל אופס</span>}
         {' '}<span className="speed-xp" dir="ltr">+{xp} XP</span>
       </header>
       <div className="speed-bar" aria-hidden="true"><span style={{ transform: `scaleX(${left / total})` }} /></div>
       <main className="ex-body speed-body">
-        <div className="dc-hints" dir="ltr" aria-hidden="true"><span className="dc-hint fold">← קיפול</span>{' '}<span className="dc-hint call">הקשה: קריאה</span>{' '}<span className="dc-hint raise">העלאה →</span></div>
+        <div className="dc-hints" dir="ltr" aria-hidden="true"><span className="dc-hint fold"><IconArrowLeft /> קיפול</span>{' '}<span className="dc-hint call">{kv('הקשה', callWord(ex.payload.toCall ?? 0))}</span>{' '}<span className="dc-hint raise">העלאה <IconArrowRight /></span></div>
         {' '}<div className="dc-stage">
           <div key={i} className={`dc-card speed-card${flash ? ` f-${flash}` : ''}`} style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }}
             onPointerDown={e => { if (tapOnly) return; drag.current = { x: e.clientX, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) }}

@@ -26,8 +26,9 @@ export function gradePotOdds(ex: Exercise<unknown, number>, pct: number): Verdic
 export const gradeDecision = (ex: Exercise<unknown, ActKind>, k: ActKind): Verdict => (k === ex.answer ? 'correct' : 'incorrect')
 export const gradeWhoWins = (ex: Exercise<unknown, WhoWinsAnswer>, w: WhoWinsAnswer): Verdict => (w === ex.answer ? 'correct' : 'incorrect')
 export const gradeOrder = (ex: Exercise<unknown, string[]>, order: string[]): Verdict => (order.join() === ex.answer.join() ? 'correct' : 'incorrect')
-// match: done when every pair is found; more than one wrong tap or the clock running out = a miss
-export const gradeMatch = (r: { allFound: boolean; mistakes: number; timedOut: boolean }): Verdict => (r.allFound && !r.timedOut && r.mistakes <= 1 ? 'correct' : 'incorrect')
+// match: every pair found = right, always (round 4: "כל הזוגות נמצאו!" was followed by "כמעט");
+// the clock running out first = a miss. Wrong taps cost a heart from the second one (model.costsHeart).
+export const gradeMatch = (r: { allFound: boolean; mistakes: number; timedOut: boolean }): Verdict => (r.allFound ? 'correct' : 'incorrect')
 export function gradeOuts(ex: Exercise<OutsPayload, string[]>, picked: string[]): Verdict {
   const want = new Set(ex.answer)
   const got = new Set(picked)

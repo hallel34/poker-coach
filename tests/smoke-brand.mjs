@@ -15,7 +15,7 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   // the loading screen is in the HTML itself (before any script runs)
   const raw = await (await page.request.get(`${BASE}/`)).text()
-  assert.ok(raw.includes('pk-splash') && raw.includes('PLAY SMART. THINK DEEP.'), 'loading screen in index.html')
+  assert.ok(raw.includes('pk-splash') && raw.includes('PokerBear · משחקים חכם'), 'loading screen in index.html (Hebrew)')
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
   assert.equal(await page.locator('.pk-splash').count(), 0, 'loading screen replaced by the app')
   assert.equal(await page.title(), 'PokerBear — Play Smart. Think Deep.')
@@ -49,7 +49,7 @@ try {
   await check('home (minimal)')
   await page.locator('.level-opt', { hasText: 'שיחקתי כמה פעמים' }).click(); await page.locator('.setup-later').click() // finish onboarding → "today"
   await page.locator('.today-btn').click(); await page.locator('.today').waitFor(); await check('today')
-  for (const h of ['Daily Quests', 'Poker Challenges', 'PokerBear Coach']) assert.ok(await page.getByText(h, { exact: true }).count() > 0, `"today" shows ${h}`)
+  for (const h of ['משימות יומיות', 'אתגרי פוקר', 'המאמן של PokerBear']) assert.ok(await page.getByText(h, { exact: true }).count() > 0, `"today" shows ${h}`)
   for (const h of ['Player Card', 'PokerBear League', 'Hall of Fame']) assert.equal(await page.getByText(h, { exact: true }).count(), 0, `reserved name ${h} not on "today"`)
   console.log(`✓ PokerBear naming on ${seen.length} screens, no old name; branded sections present, reserved names absent`)
   // bear renders load (decoded, transparent WebP) where they are used; the header mark is the head render
@@ -59,7 +59,7 @@ try {
   // first-launch intro: plays on #intro, skippable, then the app
   await page.goto(`${BASE}/#intro`); await page.reload({ waitUntil: 'networkidle' }) // a hash change alone does not reload
   await page.locator('.mo-intro').waitFor()
-  assert.ok(await page.locator('.mo-intro .pokio-emblem').isVisible() && (await page.locator('.mo-intro').innerText()).includes('PLAY SMART. THINK DEEP.'))
+  assert.ok(await page.locator('.mo-intro .pokio-emblem').isVisible() && (await page.locator('.mo-intro').innerText()).includes('PokerBear · משחקים חכם'))
   assert.equal(await page.locator('.mo-skip').count(), 0, 'no "דלג" on the splash (round 3) — a tap still ends it')
   await page.locator('.mo-intro').click()
   await page.locator('.mo-intro').waitFor({ state: 'detached' })

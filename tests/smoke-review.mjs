@@ -38,7 +38,8 @@ try {
     // minimal home (2026-12-01): only the stats row and the path; secondary cards live on "today"
     const r = await p.evaluate(() => {
       const cta = document.querySelector('.continue-btn'), b = cta.getBoundingClientRect(), tab = document.querySelector('.tabbar').getBoundingClientRect()
-      return { inView: b.top >= 0 && b.bottom <= tab.top, n: document.querySelectorAll('.continue-btn').length, secondary: document.querySelectorAll('.player-card, .goal-card, .weekly-card, .quests-card, .coach-card, .daily-card').length }
+      const top = tab.top < innerHeight / 2 // ≥768px: the nav is a bar at the top (Phase 3)
+      return { inView: top ? b.top >= tab.bottom && b.bottom <= innerHeight : b.top >= 0 && b.bottom <= tab.top, n: document.querySelectorAll('.continue-btn').length, secondary: document.querySelectorAll('.player-card, .goal-card, .weekly-card, .quests-card, .coach-card, .daily-card').length }
     })
     assert.ok(r.n === 1 && r.inView && r.secondary === 0, `${w}×${h} ${returning ? 'returning' : 'new'}: ${JSON.stringify(r)}`)
     // the sticky top row never covers the start button; every other circle has a name

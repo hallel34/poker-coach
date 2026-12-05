@@ -172,7 +172,8 @@ try {
         await open1.click()
         await p.locator('.gt-sizer').waitFor()
         const chips = await p.locator('.gt-sizer .sizer-chips button').allInnerTexts()
-        assert.deepEqual(chips.map(x => x.trim()), kind === 'bet' ? ['½ קופה', '⅔ קופה', 'קופה'] : ['פי 2.5', 'פי 3', 'קופה'])
+        const sets = kind === 'bet' ? [['½ קופה', '⅔ קופה', 'קופה']] : [['פי 2.5', 'פי 3', 'קופה'], ['פי 3', 'פי 4', 'קופה']] // the second: before the flop, nobody raised
+        assert.ok(sets.some(x => JSON.stringify(x) === JSON.stringify(chips.map(c => c.trim()))), `shortcuts: ${chips}`)
         const r = await p.evaluate(() => {
           const els = [...document.querySelectorAll('.gt-sizer button, .gt-bet-range')]
           return { small: els.filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent), off: els.filter(e => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || b.bottom > innerHeight }).map(e => e.textContent), min: +document.querySelector('.gt-bet-range').min, max: +document.querySelector('.gt-bet-range').max }

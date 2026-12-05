@@ -5,6 +5,7 @@ import { play } from '../../sound'
 import { haptic } from '../../haptics'
 import type { SeatPayload } from '../gen'
 import type { ExProps } from './common'
+import { IconRotate } from '../../Icons'
 
 const POS = [{ x: 50, y: 88 }, { x: 12, y: 66 }, { x: 12, y: 30 }, { x: 50, y: 10 }, { x: 88, y: 30 }, { x: 88, y: 66 }]
 export default function SeatPick({ ex, locked, verdict, onChange }: ExProps<SeatPayload, number, number>) {
@@ -16,7 +17,7 @@ export default function SeatPick({ ex, locked, verdict, onChange }: ExProps<Seat
   return (
     <div className={`ex-seats${verdict ? ` v-${verdict}` : ''}`}>
       <div className="seat-table" dir="ltr">
-        <div className="seat-felt"><span className="seat-turn" aria-hidden="true">↻ התור זז עם כיוון השעון</span></div>
+        <div className="seat-felt"><span className="seat-turn" aria-hidden="true"><IconRotate /> התור זז עם כיוון השעון</span></div>
         {POS.slice(0, seats).map((p, i) => (
           <button key={i} type="button" disabled={locked} aria-pressed={seat === i} aria-label={`כיסא ${i + 1}${roleHe(i) ? `, ${roleHe(i)}` : ''}`}
             className={`seat-btn${seat === i ? ' on' : ''}${locked && i === ex.answer ? ' right' : ''}${locked && seat === i && i !== ex.answer ? ' wrong' : ''}`}

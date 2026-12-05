@@ -89,7 +89,7 @@ export function progress01(s: Session): number { const all = s.done + s.queue.le
 
 // Apply a checked answer. `variant` makes the retry card for a miss (other cards/numbers);
 // it is put at the END of the queue. Returns the new session and what happened.
-export function applyVerdict(s: Session, verdict: Verdict, variant: (ex: Exercise) => Exercise): { session: Session; attempt: Attempt } {
+export function applyVerdict(s: Session, verdict: Verdict, variant: (ex: Exercise) => Exercise, mistakes = 0): { session: Session; attempt: Attempt } {
   const ex = s.queue[0]
   if (!ex) throw new Error('no exercise to check')
   const retry = !!ex.variantOf
@@ -97,7 +97,7 @@ export function applyVerdict(s: Session, verdict: Verdict, variant: (ex: Exercis
   const combo = right ? s.combo + 1 : 0
   const xp = right ? (retry ? XP_RETRY : XP_FIRST) + (combo >= COMBO_AT ? XP_COMBO : 0) : 0
   const root = ex.variantOf ?? ex.id
-  const attempt: Attempt = { exId: ex.id, root, conceptId: ex.conceptId, type: ex.type, verdict, retry, xp, combo, heart: costsHeart(ex, verdict) }
+  const attempt: Attempt = { exId: ex.id, root, conceptId: ex.conceptId, type: ex.type, verdict, retry, xp, combo, heart: costsHeart(ex, verdict, mistakes) }
   const rest = s.queue.slice(1)
   // a miss comes back at the end, at most twice — and it may follow itself directly only once
   // (round 3: one card came back 4 times in a row)
@@ -135,8 +135,10 @@ export function shuffled<T>(arr: readonly T[], rng: () => number): T[] {
 // ---------- praise (10 rotating lines) ----------
 // Hearts (round 3): every wrong answer costs one — except "close" on an amount, and the
 // word-matching card (a wrong tap there only flashes red and vibrates).
-export function costsHeart(ex: Exercise, verdict: Verdict): boolean {
-  return verdict === 'incorrect' && ex.type !== 'match-terms'
+// round 4: matching costs a heart on the second wrong pair in the same card (the first is a free
+// slip); finding every pair is always right. Every other card: a wrong answer costs a heart.
+export function costsHeart(ex: Exercise, verdict: Verdict, mistakes = 0): boolean {
+  return ex.type === 'match-terms' ? mistakes >= 2 : verdict === 'incorrect'
 }
 // Praise that fits what was done (round 3: "יופי של קריאה!" came after a raise).
 export const PRAISE = ['יפה!', 'בדיוק!', 'מעולה!', 'נכון מאוד!', 'כל הכבוד!', 'מדויק!', 'בול!', 'ככה עושים את זה!']

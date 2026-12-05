@@ -15,6 +15,7 @@ import { haptic } from '../haptics'
 import type { LessonResult } from './ExerciseLesson'
 import { ShareButton } from '../Journey'
 import type { ShareInput } from '../share'
+import { PASS_ACCURACY } from '../coins' // below it: no chips, and "כדאי לנסות שוב" instead of "completed"
 
 export interface EndInfo {
   streak: number
@@ -44,9 +45,13 @@ function Ring({ pct, size = 64 }: { pct: number; size?: number }) {
 }
 const timeHe = (s: number) => (s < 60 ? `${s} שניות` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} דקות`)
 
-export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onSpeed, onShare, idea }: {
+export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onSpeed, onShare, idea, practice = false, onAgain }: {
   result: LessonResult; info: EndInfo; onNext?: () => void; nextTitle?: string | null; onExit: () => void; onSpeed?: () => void; onShare?: () => ShareInput; idea: Idea
+  practice?: boolean // the quick drill: "התרגול", not "השיעור"
+  onAgain?: () => void // the quick drill: "עוד סבב" as a secondary button next to "חזרה"
 }) {
+  const pass = result.accuracy >= PASS_ACCURACY
+  const doneTitle = !pass ? 'כדאי לנסות שוב' : practice ? 'התרגול הושלם!' : 'השיעור הושלם!'
   const steps = ['score', ...(info.streakUp ? ['streak'] : []), 'goal'] as const
   const [i, setI] = useState(0)
   const step = steps[Math.min(i, steps.length - 1)]
@@ -54,21 +59,22 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
   useEffect(() => { if (step === 'streak') { play('combo'); haptic('success') } }, [step])
   const advance = () => { if (!last) setI(x => x + 1) }
   return (
-    <div className="ex-screen end" role="dialog" aria-label="השיעור הושלם" onClick={advance}>
+    <div className="ex-screen end" role="dialog" aria-label={doneTitle} onClick={advance}>
       <div className="end-dots" aria-hidden="true">{steps.map((_, k) => <i key={k} className={k <= i ? 'on' : ''} />)}</div>
       {step === 'score' && (
         <section className="end-step" key="score">
           {result.perfect && !reducedMotion() && <div className="end-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</div>}
-          <Bear pose="celebrate" size={150} eager className="end-bear" />
-          <h1 className="end-title">השיעור הושלם!</h1>
+          <Bear pose={pass ? 'celebrate' : 'thumbs'} size={150} eager className="end-bear" />
+          <h1 className="end-title">{doneTitle}</h1>
           {' '}<p className="end-sub">{idea.title}</p>
-          {result.perfect && <div className="end-perfect">שיעור מושלם</div>}
+          {result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
+          {!pass && <p className="end-nochips">מתחת ל־{PASS_ACCURACY}% דיוק אין צ׳יפים. עוד סבב, והנקודות יתחילו לשבת.</p>}
           <div className="end-cards">
             <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP</span>{' '}<b dir="ltr">+<CountUp to={result.xp} /></b></div>
             {' '}<div className="end-card acc" style={{ ['--d' as string]: 1 }}><span>דיוק</span>{' '}<div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
             {' '}<div className="end-card time" style={{ ['--d' as string]: 2 }}><span>זמן</span>{' '}<b>{timeHe(result.seconds)}</b></div>
           </div>
-          {' '}<p className="end-line">{result.correct} תשובות נכונות מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}</p>
+          {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}</p>
         </section>
       )}
       {step === 'streak' && (
@@ -95,7 +101,9 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
         {!last
           ? <button className="big-btn" onClick={advance}>המשך</button>
           : <>
-              <button className="big-btn next-lesson-cta" onClick={onNext ?? onExit}>{nextTitle ? `המשך: ${nextTitle}` : 'המשך'}</button>
+              {onAgain
+                ? <><button className="big-btn next-lesson-cta" onClick={onExit}>חזרה למסלול</button>{' '}<button className="big-btn secondary" onClick={onAgain}>עוד סבב</button></>
+                : <button className="big-btn next-lesson-cta" onClick={onNext ?? onExit}>{nextTitle ? `המשך: ${nextTitle}` : 'המשך'}</button>}
               {onShare && <ShareButton make={onShare} />}
               {onSpeed && <button className="big-btn secondary" onClick={onSpeed}>סבב מהיר בונוס · 60 שניות</button>}
             </>}

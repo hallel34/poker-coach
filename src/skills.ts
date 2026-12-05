@@ -102,7 +102,7 @@ export function typesProgress(tp: TrainerProgress, idea: IdeaId, types: string[]
   return { mastered, onTheWay, total, pct: total ? Math.round((100 * (mastered + onTheWay / 2)) / total) : 0 }
 }
 export function progressLabel(p: { mastered: number; onTheWay: number; total: number }): string {
-  return `${p.mastered}/${p.total} יושבות${p.onTheWay ? ` · ${p.onTheWay} בדרך` : ''}`
+  return `${p.mastered}/${p.total} נקודות יושבות${p.onTheWay ? ` · ${p.onTheWay} בדרך` : ''}` // round 4: with the noun
 }
 
 // One label model for a concept's accuracy (review 2026-11-30 #5b): the percentage always

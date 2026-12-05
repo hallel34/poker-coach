@@ -38,6 +38,33 @@ export const IconCheck = ({ size = 18, className }: P) => (
 export const IconX = ({ size = 18, className }: P) => (
   <svg {...base(size)} className={className} strokeWidth={2.4}><path d="M7 7l10 10M17 7L7 17" /></svg>
 )
+export const IconExternal = ({ size = 14, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M14 5h5v5M19 5l-8 8M17 14v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H10" /></svg>
+)
+export const IconArrowUp = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className} strokeWidth={2.2}><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+)
+export const IconArrowDown = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className} strokeWidth={2.2}><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+)
+// physical arrows (a swipe direction is physical, not reading order)
+export const IconArrowLeft = ({ size = 14, className }: P) => (
+  <svg {...base(size)} className={className} strokeWidth={2.2}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+)
+export const IconArrowRight = ({ size = 14, className }: P) => (
+  <svg {...base(size)} className={className} strokeWidth={2.2}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+)
+export const IconRotate = ({ size = 14, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" /></svg>
+)
+// Round 4: no raw ✓/✗ glyphs on screen (some Android fonts draw them as an empty box).
+// Coach lines keep their ✓/✗ prefix as data; this draws it as an icon.
+export function MarkText({ text }: { text: string }) {
+  const m = /^([✓✗])\s?/.exec(text)
+  if (!m) return <>{text}</>
+  const ok = m[1] === '✓'
+  return <><span className={`mark-ic ${ok ? 'ok' : 'no'}`} role="img" aria-label={ok ? 'נכון' : 'לא נכון'}>{ok ? <IconCheck size={14} /> : <IconX size={14} />}</span>{' '}{text.slice(m[0].length)}</>
+}
 // RTL: "forward" points left
 export const IconChevron = ({ size = 18, className }: P) => (
   <svg {...base(size)} className={className}><path d="M14.5 6l-6 6 6 6" /></svg>

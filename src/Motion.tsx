@@ -74,13 +74,13 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const finish = () => { if (out) return; setOut(true); try { localStorage.setItem(INTRO_KEY, 'seen') } catch { /* private mode */ } window.setTimeout(onDone, 380) }
   useEffect(() => { const t = window.setTimeout(finish, reduced() ? 1600 : 7500); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={`mo-intro${out ? ' out' : ''}`} onClick={finish} role="dialog" aria-label={`${BRAND.name} — ${BRAND.tagline}`}>
+    <div className={`mo-intro${out ? ' out' : ''}`} onClick={finish} role="dialog" aria-label={`${BRAND.name} · ${BRAND.taglineHe}`}>
       <span className="mo-sweep" aria-hidden="true" />
       <div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
       {' '}<div className="mo-intro-word"><BrandWordmark height={30} /></div>
       {' '}<span className="mo-intro-line" aria-hidden="true" />
-      <span className="mo-intro-tag">{BRAND.tagline}</span>
-      {' '}<span className="mo-intro-tag2">{BRAND.tagline2}</span>
+      <span className="mo-intro-tag">{BRAND.name} · {BRAND.taglineHe}</span>
+      {' '}<span className="mo-intro-tag2">{BRAND.taglineHe2}</span>
     </div>
   )
 }

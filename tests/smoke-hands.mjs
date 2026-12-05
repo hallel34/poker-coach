@@ -92,7 +92,7 @@ try {
   await page.goto('http://localhost:8936/', { waitUntil: 'networkidle' })
   await page.locator('.tab-btn', { hasText: 'תרגול מהיר' }).click()
   await page.waitForSelector('.day-card')
-  await page.locator('.day-card').first().click()
+  await page.locator('.day-card:not(.personal-drill)').first().click() // the idea cards (the personal drill card comes first when there is history)
   await page.waitForSelector('.big-btn')
   assert.ok((await page.locator('body').innerText()).includes('בוא נתאמן'), 'quick drill trainer opens')
 

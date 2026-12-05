@@ -19,6 +19,7 @@ import {
 import { drawGenerated, freshVariant, GEN_TEMPLATES, quizDisplay } from './quizgen'
 import { CardView } from './App'
 import type { Progress } from './App'
+import { MarkText, IconCheck } from './Icons'
 
 // Shuffle question order AND option order, so a retry is never from memory.
 function prepare(qs: QuizQ[]): QuizQ[] {
@@ -82,7 +83,7 @@ export function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => Quiz
       ))}
       {curPicked !== null && (
         <>
-          <div className={`feedback ${curPicked === cur.answer ? 'good' : 'bad'}`}>{curPicked === cur.answer ? '✓ נכון. ' : '✗ לא הפעם. '}{withCards(quizDisplay(cur, cur.why))}</div>
+          <div className={`feedback ${curPicked === cur.answer ? 'good' : 'bad'}`}><MarkText text={curPicked === cur.answer ? '✓ נכון.' : '✗ לא הפעם.'} />{' '}{withCards(quizDisplay(cur, cur.why))}</div>
           {!variant && curPicked !== cur.answer && cur.templateId && (
             <button className="big-btn secondary" style={{ marginTop: 10 }} onClick={() => { const v = freshVariant(cur.templateId!); if (v) { setVariant(prepare([v])[0]); setVariantPicked(null) } }}>
               עוד אחד כזה — אותו רעיון, מספרים חדשים
@@ -164,7 +165,7 @@ function PreflopTrainer({ onDone }: { onDone: (score: number, total: number) => 
       ))}
       {picked !== null && (
         <>
-          <div className={`feedback ${picked === correct ? 'good' : 'bad'}`}>{picked === correct ? '✓ נכון. ' : '✗ לא הפעם. '}{money(explain)}</div>
+          <div className={`feedback ${picked === correct ? 'good' : 'bad'}`}><MarkText text={picked === correct ? '✓ נכון.' : '✗ לא הפעם.'} />{' '}{money(explain)}</div>
           <button className="big-btn" style={{ marginTop: 10 }} onClick={() => {
             if (round + 1 >= TOTAL) { setFinished(true); onDone(score, TOTAL) }
             else { setRound(r => r + 1); setPicked(null); setSc(genScenario()) }
@@ -191,13 +192,18 @@ export function RangesPage() {
   return (
     <div>
       <h1 className="page">טבלת טווחי פתיחה — אילו ידיים פותחים מכל מקום</h1>
-      {' '}<div className="sub">{money("התאים הזהובים = ידיים שפותחים איתן ל־25–30 צ׳יפים (₪2.50–3) מהמקום הזה. איך קוראים יד: A = אס, K = מלך, Q = מלכה, J = נסיך, ו־10 הוא פשוט 10 (בטקסטים של פוקר באנגלית לפעמים כותבים T במקום 10 — אצלנו כתוב 10). האות הקטנה: s = שני הקלפים באותו צבע, o = לא באותו צבע. האלכסון (AA, KK...) = זוגות — ככה זוג עשיריות נכתב 1010; מעל האלכסון = באותו צבע; מתחת = לא באותו צבע. שורה תחתונה: ככל שאתה מדבר מאוחר יותר — פותחים יותר ידיים.")}</div>
+      {' '}<div className="sub">{money("התאים הירוקים = ידיים שפותחים איתן ל־25–30 צ׳יפים (₪2.50–3) מהמקום הזה. איך קוראים יד: A = אס, K = מלך, Q = מלכה, J = נסיך, ו־10 הוא פשוט 10 (בטקסטים של פוקר באנגלית לפעמים כותבים T במקום 10 — אצלנו כתוב 10). האות הקטנה: s = שני הקלפים באותו צבע, o = לא באותו צבע. האלכסון (AA, KK...) = זוגות — ככה זוג עשיריות נכתב 1010; מעל האלכסון = באותו צבע; מתחת = לא באותו צבע. שורה תחתונה: ככל שאתה מדבר מאוחר יותר — פותחים יותר ידיים.")}</div>
       {' '}<div className="pos-tabs">
         {POSITIONS_ORDER.map(p => (
           <button key={p} className={pos === p ? 'on' : ''} onClick={() => setPos(p)}>
             {POSITION_HE[p]} · {POSITION_PCT[p]}
           </button>
         ))}
+      </div>
+      {' '}<div className="range-legend" aria-label="מקרא">
+        <span><i className="lg-in" aria-hidden="true" />פותחים</span>
+        {' '}<span><i className="lg-out" aria-hidden="true" />מקפלים</span>
+        {' '}<span><i className="lg-pair" aria-hidden="true" />זוג (מסגרת זהובה)</span>
       </div>
       {' '}<div className="grid13">
         {ranks.map(r1 => ranks.map(r2 => {
@@ -334,9 +340,9 @@ export function LessonsPage({ progress, rec, onDay }: { progress: Progress; rec:
           const done = best && best.score >= best.total * 0.7
           return (
             <button key={d.n} className={`day-card${done ? ' done' : ''}`} onClick={() => onDay(d.n)}>
-              <div className="day-num">{done ? '✓' : d.n}</div>
+              <div className="day-num">{done ? <IconCheck size={16} /> : d.n}</div>
               {' '}<div>
-                <div className="t">{d.title}{d.n === rec && <span className="rec-tag">היום שלך</span>}</div>
+                <div className="t">{d.title}{d.n === rec && <>{' '}<span className="rec-tag">היום שלך</span></>}</div>
                 {' '}<div className="s">{d.dateLabel} · {d.minutes} · {d.drillTitle}{best ? ` · שיא: ${best.score}/${best.total}` : ''}</div>
               </div>
             </button>

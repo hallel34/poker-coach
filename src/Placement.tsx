@@ -16,6 +16,7 @@ import BetSize from './exercises/ui/BetSize'
 import { play } from './sound'
 import { haptic } from './haptics'
 import Mascot from './Mascot'
+import { MarkText } from './Icons'
 
 // The short check for experienced players: one deal from each of six spot
 // types. Pass it and the idea's lessons are marked done; either way the
@@ -91,7 +92,7 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
         <h2 className="ex-prompt">{ex.prompt}</h2>
         <Comp ex={ex as Exercise<unknown, unknown>} locked={verdict !== null} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
       </section>
-      {verdict && <div className={`feedback ${ok ? 'good' : 'bad'}`}>{ok ? '✓ נכון.' : '✗ לא הפעם. התשובה הנכונה מסומנת.'}</div>}
+      {verdict && <div className={`feedback ${ok ? 'good' : 'bad'}`}><MarkText text={ok ? '✓ נכון.' : '✗ לא הפעם. התשובה הנכונה מסומנת.'} /></div>}
       <button className={`big-btn placement-main${verdict ? (ok ? ' good' : ' bad') : ''}`} style={{ marginTop: 10 }} disabled={!verdict && value === null}
         onClick={verdict ? nextQ : check}>{verdict ? (i + 1 >= qs.length ? 'לתוצאה' : 'הבא') : 'בדיקה'}</button>
     </div>
