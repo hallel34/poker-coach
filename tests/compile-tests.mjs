@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync, copyFileSync } from 'node:fs'
 
-const SRC = ['shuffle', 'stakes', 'poker', 'scenarios', 'mastery', 'quizgen', 'data', 'coach', 'game', 'exam', 'equity', 'rules', 'skills', 'prefs', 'speech', 'demo', 'terms', 'hands', 'hands-select', 'hands-raise', 'hands-weakace', 'hands-reads', 'hands-draws', 'cheatsheet', 'journey', 'bots', 'analytics', 'posthog', 'tableEngine', 'daily', 'share', 'wordmark', 'brand', 'hebrew', 'coins', 'cloud', 'scoring', 'strings', 'nick', 'reminders', 'motion', 'haptics', 'exercises/model', 'exercises/gen', 'exercises/grade', 'exercises/plan']
+const SRC = ['shuffle', 'stakes', 'poker', 'scenarios', 'mastery', 'quizgen', 'data', 'coach', 'game', 'exam', 'equity', 'rules', 'skills', 'prefs', 'speech', 'demo', 'terms', 'hands', 'hands-select', 'hands-raise', 'hands-weakace', 'hands-reads', 'hands-draws', 'cheatsheet', 'journey', 'bots', 'analytics', 'posthog', 'tableEngine', 'daily', 'share', 'wordmark', 'brand', 'hebrew', 'coins', 'cloud', 'scoring', 'strings', 'nick', 'reminders', 'motion', 'haptics', 'exercises/model', 'exercises/gen', 'exercises/grade', 'exercises/plan', 'content/smartRules', 'content/smartMath', 'content/smartExercises', 'content/ruleMastery', 'coachEngine']
 const BUILD = '/tmp/pokertest-build'
 const OUT = '/tmp/pokertest'
 rmSync(BUILD, { recursive: true, force: true })
@@ -21,7 +21,7 @@ const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isD
 for (const f of walk(BUILD)) {
   if (!f.endsWith('.js')) continue
   let code = readFileSync(f, 'utf8')
-  code = code.replace(/from '((?:\.\.?\/)+(?:[a-z-]+\/)*[a-z-]+)'/g, (_m, p) => `from '${/(^|\/)poker$/.test(p) ? `${p}.mjs` : `${p}.js`}'`)
+  code = code.replace(/from '((?:\.\.?\/)+(?:[A-Za-z-]+\/)*[A-Za-z-]+)'/g, (_m, p) => `from '${/(^|\/)poker$/.test(p) ? `${p}.mjs` : `${p}.js`}'`)
   writeFileSync(f, code)
 }
 renameSync(`${BUILD}/poker.js`, `${BUILD}/poker.mjs`)

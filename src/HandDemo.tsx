@@ -4,7 +4,7 @@ import { parseCards, fmtILS } from './scenarios'
 import { CardView } from './App'
 import { withCards } from './RichText'
 import { speak, stopSpeaking, canSpeak } from './speech'
-import { IconPlay, IconPause, IconReplay, IconSpeaker } from './Icons'
+import { IconPlay, IconPause, IconReplay, IconSpeaker, IconCheck } from './Icons'
 import { equity } from './equity'
 import type { Equity } from './equity'
 import { EquityBar } from './Odds'
@@ -62,7 +62,7 @@ export default function HandDemo({ demo, autoSpeak, showOdds = true }: { demo: D
         {' '}<div className="demo-hero">
           {hero.map((c, k) => <div key={k} className="demo-card hero" style={{ animationDelay: `${k * 140}ms` }}><CardView c={c} /></div>)}
         </div>
-        {f.action && <div className="demo-action" key={`a${i}`}>✓ {withCards(f.action)}</div>}
+        {f.action && <div className="demo-action" key={`a${i}`}><span className="mark-ic ok" aria-hidden="true"><IconCheck size={14} /></span>{' '}{withCards(f.action)}</div>}
       </div>
       {eqs[i] && <EquityBar eq={eqs[i]!} name={demo.villain!.name} />}
       <p className="demo-caption" key={`c${i}`}>{withCards(f.caption)}</p>

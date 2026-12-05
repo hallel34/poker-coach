@@ -17,6 +17,7 @@ import { DAILY_XP } from './daily'
 import { plusXp } from './hebrew'
 import { Bear } from './Brand'
 import { CorrectBurst } from './Motion'
+import { MarkText } from './Icons'
 
 // ---------- one training session over an idea's spots ----------
 // Missed spots are re-inserted a few spots later (a different deal of the
@@ -163,7 +164,7 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
           <div className="mascot-row daily-result">
             <Bear pose={ok ? 'celebrate' : 'thumbs'} size={88} eager />
             <div className={`feedback ${ok ? 'good' : 'bad'}`}>
-              {ok ? <>✓ נכון. {withCards(spot.why)}</> : <>✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם.</>}
+              {ok ? <><MarkText text="✓ נכון." /> {withCards(spot.why)}</> : <MarkText text="✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם." />}
             </div>
           </div>
           {ok && <RuleBox type={spot.type} />}

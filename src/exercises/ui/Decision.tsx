@@ -10,6 +10,8 @@ import { amountToCall, callWord } from '../gen'
 import { PCard, CardRow, ils } from './common'
 import type { ExProps } from './common'
 import { withCards } from '../../RichText'
+import { IconArrowLeft, IconArrowRight } from '../../Icons'
+import { kv } from '../../hebrew'
 
 const THRESH = 80
 const NAME: Record<ActKind, string> = { fold: 'קיפול', call: 'קריאה', raise: 'העלאה' }
@@ -30,8 +32,8 @@ function Choice({ ex, locked, verdict, onChange }: ExProps<DecisionPayload, stri
         <div className="dc-card" role="group" aria-label="היד והמצב">
           <div className="dc-situation">{withCards(p.situation)}</div>
           {' '}{p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
-          {' '}<CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>
-          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · כדי להישאר: {ils(p.cost)}</> : null}</div>
+          {' '}{p.hero.length > 0 && <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>}
+          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
         </div>
       </div>
       <div className="dc-buttons visible choices" role="group" aria-label="ההחלטה שלך">
@@ -82,9 +84,9 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
   return (
     <div className={`ex-decision${verdict ? ` v-${verdict}` : ''}`}>
       <div className="dc-hints" dir="ltr" aria-hidden="true">
-        <span className="dc-hint fold" style={{ opacity: p.labels.fold ? 1 : 0.25 }}>← {NAME.fold}</span>
+        <span className="dc-hint fold" style={{ opacity: p.labels.fold ? 1 : 0.25 }}><IconArrowLeft /> {NAME.fold}</span>
         {' '}<span className="dc-hint call">הקשה: {callWord(toCall)}</span>
-        {' '}<span className="dc-hint raise" style={{ opacity: p.labels.raise ? 1 : 0.25 }}>{NAME.raise} →</span>
+        {' '}<span className="dc-hint raise" style={{ opacity: p.labels.raise ? 1 : 0.25 }}>{NAME.raise} <IconArrowRight /></span>
       </div>
       {/* while dragging, the label grows ABOVE the card (it used to cover the story) */}
       <div className="dc-stamp-row" aria-hidden="true">
@@ -97,8 +99,8 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
           role="group" aria-label="היד והמצב">
           <div className="dc-situation">{withCards(p.situation)}</div>
           {p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
-          <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>
-          <div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · כדי להישאר: {ils(p.cost)}</> : null}</div>
+          {p.hero.length > 0 && <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>}
+          <div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
         </div>
       </div>
       {/* always visible, real buttons (round 3): tap or swipe — both select the same way */}

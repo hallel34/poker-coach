@@ -50,6 +50,11 @@ export function plural(n: number, one: string, many: string, fem = false, two?: 
 export function unitOf(n: number, one: string, many: string): string {
   return n === 1 ? one : many
 }
+// Round 4: the ONE way a "label: value" text is built — always one space after the colon,
+// never one before it (no "היום:150", no "זמן :2"). Labels may be passed with or without a colon.
+export function kv(label: string, value: string | number): string {
+  return `${label.replace(/\s*:\s*$/, '')}: ${String(value).trim()}`
+}
 export const N = {
   day: (n: number) => plural(n, 'יום', 'ימים', false, 'יומיים'),
   lesson: (n: number) => plural(n, 'שיעור', 'שיעורים'),

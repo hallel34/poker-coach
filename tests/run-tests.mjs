@@ -1267,12 +1267,12 @@ t('progress: partial credit — a type right once is "on the way" (half), master
   tp = mastery.recordAnswer(tp, 'select', types[2], false)
   let p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.total, p.pct], [0, 2, 4, 25])
-  assert.equal(skillsMod2.progressLabel(p), '0/4 יושבות · 2 בדרך')
+  assert.equal(skillsMod2.progressLabel(p), '0/4 נקודות יושבות · 2 בדרך')
   tp = mastery.recordAnswer(tp, 'select', types[0], true) // second clean pass -> mastered
   p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.pct], [1, 1, 38])
   assert.equal(mastery.masteryPct(tp, 'select') >= 0, true, 'masteryPct still counts mastered types only')
-  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0/4 יושבות')
+  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0/4 נקודות יושבות')
 })
 t('settings: a save without reload updates the in-memory settings (setup card stays dismissed)', () => {
   const before = stakesMod2.SETTINGS.dismissedSetup
@@ -2226,5 +2226,193 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   assert.equal(tp.raise['size-matters'].attempts, before)
   assert.equal(skills.typesProgress(tp, 'raise', spotTypesOfIdea('raise')).mastered, spotTypesOfIdea('raise').length)
 })
+
+// ---- round 4 / phase 1-2: labels, icons, grammar ----
+{
+  const hebR4 = await import('/tmp/pokertest/hebrew.js')
+  t('round 4: kv() builds every "label: value" with exactly one space after the colon', () => {
+    assert.equal(hebR4.kv('היום', '150 XP'), 'היום: 150 XP')
+    assert.equal(hebR4.kv('היעד:', 'רגיל'), 'היעד: רגיל')
+    assert.equal(hebR4.kv('כדי להישאר : ', ' ₪3 '), 'כדי להישאר: ₪3')
+    assert.equal(hebR4.kv('יחידה 1', 'לא כל יד משחקים'), 'יחידה 1: לא כל יד משחקים')
+  })
+  const srcFiles = []
+  const walk = d => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = `${d}/${e.name}`; if (e.isDirectory()) walk(f); else if (/\.tsx?$/.test(e.name)) srcFiles.push(f) } }
+  walk(new URL('../src', import.meta.url).pathname)
+  const codeLines = f => readFileSync(f, 'utf8').split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => !l.trim().startsWith('//'))
+  t('round 4: no Hebrew letter glued to a colon in the source texts ("מילה:מילה")', () => {
+    const bad = []
+    for (const f of srcFiles) for (const [i, l] of codeLines(f)) if (/[א-ת]:[א-ת\d₪]/.test(l)) bad.push(`${f.split('/src/')[1]}:${i}`)
+    assert.deepEqual(bad, [])
+  })
+  t('round 4: no raw icon glyphs (✕ ▲ ▼ ↗ ↻ ▯ ← →) drawn as text in the screens — inline SVG only', () => {
+    const bad = []
+    for (const f of srcFiles.filter(f => f.endsWith('.tsx'))) for (const [i, l] of codeLines(f)) {
+      const jsxText = l.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '').replace(/\{\/\*.*?\*\/\}/g, '')
+      if (/>[^<{]*[✕▲▼↗↻▯←→][^<]*</.test(jsxText) || /[✕▲▼↗↻▯]/.test(jsxText)) bad.push(`${f.split('/src/')[1]}:${i}`)
+    }
+    assert.deepEqual(bad, [])
+  })
+  t('round 4: "הימורי החובה" — never "ההימורים החובה"', () => {
+    const bad = []
+    for (const f of srcFiles) for (const [i, l] of codeLines(f)) if (/ההימורים החובה/.test(l)) bad.push(`${f.split('/src/')[1]}:${i}`)
+    assert.deepEqual(bad, [])
+  })
+}
+
+// ---------- כללי המשחק החכם (2026-12-05): data, math, lessons, mastery, coach triggers ----------
+{
+  const SR = await import('/tmp/pokertest/content/smartRules.js')
+  const SM = await import('/tmp/pokertest/content/smartMath.js')
+  const SE = await import('/tmp/pokertest/content/smartExercises.js')
+  const RM = await import('/tmp/pokertest/content/ruleMastery.js')
+  const CE = await import('/tmp/pokertest/coachEngine.js')
+  const MARK = '⁠'
+  t('smart rules: 70 rules in 10 units, unique ids, every field filled', () => {
+    assert.equal(SR.SMART_RULES.length, 70)
+    assert.equal(SR.RULE_UNITS.length, 10)
+    assert.equal(new Set(SR.SMART_RULES.map(r => r.id)).size, 70)
+    for (const r of SR.SMART_RULES) for (const k of ['title', 'rule', 'why', 'example', 'commonMistake', 'short', 'whyKey']) assert.ok(String(r[k] ?? '').trim(), `${r.id}.${k}`)
+    for (const u of SR.RULE_UNITS) assert.ok(SR.rulesOfUnit(u.id).length > 0, u.id)
+  })
+  t('smart math: pot odds (half pot → 25%, full pot → 33%), ratio', () => {
+    assert.equal(SM.potOddsPct(150, 50), 25) // pot 100 + bet 50, call 50
+    assert.equal(SM.potOddsPct(200, 100), 33)
+    assert.equal(SM.potOddsRatio(150, 50), '3 ל־1')
+    assert.equal(SM.potOddsRatio(75, 50), '1.5 ל־1')
+  })
+  t('smart math: raise over limpers = 3 big blinds + 1 per limper; squeeze = 3× open + 1–2 per caller', () => {
+    assert.equal(SM.raiseWithLimpersBB(0), 3); assert.equal(SM.raiseWithLimpersBB(1), 4); assert.equal(SM.raiseWithLimpersBB(3), 6)
+    assert.deepEqual(SM.squeezeRangeBB(3, 1), { lo: 10, hi: 11, mid: 10.5 })
+    assert.deepEqual(SM.squeezeRangeBB(3, 2), { lo: 11, hi: 13, mid: 12 })
+  })
+  t('smart math: amounts follow the blinds, whole shekels only (no agorot)', () => {
+    for (const bb of [1, 2, 4]) for (const n of [0.5, 1, 2.5, 3, 7.5]) assert.ok(Number.isInteger(SM.bbAmount(n, bb)) && SM.bbAmount(n, bb) >= 1)
+    assert.equal(SM.fillAmounts('{bb*3}', 2), `₪${MARK}6`)
+    assert.equal(SM.fillAmounts('{bb*2.5}', 1), `₪${MARK}3`)
+    assert.equal(SM.fillAmounts('{bb}', 4), `₪${MARK}4`)
+    assert.ok(SM.isBigBet(75, 100) && !SM.isBigBet(74, 100) && SM.isSmallBet(33, 100) && !SM.isSmallBet(34, 100))
+    assert.equal(SM.allInEv(300, 40, 100), 20)
+  })
+  t('smart rules: every rule sits in exactly one lesson; lessons have 3–5 rules', () => {
+    const seen = SR.RULE_LESSONS.flatMap(l => l.rules)
+    assert.equal(seen.length, 70); assert.equal(new Set(seen).size, 70)
+    for (const l of SR.RULE_LESSONS) assert.ok(l.rules.length >= 3 && l.rules.length <= 5, l.id)
+  })
+  const texts = ex => JSON.stringify({ p: ex.prompt, y: ex.payload, a: ex.answer, e: ex.explanation })
+  for (const bb of [1, 2, 4]) t(`smart rules lessons (big blind ₪${bb}): 10–15 exercises, every rule ≥2 exercises of ≥2 types (≥1 interactive), text buttons ≤30%, no agorot/undefined/NaN/real names`, () => {
+    for (const seed of [1, 7, 42]) for (const l of SR.RULE_LESSONS) {
+      const plan = SE.buildRuleLesson(l.id, seed + bb * 1000)
+      assert.ok(plan.length >= SE.MIN_EXERCISES && plan.length <= SE.MAX_EXERCISES, `${l.id}: ${plan.length}`)
+      assert.ok(plan.filter(SE.isTextOnly).length / plan.length <= SE.MAX_TEXT_SHARE + 1e-9, `${l.id}: text share`)
+      for (const id of l.rules) {
+        const mine = plan.filter(e => SE.rulesOfExercise(e).includes(id) && e.conceptId !== 'rules-match')
+        assert.ok(mine.length >= 2, `${id}: ${mine.length} exercises`)
+        assert.ok(new Set(mine.map(e => e.type)).size >= 2, `${id}: one type`)
+        assert.ok(mine.some(e => !SE.isTextOnly(e)), `${id}: no interactive exercise`)
+      }
+      for (const e of plan) {
+        const s = texts(e)
+        assert.ok(!/undefined|NaN/.test(s), `${l.id} ${e.id}: undefined/NaN`)
+        assert.ok(!/₪⁠?\d+\.\d/.test(s) && !/אגור/.test(s), `${l.id} ${e.id}: agorot`)
+        assert.ok(!/פולונסקי|נגראנו|אייבי|הלמות|Negreanu|Ivey|Hellmuth/.test(s), `${l.id}: a real name`)
+        if (e.type === 'fill-blank') {
+          const full = e.payload.before + e.answer + e.payload.after
+          assert.equal(e.payload.chips.filter(c => c === e.answer).length, 1, `${e.id}: the answer chip appears once`)
+          assert.ok(full.includes(e.answer))
+        }
+      }
+      assert.ok(!SE.buildRuleLesson(l.id, seed).some((e, i, a) => i > 0 && a[i - 1].type === e.type && a[i - 1].conceptId === e.conceptId), `${l.id}: the same exercise twice in a row`)
+    }
+  })
+  t('smart rules: every rule has a fill key that appears once in its sentence, and a second exercise', () => {
+    for (const r of SR.SMART_RULES) {
+      assert.equal(r.rule.split(r.key[0]).length - 1, 1, `${r.id}: key "${r.key[0]}"`)
+      assert.ok(r.why.includes(r.whyKey), `${r.id}: why key`)
+      assert.ok(SE.SECOND[r.id], `${r.id}: second`)
+    }
+  })
+  t('smart rules: a retry is the same kind of exercise for the same rule', () => {
+    const plan = SE.buildRuleLesson('rules-PRE-1', 3)
+    for (const e of plan) { const v = SE.ruleVariant(e, 99); assert.equal(v.type, e.type); assert.equal(v.conceptId, e.conceptId) }
+  })
+  t('rule mastery: settled = 2 right in a row in 2 different exercise types; a miss breaks it', () => {
+    let p = {}
+    p = RM.recordRuleAnswer(p, 'PRE-01', 'fill-blank', true); assert.ok(!RM.isRuleSettled(p['PRE-01']))
+    p = RM.recordRuleAnswer(p, 'PRE-01', 'fill-blank', true); assert.ok(!RM.isRuleSettled(p['PRE-01']), 'same type twice')
+    p = RM.recordRuleAnswer(p, 'PRE-01', 'decision', true); assert.ok(RM.isRuleSettled(p['PRE-01']))
+    p = RM.recordRuleAnswer(p, 'PRE-01', 'decision', false); assert.ok(!RM.isRuleSettled(p['PRE-01']))
+    assert.equal(RM.settledCount(p, ['PRE-01', 'PRE-02']), 0)
+  })
+  t('rule lessons: in order inside a unit; חוסמים opens only after PRE, BOARD, CBET, VALUE, BLUFF and CALL', () => {
+    assert.equal(RM.ruleLessonState([], 'rules-PRE-1'), 'open')
+    assert.equal(RM.ruleLessonState([], 'rules-PRE-2'), 'locked')
+    assert.equal(RM.ruleLessonState(['rules-PRE-1'], 'rules-PRE-2'), 'open')
+    assert.equal(RM.ruleLessonState([], 'rules-READ-1'), 'open')
+    assert.equal(RM.ruleLessonState([], 'rules-BLOCK-1'), 'locked')
+    const six = SR.RULE_LESSONS.filter(l => SR.BEFORE_ADVANCED.includes(l.unit)).map(l => l.id)
+    assert.equal(RM.ruleLessonState(six.slice(1), 'rules-BLOCK-1'), 'locked')
+    assert.equal(RM.ruleLessonState(six, 'rules-BLOCK-1'), 'open')
+  })
+  // ---- coach triggers ----
+  const C = s => { const [r, su] = [s.slice(0, -1), s.slice(-1)]; return { r: { T: 10, J: 11, Q: 12, K: 13, A: 14 }[r] ?? Number(r), s: su } }
+  const H = (a, b) => [C(a), C(b)]
+  const B = (...xs) => xs.map(C)
+  const spot = o => ({ street: 'preflop', hole: H('7h', '2c'), board: [], pos: 'early', kind: 'call', toCall: 10, currentBet: 10, potStreetStart: 0, limpers: 0, heroWasRaiser: false, opponents: ['דני', 'אבי', 'יוסי', 'רון'], ...o })
+  const ids = s => CE.ruleHits(spot(s)).map(h => h.ruleId)
+  t('coach: PRE-01 — entering with a weak hand from an early seat; not with a strong one or from the button', () => {
+    assert.ok(ids({ kind: 'call' }).includes('PRE-01'))
+    assert.ok(ids({ kind: 'raise', raiseTo: 30 }).includes('PRE-01'))
+    assert.ok(!ids({ kind: 'raise', raiseTo: 30, hole: H('Ah', 'Ac') }).includes('PRE-01'))
+    assert.ok(!ids({ kind: 'call', pos: 'btn' }).includes('PRE-01'))
+    assert.deepEqual(ids({ kind: 'fold' }), [])
+  })
+  t('coach: PRE-02 / PRE-03 — calling a raise with weak offsuit cards; calling a big raise from the blinds', () => {
+    assert.ok(ids({ currentBet: 30, toCall: 20, hole: H('Jh', '5c'), pos: 'co' }).includes('PRE-02'))
+    assert.ok(!ids({ currentBet: 30, toCall: 20, hole: H('Jh', '5h'), pos: 'co' }).includes('PRE-02'))
+    assert.ok(ids({ currentBet: 40, toCall: 30, hole: H('Kh', '4c'), pos: 'bb' }).includes('PRE-03'))
+    assert.ok(!ids({ currentBet: 30, toCall: 20, hole: H('Kh', '4c'), pos: 'bb' }).includes('PRE-03'))
+    assert.ok(!ids({ currentBet: 40, toCall: 30, hole: H('Kh', '4c'), pos: 'bb', kind: 'fold' }).includes('PRE-03'))
+  })
+  t('coach: PRE-05 — a raise over 2 limpers smaller than 5 big blinds (a tip)', () => {
+    const hit = CE.ruleHits(spot({ kind: 'raise', raiseTo: 30, limpers: 2, hole: H('Ah', 'Kh'), pos: 'btn' }))
+    assert.deepEqual(hit, [{ ruleId: 'PRE-05', kind: 'tip' }])
+    assert.deepEqual(ids({ kind: 'raise', raiseTo: 50, limpers: 2, hole: H('Ah', 'Kh'), pos: 'btn' }), [])
+    assert.deepEqual(ids({ kind: 'raise', raiseTo: 30, limpers: 0, hole: H('Ah', 'Kh'), pos: 'btn' }), [])
+  })
+  const post = o => spot({ street: 'flop', pos: 'btn', toCall: 0, currentBet: 0, potStreetStart: 100, kind: 'check', ...o })
+  const pids = o => CE.ruleHits(post(o)).map(h => h.ruleId)
+  t('coach: CBET-01 — the raiser checks a dry high flop (K-8-3 in three suits) against ≤2 players', () => {
+    assert.ok(CE.isDryHighBoard(B('Ks', '8d', '3c')) && !CE.isDryHighBoard(B('Ks', 'Qs', 'Js')) && !CE.isDryHighBoard(B('9s', '8d', '3c')))
+    assert.ok(pids({ hole: H('5h', '5c'), board: B('Ks', '8d', '3c'), heroWasRaiser: true, opponents: ['דני'] }).includes('CBET-01'))
+    assert.ok(!pids({ hole: H('5h', '5c'), board: B('Ks', '8d', '3c'), heroWasRaiser: false, opponents: ['דני'] }).includes('CBET-01'))
+  })
+  t('coach: VALUE-01 / VALUE-02 — checking a monster against a recreational player; checking the river with the best hand', () => {
+    assert.ok(pids({ hole: H('8h', '8c'), board: B('8s', 'Kd', '3c'), opponents: ['יוסי'] }).includes('VALUE-01'))
+    assert.ok(!pids({ hole: H('8h', '8c'), board: B('8s', 'Kd', '3c'), opponents: ['דני'] }).includes('VALUE-01'))
+    assert.ok(pids({ street: 'river', hole: H('8h', '8c'), board: B('8s', 'Kd', '3c', '2h', '5s'), opponents: ['דני'] }).includes('VALUE-02'))
+  })
+  t('coach: BLUFF-01 / BLUFF-02 — a river bluff with showdown value; a bluff into רון (pays everything)', () => {
+    assert.ok(pids({ street: 'river', kind: 'bet', raiseTo: 50, hole: H('4h', '3c'), board: B('Ks', '9d', '4c', '2h', '7s'), opponents: ['דני'] }).includes('BLUFF-01'))
+    assert.ok(pids({ street: 'turn', kind: 'bet', raiseTo: 50, hole: H('6h', '2c'), board: B('Ks', '9d', '4c', 'Jh'), opponents: ['רון'] }).includes('BLUFF-02'))
+    assert.ok(!pids({ street: 'turn', kind: 'bet', raiseTo: 50, hole: H('6h', '2c'), board: B('Ks', '9d', '4c', 'Jh'), opponents: ['דני'] }).includes('BLUFF-02'))
+  })
+  t('coach: CALL-01 / CALL-02 — a river call with a weak pair vs a big bet from a recreational player; folding a pair vs a small bet', () => {
+    const river = { street: 'river', board: B('Ks', '9d', '4c', '2h', '7s'), hole: H('4h', '3c') }
+    assert.ok(pids({ ...river, kind: 'call', toCall: 100, currentBet: 100, bettor: 'יוסי' }).includes('CALL-01'))
+    assert.ok(!pids({ ...river, kind: 'call', toCall: 100, currentBet: 100, bettor: 'דני' }).includes('CALL-01'))
+    assert.ok(pids({ ...river, kind: 'fold', toCall: 20, currentBet: 20 }).includes('CALL-02'))
+    assert.ok(!pids({ ...river, kind: 'fold', toCall: 60, currentBet: 60 }).includes('CALL-02'))
+  })
+  t('coach: MIND-02 — all-in with a medium hand against a big bet', () => {
+    assert.ok(pids({ street: 'turn', kind: 'shove', toCall: 80, currentBet: 80, hole: H('9h', '3c'), board: B('9s', 'Kd', '4c', '2h') }).includes('MIND-02'))
+    assert.ok(!pids({ street: 'turn', kind: 'fold', toCall: 80, currentBet: 80, hole: H('9h', '3c'), board: B('9s', 'Kd', '4c', '2h') }).includes('MIND-02'))
+  })
+  t('coach: the 12 triggered rules exist and carry a trigger; one bubble a hand, ≤2 rules in the summary', () => {
+    for (const id of CE.TRIGGERED_RULES) assert.ok(SR.RULE_BY_ID[id]?.trigger, id)
+    assert.deepEqual(CE.addHandRule(CE.addHandRule(CE.addHandRule([], 'PRE-01'), 'PRE-01'), 'CALL-02'), ['PRE-01', 'CALL-02'])
+    assert.deepEqual(CE.addHandRule(['PRE-01', 'CALL-02'], 'MIND-02'), ['PRE-01', 'CALL-02'])
+  })
+}
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

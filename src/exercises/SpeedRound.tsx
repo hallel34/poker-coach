@@ -11,6 +11,8 @@ import { rngFrom } from './model'
 import { PCard, CardRow } from './ui/common'
 import { withCards } from '../RichText'
 import { Bear } from '../Brand'
+import { IconArrowLeft, IconArrowRight } from '../Icons'
+import { kv } from '../hebrew'
 
 export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; tapOnly?: boolean }) {
   const deck = useMemo(() => speedDeck(rngFrom(Date.now() % 1e9)), [])
@@ -64,7 +66,7 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
       </header>
       <div className="speed-bar" aria-hidden="true"><span style={{ transform: `scaleX(${left / total})` }} /></div>
       <main className="ex-body speed-body">
-        <div className="dc-hints" dir="ltr" aria-hidden="true"><span className="dc-hint fold">← קיפול</span>{' '}<span className="dc-hint call">הקשה: {callWord(ex.payload.toCall ?? 0)}</span>{' '}<span className="dc-hint raise">העלאה →</span></div>
+        <div className="dc-hints" dir="ltr" aria-hidden="true"><span className="dc-hint fold"><IconArrowLeft /> קיפול</span>{' '}<span className="dc-hint call">{kv('הקשה', callWord(ex.payload.toCall ?? 0))}</span>{' '}<span className="dc-hint raise">העלאה <IconArrowRight /></span></div>
         {' '}<div className="dc-stage">
           <div key={i} className={`dc-card speed-card${flash ? ` f-${flash}` : ''}`} style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }}
             onPointerDown={e => { if (tapOnly) return; drag.current = { x: e.clientX, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) }}

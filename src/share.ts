@@ -30,7 +30,7 @@ export function shareLines(c: ShareInput): ShareLines {
 }
 export function shareMessage(c: ShareInput, url: string): string {
   const l = shareLines(c)
-  return `${l.headline}${l.detail ? ` — ${l.detail}` : ''} · ${APP_NAME} — Play smart. Think deep. לומדים פוקר בעברית, על כסף דמיוני. ${url}`
+  return `${l.headline}${l.detail ? ` — ${l.detail}` : ''} · ${APP_NAME} · משחקים חכם. לומדים פוקר בעברית, על כסף דמיוני. ${url}`
 }
 
 const C = { bg: BRAND.green, deep: '#04231B', surface: BRAND.midnight, gold: BRAND.gold, goldHi: '#F0D28C', text: BRAND.ivory, text2: '#B7C4BC' }

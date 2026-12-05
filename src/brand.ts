@@ -7,6 +7,9 @@ export const BRAND = {
   name: 'PokerBear',
   tagline: 'PLAY SMART. THINK DEEP.',
   tagline2: 'Learn Poker. Level Up.',
+  // Round 4: the splash and every text a player sees is Hebrew; the Latin lines stay for the brand sheet only.
+  taglineHe: 'משחקים חכם',
+  taglineHe2: 'לומדים פוקר, עולים שלב',
   green: '#073B2E', // Poker Green — environment, primary surfaces
   gold: '#D9AD55', // Royal Gold — XP, rewards, milestones, key progress
   midnight: '#171B1B', // Midnight — emblem body, text on light

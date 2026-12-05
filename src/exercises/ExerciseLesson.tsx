@@ -22,7 +22,11 @@ import { N, plural } from '../hebrew'
 import type { Exercise, ExerciseType, Session, Verdict } from './model'
 import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
 import { buildLesson } from './plan'
-import { variantOf } from './gen'
+import { variantOf as variantOfBase } from './gen'
+import { isRuleExercise, ruleVariant, rulesOfExercise } from '../content/smartExercises'
+import { loadRuleProgress, saveRuleProgress, recordRuleAnswer } from '../content/ruleMastery'
+// a rule exercise (כללי המשחק החכם) gets its retry from the rules generator
+const variantOf = (e: Exercise, seed: number): Exercise => isRuleExercise(e) ? ruleVariant(e, seed) : variantOfBase(e, seed)
 import type { BuildHandPayload, BuildHandAnswer, BetSizeAnswer, ActKind, DecisionPayload, WhoWinsPayload, WhoWinsAnswer, SeatPayload } from './gen'
 import * as G from './grade'
 import type { ExProps } from './ui/common'
@@ -125,6 +129,11 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   useEffect(() => () => { if (moodTimer.current) clearTimeout(moodTimer.current) }, [])
 
   const record = (e: Exercise, right: boolean) => {
+    if (isRuleExercise(e)) {
+      let p = loadRuleProgress()
+      for (const id of rulesOfExercise(e)) p = recordRuleAnswer(p, id, e.type, right)
+      saveRuleProgress(p)
+    }
     if (e.idea && SPOT_TYPES.has(e.conceptId)) { tp.current = recordAnswer(tp.current, e.idea as Idea['id'], e.conceptId, right); onTrainerSave(tp.current) }
     else onUntypedDecisions(1, right ? 1 : 0)
   }
@@ -212,6 +221,12 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
             <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : MISS_LINE}</div>
             {!right && <div className="ex-sheet-answer">התשובה הנכונה: <b>{kind.answerText(ex as AnyEx)}</b></div>}
             <div className="ex-sheet-point"><span>הנקודה:</span> {ex.explanation.point}</div>
+            {!right && ruleMistake(ex) && (
+              <div className="ex-sheet-why ex-rule-miss">
+                <p><b>הטעות הנפוצה:</b> {ruleMistake(ex)!.mistake}</p>
+                {' '}<p><b>למה:</b> {ruleMistake(ex)!.why}</p>
+              </div>
+            )}
             {why ? (
               <div className="ex-sheet-why">
                 <p><b>הכלל:</b> {ex.explanation.rule}</p>
@@ -241,3 +256,9 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
 }
 function useN(): [number, () => void] { const [n, setN] = useState(0); return [n, () => setN(x => x + 1)] }
 export { rngFrom }
+
+// a smart-rule exercise carries the rule's common mistake and its reason (smartExercises.ts)
+function ruleMistake(ex: Exercise): { mistake: string; why: string } | null {
+  const e = ex.explanation as Exercise['explanation'] & { mistake?: string; why?: string }
+  return e.mistake && e.why ? { mistake: e.mistake, why: e.why } : null
+}

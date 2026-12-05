@@ -1890,10 +1890,10 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 .hc-h { font-family: var(--display); font-weight: 700; color: var(--text); }
 .pcard { font-family: var(--card-face); }
 
-/* Latin brand labels ("PokerBear Journey") above Hebrew section titles */
+/* Small Hebrew labels above section titles (no letter-spacing: it breaks Hebrew letter joins) */
 .brand-eyebrow {
-  display: inline-flex; align-items: center; gap: 6px; direction: ltr; unicode-bidi: isolate;
-  font-family: var(--brand-font); font-weight: 600; font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: 6px; direction: rtl; unicode-bidi: isolate;
+  font-weight: 600; font-size: 12px;
   color: var(--text-2); line-height: 1;
 }
 .brand-eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 2px; background: var(--brand-gold); transform: rotate(45deg); }
@@ -2018,13 +2018,13 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 .mo-tap { margin-top: 10px; font-size: 12.5px; color: var(--text-3); }
 .mo-intro { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 14px; overflow: hidden; cursor: pointer;
   background: radial-gradient(90% 60% at 50% 30%, rgba(20, 110, 84, .55), rgba(20, 110, 84, 0) 70%), linear-gradient(180deg, #06372B, #031A14); transition: opacity .38s ease; }
-.mo-intro.out { opacity: 0; }
+.mo-intro.out { opacity: 0; pointer-events: none; }
 .mo-intro-emblem { animation: mo-push 7.5s cubic-bezier(.2, .7, .2, 1) both; }
 .mo-sweep { position: absolute; inset: -20% -60%; background: linear-gradient(115deg, transparent 40%, rgba(255, 228, 160, .16) 48%, rgba(255, 240, 200, .32) 50%, rgba(255, 228, 160, .16) 52%, transparent 60%); transform: translateX(-60%); animation: mo-sweep 2.6s .8s ease-in-out both; pointer-events: none; }
 .mo-intro-word { direction: ltr; animation: mo-letters 1s 2.2s cubic-bezier(.2, .8, .3, 1) both; }
 .mo-intro-line { width: 210px; height: 2px; background: linear-gradient(90deg, transparent, var(--brand-gold), transparent); transform-origin: center; animation: mo-draw .9s 3.1s ease-out both; }
-.mo-intro-tag { font-family: var(--brand-font); font-weight: 700; font-size: 13px; letter-spacing: .22em; color: var(--brand-gold); direction: ltr; animation: mo-rise .8s 3.8s ease-out both; }
-.mo-intro-tag2 { font-family: var(--brand-font); font-weight: 700; font-size: 13px; color: var(--text-2); direction: ltr; animation: mo-rise .8s 4.4s ease-out both; }
+.mo-intro-tag { font-family: var(--brand-font); font-weight: 700; font-size: 15px; color: var(--brand-gold); direction: rtl; animation: mo-rise .8s 3.8s ease-out both; }
+.mo-intro-tag2 { font-family: var(--brand-font); font-weight: 700; font-size: 14px; color: var(--text-2); direction: rtl; animation: mo-rise .8s 4.4s ease-out both; }
 .mo-skip { position: absolute; top: calc(14px + env(safe-area-inset-top)); inset-inline-start: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(242, 239, 231, .25); background: rgba(0, 0, 0, .25); color: var(--text-2); font: inherit; }
 @keyframes mo-fade { 0% { opacity: 0; } 6% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes mo-pop { 0% { transform: scale(.4) translateY(20px); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -2042,9 +2042,8 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 }
 
 /* ---- home (screen concept v2): header, XP bar, the journey card ---- */
-.topbar .logo { order: 2; align-items: flex-end; }
-.topbar .topbar-end { order: 1; }
-.logo-stake { text-align: left; direction: rtl; }
+.topbar .logo { align-items: flex-start; }
+.logo-stake { text-align: right; direction: rtl; }
 .xp-bar { position: relative; height: 22px; margin: -4px 0 14px; border-radius: 999px; background: rgba(4, 35, 27, .85); box-shadow: inset 0 0 0 1px rgba(217, 173, 85, .28), inset 0 2px 6px rgba(0, 0, 0, .45); overflow: hidden; direction: ltr; }
 .xp-fill { position: relative; display: flex; align-items: center; justify-content: center; height: 100%; min-width: 92px; border-radius: 999px; background: var(--foil-btn); box-shadow: 0 0 14px -2px rgba(217, 173, 85, .55); transition: width .6s cubic-bezier(.2, .8, .3, 1); }
 .xp-fill b { font-family: var(--brand-font); font-weight: 800; font-size: 12px; color: var(--accent-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -2192,7 +2191,8 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 @media (prefers-reduced-motion: no-preference) { .zz-node.current .pnode { animation: zz-pulse 2.2s ease-in-out infinite; } }
 @keyframes zz-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
 .zz-node.current { z-index: 1; }
-.zz-onboarding { width: min(100vw - 32px, 528px); margin-top: 18px; }
+.zz-onboarding { position: relative; z-index: 4; isolation: isolate; width: min(100%, 520px); margin: 6px auto 18px; }
+.zz-onboarding .setup-card { margin: 0; background: #14191a; box-shadow: 0 12px 34px rgba(0, 0, 0, .5); }
 .hs-pill.xp b { font-size: 15px; }
 .zz-bt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .zz-sub { font-family: var(--sans); font-weight: 400; font-size: 12.5px; color: rgba(242, 239, 231, .72); }
@@ -2333,3 +2333,39 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .gt-toast b { color: #ffd98a; font-size: 15px; }
 @keyframes gt-toast-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .gt-toast { animation: none; } }
+
+/* round 4: SVG marks instead of raw ✓/✗/arrow glyphs */
+.mark-ic { display: inline-flex; vertical-align: -2px; }
+.mark-ic.ok { color: var(--win, #2bb27a); }
+.mark-ic.no { color: var(--loss, #e0675a); }
+.dc-hint svg, .seat-turn svg, .tool-ext-tag svg { vertical-align: -2px; }
+.x-btn svg { display: block; margin: auto; }
+/* range chart legend: the swatches are the same paint as the cells */
+.range-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 10px; font-size: 13px; color: var(--text-2); }
+.range-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.range-legend i { width: 16px; height: 16px; border-radius: 3px; display: inline-block; }
+.range-legend .lg-in { background: linear-gradient(180deg, #1a7556, #0f4d39); }
+.range-legend .lg-out { background: var(--surface-2); }
+.range-legend .lg-pair { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* smart-rules bubble at the practice table (coachEngine.ts) */
+.rule-bubble { margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: var(--surface-2, #1b2224); border: 1px solid rgba(242, 201, 76, .35); text-align: right; direction: rtl; }
+.rule-bubble .rb-title { font-weight: 800; font-size: 15px; }
+.rule-bubble .rb-rule { font-size: 14px; line-height: 1.5; margin-top: 2px; }
+.rule-bubble .rb-why-btn { margin-top: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.rule-bubble .rb-why { margin-top: 6px; font-size: 14px; line-height: 1.5; opacity: .9; }
+.rule-summary ul { margin: 4px 0 0; padding-inline-start: 18px; }
+
+/* "כללי המשחק החכם" on the path (RulesPath.tsx) */
+.rules-path { margin: 28px auto 12px; width: min(100%, 560px); text-align: right; direction: rtl; }
+.rules-path-h { font-size: 22px; margin: 0; }
+.rules-path-sub { margin: 2px 0 12px; color: var(--text-2); }
+.rules-unit { margin: 10px 0; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
+.rules-unit.locked { opacity: .7; }
+.rules-unit-h { display: flex; align-items: center; gap: 10px; }
+.rules-unit-t { display: flex; flex-direction: column; }
+.rules-unit-t small { color: var(--text-2); font-size: 13px; }
+.rules-lessons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rules-lesson { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px 4px 6px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.rules-lesson.locked { color: var(--text-3); }
+.rules-lesson .pnode { width: 36px; height: 36px; }

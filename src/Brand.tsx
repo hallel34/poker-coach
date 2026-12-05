@@ -58,9 +58,9 @@ export function Bear({ pose = 'thumbs', size = 96, className = '', eager = false
   return <img className={`mascot-char pose-${pose} ${className}`} src={FILES[`./assets/bear/${pose}-200.webp`]} srcSet={set} sizes={`${w}px`} height={size} width={w} alt="" aria-hidden="true" loading={eager ? 'eager' : 'lazy'} decoding="async" />
 }
 
-// Latin brand label above a Hebrew section title ("PokerBear Journey" over "המסלול").
+// Small label above a section title. Hebrew (round 4: no English headings in the UI).
 export function Eyebrow({ children }: { children: string }) {
-  return <div className="eyebrow-wrap"><span className="brand-eyebrow" lang="en">{children}</span></div>
+  return <div className="eyebrow-wrap"><span className="brand-eyebrow">{children}</span></div>
 }
 
 // Branded loader (guide: emblem bob, breathing emerald glow, shimmering gold progress line).

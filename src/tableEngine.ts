@@ -38,6 +38,9 @@ export interface HS {
   mistake?: string // first coach-flagged mistake this hand, shown at the end as a lesson
   postMistake?: string // first clear POSTFLOP mistake this hand (leak takeaway), shown at the end
   heroFoldedAt?: Street // the street on which the hero folded (review 2026-11-30 #2)
+  pfr?: number // the seat that made the last raise before the flop (smart rules: CBET-01)
+  ruleBubble?: string // the one smart rule the coach showed this hand (coachEngine.ts)
+  handRules?: string[] // the smart rules this hand touched, at most 2 (the hand summary)
 }
 
 export const chipsILS = (c: number) => `${c} (${shekel(c / 10)})`
@@ -142,6 +145,7 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     }
     s.last = `אול־אין — ${chipsILS(s.cRound)}`
   }
+  if (h.street === 'preflop' && (kind === 'raise' || kind === 'shove') && s.cRound === h.currentBet && h.currentBet > h0.currentBet) h.pfr = idx
   s.acted = true
   if (coachLine) {
     h.coach = coachLine
