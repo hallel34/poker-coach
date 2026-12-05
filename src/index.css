@@ -2387,3 +2387,4 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .rules-lesson .pnode.rules-open { --chip: #b3271d; --chip-edge: #f0d28c; --chip-in: #8f1c14; color: #fff6e0; }
 /* the table's "למה?" button looks like the coach button next to it */
 .gt-statusbar .why-btn { flex: 0 0 auto; align-self: center; min-height: 44px; padding: 7px 12px; border-radius: 999px; background: var(--surface-2); color: var(--gold-hi); border: 1px solid var(--gold-deep); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.gt-sizer .sizer-tip { width: 100%; font-size: 13px; line-height: 1.4; color: var(--gold-hi); text-align: right; }

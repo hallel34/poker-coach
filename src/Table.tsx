@@ -302,13 +302,25 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
   const minTo = Math.min(maxTo, minRaiseTo(h))
   const r10 = (x: number) => Math.min(maxTo, Math.max(minTo, Math.round(x / 10) * 10))
   const facingBet = toCall > 0
-  const sizeShortcuts: { label: string; to: number }[] = facingBet
-    ? [{ label: 'פי 2.5', to: r10(h.currentBet * 2.5) }, { label: 'פי 3', to: r10(h.currentBet * 3) }, { label: 'קופה', to: r10(h.currentBet + pot + toCall) }]
-    : [{ label: '½ קופה', to: r10(pot / 2) }, { label: '⅔ קופה', to: r10((pot * 2) / 3) }, { label: 'קופה', to: r10(pot) }]
+  // before the flop (the owner's call, 2026-12-05): the raise is picked too. Nobody raised: 3 big
+  // blinds and 1 more per player who only called (PRE-05). Facing a raise: 3 times it and 1–2 big blinds per caller (PRE-06).
+  const pre = h.street === 'preflop'
+  const preUnraised = pre && h.currentBet <= 10
+  const limpers = preUnraised ? h.seats.filter(x => !x.isHero && !x.folded && x.acted && x.cRound === 10).length : 0
+  const preCallers = pre && !preUnraised ? Math.max(0, h.seats.filter(x => !x.isHero && !x.folded && x.cRound === h.currentBet).length - 1) : 0
+  const preDefault = preUnraised ? r10(30 + 10 * limpers) : r10(h.currentBet * 3 + 15 * preCallers)
+  const sizeShortcuts: { label: string; to: number }[] = preUnraised
+    ? [{ label: 'פי 3', to: r10(30) }, { label: 'פי 4', to: r10(40) }, { label: 'קופה', to: r10(h.currentBet + pot + toCall) }]
+    : facingBet
+      ? [{ label: 'פי 2.5', to: r10(h.currentBet * 2.5) }, { label: 'פי 3', to: r10(h.currentBet * 3) }, { label: 'קופה', to: r10(h.currentBet + pot + toCall) }]
+      : [{ label: '½ קופה', to: r10(pot / 2) }, { label: '⅔ קופה', to: r10((pot * 2) / 3) }, { label: 'קופה', to: r10(pot) }]
+  const sizeTip = preUnraised && limpers > 0
+    ? `${limpers === 1 ? 'שחקן אחד נכנס' : `${limpers} שחקנים נכנסו`} בלי להעלות: מעלים ל־${preDefault}, פי 3 מההימור הגדול ועוד ${N.chip(10)} על כל אחד.`
+    : pre && preCallers > 0 ? `${preCallers === 1 ? 'שחקן אחד שילם' : `${preCallers} שחקנים שילמו`} את ההעלאה: מעלים פי 3 ממנה, ועוד ${N.chip(10)} עד ${N.chip(20)} על כל אחד מהם.` : ''
   const sizing = sizer && sizer.sig === sizeSig ? sizer.to : null
-  const canSize = h.street !== 'preflop' && hero.stack > toCall && maxTo > minTo
-  const openSizer = () => setSizer({ sig: sizeSig, to: facingBet ? r10(h.currentBet * 3) : r10(pot / 2) })
-  const confirmSize = (to: number) => (to >= maxTo ? act('shove') : act(facingBet ? 'raise' : 'bet', to))
+  const canSize = hero.stack > toCall && maxTo > minTo && (!pre || h.currentBet <= 30)
+  const openSizer = () => setSizer({ sig: sizeSig, to: pre ? preDefault : facingBet ? r10(h.currentBet * 3) : r10(pot / 2) })
+  const confirmSize = (to: number) => (to >= maxTo ? act('shove') : act(facingBet || pre ? 'raise' : 'bet', to))
 
   // "מה המאמן אומר?" — a training wheel for THIS exact spot, any street.
   const hintSig = `${h.handNo}|${h.street}|${h.currentBet}|${hero.cRound}|${pot}`
@@ -496,17 +508,18 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           )
         })()}
         {heroTurn && sizing !== null && (
-          <div className="actions gt-sizer" role="group" aria-label={facingBet ? 'גודל ההעלאה' : 'גודל ההימור'}>
-            <div className="sizer-amount" aria-live="polite">{facingBet ? 'העלאה ל־' : 'הימור של '}<b className="num">{sizing}</b>{' '}({shekel(sizing / 10)}){sizing >= maxTo ? <> · אול־אין</> : null}</div>
+          <div className="actions gt-sizer" role="group" aria-label={facingBet || pre ? 'גודל ההעלאה' : 'גודל ההימור'}>
+            {sizeTip && <div className="sizer-tip">{sizeTip}</div>}
+            <div className="sizer-amount" aria-live="polite">{facingBet || pre ? 'העלאה ל־' : 'הימור של '}<b className="num">{sizing}</b>{' '}({shekel(sizing / 10)}){sizing >= maxTo ? <> · אול־אין</> : null}</div>
             {' '}<div className="sizer-chips" dir="ltr">
               {sizeShortcuts.map(c => <button key={c.label} type="button" className={`chip-opt${sizing === c.to ? ' on' : ''}`} aria-pressed={sizing === c.to} onClick={() => { setSizer({ sig: sizeSig, to: c.to }); play('chip') }}>{c.label}</button>)}
             </div>
             {' '}<input className="gt-bet-range" type="range" dir="ltr" min={minTo} max={maxTo} step={10} value={sizing}
-              aria-label={facingBet ? 'להעלות ל־' : 'להמר'} aria-valuetext={`${sizing} צ׳יפים`}
+              aria-label={facingBet || pre ? 'להעלות ל־' : 'להמר'} aria-valuetext={`${sizing} צ׳יפים`}
               onChange={e => setSizer({ sig: sizeSig, to: Number(e.target.value) })} />
             {' '}<div className="sizer-btns">
               <button type="button" className="check" onClick={() => setSizer(null)}>ביטול</button>
-              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= maxTo ? `אול־אין (${maxTo})` : facingBet ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
+              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= maxTo ? `אול־אין (${maxTo})` : facingBet || pre ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
             </div>
           </div>
         )}
@@ -516,10 +529,9 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
             {toCall === 0 && <button className="check" onClick={() => act('check')}>צ׳ק{' '}<small className="btn-cap">לדלג — לא שם כסף</small></button>}
             {toCall > 0 && <button className="call" onClick={() => act('call')}>קריאה ({toCall}){' '}<small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
             {toCall === 0 && h.street === 'preflop' && hero.cRound < 10 && <button className="call" onClick={() => act('call')}>רק להשלים ל־10 ({shekel(1)}){' '}<small className="btn-cap">רק להשלים, בלי להעלות</small></button>}
-            {h.street === 'preflop' && h.currentBet <= 10 && <button className="raise" onClick={() => act('raise')}>העלאה ל־30 ({shekel(3)}){' '}<small className="btn-cap">להעלות ולקחת את ההובלה</small></button>}
-            {h.street === 'preflop' && h.currentBet === 30 && <button className="raise" onClick={() => act('raise')}>העלאה חוזרת ל־90 ({shekel(9)}){' '}<small className="btn-cap">להעלות מעל ההימור שלו</small></button>}
-            {canSize && !facingBet && <button className="raise" onClick={openSizer}>הימור…{' '}<small className="btn-cap">לבחור כמה להמר</small></button>}
-            {canSize && facingBet && <button className="raise" onClick={openSizer}>העלאה…{' '}<small className="btn-cap">פי 2.5 עד 3 מההימור שלו</small></button>}
+            {canSize && pre && <button className="raise" onClick={openSizer}>העלאה…{' '}<small className="btn-cap">{preUnraised ? 'לבחור לכמה להעלות' : 'להעלות מעל ההימור שלו'}</small></button>}
+            {canSize && !pre && !facingBet && <button className="raise" onClick={openSizer}>הימור…{' '}<small className="btn-cap">לבחור כמה להמר</small></button>}
+            {canSize && !pre && facingBet && <button className="raise" onClick={openSizer}>העלאה…{' '}<small className="btn-cap">פי 2.5 עד 3 מההימור שלו</small></button>}
             {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack}){' '}<small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
           </div>
         )}

@@ -2374,9 +2374,9 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.ok(!ids({ currentBet: 30, toCall: 20, hole: H('Kh', '4c'), pos: 'bb' }).includes('PRE-03'))
     assert.ok(!ids({ currentBet: 40, toCall: 30, hole: H('Kh', '4c'), pos: 'bb', kind: 'fold' }).includes('PRE-03'))
   })
-  t('coach: PRE-05 — a raise over 2 limpers smaller than 5 big blinds (a tip)', () => {
+  t('coach: PRE-05 — a raise over 2 limpers smaller than 5 big blinds', () => {
     const hit = CE.ruleHits(spot({ kind: 'raise', raiseTo: 30, limpers: 2, hole: H('Ah', 'Kh'), pos: 'btn' }))
-    assert.deepEqual(hit, [{ ruleId: 'PRE-05', kind: 'tip' }])
+    assert.deepEqual(hit, [{ ruleId: 'PRE-05', kind: 'mistake' }])
     assert.deepEqual(ids({ kind: 'raise', raiseTo: 50, limpers: 2, hole: H('Ah', 'Kh'), pos: 'btn' }), [])
     assert.deepEqual(ids({ kind: 'raise', raiseTo: 30, limpers: 0, hole: H('Ah', 'Kh'), pos: 'btn' }), [])
   })

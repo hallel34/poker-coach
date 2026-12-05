@@ -68,7 +68,7 @@ export function ruleHits(s: CoachSpot): RuleHit[] {
     // PRE-02: calling a raise with weak offsuit cards
     if (!unraised && s.kind === 'call' && weakOffsuit(s.hole)) add('PRE-02')
     // PRE-05: raising over limpers too small (3 big blinds + 1 per limper)
-    if (unraised && s.kind === 'raise' && s.limpers > 0 && (s.raiseTo ?? 0) < raiseWithLimpersBB(s.limpers) * BB) add('PRE-05', 'tip')
+    if (unraised && s.kind === 'raise' && s.limpers > 0 && (s.raiseTo ?? 0) < raiseWithLimpersBB(s.limpers) * BB) add('PRE-05')
     return out
   }
 
