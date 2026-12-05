@@ -466,7 +466,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           <div className="gt-statusbar">
             <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span>{' '}<span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
             {heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
-            {heroTurn && <button className="hint-btn why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
+            {heroTurn && <button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
           </div>
         )}
         {heroTurn && hint && hint.sig === hintSig && (
