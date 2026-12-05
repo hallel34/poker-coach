@@ -33,7 +33,7 @@ export default function RulesPath({ onLesson, onLocked }: { onLesson: (id: strin
                   <button key={l.id} type="button" className={`rules-lesson ${st}`} data-lesson={l.id}
                     aria-label={`${u.title}, ${label}${st === 'done' ? ' — הושלם' : st === 'locked' ? ' — נעול' : ''}`}
                     onClick={() => st === 'locked' ? onLocked(lockedUnit ? 'החוסמים נפתחים אחרי שמסיימים את שש היחידות הראשונות.' : 'השיעור הזה נפתח אחרי שמסיימים את השיעור שלפניו.') : onLesson(l.id)}>
-                    <span className={`pnode ${st === 'done' ? 'done' : st === 'open' ? 'current' : 'locked'}`} aria-hidden="true">
+                    <span className={`pnode ${st === 'done' ? 'done' : st === 'open' ? 'open rules-open' : 'locked'}`} aria-hidden="true">
                       {st === 'done' ? <IconCheck size={18} /> : st === 'locked' ? <IconLock size={16} /> : <IconBook size={18} />}
                     </span>
                     {' '}<span className="rules-lesson-t">{label}</span>

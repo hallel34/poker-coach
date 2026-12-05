@@ -2384,3 +2384,4 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .ex-why-fact { margin: 4px 0; }
 .personal-drill { border-color: rgba(242, 201, 76, .45); }
 @media (min-width: 768px) { .home-stats-row { top: 60px; } }
+.rules-lesson .pnode.rules-open { --chip: #b3271d; --chip-edge: #f0d28c; --chip-in: #8f1c14; color: #fff6e0; }

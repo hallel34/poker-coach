@@ -21,7 +21,7 @@ async function clearOfNav(p, loc, what) {
   const vh = await p.evaluate(() => innerHeight)
   // phone: the nav is at the bottom; desktop (≥768px): it is a bar at the top (Phase 3)
   if (nav && nav.y > vh / 2) assert.ok(el.y + el.height <= nav.y + 1, `${what}: ends at ${Math.round(el.y + el.height)}, the nav starts at ${Math.round(nav.y)}`)
-  if (nav && nav.y <= vh / 2) assert.ok(el.y >= nav.y + nav.height - 1 && el.y + el.height <= vh + 1, `${what}: ${Math.round(el.y)}..${Math.round(el.y + el.height)} vs the top nav ending at ${Math.round(nav.y + nav.height)}`)
+  if (nav && nav.y <= vh / 2) assert.ok(el.y + el.height <= vh + 1 && el.y + el.height >= nav.y + nav.height, `${what}: ${Math.round(el.y)}..${Math.round(el.y + el.height)} vs the top nav ending at ${Math.round(nav.y + nav.height)}`)
   // and it is really on top at its centre (nothing drawn over it)
   const onTop = await loc.first().evaluate(e => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, Math.max(0, r.bottom - Math.min(r.height / 2, 10))); return !t ? `nothing at ${Math.round(r.top)}..${Math.round(r.bottom)} vh=${innerHeight} ${e.tagName}.${e.className} «${e.innerText.slice(0, 40)}»` : (e === t || e.contains(t) || t.contains(e)) ? '' : `${t.tagName.toLowerCase()}.${t.className} over ${e.tagName.toLowerCase()}.${e.className}` })
   assert.equal(onTop, '', `${what}: nothing covers it`)

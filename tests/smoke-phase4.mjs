@@ -44,6 +44,7 @@ try {
     // blinds → ranges page
     await p.locator('.tab-btn', { hasText: 'כלים' }).click()
     await p.getByText('טבלת טווחים').first().click()
+    await p.getByText('התאים הירוקים').first().waitFor()
     const rangesText = clean(await p.locator('main').innerText())
     assert.ok(rangesText.includes('₪10–12'), `${tag}: the ranges page shows the ₪2/₪4 game's open size`)
     // a shop purchase
