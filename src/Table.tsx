@@ -438,7 +438,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
                   {' '}<span className="bet-amt">{s.cRound}</span>
                 </div>
               )}
-              {' '}{i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור">כ</span>}
+              {' '}{i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור" role="img" aria-label="הכפתור" />}
               {!s.isHero && (
                 <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={seatPos(SEAT[i])}>
                   <div className="gt-oppcards" dir="ltr">

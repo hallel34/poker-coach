@@ -59,7 +59,6 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
         {(() => { const p = inward(4); return (
           <g role="img" aria-label={S.seats.button}>
             <circle cx={p.x} cy={p.y} r="8" fill="#fbf7ee" stroke="#8c8576" strokeWidth="1.5" />
-            {' '}<text x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize="10" fontWeight="800" fill="#15130f">כ</text>
           </g>) })()}
         {' '}{[5, 6].map(seat => { const p = inward(seat); return (
           <g key={`b${seat}`} role="img" aria-label={seat === 5 ? S.seats.sb : S.seats.bb}>
@@ -67,7 +66,7 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
             {' '}{seat === 6 && <circle cx={p.x + 4} cy={p.y - 3} r="6.5" fill="#2160c4" stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />}
           </g>) })}
       </svg>
-      {' '}<div className="seat-caption">השולחן מלמעלה: אתה בזהב{seats.villainName ? ` · ${seats.villainName} באדום` : ''} · {money('₪0.50')} ו־{money('₪1')} הם הימורי החובה · כ הוא הכפתור</div>
+      {' '}<div className="seat-caption">השולחן מלמעלה: אתה בזהב{seats.villainName ? ` · ${seats.villainName} באדום` : ''} · {money('₪0.50')} ו־{money('₪1')} הם הימורי החובה · הדיסקית הלבנה היא הכפתור</div>
     </div>
   )
 }
