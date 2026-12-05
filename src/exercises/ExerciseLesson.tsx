@@ -5,7 +5,7 @@ import './exercises.css'
 // line and "למה?" on tap. A spring progress bar with a combo flame on top, an ✕ that asks
 // before leaving, the bear in the corner reacting, and hearts that only fall on a wrong
 // decision. Out of hearts → "תרגל כדי להחזיר לב": one review card = one heart back.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType } from 'react'
 import type { PathNode } from '../game'
 import type { Idea } from '../scenarios'
@@ -24,6 +24,7 @@ import { startSession, current, applyVerdict, finished, progress01, praiseOf, CL
 import { buildLesson } from './plan'
 import { variantOf as variantOfBase } from './gen'
 import { whyFacts, whyLines } from '../why'
+import { Labeled } from '../Stat'
 import type { Position } from '../poker'
 import { isRuleExercise, ruleVariant, rulesOfExercise } from '../content/smartExercises'
 import { loadRuleProgress, saveRuleProgress, recordRuleAnswer } from '../content/ruleMastery'
@@ -195,50 +196,50 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     <div className="ex-screen" role="dialog" aria-label={title ?? `שיעור: ${idea.title} · ${node.title}`}>
       <header className="ex-top">
         <button className="ex-x" onClick={() => setConfirmExit(true)} aria-label={isDrill ? 'יציאה מהתרגול' : 'יציאה מהשיעור'}><IconClose size={22} /></button>
-        <div className={`ex-bar${glow ? ' glow' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label={isDrill ? 'ההתקדמות בתרגול' : 'ההתקדמות בשיעור'} ref={progressRef}>
+        {' '}<div className={`ex-bar${glow ? ' glow' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label={isDrill ? 'ההתקדמות בתרגול' : 'ההתקדמות בשיעור'} ref={progressRef}>
           <span className="ex-bar-fill" style={{ transform: `scaleX(${Math.max(0.02, p)})` }} />
-          {s.combo >= COMBO_AT && <span className="ex-flame" style={{ insetInlineStart: `calc(${Math.max(2, p * 100)}% - 12px)` }} aria-hidden="true"><IconFlame size={20} /></span>}
+          {' '}{s.combo >= COMBO_AT && <span className="ex-flame" style={{ insetInlineStart: `calc(${Math.max(2, p * 100)}% - 12px)` }} aria-hidden="true"><IconFlame size={20} /></span>}
         </div>
-        {finishable && s.attempts.length > 0 && <button className="ex-finish" onClick={() => { setChecked(null); setVerdict(null); end() }}>סיים</button>}
+        {' '}{finishable && s.attempts.length > 0 && <button className="ex-finish" onClick={() => { setChecked(null); setVerdict(null); end() }}>סיים</button>}
         {!noHearts && <>{' '}<span className="ex-hearts" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span></>}
       </header>
-      {comboMsg && <div className="ex-combo" role="status">{comboMsg}</div>}
+      {' '}{comboMsg && <div className="ex-combo" role="status">{comboMsg}</div>}
 
-      <main className="ex-body" tabIndex={0} aria-label="התרגיל">
+      {' '}<main className="ex-body" tabIndex={0} aria-label="התרגיל">
         {practice && <div className="ex-practice-note" role="status"><b>תרגל כדי להחזיר לב</b>{' '}<span>תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</span></div>}
         {ex && kind ? (
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>
             {' '}<h2 className="ex-prompt">{ex.prompt}</h2>
-            <kind.Comp ex={ex as AnyEx} locked={!!verdict} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
+            {' '}<kind.Comp ex={ex as AnyEx} locked={!!verdict} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
           </section>
         ) : null}
       </main>
-
+      {' '}
       <div className="ex-mascot" aria-hidden="true"><Bear key={mood} pose={POSE[mood]} size={50} eager className={`mood-${mood}`} /></div>
 
-      <footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
+      {' '}<footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
         {sheet && (
           <div className="ex-sheet" role="status" aria-live="assertive" tabIndex={0}>
             <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : MISS_LINE}</div>
-            {!right && <div className="ex-sheet-answer">התשובה הנכונה: <b>{kind.answerText(ex as AnyEx)}</b></div>}
-            <div className="ex-sheet-point"><span>הנקודה:</span> {ex.explanation.point}</div>
-            {!right && ruleMistake(ex) && (
+            {' '}{!right && <>{' '}<div className="ex-sheet-answer"><Labeled title="התשובה הנכונה">{kind.answerText(ex as AnyEx)}</Labeled></div></>}
+            {' '}<div className="ex-sheet-point"><Labeled title="הנקודה">{ex.explanation.point}</Labeled></div>
+            {' '}{!right && ruleMistake(ex) && (
               <div className="ex-sheet-why ex-rule-miss">
-                <p><b>הטעות הנפוצה:</b> {ruleMistake(ex)!.mistake}</p>
-                {' '}<p><b>למה:</b> {ruleMistake(ex)!.why}</p>
+                <p><Labeled title="הטעות הנפוצה">{ruleMistake(ex)!.mistake}</Labeled></p>
+                {' '}<p><Labeled title="למה">{ruleMistake(ex)!.why}</Labeled></p>
               </div>
             )}
-            {why ? (
+            {' '}{why ? (
               <div className="ex-sheet-why">
-                <p><b>הכלל:</b> {ex.explanation.rule}</p>
-                {ex.explanation.whenDifferent && <p><b>מתי זה אחרת:</b> {ex.explanation.whenDifferent}</p>}
-                {whyOf(ex).map(l => <p key={l} className="ex-why-fact">{l}</p>)}
+                <p><Labeled title="הכלל">{ex.explanation.rule}</Labeled></p>
+                {' '}{ex.explanation.whenDifferent && <>{' '}<p><Labeled title="מתי זה אחרת">{ex.explanation.whenDifferent}</Labeled></p></>}
+                {whyOf(ex).map(l => <Fragment key={l}>{' '}<p className="ex-why-fact">{l}</p></Fragment>)}
               </div>
             ) : <button type="button" className="ex-why-btn" onClick={() => setWhy(true)}>למה?</button>}
           </div>
         )}
-        <button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={verdict ? next : check}>
+        {' '}<button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={verdict ? next : check}>
           {verdict ? 'המשך' : 'בדיקה'}
         </button>
       </footer>
@@ -247,10 +248,10 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
         <div className="ex-confirm-back" role="dialog" aria-modal="true" aria-label={isDrill ? 'לצאת מהתרגול?' : 'לצאת מהשיעור?'}>
           <div className="ex-confirm">
             <Bear pose="rest" size={70} />
-            <h3>בטוח שאתה רוצה לצאת?</h3>
+            {' '}<h3>בטוח שאתה רוצה לצאת?</h3>
             {' '}<p>{isDrill ? 'תאבד את ההתקדמות בתרגול הזה.' : 'תאבד את ההתקדמות בשיעור הזה.'}</p>
-            <button className="big-btn" onClick={() => setConfirmExit(false)}>להמשיך ללמוד</button>
-            <button className="big-btn secondary ex-leave" onClick={onExit}>לצאת</button>
+            {' '}<button className="big-btn" onClick={() => setConfirmExit(false)}>להמשיך ללמוד</button>
+            {' '}<button className="big-btn secondary ex-leave" onClick={onExit}>לצאת</button>
           </div>
         </div>
       )}

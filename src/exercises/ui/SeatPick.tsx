@@ -18,12 +18,12 @@ export default function SeatPick({ ex, locked, verdict, onChange }: ExProps<Seat
     <div className={`ex-seats${verdict ? ` v-${verdict}` : ''}`}>
       <div className="seat-table" dir="ltr">
         <div className="seat-felt"><span className="seat-turn" aria-hidden="true"><IconRotate /> התור זז עם כיוון השעון</span></div>
-        {POS.slice(0, seats).map((p, i) => (
+        {' '}{POS.slice(0, seats).map((p, i) => (
           <button key={i} type="button" disabled={locked} aria-pressed={seat === i} aria-label={`כיסא ${i + 1}${roleHe(i) ? `, ${roleHe(i)}` : ''}`}
             className={`seat-btn${seat === i ? ' on' : ''}${locked && i === ex.answer ? ' right' : ''}${locked && seat === i && i !== ex.answer ? ' wrong' : ''}`}
             style={{ left: `${p.x}%`, top: `${p.y}%` }} onClick={() => { if (locked) return; setSeat(i); play('tap'); haptic('light') }}>
             <span className="seat-chair" aria-hidden="true" />
-            {role(i) && <span className={`seat-role r-${role(i)}`} aria-hidden="true">{role(i)}</span>}
+            {' '}{role(i) && <span className={`seat-role r-${role(i)}`} aria-hidden="true">{role(i)}</span>}
           </button>
         ))}
       </div>

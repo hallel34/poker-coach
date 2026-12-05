@@ -185,9 +185,9 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           <h3>שולחן אימון — 5 שחקנים</h3>
           {/* 2–3 short lines (user test 2026-12-01: the intro was a wall of text) */}
           <p className="q-text table-intro">{S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
-          <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
+          {' '}<button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
         </div>
-        {h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
+        {' '}{h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
       </div>
     )
   }
@@ -392,8 +392,8 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
     <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
         <button className="x-btn" onClick={() => setSeated(false)} aria-label="יציאה מהשולחן"><IconClose size={20} /></button>
-        <div className="gt-title">{goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo}</span></>}</div>
-        {sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
+        {' '}<div className="gt-title">{goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo}</span></>}</div>
+        {' '}{sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
         <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
       </div>
 
@@ -417,10 +417,10 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
               {s.cRound > 0 && (
                 <div key={`bet-${h.handNo}-${h.street}-${i}`} className="gt-bet bet-spot" style={pos(BET[i])}>
                   <ChipStack amount={s.cRound} />
-                  <span className="bet-amt">{s.cRound}</span>
+                  {' '}<span className="bet-amt">{s.cRound}</span>
                 </div>
               )}
-              {i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור">D</span>}
+              {' '}{i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור">D</span>}
               {!s.isHero && (
                 <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={seatPos(SEAT[i])}>
                   <div className="gt-oppcards" dir="ltr">
@@ -454,10 +454,10 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
-            {hero.hole && !hero.folded && (
+            {' '}{hero.hole && !hero.folded && (
               <>{' '}<span className="gt-odds-tag" dir="rtl">
                 <span className="ot-hand">{h.board.length ? describeScore(evaluate7([...hero.hole, ...h.board]), hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
-                {!handOver && winPct !== null && <>{' '}</>}
+                {' '}{!handOver && winPct !== null && <>{' '}</>}
                 {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות`}</small></span>}
               </span></>
             )}
@@ -468,7 +468,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
               {' '}<span className="st">{N.chip(hero.stack)}</span>
               {' '}<span className="gt-pos">{POS_SHORT[heroPos]}</span>
             </div>
-            <HeroStacks chips={hero.stack} />
+            {' '}<HeroStacks chips={hero.stack} />
           </div>
         </div>
       </div>
@@ -477,14 +477,14 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         {!handOver && (
           <div className="gt-statusbar">
             <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span>{' '}<span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
-            {heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
+            {' '}{heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
             {heroTurn && <button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
           </div>
         )}
-        {heroTurn && hint && hint.sig === hintSig && (
+        {' '}{heroTurn && hint && hint.sig === hintSig && (
           <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
         )}
-        {h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
+        {' '}{h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
@@ -494,7 +494,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         {handOver && (h.handRules?.length ?? 0) > 0 && (
           <div className="lesson-line rule-summary"><b>כללים מהיד הזאת</b>{' '}<ul>{h.handRules!.slice(0, 2).map(id => <li key={id}>{RULE_BY_ID[id].title}{' — '}{money(RULE_BY_ID[id].rule)}</li>)}</ul></div>
         )}
-        {rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
+        {' '}{rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
       </div>
 
       <div className="gt-dock">
@@ -503,7 +503,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           return (
             <div className="dock-meta gt-odds">
               <span>{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{' '}{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-              {odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
+              {' '}{odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
             </div>
           )
         })()}
@@ -523,7 +523,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
             </div>
           </div>
         )}
-        {heroTurn && sizing === null && (
+        {' '}{heroTurn && sizing === null && (
           <div className="actions">
             {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול{' '}<small className="btn-cap">לוותר על היד הזאת</small></button>}
             {toCall === 0 && <button className="check" onClick={() => act('check')}>צ׳ק{' '}<small className="btn-cap">לדלג — לא שם כסף</small></button>}
@@ -535,7 +535,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
             {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack}){' '}<small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
           </div>
         )}
-        {waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
+        {' '}{waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
         {handOver && (
           <div className="actions">
             {hero.stack >= 10
@@ -557,7 +557,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
               <div className="term-pop-title">למה?</div>
               {' '}<ul className="why-facts">{lines.map(l => <li key={l}>{money(l)}</li>)}</ul>
               {' '}<p className="why-text"><b>{money(adv.action)}</b>{' — '}{money(sentences.join(' '))}</p>
-              <button className="big-btn term-pop-btn" onClick={() => setWhyOpen(false)}>חזרה למשחק</button>
+              {' '}<button className="big-btn term-pop-btn" onClick={() => setWhyOpen(false)}>חזרה למשחק</button>
             </div>
           </div>
         )
@@ -568,9 +568,9 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
             <div className="term-pop-title">היסטוריית היד</div>
             {' '}<div className="log">
               {h.log.map((l, i) => <div key={i}>{money(l)}</div>)}
-              {h.coach && <div className="coach"><MarkText text={money(h.coach)} /></div>}
+              {' '}{h.coach && <div className="coach"><MarkText text={money(h.coach)} /></div>}
             </div>
-            {(handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
+            {' '}{(handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
             <button className="big-btn term-pop-btn" onClick={() => setShowLog(false)}>חזרה למשחק</button>
           </div>
         </div>
@@ -590,7 +590,7 @@ function RuleBubble({ id }: { id: string }) {
       <div className="rb-title">{r.title}</div>
       {' '}<div className="rb-rule">{money(r.rule)}</div>
       {' '}<button type="button" className="rb-why-btn" aria-expanded={why} onClick={() => setWhy(w => !w)}>למה?</button>
-      {why && <>{' '}<div className="rb-why">{money(r.why)}</div></>}
+      {' '}{why && <>{' '}<div className="rb-why">{money(r.why)}</div></>}
     </div>
   )
 }

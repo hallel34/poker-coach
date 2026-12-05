@@ -66,14 +66,14 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
     return (
       <div className="pause-screen">
         <Mascot mood={passed ? 'cheer' : 'idle'} size={56} />
-        <h2>{passed ? 'עברת את הבדיקה' : 'כדאי לעבור את השיעורים'}</h2>
+        {' '}<h2>{passed ? 'עברת את הבדיקה' : 'כדאי לעבור את השיעורים'}</h2>
         {' '}<p className="complete-line"><b>{right}/{qs.length}</b> תשובות נכונות</p>
         {' '}<p>{passed ? `השיעורים של "${idea.title}" סומנו כהושלמו, וקיבלת עליהם XP. היום נספר ברצף וביעד היומי. אפשר תמיד לחזור אליהם מהמסלול.` : `צריך ${PLACEMENT_PASS} נכונות כדי לדלג. השיעורים עוברים מהר למי שכבר מכיר.`}</p>
         {passed
           ? <button className="big-btn" onClick={onExit}>חזרה למסלול</button>
           : <>
               <button className="big-btn" onClick={onStartLesson}>להתחיל את השיעור</button>
-              <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
+              {' '}<button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
             </>}
       </div>
     )
@@ -90,9 +90,9 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
       {' '}<div className="sub">שאלה {i + 1} מתוך {qs.length} · {PLACEMENT_PASS} נכונות מתוך {PLACEMENT_QUESTIONS} ומדלגים</div>
       {' '}<section key={q.id} className="ex-card-wrap placement-card">
         <h2 className="ex-prompt">{ex.prompt}</h2>
-        <Comp ex={ex as Exercise<unknown, unknown>} locked={verdict !== null} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
+        {' '}<Comp ex={ex as Exercise<unknown, unknown>} locked={verdict !== null} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
       </section>
-      {verdict && <div className={`feedback ${ok ? 'good' : 'bad'}`}><MarkText text={ok ? '✓ נכון.' : '✗ לא הפעם. התשובה הנכונה מסומנת.'} /></div>}
+      {' '}{verdict && <div className={`feedback ${ok ? 'good' : 'bad'}`}><MarkText text={ok ? '✓ נכון.' : '✗ לא הפעם. התשובה הנכונה מסומנת.'} /></div>}
       <button className={`big-btn placement-main${verdict ? (ok ? ' good' : ' bad') : ''}`} style={{ marginTop: 10 }} disabled={!verdict && value === null}
         onClick={verdict ? nextQ : check}>{verdict ? (i + 1 >= qs.length ? 'לתוצאה' : 'הבא') : 'בדיקה'}</button>
     </div>

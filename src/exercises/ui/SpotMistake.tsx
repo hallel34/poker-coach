@@ -36,23 +36,23 @@ export default function SpotMistake({ ex, locked, verdict, onChange, tapOnly }: 
   return (
     <div className={`ex-mistake${verdict ? ` v-${verdict}` : ''}`}>
       <div className="mk-title">{ex.payload.title}</div>
-      <ol className="mk-lines" aria-live="polite">
+      {' '}<ol className="mk-lines" aria-live="polite">
         {lines.slice(0, shown).map((l, i) => (
           <li key={i} className={`${stoppedAt === i ? 'stopped' : ''}${locked && l.mistake ? ' mistake' : ''}`}>{withCards(l.text)}</li>
         ))}
       </ol>
-      {stoppedAt === null && !ended && (
+      {' '}{stoppedAt === null && !ended && (
         <div className="mk-controls">
           <button type="button" className="big-btn mk-stop" onClick={stop} disabled={locked}>עצור!</button>
-          {tapOnly && <button type="button" className="big-btn secondary" onClick={() => setShown(n => Math.min(lines.length, n + 1))}>השורה הבאה</button>}
+          {' '}{tapOnly && <button type="button" className="big-btn secondary" onClick={() => setShown(n => Math.min(lines.length, n + 1))}>השורה הבאה</button>}
         </div>
       )}
-      {ended && <p className="mk-note">היד נגמרה בלי שעצרת.</p>}
+      {' '}{ended && <p className="mk-note">היד נגמרה בלי שעצרת.</p>}
       {stoppedAt !== null && !stoppedRight && <p className="mk-note">עצרת בשורה הזאת. בוא נבדוק.</p>}
       {stoppedRight && (
         <div className="mk-options" role="radiogroup" aria-label="מה היה נכון?">
           <p className="mk-q">מה היה נכון כאן?</p>
-          {options.map(o => (
+          {' '}{options.map(o => (
             <button key={o} type="button" role="radio" aria-checked={pick === o} disabled={locked}
               className={`chip-opt${pick === o ? ' on' : ''}${locked && o === ex.answer ? ' right' : ''}`} onClick={() => { setPick(o); play('tap') }}>{o}</button>
           ))}

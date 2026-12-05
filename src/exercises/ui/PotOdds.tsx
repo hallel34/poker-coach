@@ -14,7 +14,7 @@ const pt = (pct: number, r = R) => { const a = Math.PI * (pct / 100); return { x
 
 export default function PotOdds({ ex, locked, verdict, onChange }: ExProps<PotOddsPayload, number, number>) {
   const { pot, call } = ex.payload
-  const [pct, setPct] = useState<number | null>(null)
+  const [pct, setPct] = useState<number | null>(50) // round 5: starts at 50% and counts, "בדיקה" works at once
   const svg = useRef<SVGSVGElement>(null)
   const dragging = useRef(false)
   const last = useRef(-1)
@@ -45,14 +45,14 @@ export default function PotOdds({ ex, locked, verdict, onChange }: ExProps<PotOd
         onPointerDown={e => { if (locked) return; dragging.current = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); fromPointer(e) }}
         onPointerMove={e => { if (dragging.current) fromPointer(e) }} onPointerUp={() => { dragging.current = false }}>
         <path d={`M ${CX + R} ${CY} A ${R} ${R} 0 0 0 ${CX - R} ${CY}`} className="od-track" />
-        <path d={`M ${CX + R} ${CY} A ${R} ${R} 0 0 0 ${pt(v).x} ${pt(v).y}`} className="od-fill" />
-        {[0, 25, 50, 75, 100].map(t => { const a = pt(t, R + 16); return <text key={t} x={a.x} y={a.y + 4} className="od-tick">{t}%</text> })}
-        {ok && <circle cx={ok.x} cy={ok.y} r="7" className="od-answer" />}
+        {' '}<path d={`M ${CX + R} ${CY} A ${R} ${R} 0 0 0 ${pt(v).x} ${pt(v).y}`} className="od-fill" />
+        {' '}{[0, 25, 50, 75, 100].map(t => { const a = pt(t, R + 16); return <text key={t} x={a.x} y={a.y + 4} className="od-tick">{t}%</text> })}
+        {' '}{ok && <circle cx={ok.x} cy={ok.y} r="7" className="od-answer" />}
         <line x1={CX} y1={CY} x2={n.x} y2={n.y} className="od-needle" />
-        <circle cx={CX} cy={CY} r="9" className="od-hub" />
+        {' '}<circle cx={CX} cy={CY} r="9" className="od-hub" />
       </svg>
       {' '}<div className="odds-readout" aria-live="polite"><b dir="ltr">{pct === null ? '?' : `${v}%`}</b>{' '}<span>{pct === null ? 'גרור את המחוג' : 'צריך לנצח לפחות'}</span></div>
-      <input className="odds-range" type="range" dir="rtl" min={0} max={100} step={1} value={v} disabled={locked}
+      {' '}<input className="odds-range" type="range" dir="rtl" min={0} max={100} step={1} value={v} disabled={locked}
         aria-label="האחוז שצריך לנצח" aria-valuetext={`${v} אחוז`} onChange={e => set(Number(e.target.value))} />
     </div>
   )

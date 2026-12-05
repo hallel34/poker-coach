@@ -55,6 +55,8 @@ export function unitOf(n: number, one: string, many: string): string {
 export function kv(label: string, value: string | number): string {
   return `${label.replace(/\s*:\s*$/, '')}: ${String(value).trim()}`
 }
+// Round 5: the one way to put a title and its value together — always "title: value", one space
+export const label = (title: string, value: string | number): string => kv(title, value)
 export const N = {
   day: (n: number) => plural(n, 'יום', 'ימים', false, 'יומיים'),
   lesson: (n: number) => plural(n, 'שיעור', 'שיעורים'),

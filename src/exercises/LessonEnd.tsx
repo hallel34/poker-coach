@@ -39,7 +39,7 @@ function Ring({ pct, size = 64 }: { pct: number; size?: number }) {
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="end-ring" aria-hidden="true">
       <circle cx={size / 2} cy={size / 2} r={r} className="er-track" />
-      <circle cx={size / 2} cy={size / 2} r={r} className="er-fill" style={{ strokeDasharray: c, ['--off' as string]: c * (1 - pct / 100), ['--c' as string]: c }} />
+      {' '}<circle cx={size / 2} cy={size / 2} r={r} className="er-fill" style={{ strokeDasharray: c, ['--off' as string]: c * (1 - pct / 100), ['--c' as string]: c }} />
     </svg>
   )
 }
@@ -61,13 +61,13 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
   return (
     <div className="ex-screen end" role="dialog" aria-label={doneTitle} onClick={advance}>
       <div className="end-dots" aria-hidden="true">{steps.map((_, k) => <i key={k} className={k <= i ? 'on' : ''} />)}</div>
-      {step === 'score' && (
+      {' '}{step === 'score' && (
         <section className="end-step" key="score">
           {result.perfect && !reducedMotion() && <div className="end-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</div>}
           <Bear pose={pass ? 'celebrate' : 'thumbs'} size={150} eager className="end-bear" />
-          <h1 className="end-title">{doneTitle}</h1>
+          {' '}<h1 className="end-title">{doneTitle}</h1>
           {' '}<p className="end-sub">{idea.title}</p>
-          {result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
+          {' '}{result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
           {!pass && <p className="end-nochips">מתחת ל־{PASS_ACCURACY}% דיוק אין צ׳יפים. עוד סבב, והנקודות יתחילו לשבת.</p>}
           <div className="end-cards">
             <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP</span>{' '}<b dir="ltr">+<CountUp to={result.xp} /></b></div>
@@ -77,18 +77,18 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
           {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}</p>
         </section>
       )}
-      {step === 'streak' && (
+      {' '}{step === 'streak' && (
         <section className="end-step" key="streak">
           <div className="end-flame"><IconFlame size={96} /><span className="end-plus">+1</span></div>
           {' '}<h1 className="end-title" dir="rtl">{N.day(info.streak)} ברצף</h1>
           {' '}<p className="end-sub">שיעור אחד ביום שומר על הרצף. נתראה מחר!</p>
         </section>
       )}
-      {step === 'goal' && (
+      {' '}{step === 'goal' && (
         <section className="end-step" key="goal">
           <div className="end-goal"><Ring pct={Math.min(100, Math.round((100 * info.goal.value) / Math.max(1, info.goal.target)))} size={120} /><b dir="ltr">{info.goal.value}/{info.goal.target}</b></div>
           {' '}<h1 className="end-title sm">היעד היומי: {info.goal.label}</h1>
-          <ul className="end-quests">
+          {' '}<ul className="end-quests">
             {info.quests.map((q, k) => (
               <li key={k} className={q.done ? 'done' : ''} style={{ ['--d' as string]: k }}>
                 <span className="eq-mark" aria-hidden="true">{q.done && <IconCheck size={14} />}</span>{' '}{q.title}
@@ -97,7 +97,7 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
           </ul>
         </section>
       )}
-      <div className="end-actions" onClick={e => e.stopPropagation()}>
+      {' '}<div className="end-actions" onClick={e => e.stopPropagation()}>
         {!last
           ? <button className="big-btn" onClick={advance}>המשך</button>
           : <>

@@ -23,7 +23,7 @@ export default function FindOuts({ ex, locked, verdict, onChange }: ExProps<Outs
     <div className={`ex-outs${verdict ? ` v-${verdict}` : ''}`}>
       <div className="outs-top">
         <CardRow label="הלוח">{board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
-        <CardRow label="הקלפים שלך">{hole.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
+        {' '}<CardRow label="הקלפים שלך">{hole.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
       </div>
       {' '}<div className="outs-grid" dir="ltr" role="group" aria-label="החפיסה">
         {SUITS.map(s => (

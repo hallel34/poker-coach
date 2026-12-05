@@ -23,7 +23,7 @@ export default function OrderHands({ ex, locked, verdict, onChange }: ExProps<Or
   return (
     <div className={`ex-order${verdict ? ` v-${verdict}` : ''}`}>
       <div className="ord-end top">החזקה ביותר</div>
-      <ol className="ord-list" style={{ height: order.length * ROW }}>
+      {' '}<ol className="ord-list" style={{ height: order.length * ROW }}>
         {order.map((id, i) => {
           const isDrag = drag?.id === id
           const y = isDrag ? i * ROW + drag.dy : i * ROW
@@ -34,17 +34,17 @@ export default function OrderHands({ ex, locked, verdict, onChange }: ExProps<Or
               onPointerMove={e => { if (drag?.id !== id) return; setDrag({ id, dy: e.clientY - start.current }) }}
               onPointerUp={() => { if (drag?.id !== id) return; const to = Math.round((i * ROW + drag.dy) / ROW); setDrag(null); if (to !== i) move(id, to) }}>
               <span className="ord-num" aria-hidden="true">{i + 1}</span>
-              <CardRow label={`יד ${i + 1}`}>{byId(id).cards.map((c, k) => <PCard key={k} c={c} size="sm" />)}</CardRow>
-              {locked && rightPos !== i && <span className="ord-fix" aria-hidden="true">{rightPos + 1}</span>}
+              {' '}<CardRow label={`יד ${i + 1}`}>{byId(id).cards.map((c, k) => <PCard key={k} c={c} size="sm" />)}</CardRow>
+              {' '}{locked && rightPos !== i && <span className="ord-fix" aria-hidden="true">{rightPos + 1}</span>}
               <span className="ord-btns">
                 <button type="button" aria-label={`להזיז את יד ${i + 1} למעלה`} disabled={locked || i === 0} onClick={() => move(id, i - 1)}><IconArrowUp /></button>
-                <button type="button" aria-label={`להזיז את יד ${i + 1} למטה`} disabled={locked || i === order.length - 1} onClick={() => move(id, i + 1)}><IconArrowDown /></button>
+                {' '}<button type="button" aria-label={`להזיז את יד ${i + 1} למטה`} disabled={locked || i === order.length - 1} onClick={() => move(id, i + 1)}><IconArrowDown /></button>
               </span>
             </li>
           )
         })}
       </ol>
-      <div className="ord-end bottom">החלשה ביותר</div>
+      {' '}<div className="ord-end bottom">החלשה ביותר</div>
     </div>
   )
 }

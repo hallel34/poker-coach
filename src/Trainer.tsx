@@ -31,22 +31,22 @@ export function IdeaIntro({ idea, mode = 'spots' }: { idea: Idea; mode?: 'spots'
     <>
       <div className="lesson">
         <h3>הרעיון בשישים שניות</h3>
-        {idea.explain.map((line, i) => <p key={i}>{line}</p>)}
+        {' '}{idea.explain.map((line, i) => <p key={i}>{line}</p>)}
       </div>
       {' '}<div className="lesson">
         <h3>{idea.example.title}</h3>
-        {(exHero.length > 0 || exBoard.length > 0) && (
+        {' '}{(exHero.length > 0 || exBoard.length > 0) && (
           <div style={{ textAlign: 'center', margin: '4px 0' }}>
             {exHero.map((c, k) => <CardView key={`h${k}`} c={c} />)}
-            {exBoard.length > 0 && (
+            {' '}{exBoard.length > 0 && (
               <>
                 <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>על הלוח</div>
-                {exBoard.map((c, k) => <CardView key={`b${k}`} c={c} />)}
+                {' '}{exBoard.map((c, k) => <CardView key={`b${k}`} c={c} />)}
               </>
             )}
           </div>
         )}
-        {idea.example.lines.map((line, i) => <p key={i}>{line}</p>)}
+        {' '}{idea.example.lines.map((line, i) => <p key={i}>{line}</p>)}
       </div>
       {' '}<div className="lesson">
         <h3>איך מתאמנים</h3>
@@ -96,8 +96,8 @@ export default function Trainer({ idea, progress, onSave, onBack, focusTypes, en
       {phase === 'intro' && (
         <>
           <IdeaIntro idea={idea} />
-          <button className="big-btn" onClick={() => setPhase('session')}>בוא נתאמן</button>
-          <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onBack}>חזרה לרעיונות</button>
+          {' '}<button className="big-btn" onClick={() => setPhase('session')}>בוא נתאמן</button>
+          {' '}<button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onBack}>חזרה לרעיונות</button>
         </>
       )}
 
@@ -128,7 +128,7 @@ function DrillFelt({ hero, board, pot, cost }: { hero: CardT[]; board: CardT[]; 
   return (
     <div className="drill-felt">
       <div className="pot-line">בקופה: {fmtILS(pot)}{cost ? ` · כדי להישאר ביד: ${fmtILS(cost)}` : ''}</div>
-      {board.length > 0 && <div className="df-row"><span className="df-label">על הלוח</span>{' '}<span className="df-cards">{board.map((c, k) => <CardView key={k} c={c} />)}</span></div>}
+      {' '}{board.length > 0 && <div className="df-row"><span className="df-label">על הלוח</span>{' '}<span className="df-cards">{board.map((c, k) => <CardView key={k} c={c} />)}</span></div>}
       <div className="df-row"><span className="df-label">היד שלך</span>{' '}<span className="df-cards hero">{hero.map((c, k) => <CardView key={k} c={c} />)}</span></div>
     </div>
   )
@@ -149,9 +149,9 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
     <div className="daily-screen">
       {won && <CorrectBurst xp={DAILY_XP} onDone={() => setWon(false)} />}
       <div className="progress-line">אתגר היום · {idea.title}{done ? ' · הושלם היום' : ` · ${plusXp(DAILY_XP)} בתשובה נכונה`}</div>
-      <DrillFelt hero={heroCards} board={boardCards} pot={spot.pot} cost={spot.cost} />
-      <div className="q-text">{withCards(spot.situation)}</div>
-      {spot.actions.map((a, k) => (
+      {' '}<DrillFelt hero={heroCards} board={boardCards} pot={spot.pot} cost={spot.cost} />
+      {' '}<div className="q-text">{withCards(spot.situation)}</div>
+      {' '}{spot.actions.map((a, k) => (
         <button key={k}
           className={`opt-btn${picked !== null && ok && k === spot.correct ? ' correct' : ''}${picked === k && k !== spot.correct ? ' wrong' : ''}`}
           disabled={picked !== null}
@@ -163,11 +163,11 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
         <>
           <div className="mascot-row daily-result">
             <Bear pose={ok ? 'celebrate' : 'thumbs'} size={88} eager />
-            <div className={`feedback ${ok ? 'good' : 'bad'}`}>
+            {' '}<div className={`feedback ${ok ? 'good' : 'bad'}`}>
               {ok ? <><MarkText text="✓ נכון." /> {withCards(spot.why)}</> : <MarkText text="✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם." />}
             </div>
           </div>
-          {ok && <RuleBox type={spot.type} />}
+          {' '}{ok && <RuleBox type={spot.type} />}
           {ok
             ? <button className="big-btn" style={{ marginTop: 10 }} onClick={onExit}>חזרה להיום שלי</button>
             : <button className="big-btn" style={{ marginTop: 10 }} onClick={() => setPicked(null)}>לנסות שוב</button>}

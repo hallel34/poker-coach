@@ -21,7 +21,7 @@ export default function WhoWins({ ex, locked, verdict, onChange, tapOnly }: ExPr
       onPointerMove={e => { const d = drag.current; if (!d || d.who !== who) return; const m = e.clientY - d.y; if (Math.abs(m) > 6) d.moved = true; setDy(v => ({ ...v, [who]: Math.max(-90, Math.min(90, m)) })) }}
       onPointerUp={e => { const d = drag.current; drag.current = null; if (!d) return; const m = e.clientY - d.y; if (!d.moved || (who === 'a' ? m > 50 : m < -50)) choose(who); else setDy({ a: 0, b: 0 }) }}>
       <button type="button" className="ww-name" onClick={() => choose(who)} disabled={locked} aria-pressed={pick === who}>{names[who === 'a' ? 0 : 1]}</button>
-      <CardRow label={`הקלפים של ${names[who === 'a' ? 0 : 1]}`}>{cards.map((c, i) => <PCard key={i} c={c} />)}</CardRow>
+      {' '}<CardRow label={`הקלפים של ${names[who === 'a' ? 0 : 1]}`}>{cards.map((c, i) => <PCard key={i} c={c} />)}</CardRow>
     </div>
   )
   return (
@@ -29,7 +29,7 @@ export default function WhoWins({ ex, locked, verdict, onChange, tapOnly }: ExPr
       {hand('a')}
       <div className={`ww-board${pick && pick !== 'tie' ? ' got' : ''}`}>
         <CardRow label="הלוח">{board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
-        <button type="button" className={`chip-opt ww-tie${pick === 'tie' ? ' on' : ''}${locked && ex.answer === 'tie' ? ' right' : ''}`} disabled={locked} onClick={() => choose('tie')}>תיקו</button>
+        {' '}<button type="button" className={`chip-opt ww-tie${pick === 'tie' ? ' on' : ''}${locked && ex.answer === 'tie' ? ' right' : ''}`} disabled={locked} onClick={() => choose('tie')}>תיקו</button>
       </div>
       {hand('b')}
     </div>

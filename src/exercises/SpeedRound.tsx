@@ -47,7 +47,7 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
     return (
       <div className="ex-screen end speed-end" role="dialog" aria-label="הסבב המהיר נגמר">
         <Bear pose="crown" size={130} eager className="end-bear" />
-        <h1 className="end-title">הסבב נגמר!</h1>
+        {' '}<h1 className="end-title">הסבב נגמר!</h1>
         {' '}<div className="end-cards two">
           <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span>{' '}<b dir="ltr">+{xp}</b></div>
           {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span>{' '}<b>{right} מתוך {i}</b></div>
@@ -61,11 +61,11 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
       <header className="ex-top speed-top">
         <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות</span>
         {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}</span>
-        {reset && <span className="speed-reset" role="status">המכפיל אופס</span>}
+        {' '}{reset && <span className="speed-reset" role="status">המכפיל אופס</span>}
         {' '}<span className="speed-xp" dir="ltr">+{xp} XP</span>
       </header>
-      <div className="speed-bar" aria-hidden="true"><span style={{ transform: `scaleX(${left / total})` }} /></div>
-      <main className="ex-body speed-body">
+      {' '}<div className="speed-bar" aria-hidden="true"><span style={{ transform: `scaleX(${left / total})` }} /></div>
+      {' '}<main className="ex-body speed-body">
         <div className="dc-hints" dir="ltr" aria-hidden="true"><span className="dc-hint fold"><IconArrowLeft /> קיפול</span>{' '}<span className="dc-hint call">{kv('הקשה', callWord(ex.payload.toCall ?? 0))}</span>{' '}<span className="dc-hint raise">העלאה <IconArrowRight /></span></div>
         {' '}<div className="dc-stage">
           <div key={i} className={`dc-card speed-card${flash ? ` f-${flash}` : ''}`} style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }}
@@ -73,7 +73,7 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
             onPointerMove={e => { const d = drag.current; if (!d) return; const m = e.clientX - d.x; if (Math.abs(m) > 6) d.moved = true; setDx(Math.max(-160, Math.min(160, m))) }}
             onPointerUp={e => { const d = drag.current; drag.current = null; if (!d) return; const m = e.clientX - d.x; if (!d.moved) answer('call'); else if (m > 80) answer('raise'); else if (m < -80) answer('fold'); else setDx(0) }}>
             <div className="dc-situation">{withCards(ex.payload.situation)}</div>
-            <CardRow label="הקלפים שלך">{ex.payload.hero.map((c, k) => <PCard key={k} c={c} size="lg" />)}</CardRow>
+            {' '}<CardRow label="הקלפים שלך">{ex.payload.hero.map((c, k) => <PCard key={k} c={c} size="lg" />)}</CardRow>
           </div>
         </div>
         {' '}<div className="dc-buttons visible" dir="ltr" role="group" aria-label="ההחלטה">

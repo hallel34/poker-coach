@@ -54,26 +54,26 @@ export default function HandDemo({ demo, autoSpeak, showOdds = true }: { demo: D
             {' '}<div className="demo-vcards">{parseCards(demo.villain.cards).map((c, k) => <div key={k} className="demo-card small"><CardView c={c} /></div>)}</div>
           </div>
         )}
-        <div className="demo-pot" key={`p${f.pot}`}>בקופה: {fmtILS(f.pot)}</div>
+        {' '}<div className="demo-pot" key={`p${f.pot}`}>בקופה: {fmtILS(f.pot)}</div>
         {' '}<div className="demo-board">
           {board.map((c, k) => <div key={`${k}-${f.board.split(' ')[k]}`} className="demo-card board" style={{ animationDelay: `${k * 90}ms` }}><CardView c={c} /></div>)}
-          {board.length === 0 && <div className="demo-empty">הלוח עוד ריק</div>}
+          {' '}{board.length === 0 && <div className="demo-empty">הלוח עוד ריק</div>}
         </div>
         {' '}<div className="demo-hero">
           {hero.map((c, k) => <div key={k} className="demo-card hero" style={{ animationDelay: `${k * 140}ms` }}><CardView c={c} /></div>)}
         </div>
-        {f.action && <div className="demo-action" key={`a${i}`}><span className="mark-ic ok" aria-hidden="true"><IconCheck size={14} /></span>{' '}{withCards(f.action)}</div>}
+        {' '}{f.action && <div className="demo-action" key={`a${i}`}><span className="mark-ic ok" aria-hidden="true"><IconCheck size={14} /></span>{' '}{withCards(f.action)}</div>}
       </div>
-      {eqs[i] && <EquityBar eq={eqs[i]!} name={demo.villain!.name} />}
+      {' '}{eqs[i] && <EquityBar eq={eqs[i]!} name={demo.villain!.name} />}
       <p className="demo-caption" key={`c${i}`}>{withCards(f.caption)}</p>
       {' '}<div className="demo-controls">
         <button type="button" className="demo-btn" onClick={() => (i === last && !playing ? (go(0), setPlaying(true)) : setPlaying(p => !p))} aria-label={playing ? 'השהה' : 'נגן'}>
           {i === last && !playing ? <IconReplay size={18} /> : playing ? <IconPause size={18} /> : <IconPlay size={16} />}
         </button>
-        <div className="demo-dots" role="tablist">
+        {' '}<div className="demo-dots" role="tablist">
           {demo.frames.map((_, k) => <button key={k} type="button" className={`demo-dot${k === i ? ' on' : ''}${k < i ? ' past' : ''}`} onClick={() => go(k)} aria-label={`שלב ${k + 1}`} />)}
         </div>
-        {canSpeak() && (
+        {' '}{canSpeak() && (
           <button type="button" className={`demo-btn${voice ? ' on' : ''}`} onClick={() => { if (voice) stopSpeaking(); setVoice(v => !v) }} aria-label={voice ? 'בלי הקראה' : 'עם הקראה'} aria-pressed={voice}>
             <IconSpeaker size={18} />
           </button>

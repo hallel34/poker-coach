@@ -31,3 +31,27 @@ export function glueScan() {
   }
   return [...new Set(out)]
 }
+
+// Round 5 (item 4): the owner's acceptance check, on what a user can copy or a screen reader says:
+// the page's innerText may never have a digit and a Hebrew letter touching ("היום3", "1יום"),
+// a Hebrew letter glued to a colon ("הנקודה:מילה"), a % glued to a word ("29%מהקופה"), or an
+// amount glued to a percent ("₪429%"). "ל־" and "ב־" (maqaf joins) are fine by construction.
+export function innerTextScan() {
+  // both readings: innerText (what Chrome copies) and the flat text a screen reader / another
+  // browser may join without line breaks (the text of what is visible and not aria-hidden)
+  const parts = []
+  const walk = n => {
+    if (n.nodeType === 3) { parts.push(n.textContent); return }
+    if (n.nodeType !== 1) return
+    if (n.matches('script, style, .sr-only') || !n.checkVisibility()) return
+    // a playing card / icon is its own visual unit: it separates the text around it
+    if (n.matches('svg, .xcard, .pcard, .card-run')) { parts.push(' '); return }
+    for (const c of n.childNodes) walk(c)
+  }
+  walk(document.body)
+  const text = (document.body.innerText + '\n' + parts.join('')).replace(/[⁦-⁩⁠‎‏]/g, '')
+  const RX = [/\d[א-ת]/g, /[א-ת]\d/g, /[א-ת]:[א-תA-Z0-9]/g, /%[א-ת]|[א-ת]%/g, /₪\d+%/g]
+  const out = []
+  for (const rx of RX) for (const m of text.matchAll(rx)) out.push(`${rx.source}: «${text.slice(Math.max(0, m.index - 16), m.index + 16).replace(/\n/g, '⏎')}»`)
+  return [...new Set(out)]
+}

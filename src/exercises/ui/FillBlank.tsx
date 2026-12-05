@@ -50,7 +50,7 @@ export default function FillBlank({ ex, locked, verdict, onChange }: ExProps<Fil
             onPointerDown={e => begin(w, e)} onClick={e => { if (e.detail === 0) put(w) /* keyboard */ }}>{w}</button>
         ))}
       </div>
-      {hint && !word && <p className="fill-hint" role="status">אפשר גם להקיש על המילה</p>}
+      {' '}{hint && !word && <p className="fill-hint" role="status">אפשר גם להקיש על המילה</p>}
       {drag && <span className="chip-opt fill-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">{drag.w}</span>}
     </div>
   )

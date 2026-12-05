@@ -34,9 +34,9 @@ export function PlayerAvatar({ avatar, pct, size = 56 }: { avatar: Avatar; pct: 
     <span className={`p-avatar av-${avatar}`} style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} className="pa-track" />
-        <circle cx={size / 2} cy={size / 2} r={r} className="pa-fill" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        {' '}<circle cx={size / 2} cy={size / 2} r={r} className="pa-fill" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </svg>
-      <span className="pa-sym" aria-hidden="true">{AVATAR_SYM[avatar]}</span>
+      {' '}<span className="pa-sym" aria-hidden="true">{AVATAR_SYM[avatar]}</span>
     </span>
   )
 }
@@ -72,7 +72,7 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
       {cal && <StreakCalendar days={game.lessonDays} streak={streak} onClose={() => setCal(false)} />}
       <button className="pc-id" onClick={onProfile} aria-label="הפרופיל שלי">
         <PlayerAvatar avatar={j.look.avatar} pct={pct} />
-        <span className="pc-text">
+        {' '}<span className="pc-text">
           <span className="pc-rank">{rank.title}</span>
           {' '}<span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : 'רמה אחרונה'}</span>
         </span>
@@ -105,9 +105,9 @@ export function CoachCard({ j, onDrill, flagged = [] }: { j: Journey; onDrill: (
     return (
       <section className="home-card coach-card">
         <Eyebrow>המאמן של PokerBear</Eyebrow>
-        <div className="mascot-row">
+        {' '}<div className="mascot-row">
           <Bear pose="think" size={84} />
-          <div>
+          {' '}<div>
             <h3 className="hc-h">מה כדאי לך לשפר היום?</h3>
             {' '}<p className="hc-sub">אחרי כמה החלטות ראשונות יופיעו כאן החוזקה שלך, הנקודה החלשה והתרגיל שמתאים לך היום.</p>
           </div>
@@ -119,13 +119,13 @@ export function CoachCard({ j, onDrill, flagged = [] }: { j: Journey; onDrill: (
   return (
     <section className="home-card coach-card">
       <Eyebrow>המאמן של PokerBear</Eyebrow>
-      <h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
+      {' '}<h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       {' '}<div className="coach-grid">
         <div className="cg-item good"><span className="cg-k">החוזקה שלך</span>{' '}<b>{strong ? ideaOf(strong.idea).title : 'עוד אין רעיון שיושב חזק'}</b>{' '}{strong && <span className="cg-v">{strengthLabel(strong.acc!, false)}</span>}</div>
         {' '}<div className="cg-item weak"><span className="cg-k">כדאי לחזק</span>{' '}<b>{weak ? ideaOf(weak.idea).title : 'עוד מוקדם לדעת'}</b>{' '}{weak && <span className="cg-v">{strengthLabel(weak.acc!, true)}</span>}</div>
         {' '}<div className="cg-item"><span className="cg-k">השבוע מול שבוע שעבר</span>{' '}<b>{trend === null ? 'עוד אין מספיק החלטות' : trend > 0 ? `+${trend}% דיוק` : trend < 0 ? `${trend}% דיוק` : 'אותו דיוק'}</b></div>
       </div>
-      {c.recommended ? (
+      {' '}{c.recommended ? (
         <button className="big-btn secondary coach-go" onClick={() => onDrill(c.recommended!.idea)}>
           <IconClock size={16} />חזרה מותאמת: {ideaOf(c.recommended.idea).title} · {c.recommended.due} {c.recommended.due === 1 ? 'נקודה' : 'נקודות'} שהגיע זמנן
         </button>
@@ -142,8 +142,8 @@ export function QuestsCard({ j }: { j: Journey }) {
   return (
     <section className="home-card quests-card">
       <Eyebrow>משימות יומיות</Eyebrow>
-      <h3 className="hc-h"><IconGift size={18} />משימות היום{' '}<span className="hc-count">{doneN}/{qs.length}</span></h3>
-      <ul className="quest-list">
+      {' '}<h3 className="hc-h"><IconGift size={18} />משימות היום{' '}<span className="hc-count">{doneN}/{qs.length}</span></h3>
+      {' '}<ul className="quest-list">
         {qs.map(({ quest, value, done }) => (
           <li key={quest.id} className={`quest${done ? ' done' : ''}`}>
             <span className="q-mark" aria-hidden="true">{done ? <IconCheck size={14} /> : null}</span>
@@ -155,7 +155,7 @@ export function QuestsCard({ j }: { j: Journey }) {
           </li>
         ))}
       </ul>
-      <p className="hc-how">המשימות מתחלפות בחצות. החלטה נכונה על נקודה שכבר יושבת לא נספרת, כדי שהמשימה תלמד משהו.</p>
+      {' '}<p className="hc-how">המשימות מתחלפות בחצות. החלטה נכונה על נקודה שכבר יושבת לא נספרת, כדי שהמשימה תלמד משהו.</p>
     </section>
   )
 }
@@ -167,13 +167,13 @@ export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea
   return (
     <section className={`home-card weekly-card${w.done ? ' done' : ''}`}>
       <Eyebrow>אתגרי פוקר</Eyebrow>
-      <div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span>{' '}<span className="wk-xp">{plusXp(50)}</span></div>
+      {' '}<div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span>{' '}<span className="wk-xp">{plusXp(50)}</span></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
       {' '}<p className="hc-sub">לענות נכון על {N.point(w.target)} שונות מהרעיון הזה עד סוף השבוע.</p>
       {' '}<div className="wk-steps" role="img" aria-label={`${w.value} מתוך ${w.target}`}>
         {Array.from({ length: w.target }, (_, i) => <span key={i} className={i < w.value ? 'on' : ''} />)}
       </div>
-      {!w.done && <button className="big-btn secondary" onClick={() => onDrill(w.idea)}>לתרגול הרעיון</button>}
+      {' '}{!w.done && <button className="big-btn secondary" onClick={() => onDrill(w.idea)}>לתרגול הרעיון</button>}
       {w.done && <p className="wk-done"><IconCheck size={16} />האתגר הושלם. אתגר חדש ביום ראשון.</p>}
       {w.done && onShare && <ShareButton make={onShare} className="link-btn share-link" />}
     </section>
@@ -188,9 +188,9 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
   return (
     <section className={`home-card daily-card${d.done ? ' done' : ''}`}>
       <Eyebrow>אתגרי פוקר</Eyebrow>
-      <div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span>{' '}<span className="wk-xp">{plusXp(DAILY_XP)}</span></div>
+      {' '}<div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span>{' '}<span className="wk-xp">{plusXp(DAILY_XP)}</span></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
-      {!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
+      {' '}{!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
       {!d.done && <button className="big-btn secondary daily-go" onClick={onOpen}>לאתגר של היום</button>}
       {d.done && <p className="wk-done"><IconCheck size={16} />הושלם. אתגר חדש מחר, אחרי חצות.</p>}
     </section>
@@ -217,17 +217,17 @@ export function StreakCalendar({ days, streak, onClose }: { days: string[]; stre
       <div className="cal-sheet" role="dialog" aria-modal="true" aria-label="לוח הרצף" onClick={e => e.stopPropagation()}>
         <div className="cal-head">
           <button className="cal-nav" onClick={() => shift(-1)} aria-label="החודש הקודם">›</button>
-          <div className="cal-title">{MONTHS_HE[ym.m]} {ym.y}</div>
-          <button className="cal-nav" onClick={() => shift(1)} disabled={isCurrent} aria-label="החודש הבא">‹</button>
+          {' '}<div className="cal-title">{MONTHS_HE[ym.m]} {ym.y}</div>
+          {' '}<button className="cal-nav" onClick={() => shift(1)} disabled={isCurrent} aria-label="החודש הבא">‹</button>
         </div>
         {' '}<div className="cal-grid" role="grid">
           {WEEKDAYS_HE.map(w => <div key={w} className="cal-wd" role="columnheader">{w}</div>)}
-          {monthGrid(ym.y, ym.m).flat().map((k, i) => k
+          {' '}{monthGrid(ym.y, ym.m).flat().map((k, i) => k
             ? <div key={k} role="gridcell" className={`cal-day${active.has(k) ? ' on' : ''}${k === today ? ' today' : ''}`} aria-label={`${Number(k.slice(8))} ${MONTHS_HE[ym.m]}${active.has(k) ? ' — שיעור הושלם' : ''}${k === today ? ' (היום)' : ''}`}>{Number(k.slice(8))}</div>
             : <div key={`x${i}`} className="cal-day empty" aria-hidden="true" />)}
         </div>
         {' '}<p className="cal-sum"><IconFlame size={16} /> רצף נוכחי: {streak} {streak === 1 ? 'יום' : 'ימים'} · החודש: {inMonth} {inMonth === 1 ? 'יום' : 'ימים'} עם שיעור</p>
-        <button className="big-btn secondary" onClick={onClose}>סגירה</button>
+        {' '}<button className="big-btn secondary" onClick={onClose}>סגירה</button>
       </div>
     </div>
   )
@@ -256,15 +256,15 @@ export function GoalCard({ j, goal, onGoal }: { j: Journey; goal: DailyGoal | nu
       <div className="goal-row">
         <svg width="48" height="48" viewBox="0 0 48 48" className="ring goal-ring" role="img" aria-label={`${p.value} מתוך ${p.target}`}>
           <circle cx="24" cy="24" r={r} className="ring-track" />
-          <circle cx="24" cy="24" r={r} className="ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform="rotate(-90 24 24)" />
+          {' '}<circle cx="24" cy="24" r={r} className="ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform="rotate(-90 24 24)" />
         </svg>
-        <div className="goal-text">
+        {' '}<div className="goal-text">
           <div className="hc-h goal-h">היעד שלי להיום</div>
           {' '}<div className="hc-sub">{isoXp(GOAL_HE[goal].title)} · <bdi dir="ltr">{p.value}/{p.target}</bdi></div>
         </div>
-        <button className="link-btn goal-change" onClick={() => onGoal(null)}>לשנות</button>
+        {' '}<button className="link-btn goal-change" onClick={() => onGoal(null)}>לשנות</button>
       </div>
-      {p.done && <p className="wk-done"><IconCheck size={16} />עמדת ביעד של היום. יעד חדש מתחיל בחצות.</p>}
+      {' '}{p.done && <p className="wk-done"><IconCheck size={16} />עמדת ביעד של היום. יעד חדש מתחיל בחצות.</p>}
     </section>
   )
 }
@@ -284,7 +284,7 @@ export function ShareButton({ make, className = 'big-btn secondary share-btn' }:
   return (
     <>
       <button className={className} onClick={go} disabled={state === 'busy'}><IconShare size={17} />{state === 'busy' ? 'מכין תמונה…' : 'שתף את ההישג'}</button>
-      {state === 'downloaded' && <p className="share-note" role="status">התמונה נשמרה במכשיר — אפשר לשלוח אותה בוואטסאפ.</p>}
+      {' '}{state === 'downloaded' && <p className="share-note" role="status">התמונה נשמרה במכשיר — אפשר לשלוח אותה בוואטסאפ.</p>}
       {state === 'error' && <p className="share-note" role="status">לא הצלחנו להכין את התמונה. אפשר לנסות שוב.</p>}
     </>
   )
@@ -310,9 +310,9 @@ export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: 
         {' '}<span className="cel-text">
           <span className="cel-kicker">{cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
           {' '}<b>{cur.title}</b>
-          {cur.sub && <span className="cel-sub">{cur.sub}</span>}
+          {' '}{cur.sub && <span className="cel-sub">{cur.sub}</span>}
         </span>
-        {cur.xp > 0 && <span className="cel-xp">{plusXp(cur.xp)}</span>}
+        {' '}{cur.xp > 0 && <span className="cel-xp">{plusXp(cur.xp)}</span>}
       </div>
     </div>
   )
@@ -339,7 +339,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
     <div className="profile">
       <section className="profile-hero">
         <PlayerAvatar avatar={j.look.avatar} pct={pct} size={84} />
-        <div>
+        {' '}<div>
           <h1 className="page">{rank.title}</h1>
           {' '}<div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}</div>
           {' '}<div className="rank-line">דרגת מיומנות: {rank.done}/{rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
@@ -355,7 +355,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         {' '}<div><b>{j.counters.hands}</b>{' '}<span>{unitOf(j.counters.hands, 'יד שהגיעה לפלופ', 'ידיים שהגיעו לפלופ')}</span></div>
       </div>
       {' '}<h2 className="settings-h">הדרגה שלך</h2>
-      <ol className="league" aria-label="דרגות המיומנות">
+      {' '}<ol className="league" aria-label="דרגות המיומנות">
         {[...RANKS, { min: rank.total, title: 'מאסטר PokerBear' }].map((r, i, all) => {
           const reached = rank.done >= r.min && (i < all.length - 1 || rank.done === rank.total)
           const current = rank.title === r.title
@@ -366,7 +366,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           )
         })}
       </ol>
-      <p className="league-note">הדרגה עולה לפי מספר הנקודות שיושבות לך בראש (שתי תשובות נכונות ברצף). אין כאן דירוג מול שחקנים אחרים.</p>
+      {' '}<p className="league-note">הדרגה עולה לפי מספר הנקודות שיושבות לך בראש (שתי תשובות נכונות ברצף). אין כאן דירוג מול שחקנים אחרים.</p>
       {' '}<p className="profile-note">הדיוק כאן הוא דיוק בהחלטות האימון. הוא לא רווח בשולחן אמיתי, ולא מבטיח רווח. במשחק אמיתי יש גם מזל, וגם יריבים שמשחקים אחרת.</p>
 
       <h2 className="settings-h">דיוק לפי רעיון</h2>
@@ -379,7 +379,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
               <span className="cb-label">{idea.title}</span>
               {' '}<span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m}% מהנקודות יושבות`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
-                <span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
+                {' '}<span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
               {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}</span>
             </div>
@@ -390,7 +390,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       </div>
 
       <h2 className="settings-h">התקדמות לפי שבוע</h2>
-      {weeks.every(w => w.dec === 0) ? <p className="profile-note chart-empty">הגרף מתחיל להתמלא מההחלטה הבאה שלך: כל שבוע יראה כמה החלטות קיבלת וכמה מהן היו נכונות.</p> : <>
+      {' '}{weeks.every(w => w.dec === 0) ? <p className="profile-note chart-empty">הגרף מתחיל להתמלא מההחלטה הבאה שלך: כל שבוע יראה כמה החלטות קיבלת וכמה מהן היו נכונות.</p> : <>
       <div className="chart-weeks" role="img" aria-label="החלטות ודיוק לפי שבוע">
         {weeks.map((w, i) => (
           <div key={i} className="cw-col">
@@ -422,21 +422,21 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<p className="profile-note">פריטים נפתחים מהישגים או בחנות, בצ׳יפים שצוברים מהלימוד. הם משנים רק את המראה, לא את המשחק.</p>
       {' '}<div className="look-row">
         <span className="look-k">דמות</span>
-        {(['spade', 'heart', 'diamond', 'club'] as Avatar[]).map(a => {
+        {' '}{(['spade', 'heart', 'diamond', 'club'] as Avatar[]).map(a => {
           const has = mine.avatar.includes(a)
           return <button key={a} className={`look-opt av${j.look.avatar === a ? ' on' : ''}`} disabled={!has} aria-pressed={j.look.avatar === a} onClick={() => onLook({ ...j.look, avatar: a })} title={has ? AVATAR_HE[a] : 'נעול'}>{has ? AVATAR_SYM[a] : <IconLock size={14} />}</button>
         })}
       </div>
       {' '}<div className="look-row">
         <span className="look-k">גב קלפים</span>
-        {(['midnight', 'ruby', 'emerald', 'gold'] as CardBack[]).map(b => {
+        {' '}{(['midnight', 'ruby', 'emerald', 'gold'] as CardBack[]).map(b => {
           const has = mine.cardBack.includes(b)
           return <button key={b} className={`look-opt cb cb-${b}${j.look.cardBack === b ? ' on' : ''}`} disabled={!has} aria-pressed={j.look.cardBack === b} onClick={() => onLook({ ...j.look, cardBack: b })} title={has ? CARDBACK_HE[b] : 'נעול'}>{!has && <IconLock size={14} />}</button>
         })}
       </div>
       {' '}<div className="look-row">
         <span className="look-k">שולחן</span>
-        {(['emerald', 'navy', 'burgundy'] as Felt[]).map(f => {
+        {' '}{(['emerald', 'navy', 'burgundy'] as Felt[]).map(f => {
           const has = mine.felt.includes(f)
           return <button key={f} className={`look-opt fe fe-${f}${j.look.felt === f ? ' on' : ''}`} disabled={!has} aria-pressed={j.look.felt === f} onClick={() => onLook({ ...j.look, felt: f })} title={has ? FELT_HE[f] : 'נעול'}>{!has && <IconLock size={14} />}</button>
         })}
@@ -444,7 +444,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<label className="toggle-row"><input type="checkbox" checked={j.sound} onChange={e => onSound(e.target.checked)} />{j.sound ? <IconSpeaker size={18} /> : <IconMute size={18} />}צלילים בשולחן ובשיעורים</label>
 
       <h2 className="settings-h">פעילות אחרונה</h2>
-      {j.activity.length === 0 ? <p className="profile-note">עוד אין פעילות. השיעור הראשון מחכה במסלול.</p> : (
+      {' '}{j.activity.length === 0 ? <p className="profile-note">עוד אין פעילות. השיעור הראשון מחכה במסלול.</p> : (
         <ul className="activity">
           {j.activity.slice(0, 10).map((a, i) => <li key={i}><span>{a.text}</span>{' '}<time>{new Date(a.t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}</time></li>)}
         </ul>
@@ -466,8 +466,8 @@ export function CoinIcon({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="coin-ic">
       <circle cx="12" cy="12" r="10" fill="#D9AD55" stroke="#9C7428" strokeWidth="1.5" />
-      <circle cx="12" cy="12" r="6.5" fill="none" stroke="#7A5A1C" strokeWidth="1.2" strokeDasharray="2 2" />
-      <path d="M12 7.2 C13.2 9 15.3 10.2 15.3 12.1 A1.9 1.9 0 0 1 12.6 13.8 L13.3 16.3 H10.7 L11.4 13.8 A1.9 1.9 0 0 1 8.7 12.1 C8.7 10.2 10.8 9 12 7.2 Z" fill="#171B1B" />
+      {' '}<circle cx="12" cy="12" r="6.5" fill="none" stroke="#7A5A1C" strokeWidth="1.2" strokeDasharray="2 2" />
+      {' '}<path d="M12 7.2 C13.2 9 15.3 10.2 15.3 12.1 A1.9 1.9 0 0 1 12.6 13.8 L13.3 16.3 H10.7 L11.4 13.8 A1.9 1.9 0 0 1 8.7 12.1 C8.7 10.2 10.8 9 12 7.2 Z" fill="#171B1B" />
     </svg>
   )
 }
@@ -483,7 +483,7 @@ export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string)
       <h1 className="page">החנות</h1>
       {' '}<div className="shop-balance"><CoinIcon size={26} /><b>{w.coins}</b>{' '}<span>צ׳יפים של PokerBear</span></div>
       {' '}<p className="profile-note">צוברים צ׳יפים מלימוד: 1 על כל XP, 1 על כל תשובה נכונה, 5 על כל יד בשולחן שהגיעה לפלופ. הצ׳יפים הם כסף של משחק בלבד — אי אפשר לקנות אותם, למכור אותם או להמיר אותם לכסף או לפרסים.</p>
-      <ul className="shop-list">
+      {' '}<ul className="shop-list">
         {SHOP.map(it => {
           const has = it.kind === 'freeze' ? false : it.kind === 'cardBack' ? mine.cardBack.includes(it.value) : it.kind === 'felt' ? mine.felt.includes(it.value) : mine.avatar.includes(it.value)
           const worn = it.kind !== 'freeze' && j.look[it.kind] === it.value

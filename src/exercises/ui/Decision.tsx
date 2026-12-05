@@ -36,7 +36,7 @@ function Choice({ ex, locked, verdict, onChange }: ExProps<DecisionPayload, stri
           {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
         </div>
       </div>
-      <div className="dc-buttons visible choices" role="group" aria-label="ההחלטה שלך">
+      {' '}<div className="dc-buttons visible choices" role="group" aria-label="ההחלטה שלך">
         {p.choices!.map(c => (
           <button key={c} type="button" aria-pressed={pick === c} disabled={locked}
             className={`chip-opt dc-btn${pick === c ? ' on' : ''}${locked && c === ex.answer ? ' right' : ''}`} onClick={() => { if (!locked) { setPick(c); play('chip'); haptic('medium') } }}>{c}</button>
@@ -98,16 +98,16 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0) }}
           role="group" aria-label="היד והמצב">
           <div className="dc-situation">{withCards(p.situation)}</div>
-          {p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
+          {' '}{p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           {p.hero.length > 0 && <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>}
-          <div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
+          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
         </div>
       </div>
       {/* always visible, real buttons (round 3): tap or swipe — both select the same way */}
-      <div className="dc-buttons visible" dir="ltr" role="group" aria-label="ההחלטה שלך">
+      {' '}<div className="dc-buttons visible" dir="ltr" role="group" aria-label="ההחלטה שלך">
         {(['fold', 'call', 'raise'] as ActKind[]).filter(k => p.labels[k]).map(k => (
           <button key={k} type="button" aria-pressed={pick === k} disabled={locked}
-            className={`chip-opt dc-btn ${k}${pick === k ? ' on' : ''}${locked && k === rightKind ? ' right' : ''}`} onClick={() => choose(k)}>{label(k)}</button>
+            className={`chip-opt dc-btn ${k}${pick === k ? ' on' : ''}${locked && k === rightKind ? ' right' : ''}`} onClick={() => choose(k)}>{label(k)}{' '}</button>
         ))}
       </div>
     </div>
