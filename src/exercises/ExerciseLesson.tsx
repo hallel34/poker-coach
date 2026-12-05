@@ -47,6 +47,7 @@ import SeatPick from './ui/SeatPick'
 import SpotMistake from './ui/SpotMistake'
 import SpeedRound from './SpeedRound'
 import { setInLesson } from '../lessonGate'
+import { jargonIn, textsOf, type Jargon } from '../content/jargon'
 import LessonEnd from './LessonEnd'
 import type { EndInfo } from './LessonEnd'
 import type { ShareInput } from '../share'
@@ -132,6 +133,15 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   // automated test runs only: the browser tests read the current card to answer it
   if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as { __pbEx?: unknown }).__pbEx = ex
   const kind = ex ? KINDS[ex.type] : undefined
+  // round 5: a poker word is explained the first time it shows up in this lesson
+  const jargonSeen = useRef(new Set<string>())
+  const jargonOf = useRef(new Map<string, Jargon[]>())
+  if (ex && !jargonOf.current.has(ex.id)) {
+    const fresh = jargonIn(textsOf([ex.prompt, ex.payload])).filter(j => !jargonSeen.current.has(j.key)).slice(0, 2)
+    fresh.forEach(j => jargonSeen.current.add(j.key))
+    jargonOf.current.set(ex.id, fresh)
+  }
+  const tips = ex ? jargonOf.current.get(ex.id) ?? [] : []
 
   useEffect(() => { if (value !== null && verdict === null) setMood('think') }, [value, verdict])
   useEffect(() => () => { if (moodTimer.current) clearTimeout(moodTimer.current) }, [])
@@ -223,6 +233,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>
             {' '}<h2 className="ex-prompt">{ex.prompt}</h2>
+            {tips.length > 0 && <>{' '}<p className="ex-jargon" role="note">{tips.map((j, k) => <Fragment key={j.key}>{k > 0 && ' · '}<b>{j.word}</b>{' = '}{j.short}</Fragment>)}</p></>}
             {' '}<kind.Comp ex={ex as AnyEx} locked={!!verdict} verdict={verdict} onChange={setValue} tapOnly={tapOnly} onMistake={matchMistake} />
           </section>
         ) : null}

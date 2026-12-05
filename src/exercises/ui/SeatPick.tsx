@@ -8,6 +8,8 @@ import type { ExProps } from './common'
 import { IconRotate } from '../../Icons'
 
 const POS = [{ x: 50, y: 88 }, { x: 12, y: 66 }, { x: 12, y: 30 }, { x: 50, y: 10 }, { x: 88, y: 30 }, { x: 88, y: 66 }]
+// round 5: the seat markers in Hebrew, the same words as everywhere else in the app
+const ROLE_HE: Record<string, string> = { D: 'כפתור', SB: 'חובה קטן', BB: 'חובה גדול' }
 export default function SeatPick({ ex, locked, verdict, onChange }: ExProps<SeatPayload, number, number>) {
   const { seats, button } = ex.payload
   const [seat, setSeat] = useState<number | null>(null)
@@ -23,7 +25,7 @@ export default function SeatPick({ ex, locked, verdict, onChange }: ExProps<Seat
             className={`seat-btn${seat === i ? ' on' : ''}${locked && i === ex.answer ? ' right' : ''}${locked && seat === i && i !== ex.answer ? ' wrong' : ''}`}
             style={{ left: `${p.x}%`, top: `${p.y}%` }} onClick={() => { if (locked) return; setSeat(i); play('tap'); haptic('light') }}>
             <span className="seat-chair" aria-hidden="true" />
-            {' '}{role(i) && <span className={`seat-role r-${role(i)}`} aria-hidden="true">{role(i)}</span>}
+            {' '}{role(i) && <span className={`seat-role r-${role(i)}`} aria-hidden="true">{ROLE_HE[role(i)]}</span>}
           </button>
         ))}
       </div>

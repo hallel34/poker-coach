@@ -275,3 +275,6 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 @keyframes speed-reset-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-5px) rotate(-6deg); } 75% { transform: translateX(5px) rotate(6deg); } }
 @keyframes speed-reset-pop { 0% { opacity: 0; transform: translateY(-6px) scale(.9); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .speed-mult.reset, .speed-reset { animation: none; } }
+/* round 5: the first time a poker word shows up in a lesson, one short line explains it */
+.ex-jargon { margin: 2px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.4; }
+.ex-jargon b { color: var(--gold-hi, var(--text)); }

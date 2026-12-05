@@ -1073,6 +1073,19 @@ t('table hand line (round 5): a pair that is all on the board reads as the board
   assert.equal(pk.boardWarning(P('A♠ A♦'), P('K♥ 7♥ 2♥ 9♥'), 60), null, 'no line when the win % is fine')
 })
 
+{
+  const J = await import('/tmp/pokertest/content/jargon.js')
+  t('jargon (round 5): "קול = משלמים כדי להישאר" — whole words, prefixes allowed, no false hits', () => {
+    const keys = tx => J.jargonIn([tx]).map(j => j.key)
+    assert.deepEqual(keys('פתחת והביג בליינד עשה קול.'), ['bigblind', 'call'])
+    assert.deepEqual(keys('ועשית ריראייז מהבאטון'), ['reraise', 'button'])
+    assert.deepEqual(keys('הקולות בחוץ, קולר אחד'), ['caller'], '"קולות" is not "קול"')
+    assert.deepEqual(keys('זה בטוח'), [], '"בטוח" is not "בט"')
+    assert.equal(J.JARGON.find(j => j.key === 'call').short, 'משלמים כדי להישאר')
+    assert.ok(J.textsOf({ a: ['x', { b: 'y' }], n: 3 }).join() === 'x,y')
+  })
+}
+
 t('table odds (round 5): "סיכוי לשפר" is recounted on the turn — 46 unseen cards, not the flop\'s 47', () => {
   const flop = eqMod.tableOdds(P('A♥ 5♥'), P('K♥ 9♥ 2♣'), 10, 40)
   const turn = eqMod.tableOdds(P('A♥ 5♥'), P('K♥ 9♥ 2♣ 7♠'), 10, 40)
@@ -2298,6 +2311,24 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   const RM = await import('/tmp/pokertest/content/ruleMastery.js')
   const CE = await import('/tmp/pokertest/coachEngine.js')
   const MARK = '⁠'
+  t('rules (round 5): every pot is the sum of the actions — "פתחת ל־₪6, קול" → ₪13, not ₪14', () => {
+    const plain = x => x.replaceAll(MARK, '')
+    const ex = plain(SM.fillAmounts(SR.RULE_BY_ID['CBET-01'].example, 2))
+    assert.match(ex, /פתחת ל־₪6 .*בקופה ₪13/, ex)
+    assert.equal(SM.HEADS_UP_OPEN_POT, 6.5)
+    // no typed pot left next to an open / raise / limp in the rule texts
+    for (const r of Object.values(SR.RULE_BY_ID)) {
+      const tx = r.example ?? ''
+      if (/(פתחת|העלה|נכנס)/.test(tx)) assert.ok(!/בקופה( של)? \{bb\*\d/.test(tx), `${r.id}: a typed pot after actions: ${tx}`)
+    }
+    // the exercise specs: where the story has an open / raise / limp, the pot is potBB(...) of exactly those
+    const want = { 'PRE-02': 7.5, 'PRE-03': 6.5, 'PRE-05': 3.5, 'PRE-06': 7.5, 'PRE-07': 4.5, 'PRE-10': 1.5, 'PRE-11': 3.5, 'CBET-01': 6.5, 'CBET-04': 7.5, 'READ-02': 2.5, 'READ-06': 9.5, 'BOARD-04': 40, 'BOARD-06': 12, 'CALL-04': 24 }
+    for (const [id, pot] of Object.entries(want)) assert.equal(SE.SECOND[id].pot, pot, `${id}: pot ${SE.SECOND[id].pot} ≠ ${pot}`)
+    for (const [id, sp] of Object.entries(SE.SECOND)) if (sp.situation && /\{pot:/.test(sp.situation)) {
+      const shown = Number(plain(SM.fillAmounts(sp.situation.match(/\{pot:[^}]+\}/)[0], 2)).replace(/\D/g, ''))
+      assert.equal(shown, SM.bbAmount(sp.pot, 2), `${id}: the text and the exercise agree on the pot`)
+    }
+  })
   t('smart rules: 70 rules in 10 units, unique ids, every field filled', () => {
     assert.equal(SR.SMART_RULES.length, 70)
     assert.equal(SR.RULE_UNITS.length, 10)

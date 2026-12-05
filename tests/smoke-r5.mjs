@@ -127,6 +127,23 @@ try {
     console.log('✓ table: bots renamed in one tap, the street once in the title')
     await ctx.close()
   }
+  // ---------- E. splash: 1.2s, "דלג", taps pass through from the start of the fade ----------
+  {
+    const { ctx, p } = await ctxWith(5)
+    await p.goto(BASE + '/#intro'); await p.reload()
+    await p.locator('.mo-intro').waitFor()
+    const t0 = Date.now()
+    assert.ok(await p.getByRole('button', { name: 'דלג' }).isVisible(), 'a "דלג" button')
+    await p.locator('.mo-intro.out').waitFor({ timeout: 2500 })
+    assert.equal(await p.locator('.mo-intro.out').evaluate(e => getComputedStyle(e).pointerEvents), 'none', 'no taps caught while fading')
+    await p.locator('.mo-intro').waitFor({ state: 'detached', timeout: 2000 })
+    assert.ok(Date.now() - t0 < 2200, `the splash is short (${Date.now() - t0}ms)`)
+    await p.reload(); await p.locator('.mo-intro').waitFor({ timeout: 3000 })
+    await p.getByRole('button', { name: 'דלג' }).click()
+    await p.locator('.mo-intro').waitFor({ state: 'detached', timeout: 1000 })
+    console.log('✓ splash: 1.2s, "דלג", no taps caught while it fades')
+    await ctx.close()
+  }
   assert.deepEqual(errors, [], 'no page errors')
   console.log('smoke-r5: all checks passed')
 } finally { await browser.close(); server.kill() }

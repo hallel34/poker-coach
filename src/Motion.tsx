@@ -69,13 +69,16 @@ export function introWanted(): boolean {
   if (typeof navigator !== 'undefined' && navigator.webdriver) return false // automated test runs
   try { return !localStorage.getItem(INTRO_KEY) } catch { return false }
 }
+export const INTRO_MS = 1200
 export function Intro({ onDone }: { onDone: () => void }) {
   const [out, setOut] = useState(false)
-  const finish = () => { if (out) return; setOut(true); try { localStorage.setItem(INTRO_KEY, 'seen') } catch { /* private mode */ } window.setTimeout(onDone, 380) }
-  useEffect(() => { const t = window.setTimeout(finish, reduced() ? 1600 : 7500); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // round 5: 1.2s, "דלג" or a tap anywhere ends it, and it never comes back (seen = remembered)
+  const finish = () => { if (out) return; setOut(true); try { localStorage.setItem(INTRO_KEY, 'seen') } catch { /* private mode */ } window.setTimeout(onDone, 300) }
+  useEffect(() => { const t = window.setTimeout(finish, INTRO_MS); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={`mo-intro${out ? ' out' : ''}`} onClick={finish} role="dialog" aria-label={`${BRAND.name} · ${BRAND.taglineHe}`}>
       <span className="mo-sweep" aria-hidden="true" />
+      {' '}<button type="button" className="mo-intro-skip" onClick={e => { e.stopPropagation(); finish() }}>דלג</button>
       {' '}<div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
       {' '}<div className="mo-intro-word"><BrandWordmark height={30} /></div>
       {' '}<span className="mo-intro-line" aria-hidden="true" />
