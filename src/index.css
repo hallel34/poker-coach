@@ -1609,6 +1609,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .ot-hand { font-size: 12.5px; font-weight: 700; color: #f4ecd9; }
 .ot-pct { font-size: 11.5px; color: var(--text-2); }
 .ot-pct b { font-size: 17px; font-weight: 800; color: #8fe0b4; direction: ltr; unicode-bidi: isolate; }
+.ot-vs { display: block; font-size: 10px; line-height: 1.2; opacity: .8; }
 .gt-opp-hand {
   margin-bottom: 4px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   background: rgba(8, 10, 9, .85); border: 1px solid rgba(217, 173, 85, .4);
@@ -2324,3 +2325,11 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .gt-sizer .sizer-btns { display: flex; gap: 6px; }
 .gt-dock .actions.gt-sizer .sizer-btns button { min-height: 52px; }
 .gt-dock .actions.gt-sizer .sizer-btns .sizer-go { flex: 2 1 0; }
+
+/* round 4: the +5 chips toast at the table, separate from the hand's result */
+.gt-toast { position: fixed; inset-inline: 16px; top: calc(env(safe-area-inset-top) + 64px); z-index: 60; max-width: 420px; margin-inline: auto;
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: rgba(12, 16, 14, .94); border: 1px solid rgba(201, 151, 63, .6);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .5); color: var(--text); font-size: 13.5px; line-height: 1.35; animation: gt-toast-in .28s ease-out both; }
+.gt-toast b { color: #ffd98a; font-size: 15px; }
+@keyframes gt-toast-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .gt-toast { animation: none; } }

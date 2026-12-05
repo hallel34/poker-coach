@@ -3,13 +3,13 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CardT, Position } from './poker'
 import {
-  describeScore, evaluate7, compareScores, handClass, handPlain,
-  inOpenRange, facingRaiseAction, newDeck,
+  describeScore, evaluate7, handClass, handPlain,
+  inOpenRange, facingRaiseAction,
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
 import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
-import { tableOdds } from './equity'
+import { tableOdds, winVsRandom } from './equity'
 import { play } from './sound'
 import { S } from './strings'
 import { handsEnded, N } from './hebrew'
@@ -60,32 +60,15 @@ function HeroStacks({ chips }: { chips: number }) {
   )
 }
 
-// Display only: how often your hand wins against RANDOM hands of everyone
-// still in (ties count half, like the lessons' win bars). Never looks at the
-// bots' real cards. A seeded sampler keeps the number steady between renders.
-function winVsRandom(hole: CardT[], board: CardT[], opponents: number, iters = 700): number {
-  if (opponents < 1) return 100
-  const key = (c: CardT) => c.r * 4 + 'shdc'.indexOf(c.s)
-  const used = new Set([...hole, ...board].map(key))
-  const rest = newDeck().filter(c => !used.has(key(c)))
-  let seed = [...hole, ...board].reduce((a, c) => (a * 31 + key(c) + 7) >>> 0, 2166136261)
-  const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
-  let score = 0
-  const need = 5 - board.length
-  for (let it = 0; it < iters; it++) {
-    const d = rest.slice()
-    const take = () => d.splice(Math.floor(rnd() * d.length), 1)[0]
-    const full = [...board]
-    for (let k = 0; k < need; k++) full.push(take())
-    const mine = evaluate7([...hole, ...full])
-    let lose = false, ties = 0
-    for (let o = 0; o < opponents && !lose; o++) {
-      const c = compareScores(mine, evaluate7([take(), take(), ...full]))
-      if (c < 0) lose = true; else if (c === 0) ties++
-    }
-    if (!lose) score += ties > 0 ? 1 / (ties + 1) : 1
-  }
-  return Math.round((score / iters) * 100)
+// round 4: the +5 chips for a hand played to the flop, in its own toast with the reason, so it
+// never reads as a prize for losing the hand
+function RewardToast({ onDone }: { onDone: () => void }) {
+  useEffect(() => { const t = window.setTimeout(onDone, 4500); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="gt-toast" role="status" onClick={onDone}>
+      <b>{S.table.rewardTitle}</b>{' '}<span>{S.table.reward}</span>
+    </div>
+  )
 }
 
 setBotNames(botNamesAvoiding(localNickname()))
@@ -109,6 +92,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
   const [showLog, setShowLog] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [coachOpen, setCoachOpen] = useState(false)
+  const [toastHand, setToastHand] = useState<number | null>(null) // the +5 chips toast was shown for this hand
   const [sizer, setSizer] = useState<{ sig: string; to: number } | null>(null) // round 3: the bet/raise slider after the flop
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -195,7 +179,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         <div className="drill">
           <h3>שולחן אימון — 5 שחקנים</h3>
           {/* 2–3 short lines (user test 2026-12-01: the intro was a wall of text) */}
-          <p className="q-text table-intro">{S.table.intro(namesHe(currentBotNames()), shekel(50))}</p>
+          <p className="q-text table-intro">{S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
           <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
         </div>
         {h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
@@ -432,7 +416,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
               <>{' '}<span className="gt-odds-tag" dir="rtl">
                 <span className="ot-hand">{h.board.length ? describeScore(evaluate7([...hero.hole, ...h.board]), hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
                 {!handOver && winPct !== null && <>{' '}</>}
-                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח</span>}
+                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות`}</small></span>}
               </span></>
             )}
           </div>
@@ -459,8 +443,8 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         )}
         {h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text">{money(h.coach)}</span>{' '}<span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
-        {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{S.table.notCounted}</p>}
-        {handOver && countsAsFullHand(h as HSB) && <p className="hand-count-note reward" role="status">{S.table.reward}</p>}
+        {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
+        {handOver && countsAsFullHand(h as HSB) && toastHand !== h.handNo && <RewardToast key={h.handNo} onDone={() => setToastHand(h.handNo)} />}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
         {rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}

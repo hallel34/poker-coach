@@ -186,6 +186,7 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 .end-card.xp b { color: var(--gold-hi); } .end-card.acc b { position: absolute; font-size: 16px; } .end-ring-wrap { position: relative; display: grid; place-items: center; }
 .end-ring .er-track { fill: none; stroke: var(--surface-3); stroke-width: 7; } .end-ring .er-fill { fill: none; stroke: var(--win); stroke-width: 7; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; stroke-dashoffset: var(--c); animation: ex-ring 900ms .5s var(--e-out, ease) forwards; }
 .end-line { color: var(--text-2); font-size: 14px; }
+.end-nochips { margin: 6px 0 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 196, 0, .08); border: 1px solid rgba(242, 181, 58, .35); color: var(--text); font-size: 14px; text-align: center; }
 .end-flame { position: relative; color: #ff8a3d; filter: drop-shadow(0 0 16px rgba(255, 138, 61, .6)); animation: ex-flame 1.2s ease-in-out infinite; margin-top: 30px; }
 .end-plus { position: absolute; top: -6px; inset-inline-end: -26px; font-size: 26px; font-weight: 900; color: var(--gold-hi); animation: ex-rise 900ms .2s var(--e-spring, ease) both; }
 .end-goal { position: relative; display: grid; place-items: center; margin-top: 18px; } .end-goal b { position: absolute; font-size: 24px; font-family: var(--card-face); }

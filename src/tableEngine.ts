@@ -99,6 +99,8 @@ export function nextToAct(h: HSB, from: number): number | null {
 
 // amount (round 3): the total the player bets/raises TO this street (the slider at the table);
 // clamped to the legal range: at least the minimum bet/raise, at most all the chips.
+export const CHIP_UNIT = 5 // the small blind: every bet is a multiple of it, so no amount shows agorot (round 4)
+export const roundChips = (x: number): number => Math.round(x / CHIP_UNIT) * CHIP_UNIT
 export function minRaiseTo(h: HSB): number { return h.currentBet === 0 ? 10 : h.currentBet * 2 }
 export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', coachLine?: string, postLine?: string, amount?: number): HSB {
   const h: HSB = JSON.parse(JSON.stringify(h0)) as HSB
@@ -113,10 +115,10 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
   }
   if (kind === 'raise' || kind === 'bet') {
     const target = amount !== undefined
-      ? Math.max(minRaiseTo(h), Math.round(amount))
+      ? Math.max(minRaiseTo(h), roundChips(amount))
       : h.street === 'preflop'
         ? (h.currentBet <= 10 ? OPEN_TO : THREEBET_TO)
-        : s.cRound + Math.max(10, Math.floor(pot / 2))
+        : roundChips(s.cRound + Math.max(10, pot / 2))
     // facing a bet already bigger than our raise size (a big all-in): it is a call
     if (target <= h.currentBet) return applyAction(h0, idx, 'call', coachLine, postLine)
     const facing = h.currentBet > 0
@@ -218,9 +220,10 @@ export function showdown(h: HSB): HSB {
   const pots = splitPots(h.seats, h.board)
   h.finalPot = pots.reduce((a, p) => a + p.amount, 0)
   for (const p of pots) {
-    const share = Math.floor(p.amount / p.winners.length)
+    // a split pot is shared in small-blind units; a leftover unit goes to the first winner(s)
+    const share = Math.floor(p.amount / p.winners.length / CHIP_UNIT) * CHIP_UNIT
     let rem = p.amount - share * p.winners.length
-    p.winners.forEach(i => { h.seats[i].stack += share + (rem > 0 ? 1 : 0); if (rem > 0) rem-- })
+    p.winners.forEach(i => { const extra = Math.min(rem, CHIP_UNIT); h.seats[i].stack += share + extra; rem -= extra })
   }
   h.banked = 0
   h.street = 'showdown'; h.toAct = null

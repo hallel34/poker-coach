@@ -1,3 +1,4 @@
+import { shekel, STAKE } from './stakes'
 // Core poker logic: cards, 7-card evaluator, 50BB ranges.
 // Calibrated to the home game: 500-chip stack, blinds 5/10 => 50BB.
 
@@ -112,12 +113,13 @@ export const POSITION_HE: Record<Position, string> = {
   mp: 'עמדה אמצעית — באמצע התור לדבר',
   co: 'השני מהסוף (קאט־אוף)',
   btn: 'האחרון שמדבר — העמדה הכי טובה (הכפתור)',
-  sb: 'סמול בליינד — שם 5 לפני שחילקו קלפים',
-  bb: 'ביג בליינד — כבר שמת 10, אתה מדבר אחרון לפני הפלופ',
+  // round 4: the blinds from the chosen stakes (one source: STAKE), chips and shekels together
+  sb: `סמול בליינד — שם 5 צ׳יפים (${shekel(STAKE.sb, 1)}) לפני שחילקו קלפים`,
+  bb: `ביג בליינד — כבר שמת 10 צ׳יפים (${shekel(STAKE.bb, 1)}), אתה מדבר אחרון לפני הפלופ`,
 }
 export const POSITION_PCT: Record<Position, string> = {
   early: 'משחק כ־14% מהידיים', mp: 'משחק כ־20% מהידיים', co: 'משחק כ־28% מהידיים',
-  btn: 'משחק כ־45% מהידיים', sb: 'משחק כ־35% מהידיים', bb: 'מגן על ה־10 שכבר שמת',
+  btn: 'משחק כ־45% מהידיים', sb: 'משחק כ־35% מהידיים', bb: 'מגן על 10 הצ׳יפים שכבר שמת',
 }
 // Seat index relative to the button (5 players): 0=button, 1=small blind,
 // 2=BIG BLIND, 3=first to talk, 4=middle. (Bug fix: rel 2 is the big blind,

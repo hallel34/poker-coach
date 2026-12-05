@@ -1482,22 +1482,22 @@ t('practice table: pot = sum of all bets on every street, and the winner gets ex
   let h = scriptedTable([500, 500, 500, 500, 500], [null, null, 'A♠ A♥', '7♣ 2♦', 'Q♦ 8♦'], 'K♣ 9♦ 4♠ 3♥ J♣')
   h = run(h, [[3, 'raise'], [4, 'call'], [0, 'fold'], [1, 'fold'], [2, 'call']])
   assert.equal(h.street, 'flop'); assert.equal(te.totalPot(h), 5 + 30 * 3, 'preflop: 5 + 30 + 30 + 30')
-  h = run(h, [[2, 'bet'], [3, 'call'], [4, 'fold']]) // bet = half the pot, rounded down: 47
-  assert.equal(h.street, 'turn'); assert.equal(te.totalPot(h), 95 + 47 * 2)
+  h = run(h, [[2, 'bet'], [3, 'call'], [4, 'fold']]) // bet = half the pot, rounded to the small blind (round 4): 47.5 → 50
+  assert.equal(h.street, 'turn'); assert.equal(te.totalPot(h), 95 + 50 * 2)
   h = run(h, [[2, 'check'], [3, 'check']])
-  assert.equal(h.street, 'river'); assert.equal(te.totalPot(h), 189)
+  assert.equal(h.street, 'river'); assert.equal(te.totalPot(h), 195)
   h = run(h, [[2, 'check'], [3, 'check']])
   assert.equal(h.street, 'showdown')
-  assert.deepEqual(stacksOf(h), [500, 495, 500 - 77 + 189, 500 - 77, 470], 'big blind wins 189 with the aces')
+  assert.deepEqual(stacksOf(h), [500, 495, 500 - 80 + 195, 500 - 80, 470], 'big blind wins 195 with the aces')
 })
 
-t('practice table: split pot — two equal best hands share it, the odd chip goes to one of them', () => {
+t('practice table: split pot — two equal best hands share it, the odd small blind (5 chips) goes to one of them', () => {
   let h = scriptedTable([500, 500, 500, 500, 500], [null, null, 'A♠ 5♥', 'A♦ 6♣', null], 'K♣ Q♦ J♠ 10♥ 2♣')
   h = run(h, [[3, 'call'], [4, 'fold'], [0, 'fold'], [1, 'fold'], [2, 'check']]) // pot 25
   h = run(h, [[2, 'check'], [3, 'check'], [2, 'check'], [3, 'check'], [2, 'check'], [3, 'check']])
   assert.equal(h.street, 'showdown')
   const [bb, utg] = [h.seats[2].stack, h.seats[3].stack]
-  assert.equal(bb + utg, 490 + 490 + 25); assert.ok(Math.abs(bb - utg) === 1, `split 12/13, got ${bb - 490}/${utg - 490}`)
+  assert.equal(bb + utg, 490 + 490 + 25); assert.ok(Math.abs(bb - utg) === 5, `split 10/15, got ${bb - 490}/${utg - 490}`)
 })
 
 t('practice table: all-in with equal stacks — board runs out, the winner takes all 1,005 chips', () => {
@@ -2088,22 +2088,69 @@ t('practice table: the slider amount — a bet or raise TO the chosen total, at 
   let h = toFlop()
   assert.equal(h.street, 'flop'); assert.equal(te.totalPot(h), 25)
   h = te.applyAction(h, 2, 'bet') // the bot's default: half the pot
-  assert.equal(h.currentBet, 12); assert.equal(te.minRaiseTo(h), 24)
-  h = te.applyAction(h, 0, 'raise', undefined, undefined, 36) // a 3× raise from the slider
-  assert.equal(h.seats[0].cRound, 36); assert.equal(h.seats[0].stack, 454); assert.equal(h.currentBet, 36)
+  assert.equal(h.currentBet, 15, 'half of 25, rounded to the small blind'); assert.equal(te.minRaiseTo(h), 30)
+  h = te.applyAction(h, 0, 'raise', undefined, undefined, 45) // a 3× raise from the slider
+  assert.equal(h.seats[0].cRound, 45); assert.equal(h.seats[0].stack, 445); assert.equal(h.currentBet, 45)
   assert.ok(h.seats[0].last.startsWith('העלה ל־'), h.seats[0].last)
   assert.equal(h.toAct, 2, 'the bettor acts again')
   h = te.applyAction(h, 2, 'call')
-  assert.equal(h.street, 'turn'); assert.equal(te.totalPot(h), 25 + 36 + 36)
+  assert.equal(h.street, 'turn'); assert.equal(te.totalPot(h), 25 + 45 + 45)
   // below the minimum: raised to the minimum
   h = te.applyAction(te.applyAction(toFlop(), 2, 'bet'), 0, 'raise', undefined, undefined, 5)
-  assert.equal(h.seats[0].cRound, 24)
+  assert.equal(h.seats[0].cRound, 30)
   // more than the stack: all-in
   h = te.applyAction(te.applyAction(toFlop(), 2, 'bet'), 0, 'raise', undefined, undefined, 5000)
   assert.equal(h.seats[0].stack, 0); assert.ok(h.seats[0].allin)
   // a bet with nothing in front: exactly the chosen amount
   h = te.applyAction(te.applyAction(toFlop(), 2, 'check'), 0, 'bet', undefined, undefined, 20)
   assert.equal(h.seats[0].cRound, 20); assert.equal(h.currentBet, 20); assert.ok(h.seats[0].last.startsWith('הימר'), h.seats[0].last)
+})
+
+t('practice table: 1,000 hands — every bet, stack and pot is a multiple of the small blind (no agorot), 2,500 chips before and after (round 4)', () => {
+  let seed = 11; const rnd = Math.random; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  try {
+    let stacks = [500, 500, 500, 500, 500]
+    for (let k = 0; k < 1000; k++) {
+      if (stacks.some(x => x < 10)) stacks = [500, 500, 500, 500, 500] // a rebuy round: start fresh
+      let h = te.newHand(null, stacks, k % 5, k + 1); h.banked = 0
+      const total = () => h.seats.reduce((a, s) => a + s.stack, 0) + (h.street === 'done' || h.street === 'showdown' ? 0 : te.totalPot(h))
+      assert.equal(total(), 2500, `hand ${k}: 2,500 chips at the start`)
+      for (let g = 0; g < 80 && h.street !== 'done' && h.street !== 'showdown' && h.toAct !== null; g++) {
+        const i = h.toAct
+        const kind = i === 0 ? ['call', 'raise', 'check', 'bet', 'fold', 'shove'][(k * 3 + g) % 6] : te.botDecide(h, i)
+        const amount = i === 0 && (kind === 'raise' || kind === 'bet') && h.street !== 'preflop' && g % 2 ? 10 + ((k * 7 + g * 13) % 40) * 10 : undefined
+        h = te.applyAction(h, i, kind, undefined, undefined, amount)
+        for (const s of h.seats) assert.ok(s.stack % 5 === 0 && s.cRound % 5 === 0, `hand ${k}: ${s.name} ${s.stack}/${s.cRound} — not a multiple of 5 chips`)
+        assert.ok(te.totalPot(h) % 5 === 0, `hand ${k}: pot ${te.totalPot(h)}`)
+        for (const l of h.log) assert.ok(!/₪\u2060?\d+\.(?!50\b|00\b)\d/.test(l), `hand ${k}: agorot in "${l}"`)
+      }
+      assert.equal(total(), 2500, `hand ${k}: 2,500 chips at the end (${h.result})`)
+      if (h.finalPot !== undefined) assert.ok(h.finalPot % 5 === 0)
+      stacks = h.seats.map(s => s.stack)
+    }
+  } finally { Math.random = rnd }
+})
+t('practice table: the win chance is against random hands, and correct — AA vs one random hand before the flop ≈ 85% (round 4)', () => {
+  const eqm = eqMod
+  const aa = eqm.winVsRandom(parseCards('A♠ A♥'), [], 1)
+  assert.ok(aa >= 83 && aa <= 87, `AA vs 1: ${aa}%`)
+  const kk = eqm.winVsRandom(parseCards('K♠ K♥'), parseCards('2♣ 7♦ 9♠ J♥ 3♣'), 1)
+  assert.ok(kk >= 85, `KK on a dry river vs 1 random hand: ${kk}%`)
+  assert.ok(eqm.winVsRandom(parseCards('7♠ 2♥'), [], 1) < 40, '72 offsuit is behind')
+})
+
+t('decision cards: "צ׳ק" only when nothing is owed — facing a blind or a bet the tap is "קריאה" (round 4)', () => {
+  let calls = 0, checks = 0
+  for (const sc of SCENARIOS.filter(exg.swipeable)) {
+    const ex = exg.decisionFromSpot(sc)
+    const call = ex.payload.labels.call
+    if (!call) continue
+    if (call.startsWith('צ׳ק')) { checks++; assert.equal(ex.payload.toCall, 0, sc.id); assert.ok(ex.prompt.endsWith('הקש לצ׳ק.'), `${sc.id}: ${ex.prompt}`) }
+    else { calls++; assert.ok(ex.payload.toCall > 0, `${sc.id}: "${call}" costs something`); assert.ok(ex.prompt.endsWith('הקש לקריאה.'), `${sc.id}: ${ex.prompt}`) }
+  }
+  assert.ok(calls > 5 && checks > 0, `both kinds covered (${calls} calls, ${checks} checks)`)
+  assert.equal(exg.amountToCall('רק ₪1, בלי להעלות', 0), 1)
+  assert.equal(exg.callWord(0), 'צ׳ק'); assert.equal(exg.callWord(2), 'קריאה')
 })
 
 t('exercises: a missed card comes back at most twice, never more than once straight after itself; the bar counts retries', () => {

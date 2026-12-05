@@ -29,7 +29,7 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
-import { earn, buy, applyFreezes, freezeForStreak, COINS } from './coins'
+import { earn, buy, applyFreezes, freezeForStreak, COINS, PASS_ACCURACY } from './coins'
 import { AccountCard, useCloudSync } from './Account'
 import { streakUnit, N } from './hebrew'
 import { BrandSheet, BrandLogo, BrandLoader, Bear } from './Brand'
@@ -683,12 +683,44 @@ function PokioApp() {
   const rec = recommendedDay()
   void rec
 
+  // ---- round 4: chips for a lesson or a practice round are held until it ends, and paid only at
+  // ≥ 60% accuracy (a round with 3 mistakes out of 4 paid chips and XP before) ----
+  const coinSession = useRef<{ coins: number; right: number; total: number } | null>(null)
+  const xpSettled = useRef(0)
+  const earnCoins = (n: number) => {
+    if (n <= 0) return
+    if (coinSession.current) coinSession.current.coins += n
+    else updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
+  }
+  const tallyAnswers = (right: number, total: number) => { if (coinSession.current) { coinSession.current.right += right; coinSession.current.total += total } }
+  // a finished lesson/round: pay its chips (incl. the completion XP's) at ≥ 60%, then start afresh
+  const finishCoinSession = (accuracy: number, xp: number) => {
+    const c = coinSession.current
+    xpSettled.current += xp
+    const coins = (c?.coins ?? 0) + COINS.perXp * xp
+    if (accuracy >= PASS_ACCURACY && coins > 0) updateJourney(j => ({ ...j, wallet: earn(j.wallet, coins) }))
+    if (c) coinSession.current = { coins: 0, right: 0, total: 0 }
+  }
+  const sessionKey = view.kind === 'lesson' ? `lesson:${view.nodeId}` : view.kind === 'drillIdea' ? `drill:${view.idea}` : null
+  useEffect(() => {
+    if (!sessionKey) return
+    coinSession.current = { coins: 0, right: 0, total: 0 }
+    return () => {
+      // left before the end: pay what was earned only if the answers so far reach 60%
+      const c = coinSession.current; coinSession.current = null
+      if (c && c.coins > 0 && c.total > 0 && (100 * c.right) / c.total >= PASS_ACCURACY) updateJourney(j => ({ ...j, wallet: earn(j.wallet, c.coins) }))
+    }
+  }, [sessionKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // XP earned per day (daily goal): every XP gain, whatever its source, is added to today
   const seenXp = useRef(game.xp)
   useEffect(() => {
     const gain = game.xp - seenXp.current
     seenXp.current = game.xp
-    if (gain > 0) updateJourney(j => recordXp({ ...j, wallet: earn(j.wallet, COINS.perXp * gain) }, gain))
+    if (gain <= 0) return
+    // XP a finished session already paid its chips for (or withheld them, under 60%) is not paid twice
+    const paid = Math.min(gain, xpSettled.current); xpSettled.current -= paid
+    updateJourney(j => recordXp(j, gain))
+    earnCoins(COINS.perXp * (gain - paid))
   }, [game.xp]) // eslint-disable-line react-hooks/exhaustive-deps
   // every 7 days in a row earns a streak freeze (stage 6, 2026-12-02)
   useEffect(() => {
@@ -734,8 +766,9 @@ function PokioApp() {
     updateJourney(j => {
       const answers = answersBetween(prev, p, j)
       const next = recordAnswers(j, answers, new Date(), checkOnly)
-      return checkOnly ? next : { ...next, wallet: earn(next.wallet, COINS.perCorrect * answers.filter(a => a.ok).length) }
+      return next
     })
+    if (!checkOnly) { const ans = answersBetween(prev, p, journey); const ok = ans.filter(a => a.ok).length; tallyAnswers(ok, ans.length); earnCoins(COINS.perCorrect * ok) }
     setTrainerProgress(p)
     saveTrainerProgress(p)
     updateGame(g => clearSettledReinforcement(g, p))
@@ -782,13 +815,13 @@ function PokioApp() {
         idea={idea}
         trainerProgress={trainerProgress}
         onTrainerSave={saveTrainer}
-        onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
         hearts={game.hearts}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
         tapOnly={prefs.tapOnly === true || reducedMotion()}
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={n => updateGame(g => refillHearts(g, new Date(), Math.min(MAX_HEARTS, g.hearts + n)))}
-        onComplete={r => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); updateGame(g => recordLessonResult(awardCompletion(g, node.id, r.xp), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${idea.title} · ${node.title}`, r.correct, r.decisions)) }}
+        onComplete={r => { track('lesson_complete', { node: node.id, idea: node.idea, correct: r.correct, decisions: r.decisions }); finishCoinSession(r.accuracy, r.xp); updateGame(g => recordLessonResult(awardCompletion(g, node.id, r.xp), node.id, r.correct, r.decisions, r.missedTypes)); updateJourney(j => recordLesson(j, `${idea.title} · ${node.title}`, r.correct, r.decisions)) }}
         onShare={() => {
           const st = streakOf(game)
           const leveled = levelOf(game.xp).level.title !== levelOf(lessonStartXp.current).level.title
@@ -829,7 +862,7 @@ function PokioApp() {
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={(n?: number) => updateGame(g => refillHearts(g, new Date(), n))}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
-        onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
         onComplete={(gain, r) => { updateGame(g => ({ ...recordLessonResult(g, node.id, r.correct, r.decisions, r.missedTypes), xp: g.xp + gain })); updateJourney(j => recordLesson(j, `ידיים מלאות · ${ideaOf(node.idea!).title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
         onShare={() => {
@@ -1005,9 +1038,10 @@ function PokioApp() {
           idea={ideaOf(view.idea)}
           progress={trainerProgress}
           onSave={saveTrainer}
-          onBack={() => setView({ kind: 'drill' })}
-          onUntypedDecisions={(dec, ok) => updateJourney(j => { const n = recordExtraDecisions(j, dec, ok); return { ...n, wallet: earn(n.wallet, COINS.perCorrect * ok) } })}
+          onBack={() => setView({ kind: 'path' })}
+          onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
           onXp={xp => updateGame(g => ({ ...g, xp: g.xp + xp }))}
+          onFinish={finishCoinSession}
           endInfo={() => ({
             streak: streakOf(game),
             streakUp: false,

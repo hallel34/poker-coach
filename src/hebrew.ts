@@ -57,6 +57,7 @@ export const N = {
   decision: (n: number) => plural(n, 'החלטה', 'החלטות', true),
   hand: (n: number) => plural(n, 'יד', 'ידיים', true),
   point: (n: number) => plural(n, 'נקודה', 'נקודות', true),
+  rightAnswer: (n: number) => plural(n, 'תשובה נכונה', 'תשובות נכונות', true),
   chip: (n: number) => plural(n, 'צ׳יפ', 'צ׳יפים'),
   task: (n: number) => plural(n, 'משימה', 'משימות', true),
 }

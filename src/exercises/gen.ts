@@ -163,8 +163,16 @@ function spotsFor(idea: IdeaId | undefined, types: string[] | undefined, ok: (s:
   return SCENARIOS.filter(s => (!idea || s.idea === idea) && (!types || types.includes(s.type)) && ok(s))
 }
 
+// Round 4: "צ׳ק" only when there is nothing to pay; facing a blind or a bet the tap is a call
+// ("רק ₪2, בלי להעלות" was hinted as a check). The cost, else the amount on the call label.
+export function amountToCall(callLabel: string | undefined, cost: number): number {
+  if (!callLabel || callLabel.startsWith('צ׳ק')) return 0
+  return cost > 0 ? cost : amountOf(callLabel) ?? 0
+}
+export const callWord = (toCall: number): string => (toCall > 0 ? 'קריאה' : 'צ׳ק')
+
 // ---------- 5. the decision (swipe) ----------
-export interface DecisionPayload { situation: string; hero: CardT[]; board: CardT[]; pot: number; cost: number; labels: Partial<Record<ActKind, string>>; spotId: string; choices?: string[] } // choices: spots with two bets/raises — tap only
+export interface DecisionPayload { situation: string; hero: CardT[]; board: CardT[]; pot: number; cost: number; labels: Partial<Record<ActKind, string>>; spotId: string; choices?: string[]; toCall?: number } // toCall: what the tap-to-call costs (0 = a check); choices: spots with two bets/raises — tap only
 // Every amount on a card comes from ONE source: the spot's numbers in the reference game
 // (₪0.50/₪1), times the player's stake factor (round 3, 2026-12-02: a ₪1/₪2 player saw ₪0.50/₪1
 // pots next to ₪2 bets). The labels are already scaled when the content loads (applyStakes).
@@ -180,10 +188,11 @@ export function decisionFromSpot(s: Scenario, factor: number = FACTOR): Exercise
     }
   }
   s.actions.forEach(a => { labels[actKind(a)!] = a })
+  const toCall = amountToCall(labels.call, (s.cost ?? 0) * factor)
   return {
     id: nextId('decision'), type: 'decision', conceptId: s.type, idea: s.idea, decision: true, difficulty: 2,
-    prompt: 'מה עושים? החלק ימינה להעלאה, שמאלה לקיפול, או הקש לקריאה.',
-    payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot: s.pot * factor, cost: (s.cost ?? 0) * factor, labels, spotId: s.id },
+    prompt: `מה עושים? החלק ימינה להעלאה, שמאלה לקיפול, או הקש ל${toCall > 0 ? 'קריאה' : 'צ׳ק'}.`,
+    payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot: s.pot * factor, cost: (s.cost ?? 0) * factor, labels, spotId: s.id, toCall },
     answer: actKind(s.actions[s.correct])!, explanation: spotExplanation(s),
   }
 }

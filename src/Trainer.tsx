@@ -67,7 +67,8 @@ export function drillExercises(idea: Idea['id'], progress: TrainerProgress, focu
   if (focusTypes?.length) { const rank = (s: Scenario) => { const i = focusTypes.indexOf(s.type); return i < 0 ? focusTypes.length : i }; q = [...q].sort((a, b) => rank(a) - rank(b)) }
   return q.map(s => (!swipeable(s) && sizedSpot(s) ? betSizeFromSpot(s) : decisionFromSpot(s)))
 }
-export default function Trainer({ idea, progress, onSave, onBack, focusTypes, endInfo, onUntypedDecisions, onXp }: {
+export default function Trainer({ idea, progress, onSave, onBack, focusTypes, endInfo, onUntypedDecisions, onXp, onFinish }: {
+  onFinish?: (accuracy: number, xp: number) => void // round 4: settles the round's chips (none under 60%)
   endInfo: () => EndInfo
   onUntypedDecisions: (dec: number, ok: number) => void
   onXp: (xp: number) => void
@@ -110,12 +111,11 @@ export default function Trainer({ idea, progress, onSave, onBack, focusTypes, en
           onTrainerSave={p => { progressRef.current = p; onSave(p); force(x => x + 1) }}
           onUntypedDecisions={onUntypedDecisions}
           hearts={5} onLoseHeart={() => {}} onRefillHearts={() => {}}
-          noHearts finishable
-          onComplete={r => { if (r.xp > 0) onXp(r.xp) }}
+          noHearts finishable isDrill
+          onComplete={r => { onFinish?.(r.accuracy, r.xp); if (r.xp > 0) onXp(r.xp) }}
           endInfo={endInfo}
           onExit={onBack}
           onNext={() => setSessionKey(k => k + 1)}
-          nextTitle="עוד סבב"
         />
       )}
     </div>

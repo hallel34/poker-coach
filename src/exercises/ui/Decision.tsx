@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { play } from '../../sound'
 import { haptic } from '../../haptics'
 import type { DecisionPayload, ActKind } from '../gen'
+import { amountToCall, callWord } from '../gen'
 import { PCard, CardRow, ils } from './common'
 import type { ExProps } from './common'
 import { withCards } from '../../RichText'
@@ -49,7 +50,8 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
   const [dx, setDx] = useState(0)
   const drag = useRef<{ x: number; id: number; moved: boolean } | null>(null)
   useEffect(() => { onChange(pick) }, [pick]) // eslint-disable-line react-hooks/exhaustive-deps
-  const label = (k: ActKind) => p.labels[k] ?? (k === 'call' ? (p.cost ? 'קריאה' : 'צ׳ק') : NAME[k])
+  const toCall = p.toCall ?? amountToCall(p.labels.call, p.cost)
+  const label = (k: ActKind) => p.labels[k] ?? (k === 'call' ? callWord(toCall) : NAME[k])
   const choose = (k: ActKind) => {
     if (locked || !p.labels[k]) return
     // one path for tap and swipe; the card always springs back to rest (round 3: it stayed
@@ -81,7 +83,7 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
     <div className={`ex-decision${verdict ? ` v-${verdict}` : ''}`}>
       <div className="dc-hints" dir="ltr" aria-hidden="true">
         <span className="dc-hint fold" style={{ opacity: p.labels.fold ? 1 : 0.25 }}>← {NAME.fold}</span>
-        {' '}<span className="dc-hint call">הקשה: {p.cost ? 'קריאה' : 'צ׳ק'}</span>
+        {' '}<span className="dc-hint call">הקשה: {callWord(toCall)}</span>
         {' '}<span className="dc-hint raise" style={{ opacity: p.labels.raise ? 1 : 0.25 }}>{NAME.raise} →</span>
       </div>
       {/* while dragging, the label grows ABOVE the card (it used to cover the story) */}

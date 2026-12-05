@@ -15,9 +15,14 @@ export const S = {
     changeLevel: 'לשנות את התשובה הקודמת',
   },
   table: {
+    // round 4: say WHO ended it — after a fold the hand may still run to the river without you
     notCounted: 'היד הסתיימה לפני הפלופ, ולכן היא לא נספרת למשימה ולהתקדמות. כדי שיד תיחשב, צריך להישאר בה עד ששלושת הקלפים הראשונים יורדים על השולחן.',
-    intro: (names: string, buyIn: string) => `מולך ${names}, כל אחד בסגנון שלו. לכל אחד ${buyIn} בצ׳יפים.\nנתקעת? "מה המאמן אומר?" עוזר בכל החלטה.`,
-    reward: '+5 צ׳יפים לחנות: על כל יד שנשארת בה עד הפלופ, בלי קשר לתוצאה.',
+    notCountedFolded: 'קיפלת לפני הפלופ, ולכן היד לא נספרת למשימה. כדי שיד תיחשב, צריך להישאר בה עד הפלופ.',
+    // round 4: one unit, both shown — "500 צ׳יפים (₪100)" — like the stacks on the table
+    intro: (names: string, chips: number, buyIn: string) => `מולך ${names}, כל אחד בסגנון שלו. לכל אחד ${chips} צ׳יפים (${buyIn}).\nנתקעת? "מה המאמן אומר?" עוזר בכל החלטה.`,
+    // round 4: shown as its own explained toast, so it never reads as a prize for a lost hand
+    rewardTitle: '+5 צ׳יפים לחנות',
+    reward: 'על שנשארת ביד עד הפלופ. הפרס הוא על התרגול, לא על התוצאה של היד.',
     sit: 'שב לשולחן',
     sitAgain: 'חזור לשולחן',
     more: 'עוד',
