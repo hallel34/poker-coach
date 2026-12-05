@@ -1985,7 +1985,7 @@ t('exercises: a retry is a fresh variant of the same type and concept', () => {
   }
 })
 
-t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is preflop decisions; multiplier ×1…×4', () => {
+t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is preflop decisions; multiplier ×1…×3', () => {
   const rng = exm.rngFrom(21)
   for (let k = 0; k < 30; k++) {
     const m = exg.genSpotMistake(rng)
@@ -1996,7 +1996,7 @@ t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is
   }
   const deck = exg.speedDeck(rng)
   assert.ok(deck.length >= 30 && deck.every(d => d.type === 'decision' && d.payload.board.length === 0))
-  assert.deepEqual([0, 2, 3, 5, 6, 9, 10, 20].map(exg.speedMultiplier), [1, 1, 2, 2, 3, 3, 4, 4], 'round 4: ×3 after 6 in a row')
+  assert.deepEqual([0, 2, 3, 5, 6, 9, 10, 20].map(exg.speedMultiplier), [1, 1, 2, 2, 3, 3, 3, 3], 'round 5: ×2 after 3, ×3 after 6, and ×3 is the top')
 })
 
 t('path extras: a chest opens once after its unit; the unit challenge unlocks with the unit; neither gates the path', () => {

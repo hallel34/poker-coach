@@ -20,7 +20,7 @@ import type { BearPose } from '../Brand'
 import { IconClose, IconFlame, IconHeart } from '../Icons'
 import { N, plural } from '../hebrew'
 import type { Exercise, ExerciseType, Session, Verdict } from './model'
-import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
+import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, NEAR_LINE, nearMiss, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
 import { buildLesson } from './plan'
 import { variantOf as variantOfBase } from './gen'
 import { whyFacts, whyLines } from '../why'
@@ -46,6 +46,7 @@ import FillBlank from './ui/FillBlank'
 import SeatPick from './ui/SeatPick'
 import SpotMistake from './ui/SpotMistake'
 import SpeedRound from './SpeedRound'
+import { setInLesson } from '../lessonGate'
 import LessonEnd from './LessonEnd'
 import type { EndInfo } from './LessonEnd'
 import type { ShareInput } from '../share'
@@ -113,6 +114,10 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   const [practice, setPractice] = useState<Exercise | null>(null) // the review card that wins a heart back
   const [done, setDone] = useState<LessonResult | null>(null)
   const [speed, setSpeed] = useState(false)
+  const [speedOver, setSpeedOver] = useState(false)
+  // rewards wait while a card or the speed round is on screen; they show on the summary
+  useEffect(() => { setInLesson(!done || (speed && !speedOver)) }, [done, speed, speedOver])
+  useEffect(() => () => setInLesson(false), [])
   const [cardKey, setCardKey] = useN()
   const tp = useRef(trainerProgress)
   const seed = useRef(1 + Math.floor(Math.random() * 1e6))
@@ -149,12 +154,19 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     record(ex, right)
     if (right) { play('ding'); haptic('light'); react('happy') } else { play('low'); haptic('error'); react('sad') }
     if (practice) { extra.current = { dec: extra.current.dec + 1, ok: extra.current.ok + (right ? 1 : 0) }; return }
-    const { session, attempt } = applyVerdict(s, v, e => variantOf(e, seed.current++), ex.type === 'match-terms' ? (value as { mistakes?: number } | null)?.mistakes ?? 0 : 0)
+    // matching already took its heart the moment the second wrong pair was tapped (round 5)
+    const { session, attempt } = applyVerdict(s, v, e => variantOf(e, seed.current++), 0)
     if (attempt.combo === COMBO_AT || attempt.combo === COMBO_GLOW || (attempt.combo > COMBO_GLOW && attempt.combo % 5 === 0)) {
       setComboMsg(`${attempt.combo} ברצף!`); play('combo'); if (attempt.combo >= COMBO_GLOW) react('party'); window.setTimeout(() => setComboMsg(null), 1600)
     }
     if (!noHearts && attempt.heart && !(gentleSizing && ex.type === 'bet-size')) { onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1)) }
     setS(session)
+  }
+
+  // round 5: in matching, the second wrong pair costs one heart at once (not at the end of the card)
+  const matchMistake = (n: number) => {
+    if (n !== 2 || noHearts || practice) return
+    onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1))
   }
 
   const next = () => {
@@ -185,7 +197,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   })
 
-  if (speed) return <SpeedRound tapOnly={tapOnly} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
+  if (speed) return <SpeedRound tapOnly={tapOnly} onOver={() => setSpeedOver(true)} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
   if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
 
   const p = progress01(s)
@@ -211,7 +223,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>
             {' '}<h2 className="ex-prompt">{ex.prompt}</h2>
-            {' '}<kind.Comp ex={ex as AnyEx} locked={!!verdict} verdict={verdict} onChange={setValue} tapOnly={tapOnly} />
+            {' '}<kind.Comp ex={ex as AnyEx} locked={!!verdict} verdict={verdict} onChange={setValue} tapOnly={tapOnly} onMistake={matchMistake} />
           </section>
         ) : null}
       </main>
@@ -221,7 +233,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       {' '}<footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
         {sheet && (
           <div className="ex-sheet" role="status" aria-live="assertive" tabIndex={0}>
-            <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : MISS_LINE}</div>
+            <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : nearMiss(ex, value) ? NEAR_LINE : MISS_LINE}</div>
             {' '}{!right && <>{' '}<div className="ex-sheet-answer"><Labeled title="התשובה הנכונה">{kind.answerText(ex as AnyEx)}</Labeled></div></>}
             {' '}<div className="ex-sheet-point"><Labeled title="הנקודה">{ex.explanation.point}</Labeled></div>
             {' '}{!right && ruleMistake(ex) && (

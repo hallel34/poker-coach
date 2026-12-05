@@ -14,7 +14,7 @@ import { Bear } from '../Brand'
 import { IconArrowLeft, IconArrowRight } from '../Icons'
 import { kv } from '../hebrew'
 
-export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; tapOnly?: boolean }) {
+export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; onOver?: () => void; tapOnly?: boolean }) {
   const deck = useMemo(() => speedDeck(rngFrom(Date.now() % 1e9)), [])
   const [i, setI] = useState(0)
   // automated test runs may shorten the round (window.__pbSpeedSeconds); players always get 60 s
@@ -28,16 +28,19 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
   const [reset, setReset] = useState(false) // "המכפיל אופס" shows for a moment
   const drag = useRef<{ x: number; moved: boolean } | null>(null)
   const over = left <= 0
+  const [bonus, setBonus] = useState(0) // the XP the multiplier added on top of the base
+  useEffect(() => { if (over) onOver?.() }, [over]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (over) return
     const t = window.setInterval(() => setLeft(s => s - 1), 1000)
     return () => window.clearInterval(t)
   }, [over])
   const ex = deck[i % deck.length]
+  if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as { __pbSpeedEx?: unknown }).__pbSpeedEx = ex // browser tests only
   const answer = (k: ActKind) => {
     if (over || !ex.payload.labels[k]) return
     const ok = k === ex.answer
-    if (ok) { const m = speedMultiplier(streak + 1); setXp(x => x + SPEED_XP * m); setRight(r => r + 1); setStreak(s => s + 1); play('ding'); haptic('light') }
+    if (ok) { const m = speedMultiplier(streak + 1); setXp(x => x + SPEED_XP * m); setBonus(b => b + SPEED_XP * (m - 1)); setRight(r => r + 1); setStreak(s => s + 1); play('ding'); haptic('light') }
     else { if (speedMultiplier(streak) > 1) { setReset(true); window.setTimeout(() => setReset(false), 1100) } setStreak(0); play('low'); haptic('error') }
     setFlash(ok ? 'ok' : 'bad'); setDx(0)
     window.setTimeout(() => { setFlash(null); setI(n => n + 1) }, reducedMotion() ? 100 : 260)
@@ -48,9 +51,10 @@ export default function SpeedRound({ onDone, tapOnly = false }: { onDone: (xp: n
       <div className="ex-screen end speed-end" role="dialog" aria-label="הסבב המהיר נגמר">
         <Bear pose="crown" size={130} eager className="end-bear" />
         {' '}<h1 className="end-title">הסבב נגמר!</h1>
-        {' '}<div className="end-cards two">
+        {' '}<div className="end-cards three">
           <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span>{' '}<b dir="ltr">+{xp}</b></div>
           {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span>{' '}<b>{right} מתוך {i}</b></div>
+          {' '}<div className="end-card speed-bonus" style={{ ['--d' as string]: 2 }}><span>מתוכם מהמכפיל</span>{' '}<b dir="ltr">+{bonus}</b></div>
         </div>
         {' '}<div className="end-actions"><button className="big-btn" onClick={() => onDone(xp, right, i)}>המשך</button></div>
       </div>

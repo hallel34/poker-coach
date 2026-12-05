@@ -33,4 +33,5 @@ export interface ExProps<P = unknown, A = unknown, V = unknown> {
   verdict: Verdict | null
   onChange: (value: V | null) => void // null = no complete answer yet (the check button stays off)
   tapOnly: boolean // accessible version: no drag, no swipe
+  onMistake?: (mistakes: number) => void // round 5: a wrong tap inside a card (matching), told at once
 }

@@ -113,8 +113,10 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 .match-tile.sel { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.03); }
 .match-tile.flash { border-color: var(--win); background: var(--win-soft); transform: scale(1.06); }
 .match-tile.gone { opacity: 0; transform: scale(.85); pointer-events: none; }
+/* round 5: a found pair stays on the card, green, so the screen never empties */
+.match-tile.found, .match-tile.found:disabled { opacity: 1; border-color: var(--win); background: var(--win-soft); color: var(--text); cursor: default; }
 .match-tile.shake { border-color: var(--loss); animation: ex-shake 400ms ease; }
-.match-tile.wrong { background: var(--loss-soft, rgba(229, 72, 77, .22)); color: var(--text); }
+.match-tile.wrong, .match-tile.wrong.sel { border-color: var(--loss); background: var(--loss-soft, rgba(229, 72, 77, .22)); color: var(--text); }
 .match-note { text-align: center; color: var(--text-2); font-size: 14px; }
 
 /* 10 pot odds */

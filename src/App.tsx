@@ -5,7 +5,7 @@ import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock
 import type { CardT } from './poker'
 import { RANK_HE, rankDisplay } from './poker'
 import { IDEAS, ideaOf, spotTypesOfIdea } from './scenarios'
-import { typesProgress, progressLabel } from './skills'
+import { typesProgress, progressLabel, backLabel } from './skills'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea, personalFocus } from './mastery'
@@ -45,6 +45,7 @@ import { reducedMotion } from './motion'
 import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
 import { GENTLE_LESSONS } from './scoring'
+import { useInLesson } from './lessonGate'
 const Trainer = lazy(() => import('./Trainer'))
 const Placement = lazy(() => import('./Placement'))
 const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
@@ -431,7 +432,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
             <section key={idea.id} className={`zz-section unit-${ui}`} data-idea={idea.id}>
               {' '}<div className="zz-banner">
                 <span className="zz-letter" aria-hidden="true">{ui + 1}</span>
-                {' '}<span className="zz-bt"><span>{kv(`יחידה ${ui + 1}`, idea.title)}</span>{' '}<small className="zz-sub">{progressLabel(typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)))}</small></span>
+                {' '}<span className="zz-bt"><span>{kv(`יחידה ${ui + 1}`, idea.title)}</span>{' '}{(() => { const tpu = typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)); return <><small className="zz-sub">{progressLabel(tpu)}</small>{tpu.back > 0 && <>{' '}<small className="zz-back" title="טעות מחזירה נקודה לחזרה, ותשובה נכונה מחזירה אותה לדרך"><IconRepeat size={13} />{' '}{backLabel(tpu.back)}</small></>}</> })()}</span>
                 {' '}{canJump && <button className="zz-jump" onClick={() => onPlacement(idea.id)} aria-label={`בדיקה קצרה ודילוג על יחידה ${ui + 1}`}><IconJump size={22} /></button>}
               </div>
               {' '}{ideaNodes(idea.id).map(renderNode)}
@@ -493,7 +494,7 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
       {' '}{tip && (
         <div className="hs-tip" role="dialog" aria-label={tip === 'hearts' ? 'לבבות' : 'XP והיעד היומי'} onClick={() => setTip(null)}>
           {tip === 'hearts'
-            ? <><b>{N.heart(game.hearts)}</b>{' '}<span>לב יורד רק על החלטה לא נכונה, אף פעם לא על מזל. נגמרו? תרגיל חזרה אחד מחזיר לב. לב חדש מגיע כל 30 דקות{minutesToNextHeart(game) !== null ? ` (הבא בעוד ${minutesToNextHeart(game)} דקות)` : ''}, ובכל יום חדש הלבבות מתמלאים.</span></>
+            ? <><b>{N.heart(game.hearts)}</b>{' '}<span>כלל אחד: כל טעות מורידה לב אחד (בהתאמת מושגים הזוג השגוי הראשון חינם), ומזל אף פעם לא מוריד לב. נגמרו? תשובה נכונה אחת בתרגיל חזרה מחזירה לב. לב חדש מגיע כל 30 דקות{minutesToNextHeart(game) !== null ? ` (הבא בעוד ${minutesToNextHeart(game)} דקות)` : ''}, ובכל יום חדש הלבבות מתמלאים.</span></>
             : <><b>{kv('היום', `${todayXp} XP`)} · {kv('היעד', `${GOAL_HE[goal].title} (${gp.value}/${gp.target})`)}</b>{' '}<span>XP מקבלים על כל תשובה נכונה, עם בונוס על רצף ועל שיעור מושלם. סך הכול: {game.xp} XP.</span></>}
         </div>
       )}
@@ -644,6 +645,7 @@ function PokioApp() {
     })
   }
   const tpRef = useRef(trainerProgress)
+  const inLesson = useInLesson() // round 5: quest toasts wait for the lesson / speed-round summary
   const [celebs, setCelebs] = useState<Celebration[]>([])
   const [placementOver, setPlacementOver] = useState(false) // celebrations wait until the skip check ends
   const awarded = useRef<Set<string>>(new Set())
@@ -1135,7 +1137,7 @@ function PokioApp() {
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
       {/* round 3: no celebration over the skip check's cards — they wait for its result screen */}
-      <Celebrations items={view.kind === 'placement' && !placementOver ? [] : celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
+      <Celebrations items={(view.kind === 'placement' && !placementOver) || inLesson ? [] : celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       {' '}<DebugPanel />
     </main>
   )

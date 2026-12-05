@@ -91,18 +91,24 @@ export function ideaSkills(tp: TrainerProgress, idea: IdeaId): { type: string; s
 // Progress of a set of spot-types, partial credit included: a type answered
 // right once (streak 1, not yet mastered) is "on the way" and counts half.
 // Mastery itself is unchanged (two clean passes, mastery.ts).
-export function typesProgress(tp: TrainerProgress, idea: IdeaId, types: string[]): { mastered: number; onTheWay: number; total: number; pct: number } {
-  let mastered = 0, onTheWay = 0
+// round 5: "back" = points that were answered right before but whose last answer was wrong, so
+// they left "בדרך" (a mistake resets the streak). The path says so instead of a silent drop.
+export function typesProgress(tp: TrainerProgress, idea: IdeaId, types: string[]): { mastered: number; onTheWay: number; back: number; total: number; pct: number } {
+  let mastered = 0, onTheWay = 0, back = 0
   for (const t of types) {
     const s = spotOf(tp, idea, t)
     if (isSettled(s)) mastered++
     else if (s.streak > 0) onTheWay++
+    else if (s.correct > 0) back++
   }
   const total = types.length
-  return { mastered, onTheWay, total, pct: total ? Math.round((100 * (mastered + onTheWay / 2)) / total) : 0 }
+  return { mastered, onTheWay, back, total, pct: total ? Math.round((100 * (mastered + onTheWay / 2)) / total) : 0 }
 }
 export function progressLabel(p: { mastered: number; onTheWay: number; total: number }): string {
   return `${p.mastered}/${p.total} נקודות יושבות${p.onTheWay ? ` · ${p.onTheWay} בדרך` : ''}` // round 4: with the noun
+}
+export function backLabel(back: number): string {
+  return back === 1 ? 'נקודה אחת חזרה לחזרה' : `${back} נקודות חזרו לחזרה`
 }
 
 // One label model for a concept's accuracy (review 2026-11-30 #5b): the percentage always
