@@ -105,7 +105,7 @@ try {
     await page.waitForSelector('.actions button')
     if (w === 390) await axe(page, 'table')
     for (let k = 0; k < 300; k++) {
-      if (await page.getByText(/יד הבאה|קנייה חוזרת/).count()) break
+      if (await page.getByText(/יד הבאה|חוזרים לשולחן/).count()) break
       const bt = page.locator('.actions button')
       if (await bt.count()) { const t = await bt.allInnerTexts(); const i = t.findIndex(x => /צ׳ק|קריאה/.test(x)); await bt.nth(i >= 0 ? i : 0).click() }
       await page.waitForTimeout(200)

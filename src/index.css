@@ -2390,3 +2390,9 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .gt-sizer .sizer-tip { width: 100%; font-size: 13px; line-height: 1.4; color: var(--gold-hi); text-align: right; }
 /* round 5: points that went back to review after a mistake (the path says why "בדרך" dropped) */
 .zz-back { display: inline-flex; align-items: center; gap: 3px; color: var(--text-2); font-size: 12px; }
+/* round 5: why a strong-looking hand wins little (the board helps everyone) */
+.gt-odds .odds-warn { display: block; color: var(--gold-hi, #f2c46b); font-size: 12.5px; margin-top: 2px; }
+/* round 5: the rebuy button + how many entries tonight, side by side */
+.gt-dock .rebuy-count { align-self: center; color: var(--text-2); font-size: 12.5px; }
+/* round 5: every button answers the first tap (no double-tap-zoom wait on phones) */
+button, [role="button"] { touch-action: manipulation; }

@@ -324,6 +324,30 @@ export function describeScore(score: number[], hole: CardT[], board: CardT[]): s
   return cat
 }
 
+// Round 5: the hand line at the table. A pair (or two pair) that sits entirely on the board is
+// everyone's — "הזוג על הלוח, היד שלך: קלף גבוה 4" — instead of "זוג מלכים" as if it were yours.
+export function describeHeroHand(hole: CardT[], board: CardT[]): string {
+  const sc = evaluate7([...hole, ...board])
+  const mine = (r: number) => hole.some(c => c.r === r)
+  const high = `קלף גבוה ${RANK_HE[Math.max(...hole.map(c => c.r))]}`
+  if (sc[0] === 1 && !mine(sc[1])) return `הזוג על הלוח, היד שלך: ${high}`
+  if (sc[0] === 2 && !mine(sc[1]) && !mine(sc[2])) return `שני הזוגות על הלוח, היד שלך: ${high}`
+  return describeScore(sc, hole, board)
+}
+const SUIT_PLURAL_HE: Record<string, string> = { s: 'עלים', h: 'לבבות', d: 'יהלומים', c: 'תלתנים' }
+// Round 5: why a strong-looking hand has a low win %, from the board alone (or null).
+export function boardWarning(hole: CardT[], board: CardT[], winPct: number | null): string | null {
+  if (winPct === null || winPct >= 50 || board.length < 3) return null
+  const sc = evaluate7([...hole, ...board])
+  const bySuit = new Map<string, number>()
+  for (const c of board) bySuit.set(c.s, (bySuit.get(c.s) ?? 0) + 1)
+  const [suit, n] = [...bySuit.entries()].sort((a, b) => b[1] - a[1])[0]
+  if (n >= 4 && sc[0] === 5) return `על הלוח ${n} ${SUIT_PLURAL_HE[suit]}: יריב עם קלף אחד גבוה יותר בצורה הזאת עושה צבע גבוה משלך.`
+  if (n >= 4 && sc[0] < 5) return `על הלוח ${n} ${SUIT_PLURAL_HE[suit]}: מי שמחזיק קלף אחד בצורה הזאת עושה צבע, ולכן הסיכוי שלך נמוך.`
+  if (sc[0] >= 2 && sc[0] < 5) return 'היד שלך נראית חזקה, אבל הלוח עוזר גם ליריבים: חלק גדול מהיד נמצא על הלוח, אצל כולם.'
+  return null
+}
+
 // Rough made-hand strength 0..1 for bot decisions (category + tiebreakers)
 export function strength01(score: number[]): number {
   const cat = score[0] / 8

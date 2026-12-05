@@ -74,7 +74,7 @@ export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone
         {' '}<div className="dc-stage">
           <div key={i} className={`dc-card speed-card${flash ? ` f-${flash}` : ''}`} style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }}
             onPointerDown={e => { if (tapOnly) return; drag.current = { x: e.clientX, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) }}
-            onPointerMove={e => { const d = drag.current; if (!d) return; const m = e.clientX - d.x; if (Math.abs(m) > 6) d.moved = true; setDx(Math.max(-160, Math.min(160, m))) }}
+            onPointerMove={e => { const d = drag.current; if (!d) return; const m = e.clientX - d.x; if (Math.abs(m) >= 12) d.moved = true; if (d.moved) setDx(Math.max(-160, Math.min(160, m))) }}
             onPointerUp={e => { const d = drag.current; drag.current = null; if (!d) return; const m = e.clientX - d.x; if (!d.moved) answer('call'); else if (m > 80) answer('raise'); else if (m < -80) answer('fold'); else setDx(0) }}>
             <div className="dc-situation">{withCards(ex.payload.situation)}</div>
             {' '}<CardRow label="הקלפים שלך">{ex.payload.hero.map((c, k) => <PCard key={k} c={c} size="lg" />)}</CardRow>

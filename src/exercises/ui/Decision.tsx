@@ -16,6 +16,7 @@ import { kv } from '../../hebrew'
 const THRESH = 80
 const NAME: Record<ActKind, string> = { fold: 'קיפול', call: 'קריאה', raise: 'העלאה' }
 
+const SWIPE_MIN = 12
 export default function Decision(props: ExProps<DecisionPayload, ActKind, ActKind>) {
   if (props.ex.payload.choices) return <Choice {...(props as unknown as ExProps<DecisionPayload, string, string>)} />
   return <SwipeDecision {...props} />
@@ -66,8 +67,9 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
   const move = (e: React.PointerEvent) => {
     const d = drag.current; if (!d || d.id !== e.pointerId) return
     const nx = e.clientX - d.x
-    if (Math.abs(nx) > 6) d.moved = true
-    setDx(Math.max(-160, Math.min(160, nx)))
+    // round 5: a swipe starts only after 12px — a tap with a little finger jitter stays a tap
+    if (Math.abs(nx) >= SWIPE_MIN) d.moved = true
+    if (d.moved) setDx(Math.max(-160, Math.min(160, nx)))
   }
   const up = (e: React.PointerEvent) => {
     const d = drag.current; drag.current = null

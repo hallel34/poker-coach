@@ -113,6 +113,20 @@ try {
     console.log(`✓ speed round: ×2 at 3, ×3 at 6, reset message, +${bonus} XP from the multiplier`)
     await ctx.close()
   }
+  // ---------- D. table: rename the bots (no יוסי), the street once in the title ----------
+  {
+    const { ctx, p } = await ctxWith(5)
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click()
+    await p.locator('.rename-bots').click()
+    assert.ok(!(await p.locator('.table-intro').innerText()).includes('יוסי'), 'after the switch no bot is called יוסי')
+    await p.getByText(/שב לשולחן|חזור לשולחן/).click(); await p.locator('.gt-title').waitFor()
+    assert.match(await p.locator('.gt-title').innerText(), /יד 1 · לפני הפלופ/)
+    const body = await p.locator('body').innerText()
+    assert.ok(!body.includes('יוסי'), 'the renamed bots sit at the table')
+    assert.equal((body.match(/לפני הפלופ/g) ?? []).length, 1, 'the street shows once')
+    console.log('✓ table: bots renamed in one tap, the street once in the title')
+    await ctx.close()
+  }
   assert.deepEqual(errors, [], 'no page errors')
   console.log('smoke-r5: all checks passed')
 } finally { await browser.close(); server.kill() }

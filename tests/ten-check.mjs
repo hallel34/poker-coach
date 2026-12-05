@@ -80,7 +80,7 @@ for (let step = 0; step < 900 && !(tenSeen && isoSeen); step++) {
     console.log('ten on a card face, rendered as "10". status board list:', scan.isoText)
     await page.screenshot({ path: `${SHOTS}/10-table-ten.png` })
   }
-  const nextBtn = page.getByText(/יד הבאה|קנייה חוזרת/)
+  const nextBtn = page.getByText(/יד הבאה|חוזרים לשולחן/)
   if (await nextBtn.count() > 0 && await nextBtn.first().isVisible().catch(() => false)) {
     await nextBtn.first().click(); await page.waitForTimeout(400); continue
   }
