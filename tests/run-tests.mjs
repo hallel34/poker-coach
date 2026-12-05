@@ -2415,4 +2415,25 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---------- Phase 3: "למה?" numbers and the personal drill ----------
+{
+  const W = await import('/tmp/pokertest/why.js')
+  const M = await import('/tmp/pokertest/mastery.js')
+  t('why: pot odds % and ratio, SPR, the seat in Hebrew', () => {
+    assert.deepEqual(W.whyFacts({ pot: 150, call: 50 }), { oddsPct: 25, ratio: '3 ל־1' })
+    assert.equal(W.whyFacts({ pot: 200, call: 100 }).oddsPct, 33)
+    assert.equal(W.whyFacts({ pot: 200, call: 0, stack: 900 }).spr, 4.5)
+    const lines = W.whyLines(W.whyFacts({ pos: 'btn', pot: 150, call: 50, stack: 100 }))
+    assert.equal(lines.length, 3)
+    assert.ok(lines[0].startsWith('המקום שלך: ') && lines[1].includes('25%') && lines[1].includes('3 ל־1') && lines[2].includes('נמוך'))
+    for (const l of lines) assert.ok(!/undefined|NaN/.test(l))
+  })
+  t('personal drill: the idea and points missed most; nothing tried → null; settled points left out', () => {
+    assert.equal(M.personalFocus({}, ['select', 'raise']), null)
+    const sp = (a, c, st = 0) => ({ attempts: a, correct: c, streak: st, mastered: false })
+    const f = M.personalFocus({ select: { a: sp(4, 4, 4), b: sp(4, 3, 1) }, raise: { x: sp(5, 1), y: sp(2, 1), z: sp(3, 3, 3) } }, ['select', 'raise'])
+    assert.deepEqual(f, { idea: 'raise', types: ['x', 'y'] })
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

@@ -2369,3 +2369,18 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .rules-lesson { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px 4px 6px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .rules-lesson.locked { color: var(--text-3); }
 .rules-lesson .pnode { width: 36px; height: 36px; }
+
+/* Phase 3: desktop (≥768px) — the navigation moves to a centered bar at the top, the page stays centered */
+@media (min-width: 768px) {
+  .tabbar { top: 0; bottom: auto; height: 60px; padding-bottom: 0; max-width: 720px; border-top: none; border-bottom: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+  .tab-btn { flex-direction: row; gap: 8px; font-size: 14px; }
+  .app { padding-top: 76px; padding-bottom: 32px; }
+  .app.wide .tabbar { max-width: 720px; }
+  .sound-toggle { display: inline-grid; place-items: center; }
+}
+/* the "למה?" drawer and the personal drill */
+.why-facts { margin: 6px 0 10px; padding-inline-start: 18px; text-align: right; line-height: 1.6; }
+.why-text { text-align: right; line-height: 1.6; margin: 0 0 12px; }
+.ex-why-fact { margin: 4px 0; }
+.personal-drill { border-color: rgba(242, 201, 76, .45); }
+@media (min-width: 768px) { .home-stats-row { top: 60px; } }

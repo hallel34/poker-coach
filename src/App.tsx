@@ -8,7 +8,7 @@ import { IDEAS, ideaOf, spotTypesOfIdea } from './scenarios'
 import { typesProgress, progressLabel } from './skills'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea } from './mastery'
+import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea, personalFocus } from './mastery'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
@@ -23,7 +23,7 @@ import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetwee
 import type { Celebration } from './Journey'
 import { ShopPage, CoinChip, StreakCalendar, PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
-import { IconUser, IconCalendar, IconChest, IconRepeat, IconJump, IconExternal } from './Icons'
+import { IconUser, IconCalendar, IconChest, IconRepeat, IconJump, IconExternal, IconSpeaker, IconMute } from './Icons'
 import { S } from './strings'
 import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
@@ -940,6 +940,7 @@ function PokioApp() {
         </div>
         {' '}<div className="topbar-end">
           {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
+          <button className="icon-btn sound-toggle" onClick={() => updateJourney(j => ({ ...j, sound: !j.sound }))} aria-pressed={journey.sound} aria-label={journey.sound ? 'השתקת צלילים' : 'הפעלת צלילים'}>{journey.sound ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>
           <CoinChip coins={journey.wallet.coins} onClick={() => setView({ kind: 'shop' })} />
           {view.kind !== 'profile' && <button className="icon-btn" onClick={() => setView({ kind: 'profile' })} aria-label="הפרופיל שלי"><IconUser size={20} /></button>}
         </div>
@@ -1047,6 +1048,21 @@ function PokioApp() {
           <h1 className="page">תרגול מהיר</h1>
           {' '}<div className="sub">המצבים הקצרים, אחד אחד, עם הסבר מיד אחרי כל החלטה. השיעורים במפה משחקים ידיים מלאות; כאן מתאמנים על נקודה אחת בכל פעם.</div>
           {' '}<div className="day-list">
+            {(() => {
+              // "חיזוק אישי": the points this player misses most, in one short round (Phase 3)
+              const f = personalFocus(trainerProgress, IDEAS.map(i => i.id))
+              if (!f) return null
+              const idea = ideaOf(f.idea)
+              return (
+                <button className="day-card personal-drill" onClick={() => setView({ kind: 'drillIdea', idea: f.idea, focus: f.types })}>
+                  <div className="day-num"><IconTarget size={24} /></div>
+                  {' '}<div>
+                    <div className="t">חיזוק אישי</div>
+                    {' '}<div className="s">{`${f.types.length === 1 ? 'הנקודה שהכי קשה לך עכשיו' : `${N.point(f.types.length)} שהכי קשות לך עכשיו`} · ${idea.title}`}</div>
+                  </div>
+                </button>
+              )
+            })()}
             {IDEAS.map(idea => {
               const pct = masteryPct(trainerProgress, idea.id)
               return (

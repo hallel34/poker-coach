@@ -23,6 +23,8 @@ import type { Exercise, ExerciseType, Session, Verdict } from './model'
 import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
 import { buildLesson } from './plan'
 import { variantOf as variantOfBase } from './gen'
+import { whyFacts, whyLines } from '../why'
+import type { Position } from '../poker'
 import { isRuleExercise, ruleVariant, rulesOfExercise } from '../content/smartExercises'
 import { loadRuleProgress, saveRuleProgress, recordRuleAnswer } from '../content/ruleMastery'
 // a rule exercise (כללי המשחק החכם) gets its retry from the rules generator
@@ -231,6 +233,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
               <div className="ex-sheet-why">
                 <p><b>הכלל:</b> {ex.explanation.rule}</p>
                 {ex.explanation.whenDifferent && <p><b>מתי זה אחרת:</b> {ex.explanation.whenDifferent}</p>}
+                {whyOf(ex).map(l => <p key={l} className="ex-why-fact">{l}</p>)}
               </div>
             ) : <button type="button" className="ex-why-btn" onClick={() => setWhy(true)}>למה?</button>}
           </div>
@@ -261,4 +264,14 @@ export { rngFrom }
 function ruleMistake(ex: Exercise): { mistake: string; why: string } | null {
   const e = ex.explanation as Exercise['explanation'] & { mistake?: string; why?: string }
   return e.mistake && e.why ? { mistake: e.mistake, why: e.why } : null
+}
+
+// Phase 3: the numbers behind a decision card (pot odds % and ratio, the seat when it has one)
+function whyOf(ex: Exercise): string[] {
+  const y = ex.payload as { pot?: number; toCall?: number; call?: number; pos?: Position }
+  if (ex.type !== 'decision' && ex.type !== 'pot-odds') return []
+  // a decision card: only the price of the call (its tap), never the cost of a raise
+  const pot = y.pot ?? 0, call = ex.type === 'pot-odds' ? y.call ?? 0 : y.toCall ?? 0
+  if (!(pot > 0 && call > 0) && !y.pos) return []
+  return whyLines(whyFacts({ pos: y.pos, pot, call }))
 }

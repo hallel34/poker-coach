@@ -166,3 +166,19 @@ export function roundCounter(queueIds: string[], idx: number, originalIds: Reado
   if (!originalIds.has(queueIds[idx])) return { kind: 'repeat' }
   return { kind: 'point', n: queueIds.slice(0, idx + 1).filter(id => originalIds.has(id)).length, of: originalIds.size }
 }
+
+// "חיזוק אישי" (Phase 3, 2026-12-05): the idea and the up-to-3 points the player misses most.
+// Order: lowest accuracy among points tried (at least 2 tries), then points tried but not settled.
+// null = nothing tried yet (the drill then starts from the first idea as usual).
+export function personalFocus(p: TrainerProgress, ideas: IdeaId[]): { idea: IdeaId; types: string[] } | null {
+  const rows: { idea: IdeaId; type: string; acc: number; tries: number }[] = []
+  for (const idea of ideas) for (const [type, s] of Object.entries(p[idea] ?? {})) {
+    if (!s || s.attempts === 0 || s.placed) continue
+    if (s.attempts >= 2 && s.correct / s.attempts >= 0.9 && s.streak >= 2) continue // solid: skip
+    rows.push({ idea, type, acc: s.correct / s.attempts, tries: s.attempts })
+  }
+  if (!rows.length) return null
+  rows.sort((a, b) => a.acc - b.acc || b.tries - a.tries)
+  const idea = rows[0].idea
+  return { idea, types: rows.filter(r => r.idea === idea).slice(0, 3).map(r => r.type) }
+}

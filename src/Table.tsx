@@ -16,6 +16,7 @@ import { handsEnded, N } from './hebrew'
 import { BrandMark } from './Brand'
 import { track } from './analytics'
 import { ruleHits, addHandRule } from './coachEngine'
+import { whyFacts, whyLines } from './why'
 import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
@@ -87,6 +88,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
   const [handsPlayed, setHandsPlayed] = useState(0)
   // once asked in a hand, the coach line follows every street of that hand (user test 2026-12-01)
   const [hintHand, setHintHand] = useState<number | null>(null)
+  const [whyOpen, setWhyOpen] = useState(false) // Phase 3: the "למה?" drawer at the table
   const [seated, setSeated] = useState(false)
   // display only: each seat's chips before this hand's blinds, to light up the winner(s)
   const handStart = useRef<{ hand: number; stacks: number[] }>({ hand: -1, stacks: [] })
@@ -464,6 +466,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           <div className="gt-statusbar">
             <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span>{' '}<span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
             {heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
+            {heroTurn && <button className="hint-btn why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
           </div>
         )}
         {heroTurn && hint && hint.sig === hintSig && (
@@ -530,6 +533,23 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         )}
       </div>
 
+      {whyOpen && heroTurn && (() => {
+        // the numbers of this decision: the seat, the pot odds (% and ratio) and the SPR, then the coach's reason
+        const eff = Math.min(hero.stack, Math.max(0, ...h.seats.filter(x => !x.isHero && !x.folded).map(x => x.stack)))
+        const lines = whyLines(whyFacts({ pos: heroPos, pot, call: toCall, stack: eff }))
+        const adv = coachAdvice(decisionInput())
+        const sentences = adv.why.split(/(?<=[.!?])\s+/).filter(Boolean).slice(0, 3)
+        return (
+          <div className="term-pop-backdrop" onClick={() => setWhyOpen(false)}>
+            <div className="term-pop gt-sheet why-sheet" role="dialog" aria-label="למה?" onClick={e => e.stopPropagation()}>
+              <div className="term-pop-title">למה?</div>
+              {' '}<ul className="why-facts">{lines.map(l => <li key={l}>{money(l)}</li>)}</ul>
+              {' '}<p className="why-text"><b>{money(adv.action)}</b>{' — '}{money(sentences.join(' '))}</p>
+              <button className="big-btn term-pop-btn" onClick={() => setWhyOpen(false)}>חזרה למשחק</button>
+            </div>
+          </div>
+        )
+      })()}
       {showLog && (
         <div className="term-pop-backdrop" onClick={() => setShowLog(false)}>
           <div className="term-pop gt-sheet" onClick={e => e.stopPropagation()}>
