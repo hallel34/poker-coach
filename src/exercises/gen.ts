@@ -379,7 +379,8 @@ export function speedDeck(rng: () => number): Exercise<DecisionPayload, ActKind>
   const pre = SCENARIOS.filter(s => !s.board && swipeable(s))
   return shuffled(pre, rng).map(decisionFromSpot)
 }
-export function speedMultiplier(streak: number): number { return streak >= 8 ? 4 : streak >= 5 ? 3 : streak >= 3 ? 2 : 1 }
+// round 4: ×2 after 3 in a row, ×3 after 6, ×4 after 10 (a wrong answer resets it, with a visible "המכפיל אופס")
+export function speedMultiplier(streak: number): number { return streak >= 10 ? 4 : streak >= 6 ? 3 : streak >= 3 ? 2 : 1 }
 export const SPEED_XP = 2 // per right answer, times the multiplier
 
 // ---------- 11. spot the mistake ----------

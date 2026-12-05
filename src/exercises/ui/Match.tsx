@@ -34,8 +34,9 @@ export default function Match({ ex, locked, onChange }: ExProps<MatchPayload, st
       setFlash(term); play('ding'); haptic('light')
       window.setTimeout(() => { setFound(f => [...f, term]); setFlash(null) }, 260)
     } else {
-      setBad([term, def]); setMistakes(m => m + 1); play('low'); haptic('error')
-      window.setTimeout(() => setBad([]), 320)
+      // round 4: a wrong pair always shows — both tiles shake and turn red for 400ms, with a buzz
+      setBad([term, def]); setMistakes(m => m + 1); play('low'); haptic('wrongPair')
+      window.setTimeout(() => setBad([]), 400)
     }
     setTerm(null); setDef(null)
   }, [term, def])
@@ -48,17 +49,17 @@ export default function Match({ ex, locked, onChange }: ExProps<MatchPayload, st
         <div className="match-col" role="group" aria-label="המילים">
           {pairs.map(p => (
             <button key={p.id} data-pair={p.id} type="button" disabled={locked || found.includes(p.id)} aria-pressed={term === p.id}
-              className={`${cls(p.id, 'term', term === p.id)}${bad[0] === p.id ? ' shake' : ''}`} onClick={() => { setTerm(p.id); play('tap') }}>{p.term}</button>
+              className={`${cls(p.id, 'term', term === p.id)}${bad[0] === p.id ? ' shake wrong' : ''}`} onClick={() => { setTerm(p.id); play('tap') }}>{p.term}</button>
           ))}
         </div>
         {' '}<div className="match-col" role="group" aria-label="ההסברים">
           {defs.map(p => (
             <button key={p.id} data-pair={p.id} type="button" disabled={locked || found.includes(p.id)} aria-pressed={def === p.id}
-              className={`${cls(p.id, 'def', def === p.id)}${bad[1] === p.id ? ' shake' : ''}`} onClick={() => { setDef(p.id); play('tap') }}>{p.def}</button>
+              className={`${cls(p.id, 'def', def === p.id)}${bad[1] === p.id ? ' shake wrong' : ''}`} onClick={() => { setDef(p.id); play('tap') }}>{p.def}</button>
           ))}
         </div>
       </div>
-      {' '}<p className="match-note" aria-live="polite">{done ? 'כל הזוגות נמצאו!' : timedOut ? 'הזמן עבר. נחזור לזה בסוף השיעור.' : `${found.length} מתוך ${pairs.length} זוגות`}</p>
+      {' '}<p className="match-note" aria-live="polite">{done ? 'כל הזוגות נמצאו!' : timedOut ? 'הזמן עבר. נחזור לזה בסוף השיעור.' : `${found.length} מתוך ${pairs.length} זוגות`}{!done && mistakes === 1 ? ' · טעות אחת. הטעות הבאה עולה לב.' : !done && mistakes >= 2 ? ' · זה כבר עלה לב.' : ''}</p>
     </div>
   )
 }

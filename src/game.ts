@@ -117,6 +117,7 @@ export interface GameState {
   // spot-types missed in that play. A label only — it never gates the path.
   reinforce: Record<string, string[]>
   extras?: string[] // path extras done: 'chest:1', 'challenge:select' (2026-12-02)
+  heartAt?: number // round 4: when the 30-minute refill clock started (ms); unset at full hearts
 }
 
 export function todayKey(d: Date = new Date()): string {
@@ -134,10 +135,25 @@ export function emptyGame(d: Date = new Date()): GameState {
   return { xp: 0, hearts: MAX_HEARTS, heartsDay: todayKey(d), doneNodes: [], lessonDays: [], reinforce: {} }
 }
 
-// Hearts refill fully each new calendar day.
+// Hearts refill fully each new calendar day, and one heart comes back every 30 minutes
+// (round 4: the path stayed on "לב אחד" all day). Returns the same object when nothing changed.
+export const HEART_EVERY_MS = 30 * 60 * 1000
 export function refreshHearts(g: GameState, d: Date = new Date()): GameState {
   const t = todayKey(d)
-  return g.heartsDay === t ? g : { ...g, hearts: MAX_HEARTS, heartsDay: t }
+  if (g.heartsDay !== t) { const { heartAt: _drop, ...rest } = g; void _drop; return { ...rest, hearts: MAX_HEARTS, heartsDay: t } }
+  if (g.hearts >= MAX_HEARTS) return g.heartAt === undefined ? g : (({ heartAt: _h, ...rest }) => { void _h; return rest })(g)
+  const start = g.heartAt ?? d.getTime()
+  const gained = Math.floor((d.getTime() - start) / HEART_EVERY_MS)
+  if (gained <= 0) return g.heartAt === undefined ? { ...g, heartAt: start } : g
+  const hearts = Math.min(MAX_HEARTS, g.hearts + gained)
+  if (hearts >= MAX_HEARTS) { const { heartAt: _x, ...rest } = g; void _x; return { ...rest, hearts } }
+  return { ...g, hearts, heartAt: start + gained * HEART_EVERY_MS }
+}
+// minutes until the next heart (null at full hearts) — for "לב חדש בעוד 12 דקות"
+export function minutesToNextHeart(g: GameState, d: Date = new Date()): number | null {
+  if (g.hearts >= MAX_HEARTS) return null
+  const start = g.heartAt ?? d.getTime()
+  return Math.max(1, Math.ceil((start + HEART_EVERY_MS - d.getTime()) / 60000))
 }
 
 export function loadGame(): GameState {
@@ -155,8 +171,9 @@ export function saveGame(g: GameState): void {
   try { localStorage.setItem(GAME_LS_KEY, JSON.stringify(g)) } catch { /* private mode */ }
 }
 
-export function loseHeart(g: GameState): GameState {
-  return { ...g, hearts: Math.max(0, g.hearts - 1) }
+export function loseHeart(g: GameState, d: Date = new Date()): GameState {
+  // the refill clock starts with the first heart lost from full
+  return { ...g, hearts: Math.max(0, g.hearts - 1), heartAt: g.hearts >= MAX_HEARTS || g.heartAt === undefined ? d.getTime() : g.heartAt }
 }
 export function refillHearts(g: GameState, d: Date = new Date(), n: number = MAX_HEARTS): GameState {
   return { ...g, hearts: Math.max(g.hearts, Math.min(MAX_HEARTS, n)), heartsDay: todayKey(d) }

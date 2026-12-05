@@ -137,7 +137,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     record(ex, right)
     if (right) { play('ding'); haptic('light'); react('happy') } else { play('low'); haptic('error'); react('sad') }
     if (practice) { extra.current = { dec: extra.current.dec + 1, ok: extra.current.ok + (right ? 1 : 0) }; return }
-    const { session, attempt } = applyVerdict(s, v, e => variantOf(e, seed.current++))
+    const { session, attempt } = applyVerdict(s, v, e => variantOf(e, seed.current++), ex.type === 'match-terms' ? (value as { mistakes?: number } | null)?.mistakes ?? 0 : 0)
     if (attempt.combo === COMBO_AT || attempt.combo === COMBO_GLOW || (attempt.combo > COMBO_GLOW && attempt.combo % 5 === 0)) {
       setComboMsg(`${attempt.combo} ברצף!`); play('combo'); if (attempt.combo >= COMBO_GLOW) react('party'); window.setTimeout(() => setComboMsg(null), 1600)
     }

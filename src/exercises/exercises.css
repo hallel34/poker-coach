@@ -113,7 +113,8 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 .match-tile.sel { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.03); }
 .match-tile.flash { border-color: var(--win); background: var(--win-soft); transform: scale(1.06); }
 .match-tile.gone { opacity: 0; transform: scale(.85); pointer-events: none; }
-.match-tile.shake { border-color: var(--loss); animation: ex-shake 300ms ease; }
+.match-tile.shake { border-color: var(--loss); animation: ex-shake 400ms ease; }
+.match-tile.wrong { background: var(--loss-soft, rgba(229, 72, 77, .22)); color: var(--text); }
 .match-note { text-align: center; color: var(--text-2); font-size: 14px; }
 
 /* 10 pot odds */
@@ -265,3 +266,10 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 .dc-buttons.visible .dc-btn { direction: rtl; }
 .dc-buttons.visible.choices { grid-template-columns: 1fr; }
 .ex-finish { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; }
+/* round 4: the multiplier resets visibly */
+.speed-top { position: relative; }
+.speed-mult.reset { animation: speed-reset-shake 500ms ease; background: var(--loss-soft, rgba(229, 72, 77, .25)); }
+.speed-reset { position: absolute; inset-inline: 0; top: 100%; margin-top: 6px; text-align: center; font-weight: 900; color: #ff8a80; font-size: 16px; animation: speed-reset-pop 1100ms ease both; pointer-events: none; }
+@keyframes speed-reset-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-5px) rotate(-6deg); } 75% { transform: translateX(5px) rotate(6deg); } }
+@keyframes speed-reset-pop { 0% { opacity: 0; transform: translateY(-6px) scale(.9); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .speed-mult.reset, .speed-reset { animation: none; } }

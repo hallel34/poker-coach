@@ -227,7 +227,12 @@ t('cardDisplay: one card as printed text', () => {
 
 // ---- v3: decision trainer data integrity ----
 const { SCENARIOS, IDEAS, scenariosOfIdea, spotTypesOfIdea, parseCards, fmtILS } = await import('/tmp/pokertest/scenarios.js')
-const mastery = await import('/tmp/pokertest/mastery.js')
+const masteryMod = await import('/tmp/pokertest/mastery.js')
+// Round 4: a point sits after two right answers on two DIFFERENT days. The older tests answer
+// twice in a row; here each answer lands on the next day unless a test passes its own day.
+let fakeDay = 0
+const nextDay = () => { const d = new Date(2026, 0, 1 + fakeDay++); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const mastery = { ...masteryMod, recordAnswer: (p, idea, type, ok, day) => masteryMod.recordAnswer(p, idea, type, ok, day ?? nextDay()) }
 const coach = await import('/tmp/pokertest/coach.js')
 
 t('parseCards + fmtILS', () => {
@@ -1991,7 +1996,7 @@ t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is
   }
   const deck = exg.speedDeck(rng)
   assert.ok(deck.length >= 30 && deck.every(d => d.type === 'decision' && d.payload.board.length === 0))
-  assert.deepEqual([0, 2, 3, 5, 8, 20].map(exg.speedMultiplier), [1, 1, 2, 3, 4, 4])
+  assert.deepEqual([0, 2, 3, 5, 6, 9, 10, 20].map(exg.speedMultiplier), [1, 1, 2, 2, 3, 3, 4, 4], 'round 4: ×3 after 6 in a row')
 })
 
 t('path extras: a chest opens once after its unit; the unit challenge unlocks with the unit; neither gates the path', () => {
@@ -2151,6 +2156,36 @@ t('decision cards: "צ׳ק" only when nothing is owed — facing a blind or a be
   assert.ok(calls > 5 && checks > 0, `both kinds covered (${calls} calls, ${checks} checks)`)
   assert.equal(exg.amountToCall('רק ₪1, בלי להעלות', 0), 1)
   assert.equal(exg.callWord(0), 'צ׳ק'); assert.equal(exg.callWord(2), 'קריאה')
+})
+
+t('settled: two right answers in a row on two different days — same day is not enough (round 4)', () => {
+  let p = {}
+  p = masteryMod.recordAnswer(p, 'select', 'fold-junk-first', true, '2026-12-05')
+  p = masteryMod.recordAnswer(p, 'select', 'fold-junk-first', true, '2026-12-05')
+  assert.equal(masteryMod.isMastered(p, 'select', 'fold-junk-first'), false, 'twice the same day: not yet')
+  p = masteryMod.recordAnswer(p, 'select', 'fold-junk-first', true, '2026-12-06')
+  assert.equal(masteryMod.isMastered(p, 'select', 'fold-junk-first'), true, 'right again the next day: settled')
+  p = masteryMod.recordAnswer(p, 'select', 'fold-junk-first', false, '2026-12-07')
+  assert.equal(masteryMod.isMastered(p, 'select', 'fold-junk-first'), false, 'a miss unsettles it')
+  // a record from before round 4 (no okDays) keeps its state
+  assert.equal(masteryMod.isSettled({ streak: 2, attempts: 2, correct: 2, mastered: true }), true)
+})
+t('hearts: one heart back every 30 minutes, all back on a new day (round 4)', () => {
+  const t0 = new Date(2026, 11, 5, 10, 0)
+  let g = game.loseHeart(game.loseHeart(game.loseHeart(game.emptyGame(t0), t0), t0), t0)
+  assert.equal(g.hearts, 2); assert.equal(game.minutesToNextHeart(g, t0), 30)
+  assert.equal(game.refreshHearts(g, new Date(2026, 11, 5, 10, 29)).hearts, 2)
+  g = game.refreshHearts(g, new Date(2026, 11, 5, 10, 31)); assert.equal(g.hearts, 3)
+  assert.equal(game.minutesToNextHeart(g, new Date(2026, 11, 5, 10, 31)), 29, 'the clock keeps its rhythm')
+  g = game.refreshHearts(g, new Date(2026, 11, 5, 11, 45)); assert.equal(g.hearts, 5); assert.equal(g.heartAt, undefined)
+  assert.equal(game.refreshHearts(game.loseHeart(g, t0), new Date(2026, 11, 6, 0, 1)).hearts, 5, 'a new day fills them')
+})
+t('matching: every pair found is right, whatever the slips; the second wrong pair costs a heart (round 4)', () => {
+  const ex = { type: 'match-terms' }
+  assert.equal(exr.gradeMatch({ allFound: true, mistakes: 3, timedOut: false }), 'correct')
+  assert.equal(exr.gradeMatch({ allFound: false, mistakes: 0, timedOut: true }), 'incorrect')
+  assert.equal(exm.costsHeart(ex, 'correct', 1), false); assert.equal(exm.costsHeart(ex, 'correct', 2), true)
+  assert.equal(exm.costsHeart({ type: 'decision' }, 'incorrect'), true)
 })
 
 t('exercises: a missed card comes back at most twice, never more than once straight after itself; the bar counts retries', () => {

@@ -12,7 +12,7 @@ import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea } from
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
-  loseHeart, refillHearts, refreshHearts, MAX_HEARTS, awardCompletion, levelOf, todayKey, streakOf,
+  loseHeart, refillHearts, refreshHearts, minutesToNextHeart, MAX_HEARTS, awardCompletion, levelOf, todayKey, streakOf,
   EXAM_XP, TABLE_XP, FINISH_XP, CHESTS, CHALLENGE_HANDS, CHALLENGE_XP, REVIEW_AFTER_UNITS, chestState, challengeState, unitDone, markExtra, currentNodeId, skippableIdea, skipIdea, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
 import type { Level, Prefs, DailyGoal } from './prefs'
@@ -487,7 +487,7 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
       {tip && (
         <div className="hs-tip" role="dialog" aria-label={tip === 'hearts' ? 'לבבות' : 'XP והיעד היומי'} onClick={() => setTip(null)}>
           {tip === 'hearts'
-            ? <><b>{N.heart(game.hearts)}</b>{' '}<span>לב יורד רק על החלטה לא נכונה, אף פעם לא על מזל. נגמרו? תרגיל חזרה אחד מחזיר לב, והלבבות מתמלאים מחדש כל יום.</span></>
+            ? <><b>{N.heart(game.hearts)}</b>{' '}<span>לב יורד רק על החלטה לא נכונה, אף פעם לא על מזל. נגמרו? תרגיל חזרה אחד מחזיר לב. לב חדש מגיע כל 30 דקות{minutesToNextHeart(game) !== null ? ` (הבא בעוד ${minutesToNextHeart(game)} דקות)` : ''}, ובכל יום חדש הלבבות מתמלאים.</span></>
             : <><b>היום: {todayXp} XP · היעד: {GOAL_HE[goal].title} ({gp.value}/{gp.target})</b>{' '}<span>XP מקבלים על כל תשובה נכונה, עם בונוס על רצף ועל שיעור מושלם. סך הכול: {game.xp} XP.</span></>}
         </div>
       )}
