@@ -55,6 +55,7 @@
 .fr-score { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
 .fr-score b { font-size: 48px; font-weight: 800; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
 .fr-stat { background: var(--accent-soft); border-radius: var(--r-md); padding: 10px 12px; font-weight: 600; }
+.fr-crowd { background: var(--surface-2, var(--accent-soft)); border-radius: var(--r-md); padding: 10px 12px; font-size: 14px; }
 .fr-review { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .fr-review li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .fr-review li.ok, .fr-review .ok { border-inline-start: 3px solid var(--win); }

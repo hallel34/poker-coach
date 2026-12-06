@@ -24,7 +24,7 @@
 .ex-foot.sheet { background: var(--surface); border-top: 2px solid var(--line-2); border-radius: 22px 22px 0 0; box-shadow: var(--shadow-2); }
 /* round 6 (item 12): only the explanation slides in; the button never moves, so one tap is enough */
 .ex-foot.sheet .ex-sheet { animation: ex-sheet-in var(--m-base, 250ms) var(--e-out, ease) both; }
-@keyframes ex-sheet-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ex-sheet-in { from { transform: translateY(14px); } to { transform: none; } } /* no opacity: the text keeps full contrast from the first frame */
 @media (prefers-reduced-motion: reduce) { .ex-foot.sheet .ex-sheet { animation: none; } }
 /* decorative motion never takes a tap */
 .ex-combo, .ex-flame, .decision-flash, .end-bear, .mo-glow, .mo-particles, .mo-rays, .confetti, .speed-reset { pointer-events: none; }

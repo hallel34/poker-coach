@@ -34,7 +34,7 @@ async function newPage(label, viewport = { width: 390, height: 844 }) {
 async function axe(page, label) {
   await page.addScriptTag({ content: AXE })
   const v = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-    .filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => `${x.id}×${x.nodes.length}`))
+    .filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => `${x.id}×${x.nodes.length} [${x.nodes.slice(0, 4).map(n => `${n.target.join(' ')}: ${(n.any[0]?.message ?? '').slice(0, 90)}`).join(' | ')}]`))
   assert.deepEqual(v, [], `${label}: axe serious/critical violations: ${v.join(', ')}`)
 }
 async function playToEnd(page) {

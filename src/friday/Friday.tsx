@@ -120,7 +120,7 @@ function DailyHand({ group, onGroup, onBack }: { group: Group | null; onGroup: (
       <h1 className="page">יד אחת ביום</h1>
       {' '}<div className="fr-score" role="status"><b>{mine.score}</b>{' '}<span>מתוך 100</span></div>
       {' '}<p className="sub">{mine.score === 100 ? 'כל ההחלטות נכונות. ככה משחקים בערב שישי.' : 'היד של מחר מחכה. בינתיים, זה מה שכדאי לזכור:'}</p>
-      {' '}<div className="fr-stat fr-crowd">{crowd}</div>
+      {' '}<div className="fr-crowd">{crowd}</div>
       {' '}{stat && <div className="fr-stat">{stat}</div>}
       <div className="fr-best">
         <div className="fr-k">המהלך הטוב ביותר {best.street}</div>
