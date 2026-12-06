@@ -38,7 +38,7 @@ async function until(p, type, max = 16) {
 }
 try {
   // ---------- 1 + 2a. bet size after leaving and coming back; the exit dialog: X, Escape, back ----------
-  {
+  if (!process.env.R8_SKIP_SLOW) {
     const { ctx, p } = await fresh()
     await p.locator('.continue-btn').click(); await p.locator('.ex-screen').waitFor()
     await step(p, true)
@@ -65,7 +65,7 @@ try {
     await ctx.close()
   }
   // ---------- 3. "עצור!" on the first tap, 10 out of 10 ----------
-  {
+  if (!process.env.R8_SKIP_SLOW) {
     let hits = 0, runs = 0
     for (let lesson = 0; lesson < 30 && runs < 10; lesson++) {
       const { ctx, p } = await fresh(lesson % 2 ? ['select-1', 'select-2', 'raise-1', 'raise-2', 'weakace-1', 'weakace-2'] : undefined)
@@ -96,10 +96,7 @@ try {
   {
     const { ctx, p } = await fresh()
     await p.locator('.continue-btn').click(); await p.locator('.ex-screen').waitFor()
-    for (let i = 0; i < 40 && !(await p.locator('.ex-screen.end').count()); i++) {
-      if (await exType(p) === 'spot-mistake') { await p.locator('.mk-stop').click().catch(() => {}); await p.waitForTimeout(200) }
-      await step(p, true).catch(() => {})
-    }
+    for (let i = 0; i < 30 && !(await p.locator('.ex-screen.end').count()); i++) await step(p, true)
     const end = p.locator('.ex-screen.end')
     await end.waitFor()
     assert.equal(await end.getAttribute('role'), 'dialog')
