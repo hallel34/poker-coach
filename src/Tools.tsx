@@ -55,7 +55,7 @@ export function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => Quiz
       <div className="score-end">
         <div className="big">{score}/{questions.length}</div>
         {' '}<p>{score >= questions.length * 0.8 ? 'מצוין — החומר יושב.' : score >= questions.length * 0.55 ? 'בסדר — שווה לעבור שוב על ההסברים.' : 'לא נורא — עברו שוב על השיעור ונסו שוב. השאלות והמספרים יתחלפו, אז הפעם זה יהיה מהבנה, לא מזיכרון.'}</p>
-        <button className="big-btn" onClick={restart}>נסה שוב — שאלות חדשות</button>
+        {' '}<button className="big-btn" onClick={restart}>נסה שוב — שאלות חדשות</button>
       </div>
     )
   }
@@ -74,7 +74,7 @@ export function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => Quiz
     <div>
       <div className="progress-line">שאלה {i + 1} מתוך {questions.length} · ניקוד: {score}{variant ? ' · שאלת תרגול נוספת — אותו רעיון, מספרים חדשים' : ''}</div>
       {' '}<div className="q-text">{withCards(quizDisplay(cur, cur.q))}</div>
-      {cur.options.map((op, k) => (
+      {' '}{cur.options.map((op, k) => (
         <button key={k} className={`opt-btn${curPicked !== null && k === cur.answer ? ' correct' : ''}${curPicked === k && k !== cur.answer ? ' wrong' : ''}`}
           disabled={curPicked !== null}
           onClick={() => { setCurPicked(k); if (!variant && k === cur.answer) { scoreRef.current += 1; setScore(scoreRef.current) } }}>
@@ -84,12 +84,12 @@ export function Quiz({ makeQuestions, onDone, cta }: { makeQuestions: () => Quiz
       {curPicked !== null && (
         <>
           <div className={`feedback ${curPicked === cur.answer ? 'good' : 'bad'}`}><MarkText text={curPicked === cur.answer ? '✓ נכון.' : '✗ לא הפעם.'} />{' '}{withCards(quizDisplay(cur, cur.why))}</div>
-          {!variant && curPicked !== cur.answer && cur.templateId && (
+          {' '}{!variant && curPicked !== cur.answer && cur.templateId && (
             <button className="big-btn secondary" style={{ marginTop: 10 }} onClick={() => { const v = freshVariant(cur.templateId!); if (v) { setVariant(prepare([v])[0]); setVariantPicked(null) } }}>
               עוד אחד כזה — אותו רעיון, מספרים חדשים
             </button>
           )}
-          <button className="big-btn" style={{ marginTop: 10 }} onClick={next}>{i + 1 >= questions.length ? (cta || 'סיום') : 'הבא'}</button>
+          {' '}<button className="big-btn" style={{ marginTop: 10 }} onClick={next}>{i + 1 >= questions.length ? (cta || 'סיום') : 'הבא'}</button>
         </>
       )}
     </div>
@@ -141,7 +141,7 @@ function PreflopTrainer({ onDone }: { onDone: (score: number, total: number) => 
       <div className="score-end">
         <div className="big">{score}/{TOTAL}</div>
         {' '}<p>{score >= 8 ? 'הטווחים יושבים בראש. ככה בדיוק משחקים בערב המשחק.' : 'חזרה על טבלת הטווחים וסיבוב נוסף יסדרו את זה.'}</p>
-        <button className="big-btn" onClick={() => { setRound(0); setScore(0); setPicked(null); setSc(genScenario()); setFinished(false) }}>סיבוב נוסף</button>
+        {' '}<button className="big-btn" onClick={() => { setRound(0); setScore(0); setPicked(null); setSc(genScenario()); setFinished(false) }}>סיבוב נוסף</button>
       </div>
     )
   }
@@ -156,7 +156,7 @@ function PreflopTrainer({ onDone }: { onDone: (score: number, total: number) => 
           ? <>אתה <b>{POSITION_HE[sc.pos]}</b>, ואף אחד עוד לא הימר. היד שלך: <b>{plain}</b>. מה עושים?</>
           : <>שחקן שיושב ב<b>{POSITION_HE[sc.raiser]}</b>{' '}{money(" פתח ל־30 צ׳יפים (₪3). היד שלך: ")}<b>{plain}</b>. מה עושים?</>}
       </div>
-      {options.map(o => (
+      {' '}{options.map(o => (
         <button key={o.k} className={`opt-btn${picked !== null && o.k === correct ? ' correct' : ''}${picked === o.k && o.k !== correct ? ' wrong' : ''}`}
           disabled={picked !== null}
           onClick={() => { setPicked(o.k); if (o.k === correct) setScore(s => s + 1) }}>
@@ -166,7 +166,7 @@ function PreflopTrainer({ onDone }: { onDone: (score: number, total: number) => 
       {picked !== null && (
         <>
           <div className={`feedback ${picked === correct ? 'good' : 'bad'}`}><MarkText text={picked === correct ? '✓ נכון.' : '✗ לא הפעם.'} />{' '}{money(explain)}</div>
-          <button className="big-btn" style={{ marginTop: 10 }} onClick={() => {
+          {' '}<button className="big-btn" style={{ marginTop: 10 }} onClick={() => {
             if (round + 1 >= TOTAL) { setFinished(true); onDone(score, TOTAL) }
             else { setRound(r => r + 1); setPicked(null); setSc(genScenario()) }
           }}>{round + 1 >= TOTAL ? 'סיום' : 'יד הבאה'}</button>
@@ -245,12 +245,12 @@ export function ChecklistPage() {
       <h1 className="page">צ׳קליסט לערב המשחק{gameDateLabel() ? ` — ${gameDateLabel()}` : ''}</h1>
       {' '}<div className="sub">המשחק שלך: {STAKE_LINE()}.</div>
       {' '}<h3 style={{ color: 'var(--gold)' }}>חמשת כללי הזהב</h3>
-      {GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {withCards(plainify(r))}</div>)}
-      <h3 style={{ color: 'var(--gold)', marginTop: 16 }}>לפני ובזמן המשחק</h3>
-      {CHECKLIST.map((c, i) => (
+      {' '}{GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {withCards(plainify(r))}</div>)}
+      {' '}<h3 style={{ color: 'var(--gold)', marginTop: 16 }}>לפני ובזמן המשחק</h3>
+      {' '}{CHECKLIST.map((c, i) => (
         <label key={i} className="check-item">
           <input type="checkbox" checked={!!checks[i]} onChange={() => toggle(i)} />
-          <span>{withCards(plainify(c))}</span>
+          {' '}<span>{withCards(plainify(c))}</span>
         </label>
       ))}
     </div>
@@ -266,22 +266,22 @@ export function DayView({ n, progress, save }: { n: number; progress: Progress; 
     <div>
       <h1 className="page">יום {n} · {day.title}</h1>
       {' '}<div className="sub">{day.dateLabel} · {day.minutes}{best ? ` · שיא בתרגיל: ${best.score}/${best.total}` : ''}</div>
-      {day.lesson.map((s, i) => (
+      {' '}{day.lesson.map((s, i) => (
         <div key={i} className="lesson">
           <h3>{s.h}</h3>
-          {s.body.map((p, k) => <p key={k}>{withCards(plainify(p))}</p>)}
+          {' '}{s.body.map((p, k) => <p key={k}>{withCards(plainify(p))}</p>)}
         </div>
       ))}
       <div className="drill">
         <h3>{day.drillTitle}</h3>
-        {day.drillKind === 'numbers' && <Quiz makeQuestions={() => drawGenerated(6)} onDone={(s, t) => save(key, s, t)} />}
+        {' '}{day.drillKind === 'numbers' && <Quiz makeQuestions={() => drawGenerated(6)} onDone={(s, t) => save(key, s, t)} />}
         {day.drillKind === 'preflop' && <PreflopTrainer onDone={(s, t) => save(key, s, t)} />}
         {day.drillKind === 'potodds' && <Quiz makeQuestions={() => [...shuffleArr(POT_ODDS_QUIZ).slice(0, 5), ...drawGenerated(3, GEN_TEMPLATES.filter(g => ['pot-odds', 'outs-pct', 'outs-count'].includes(g.templateId)))]} onDone={(s, t) => save(key, s, t)} />}
         {day.drillKind === 'flop' && <FlopDrill onDone={(s, t) => save(key, s, t)} />}
         {day.drillKind === 'table' && <Quiz makeQuestions={() => TABLE_SCENARIOS} onDone={(s, t) => save(key, s, t)} />}
         {day.drillKind === 'exam' && <Quiz makeQuestions={() => shuffleArr(EXAM).slice(0, 15)} onDone={(s, t) => save(key, s, t)} cta="לסיום" />}
       </div>
-      {n === 6 && (
+      {' '}{n === 6 && (
         <div style={{ marginTop: 12 }}>
           <ChecklistPage />
         </div>
@@ -296,13 +296,13 @@ export function CheatSheetPage() {
     <div>
       <h1 className="page">דף עזר: המתמטיקה של פוקר</h1>
       {' '}<div className="sub">{CHEAT_DISCLAIMER}</div>
-      {CHEAT_SHEET.map((sec, i) => (
+      {' '}{CHEAT_SHEET.map((sec, i) => (
         <section key={i} className="cheat-section">
           <h2 className="settings-h">{sec.h}</h2>
-          {sec.items.map((it, k) => (
+          {' '}{sec.items.map((it, k) => (
             <div key={k} className="lesson">
               <h3>{it.t}</h3>
-              {it.p.map((line, j) => <p key={j}>{withCards(money(line))}</p>)}
+              {' '}{it.p.map((line, j) => <p key={j}>{withCards(money(line))}</p>)}
             </div>
           ))}
         </section>
@@ -317,7 +317,7 @@ export function GlossaryPage() {
     <div>
       <h1 className="page">מילון בקטנה</h1>
       {' '}<div className="sub">כל מילה של פוקר שתפגוש כאן — במשפט אחד פשוט. נתקעת על מילה בשיעור? היא פה.</div>
-      {buildGlossary(GLOSSARY).map((g, i) => (
+      {' '}{buildGlossary(GLOSSARY).map((g, i) => (
         <div key={i} className="lesson">
           <h3>{g.term}</h3>
           {' '}<p>{g.plain}</p>

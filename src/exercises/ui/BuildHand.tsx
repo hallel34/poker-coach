@@ -25,7 +25,7 @@ export default function BuildHand({ ex, locked, verdict, onChange }: ExProps<Bui
     <div className="ex-build">
       <div className={`bh-tray${verdict === 'correct' ? ' ok' : verdict === 'incorrect' ? ' bad' : ''}`} aria-live="polite">
         <span className="bh-tray-label">היד שלך ({picked.length}/5)</span>
-        <CardRow label="חמשת הקלפים שבחרת">
+        {' '}<CardRow label="חמשת הקלפים שבחרת">
           {Array.from({ length: 5 }, (_, k) => {
             const i = slotCards[k]
             return i === undefined
@@ -36,13 +36,13 @@ export default function BuildHand({ ex, locked, verdict, onChange }: ExProps<Bui
       </div>
       {' '}<div className="bh-group">
         <span className="bh-label">על הלוח</span>
-        <CardRow label="חמשת הקלפים שעל הלוח">
+        {' '}<CardRow label="חמשת הקלפים שעל הלוח">
           {board.map((c, k) => { const i = k + 2; return <PCard key={i} c={c} selected={picked.includes(i)} onTap={locked ? undefined : () => toggle(i)} /> })}
         </CardRow>
       </div>
       {' '}<div className="bh-group">
         <span className="bh-label">הקלפים שלך</span>
-        <CardRow label="שני הקלפים שלך">
+        {' '}<CardRow label="שני הקלפים שלך">
           {hole.map((c, i) => <PCard key={i} c={c} selected={picked.includes(i)} onTap={locked ? undefined : () => toggle(i)} />)}
         </CardRow>
       </div>

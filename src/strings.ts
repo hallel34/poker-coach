@@ -21,8 +21,8 @@ export const S = {
     // round 4: one unit, both shown — "500 צ׳יפים (₪100)" — like the stacks on the table
     intro: (names: string, chips: number, buyIn: string) => `מולך ${names}, כל אחד בסגנון שלו. לכל אחד ${chips} צ׳יפים (${buyIn}).\nנתקעת? "מה המאמן אומר?" עוזר בכל החלטה.`,
     // round 4: shown as its own explained toast, so it never reads as a prize for a lost hand
-    rewardTitle: '+5 צ׳יפים לחנות',
-    reward: 'על שנשארת ביד עד הפלופ. הפרס הוא על התרגול, לא על התוצאה של היד.',
+    rewardTitle: 'פרס תרגול',
+    reward: '+5 צ׳יפים לחנות, על שנשארת ביד עד הפלופ. הפרס הוא על התרגול, לא על התוצאה של היד.',
     sit: 'שב לשולחן',
     sitAgain: 'חזור לשולחן',
     more: 'עוד',

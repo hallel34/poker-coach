@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CardT, Position } from './poker'
 import {
-  describeScore, evaluate7, handClass, handPlain,
+  describeScore, describeHeroHand, boardWarning, evaluate7, handClass, handPlain,
   inOpenRange, facingRaiseAction,
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
@@ -12,7 +12,7 @@ import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
 import { tableOdds, winVsRandom } from './equity'
 import { play } from './sound'
 import { S } from './strings'
-import { handsEnded, N } from './hebrew'
+import { handsEnded, N, kv } from './hebrew'
 import { BrandMark } from './Brand'
 import { track } from './analytics'
 import { ruleHits, addHandRule } from './coachEngine'
@@ -21,7 +21,7 @@ import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesAvoiding, localNickname, currentBotNames } from './tableEngine'
+import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames } from './tableEngine'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -66,8 +66,15 @@ function HeroStacks({ chips }: { chips: number }) {
 
 // round 4: the +5 chips for a hand played to the flop, in its own toast with the reason, so it
 // never reads as a prize for losing the hand
+// round 5: it comes 1.5s after the hand's result, titled "פרס תרגול"
 function RewardToast({ onDone }: { onDone: () => void }) {
-  useEffect(() => { const t = window.setTimeout(onDone, 4500); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const a = window.setTimeout(() => setShown(true), 1500)
+    const t = window.setTimeout(onDone, 1500 + 4500)
+    return () => { window.clearTimeout(a); window.clearTimeout(t) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!shown) return null
   return (
     <div className="gt-toast" role="status" onClick={onDone}>
       <b>{S.table.rewardTitle}</b>{' '}<span>{S.table.reward}</span>
@@ -75,15 +82,19 @@ function RewardToast({ onDone }: { onDone: () => void }) {
   )
 }
 
-setBotNames(botNamesAvoiding(localNickname()))
+setBotNames(botNamesFor(localNickname(), altNamesOn()))
 // "חזור לשולחן" only for someone who really sat down before (user test 2026-12-01)
 const SAT_KEY = 'poker-coach-table-sat-v1'
 const satBefore = () => { try { return !!localStorage.getItem(SAT_KEY) } catch { return false } }
+
+// round 5: the current street, once, in the table's title (no repeated street headings)
+const STREET_TITLE: Record<string, string> = { preflop: 'לפני הפלופ', flop: 'פלופ', turn: 'טרן', river: 'ריבר', showdown: 'חשיפת קלפים', done: 'סוף היד' }
 
 export default function Table({ onHandDone, sound, returning = false, goal }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number } } = {}) {
   const [h, setH] = useState<HSB | null>(null)
   const handDoneFired = useRef(0)
   const [rebuys, setRebuys] = useState(0)
+  const [, setNamesTick] = useState(0) // re-render after the bot names change
   const [leaks, setLeaks] = useState<Partial<Record<LeakType, number>>>({})
   const [handsPlayed, setHandsPlayed] = useState(0)
   // once asked in a hand, the coach line follows every street of that hand (user test 2026-12-01)
@@ -185,9 +196,15 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           <h3>שולחן אימון — 5 שחקנים</h3>
           {/* 2–3 short lines (user test 2026-12-01: the intro was a wall of text) */}
           <p className="q-text table-intro">{S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
-          <button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
+          {' '}<button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
+          {/* round 5: a bot with the player's own name — one tap gives every bot another name (same styles) */}
+          {!h && <>{' '}<button type="button" className="link-btn rename-bots" onClick={() => {
+            const alt = !altNamesOn()
+            try { if (alt) localStorage.setItem(ALT_NAMES_KEY, 'alt'); else localStorage.removeItem(ALT_NAMES_KEY) } catch { /* private mode */ }
+            setBotNames(botNamesFor(localNickname(), alt)); setNamesTick(n => n + 1)
+          }}>{altNamesOn() ? 'חזרה לשמות הרגילים של השחקנים' : 'קוראים לך כמו אחד השחקנים? החלפת שמות'}</button></>}
         </div>
-        {h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
+        {' '}{h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
       </div>
     )
   }
@@ -330,11 +347,12 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
   const handOver = h.street === 'done' || h.street === 'showdown'
 
   // ----- plain-language status line: what is happening right now -----
+  // round 5: the street's name shows once, in the title; the status line only says what it means
   const streetHe: Record<Street, string> = {
-    preflop: 'לפני הפלופ — עוד לא יצאו קלפים ללוח',
-    flop: 'הפלופ — שלושת הקלפים הראשונים על הלוח',
-    turn: 'הטרן — הקלף הרביעי על הלוח',
-    river: 'הריבר — הקלף האחרון על הלוח',
+    preflop: 'עוד לא יצאו קלפים ללוח',
+    flop: 'שלושת הקלפים הראשונים על הלוח',
+    turn: 'הקלף הרביעי על הלוח',
+    river: 'הקלף האחרון על הלוח',
     showdown: 'מראים קלפים', done: 'היד נגמרה',
   }
   const statusNodes = (): ReactNode[] => {
@@ -356,7 +374,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
       parts.push(`היד שלך: ${handPlain(hero.hole[0], hero.hole[1])}. `)
     } else {
       const sc = evaluate7([...hero.hole, ...h.board])
-      parts.push(`יש לך כרגע: ${describeScore(sc, hero.hole, h.board)}. `)
+      parts.push(`יש לך כרגע: ${describeHeroHand(hero.hole, h.board)}. `)
       // weak-kicker warning: pair of the board's top card, low second card
       const topRank = Math.max(...h.board.map(c => c.r))
       const other = hero.hole.find(c => c.r !== topRank)
@@ -392,8 +410,8 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
     <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
         <button className="x-btn" onClick={() => setSeated(false)} aria-label="יציאה מהשולחן"><IconClose size={20} /></button>
-        <div className="gt-title">{goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo}</span></>}</div>
-        {sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
+        {' '}<div className="gt-title">{goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
+        {' '}{sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
         <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
       </div>
 
@@ -417,10 +435,10 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
               {s.cRound > 0 && (
                 <div key={`bet-${h.handNo}-${h.street}-${i}`} className="gt-bet bet-spot" style={pos(BET[i])}>
                   <ChipStack amount={s.cRound} />
-                  <span className="bet-amt">{s.cRound}</span>
+                  {' '}<span className="bet-amt">{s.cRound}</span>
                 </div>
               )}
-              {i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור">D</span>}
+              {' '}{i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור" role="img" aria-label="הכפתור" />}
               {!s.isHero && (
                 <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={seatPos(SEAT[i])}>
                   <div className="gt-oppcards" dir="ltr">
@@ -454,10 +472,10 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
-            {hero.hole && !hero.folded && (
+            {' '}{hero.hole && !hero.folded && (
               <>{' '}<span className="gt-odds-tag" dir="rtl">
-                <span className="ot-hand">{h.board.length ? describeScore(evaluate7([...hero.hole, ...h.board]), hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
-                {!handOver && winPct !== null && <>{' '}</>}
+                <span className="ot-hand">{h.board.length ? describeHeroHand(hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
+                {' '}{!handOver && winPct !== null && <>{' '}</>}
                 {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות`}</small></span>}
               </span></>
             )}
@@ -468,7 +486,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
               {' '}<span className="st">{N.chip(hero.stack)}</span>
               {' '}<span className="gt-pos">{POS_SHORT[heroPos]}</span>
             </div>
-            <HeroStacks chips={hero.stack} />
+            {' '}<HeroStacks chips={hero.stack} />
           </div>
         </div>
       </div>
@@ -477,14 +495,14 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         {!handOver && (
           <div className="gt-statusbar">
             <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span>{' '}<span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
-            {heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
+            {' '}{heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
             {heroTurn && <button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
           </div>
         )}
-        {heroTurn && hint && hint.sig === hintSig && (
+        {' '}{heroTurn && hint && hint.sig === hintSig && (
           <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
         )}
-        {h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
+        {' '}{h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
@@ -494,7 +512,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         {handOver && (h.handRules?.length ?? 0) > 0 && (
           <div className="lesson-line rule-summary"><b>כללים מהיד הזאת</b>{' '}<ul>{h.handRules!.slice(0, 2).map(id => <li key={id}>{RULE_BY_ID[id].title}{' — '}{money(RULE_BY_ID[id].rule)}</li>)}</ul></div>
         )}
-        {rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
+        {' '}{rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
       </div>
 
       <div className="gt-dock">
@@ -503,7 +521,8 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
           return (
             <div className="dock-meta gt-odds">
               <span>{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{' '}{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-              {odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
+              {' '}{odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
+              {(() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <>{' '}<span className="odds-warn">{w}</span></> : null })()}
             </div>
           )
         })()}
@@ -523,7 +542,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
             </div>
           </div>
         )}
-        {heroTurn && sizing === null && (
+        {' '}{heroTurn && sizing === null && (
           <div className="actions">
             {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול{' '}<small className="btn-cap">לוותר על היד הזאת</small></button>}
             {toCall === 0 && <button className="check" onClick={() => act('check')}>צ׳ק{' '}<small className="btn-cap">לדלג — לא שם כסף</small></button>}
@@ -535,12 +554,16 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
             {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack}){' '}<small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
           </div>
         )}
-        {waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
+        {' '}{waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
         {handOver && (
           <div className="actions">
             {hero.stack >= 10
               ? <button className="raise" onClick={start}>יד הבאה</button>
-              : <button className="raise" onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>קנייה חוזרת — 500 צ׳יפים ({shekel(50)})</button>}
+              : <>
+                  {/* round 5: the main button says what happens, and the count of entries tonight sits next to it */}
+                  <button className="raise rebuy-btn" onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>חוזרים לשולחן עם 500 צ׳יפים (כסף דמיוני)</button>
+                  {' '}<span className="rebuy-count">{kv('כמה כניסות קנית הערב', `${1 + rebuys} מתוך 3`)}{1 + rebuys >= 3 ? ' · בערב אמיתי זה סוף התקציב' : ''}</span>
+                </>}
           </div>
         )}
       </div>
@@ -557,7 +580,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
               <div className="term-pop-title">למה?</div>
               {' '}<ul className="why-facts">{lines.map(l => <li key={l}>{money(l)}</li>)}</ul>
               {' '}<p className="why-text"><b>{money(adv.action)}</b>{' — '}{money(sentences.join(' '))}</p>
-              <button className="big-btn term-pop-btn" onClick={() => setWhyOpen(false)}>חזרה למשחק</button>
+              {' '}<button className="big-btn term-pop-btn" onClick={() => setWhyOpen(false)}>חזרה למשחק</button>
             </div>
           </div>
         )
@@ -568,9 +591,9 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
             <div className="term-pop-title">היסטוריית היד</div>
             {' '}<div className="log">
               {h.log.map((l, i) => <div key={i}>{money(l)}</div>)}
-              {h.coach && <div className="coach"><MarkText text={money(h.coach)} /></div>}
+              {' '}{h.coach && <div className="coach"><MarkText text={money(h.coach)} /></div>}
             </div>
-            {(handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
+            {' '}{(handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
             <button className="big-btn term-pop-btn" onClick={() => setShowLog(false)}>חזרה למשחק</button>
           </div>
         </div>
@@ -590,7 +613,7 @@ function RuleBubble({ id }: { id: string }) {
       <div className="rb-title">{r.title}</div>
       {' '}<div className="rb-rule">{money(r.rule)}</div>
       {' '}<button type="button" className="rb-why-btn" aria-expanded={why} onClick={() => setWhy(w => !w)}>למה?</button>
-      {why && <>{' '}<div className="rb-why">{money(r.why)}</div></>}
+      {' '}{why && <>{' '}<div className="rb-why">{money(r.why)}</div></>}
     </div>
   )
 }

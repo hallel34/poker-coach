@@ -23,13 +23,13 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
       <svg viewBox="0 0 320 188" width="100%" role="img" aria-label="מפת מקומות בשולחן: אתה, היריב, הכפתור והבליינדים">
         <defs>
           <radialGradient id="feltg" cx="50%" cy="38%" r="72%"><stop offset="0%" stopColor="#2f8a62" /><stop offset="55%" stopColor="#1d6447" /><stop offset="100%" stopColor="#0c3727" /></radialGradient>
-          <linearGradient id="railg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3a2a1c" /><stop offset="100%" stopColor="#160f09" /></linearGradient>
-          <filter id="seatsh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000" floodOpacity="0.55" /></filter>
+          {' '}<linearGradient id="railg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3a2a1c" /><stop offset="100%" stopColor="#160f09" /></linearGradient>
+          {' '}<filter id="seatsh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000" floodOpacity="0.55" /></filter>
         </defs>
-        <ellipse cx="160" cy="94" rx="128" ry="66" fill="url(#railg)" />
-        <ellipse cx="160" cy="94" rx="120" ry="58" fill="url(#feltg)" stroke="#e2b85f" strokeOpacity="0.45" strokeWidth="1.2" />
-        <ellipse cx="160" cy="94" rx="96" ry="40" fill="none" stroke="#fbe7ae" strokeOpacity="0.18" strokeWidth="1" strokeDasharray="3 4" />
-        {[0, 1, 2, 3, 4, 5, 6].map(seat => {
+        {' '}<ellipse cx="160" cy="94" rx="128" ry="66" fill="url(#railg)" />
+        {' '}<ellipse cx="160" cy="94" rx="120" ry="58" fill="url(#feltg)" stroke="#e2b85f" strokeOpacity="0.45" strokeWidth="1.2" />
+        {' '}<ellipse cx="160" cy="94" rx="96" ry="40" fill="none" stroke="#fbe7ae" strokeOpacity="0.18" strokeWidth="1" strokeDasharray="3 4" />
+        {' '}{[0, 1, 2, 3, 4, 5, 6].map(seat => {
           const { x, y } = slotPos(seat)
           const isHero = seat === seats.hero
           const isVillain = seat === seats.villain
@@ -46,10 +46,10 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
               {isHero && (
                 <text x={x} y={y + 4} textAnchor="middle" fontSize="12" fontWeight="800" fill="#1b1405">אתה</text>
               )}
-              {isVillain && seats.villainName && (
+              {' '}{isVillain && seats.villainName && (
                 <text x={x} y={y + 26} textAnchor="middle" fontSize="12" fontWeight="700" fill="#ffffff">{seats.villainName}</text>
               )}
-              {blind && (
+              {' '}{blind && (
                 <text x={x} y={y + (isVillain ? 38 : 26)} textAnchor="middle" fontSize="11" fill="#ffffffcc">{blind}</text>
               )}
             </g>
@@ -59,15 +59,14 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
         {(() => { const p = inward(4); return (
           <g role="img" aria-label={S.seats.button}>
             <circle cx={p.x} cy={p.y} r="8" fill="#fbf7ee" stroke="#8c8576" strokeWidth="1.5" />
-            <text x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize="10" fontWeight="800" fill="#15130f">D</text>
           </g>) })()}
-        {[5, 6].map(seat => { const p = inward(seat); return (
+        {' '}{[5, 6].map(seat => { const p = inward(seat); return (
           <g key={`b${seat}`} role="img" aria-label={seat === 5 ? S.seats.sb : S.seats.bb}>
             <circle cx={p.x} cy={p.y} r="6.5" fill={seat === 5 ? '#c0392b' : '#2160c4'} stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />
-            {seat === 6 && <circle cx={p.x + 4} cy={p.y - 3} r="6.5" fill="#2160c4" stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />}
+            {' '}{seat === 6 && <circle cx={p.x + 4} cy={p.y - 3} r="6.5" fill="#2160c4" stroke="#f6efe0" strokeWidth="1.6" strokeDasharray="2.2 1.6" />}
           </g>) })}
       </svg>
-      <div className="seat-caption">השולחן מלמעלה: אתה בזהב{seats.villainName ? ` · ${seats.villainName} באדום` : ''} · {money('₪0.50')} ו־{money('₪1')} הם הימורי החובה · D הוא הכפתור</div>
+      {' '}<div className="seat-caption">השולחן מלמעלה: אתה בזהב{seats.villainName ? ` · ${seats.villainName} באדום` : ''} · {money('₪0.50')} ו־{money('₪1')} הם הימורי החובה · הדיסקית הלבנה היא הכפתור</div>
     </div>
   )
 }

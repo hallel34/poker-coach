@@ -9,7 +9,7 @@ export function EquityBar({ eq, name, label }: { eq: Equity; name: string; label
       <div className="eq-names"><span className="eq-you">אתה <b>{eq.hero}%</b></span>{' '}<span className="eq-them">{name} <b>{eq.villain}%</b></span></div>
       {' '}<div className="eq-track" aria-hidden="true">
         <span className="eq-hero" style={{ width: `${eq.hero}%` }} />
-        {eq.tie > 0 && <span className="eq-tie" style={{ width: `${eq.tie}%` }} />}
+        {' '}{eq.tie > 0 && <span className="eq-tie" style={{ width: `${eq.tie}%` }} />}
         <span className="eq-villain" style={{ width: `${eq.villain}%` }} />
       </div>
     </div>

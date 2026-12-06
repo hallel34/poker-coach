@@ -77,7 +77,7 @@ try {
     let hands = 0
     for (let k = 0; k < 600 && hands < 3; k++) {
       if (await p.getByText(/^יד הבאה$/).count()) { hands++; if (hands < 3) await p.getByText(/^יד הבאה$/).first().click(); await p.waitForTimeout(300); continue }
-      if (await p.getByText(/קנייה חוזרת/).count()) { await p.getByText(/קנייה חוזרת/).first().click(); continue }
+      if (await p.getByText(/חוזרים לשולחן/).count()) { await p.getByText(/חוזרים לשולחן/).first().click(); continue }
       const bt = p.locator('.actions button')
       if (await bt.count()) { const t = await bt.allInnerTexts(); const i = t.findIndex(x => /צ׳ק|קריאה|שילם|השלם/.test(x)); await bt.nth(i >= 0 ? i : 0).click().catch(() => {}) }
       await p.waitForTimeout(150)

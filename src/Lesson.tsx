@@ -43,7 +43,7 @@ function Hearts({ n }: { n: number }) {
   return (
     <div className="hearts" aria-label={N.heart(n)}>
       <IconHeart size={18} />
-      <span className="hearts-num">{n}</span>
+      {' '}<span className="hearts-num">{n}</span>
     </div>
   )
 }
@@ -178,7 +178,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           <div className="term-pop" role="dialog" aria-label={termPop.label} onClick={e => e.stopPropagation()}>
             <div className="term-pop-title">{termPop.label}</div>
             {' '}<div className="term-pop-def">{termPop.def}</div>
-            <button className="big-btn term-pop-btn" onClick={() => setTermPop(null)}>הבנתי</button>
+            {' '}<button className="big-btn term-pop-btn" onClick={() => setTermPop(null)}>הבנתי</button>
           </div>
         </div>
       )
@@ -294,8 +294,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const topBar = (frac: number) => (
     <div className="lesson-top">
       <button className="x-btn" onClick={onExit} aria-label="סגור"><IconClose size={22} /></button>
-      <div className="pbar-track"><div className="pbar-fill" style={{ width: `${Math.min(100, Math.round(frac * 100))}%` }} /></div>
-      <Hearts n={heartsLeft} />
+      {' '}<div className="pbar-track"><div className="pbar-fill" style={{ width: `${Math.min(100, Math.round(frac * 100))}%` }} /></div>
+      {' '}<Hearts n={heartsLeft} />
     </div>
   )
 
@@ -306,19 +306,19 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {topBar(0)}
         <h1 className="page">רעיון {idea.letter} · {idea.title}</h1>
         {' '}<p className="intro-tagline">{idea.tagline}</p>
-        {demo && (
+        {' '}{demo && (
           <>
             <h3 className="intro-h">צפה ביד אחת, משוחקת נכון</h3>
-            <HandDemo demo={demo} autoSpeak={prefsRef.current.autoSpeak} showOdds={showOdds} />
+            {' '}<HandDemo demo={demo} autoSpeak={prefsRef.current.autoSpeak} showOdds={showOdds} />
           </>
         )}
-        <details className="intro-more">
+        {' '}<details className="intro-more">
           <summary>הרעיון במילים</summary>
-          {idea.explain.map((line, i) => <p key={i}><TermText text={line} onTerm={setTermPop} /></p>)}
-          <SpeakButton text={idea.explain.join('\n')} />
+          {' '}{idea.explain.map((line, i) => <p key={i}><TermText text={line} onTerm={setTermPop} /></p>)}
+          {' '}<SpeakButton text={idea.explain.join('\n')} />
         </details>
-        <p className="intro-how">משחקים ידיים שלמות. ההסבר מגיע בסוף כל יד.</p>
-        <button className="big-btn" onClick={() => { stopSpeaking(); setPhase(heartsLeft <= 0 ? 'heartsout' : 'play') }}>התחל שיעור</button>
+        {' '}<p className="intro-how">משחקים ידיים שלמות. ההסבר מגיע בסוף כל יד.</p>
+        {' '}<button className="big-btn" onClick={() => { stopSpeaking(); setPhase(heartsLeft <= 0 ? 'heartsout' : 'play') }}>התחל שיעור</button>
         {termPopup}
       </div>,
     )
@@ -329,10 +329,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     return shell(
       <div className="pause-screen">
         <Mascot mood="sad" size={64} />
-        <h2>נגמרו הלבבות</h2>
+        {' '}<h2>נגמרו הלבבות</h2>
         {' '}<p>{S.hearts.outBody(CONTINUE_HEARTS)}</p>
-        <button className="big-btn hearts-continue" onClick={continueAfterHearts}>{S.hearts.continue}</button>
-        <button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
+        {' '}<button className="big-btn hearts-continue" onClick={continueAfterHearts}>{S.hearts.continue}</button>
+        {' '}<button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
       </div>,
     )
   }
@@ -352,24 +352,24 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       <div className="pause-screen complete-screen">
         {!reinforce && <Confetti />}
         <Mascot mood="cheer" size={44} />
-        <h2>השיעור הושלם</h2>
-        {streakMilestone && (
+        {' '}<h2>השיעור הושלם</h2>
+        {' '}{streakMilestone && (
           <div className="streak-milestone" role="status">
             <span className="sm-flame" aria-hidden="true">{streakMilestone}</span>
             {' '}<span><b>{S.complete.streakMilestone(streakMilestone)}</b>{' '}<span>{S.complete.streakSub}</span></span>
           </div>
         )}
-        <p className="complete-line">
+        {' '}<p className="complete-line">
           <b>{stats.correct}/{stats.decisions}</b> החלטות נכונות
           {nextTitle && ' · השיעור הבא פתוח'}
         </p>
-        {reinforce && toStrengthen.length > 0 && (
+        {' '}{reinforce && toStrengthen.length > 0 && (
           <p className="reinforce-intro">כדאי לחזק {toStrengthen.length === 1 ? 'נקודה אחת' : `${toStrengthen.length} נקודות`} מהשיעור. הן יחזרו עם קלפים אחרים — עכשיו בתרגול, או בשיעורים הבאים.</p>
         )}
-        {stats.wrong === 0 && <p className="perfect-line">שיעור מושלם — כל ההחלטות נכונות!</p>}
+        {' '}{stats.wrong === 0 && <p className="perfect-line">שיעור מושלם — כל ההחלטות נכונות!</p>}
 
         <h3 className="skills-h">הנקודות בשיעור הזה</h3>
-        <ul className="skill-list">
+        {' '}<ul className="skill-list">
           {rows.map(r => (
             <li key={r.type} className={`skill-row ${r.status}`}>
               <span className={`skill-mark ${r.status}`} aria-hidden="true">{r.status === 'mastered' || r.status === 'progress' ? <IconCheck size={13} /> : r.status === 'missed' ? <IconX size={13} /> : null}</span>
@@ -378,7 +378,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             </li>
           ))}
         </ul>
-        {rows.some(r => r.status === 'progress') && <p className="settle-note">{S.complete.settleNote}</p>}
+        {' '}{rows.some(r => r.status === 'progress') && <p className="settle-note">{S.complete.settleNote}</p>}
         {xp > 0 && <div className="xp-line"><bdi dir="ltr">+<CountUp value={xp} /> XP</bdi></div>}
         {onShare && <ShareButton make={onShare} />}
 
@@ -418,24 +418,24 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           <div className={`hand-result ${won ? 'won' : 'lost'}`}>
             <div className="hand-result-kicker">{hand.title}</div>
             {' '}<div className="hand-result-title">{won ? `לקחת את הקופה — ${fmtILS(lastHand?.finalPot ?? 0)}` : 'היד הלכה ליריב'}</div>
-            {end?.showdown && end.villainHand && (
+            {' '}{end?.showdown && end.villainHand && (
               <div className="hand-result-sub">בחשיפה: {end.villainName ? `${end.villainName} עם ` : ''}{withCards(end.villainHand)}</div>
             )}
-            {reviewVillain && !end?.showdown && showOdds && <div className="hand-result-sub">הקלפים שהיו ל{reviewVillain.name}: {withCards(reviewVillain.cards)}</div>}
+            {' '}{reviewVillain && !end?.showdown && showOdds && <div className="hand-result-sub">הקלפים שהיו ל{reviewVillain.name}: {withCards(reviewVillain.cards)}</div>}
             <div className="hand-result-score"><b>{good}/{records.length}</b> החלטות נכונות</div>
           </div>
 
           <div className="review-h-row">
             <h3 className="review-h">ההחלטות שלך ביד</h3>
-            <SpeakButton text={records.map(r => `${r.action.correct ? 'נכון' : 'לא נכון'}: ${r.action.label}. ${firstSentence(r.action.why)}`).join('\n')} />
+            {' '}<SpeakButton text={records.map(r => `${r.action.correct ? 'נכון' : 'לא נכון'}: ${r.action.label}. ${firstSentence(r.action.why)}`).join('\n')} />
           </div>
-          {lastHand?.lucky && (
+          {' '}{lastHand?.lucky && (
             <div className="lucky-card" role="note">
               <b>{S.result.luckyTitle}</b>
               {' '}<span>{S.result.luckyBody}</span>
             </div>
           )}
-          {lastHand && !lastHand.lucky && lastHand.forgiven > 0 && <p className="forgiven-note">{S.result.forgivenSizing}</p>}
+          {' '}{lastHand && !lastHand.lucky && lastHand.forgiven > 0 && <p className="forgiven-note">{S.result.forgivenSizing}</p>}
           <ol className="review-list">
             {records.map((r, i) => (
               <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
@@ -444,14 +444,14 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
                   {' '}<span className="review-pick">{r.action.label}</span>
                   {' '}<span className="street-chip">{STREET_HE[r.decision.street]}</span>
                 </div>
-                {reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
+                {' '}{reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
-                {r.decision.type && <div className={`review-skill ${r.action.correct ? 'ok' : 'bad'}`}>
+                {' '}{r.decision.type && <div className={`review-skill ${r.action.correct ? 'ok' : 'bad'}`}>
                   <span>הנקודה: {spotLabel(r.decision.type)}</span>
-                  {!r.action.correct && reviewNote?.(r.decision.type) && <span className="review-next">{reviewNote(r.decision.type)}</span>}
+                  {' '}{!r.action.correct && reviewNote?.(r.decision.type) && <span className="review-next">{reviewNote(r.decision.type)}</span>}
                 </div>}
                 <RuleBox type={r.decision.type} folded />
-                {openWhy.has(i) ? (
+                {' '}{openWhy.has(i) ? (
                   <>
                     {restOf(r.action.why) && <div className="review-why">{restOf(r.action.why)}</div>}
                     <div className="review-money">{r.action.money}</div>
@@ -462,10 +462,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
               </li>
             ))}
           </ol>
-          {handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
+          {' '}{handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
           <div className="hand-score">
             <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת</span>
-            {lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(lastHand.hearts)}</span>}
+            {' '}{lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(lastHand.hearts)}</span>}
             {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}</span>}
           </div>
         </div>
@@ -504,21 +504,21 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {' '}<span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
         </div>
         {' '}<h1 className="hand-title">{hand.title}</h1>
-        {history.length > 0 && (
+        {' '}{history.length > 0 && (
           <button type="button" className="hh-toggle" aria-expanded={histOpen} onClick={() => setHistOpen(o => !o)}>
             {histOpen ? 'להסתיר את מה שקרה עד עכשיו' : `מה קרה ביד עד עכשיו (${history.length})`}
           </button>
         )}
-        {histOpen && (
+        {' '}{histOpen && (
           <ol className="hand-history">
             {history.map((l, i) => <li key={i} className="hh-line">{withCards(l)}</li>)}
           </ol>
         )}
-        <div className="situation-card">
+        {' '}<div className="situation-card">
           <div className="q-text"><TermText text={decision.situation} onTerm={setTermPop} /></div>
-          <SpeakButton text={decision.situation} />
+          {' '}<SpeakButton text={decision.situation} />
         </div>
-        {hintKeys.length > 0 && (
+        {' '}{hintKeys.length > 0 && (
           <ul className="term-hints" aria-label="מילים חדשות">
             {hintKeys.map(k => { const d = TERMS.find(x => x.key === k)!; return (
               <li key={k}><button type="button" className="term-hint" onClick={() => setTermPop(d)} aria-label={`מילה חדשה: ${d.label}. ${d.short}`}><IconBook size={16} className="th-ic" /><span><b>{d.label}</b> — {d.short}</span></button></li>
@@ -545,11 +545,11 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {' '}<div className="action-dock">
           <div className="dock-meta">
             <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-            {odds && odds.improveNext !== null
+            {' '}{odds && odds.improveNext !== null
               ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>
               : <span className="muted">ההסבר בסוף היד</span>}
           </div>
-          {shownActions.map(a => (
+          {' '}{shownActions.map(a => (
             <button key={`${handIdx}-${stepIdx}-${a.label}`} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
               <span className="act-dot" aria-hidden="true" />{a.label}
             </button>

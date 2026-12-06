@@ -15,13 +15,13 @@ export default function RulesPath({ onLesson, onLocked }: { onLesson: (id: strin
     <section className="rules-path" aria-labelledby="rules-path-h">
       <h2 id="rules-path-h" className="rules-path-h">כללי המשחק החכם</h2>
       {' '}<p className="rules-path-sub">{`${settledCount(prog, all)}/${all.length} כללים יושבים`}</p>
-      {RULE_UNITS.map((u, ui) => {
+      {' '}{RULE_UNITS.map((u, ui) => {
         const ids = rulesOfUnit(u.id).map(r => r.id)
         const lessons = RULE_LESSONS.filter(l => l.unit === u.id)
         const lockedUnit = !!u.advanced && !advOpen
         return (
           <div key={u.id} className={`rules-unit${lockedUnit ? ' locked' : ''}`} data-unit={u.id}>
-            <div className="rules-unit-h">
+            {' '}<div className="rules-unit-h">
               <span className="zz-letter" aria-hidden="true">{ui + 1}</span>
               {' '}<span className="rules-unit-t"><b>{u.title}</b>{' '}<small>{lockedUnit ? `נפתח אחרי ${BEFORE_ADVANCED.length} היחידות הראשונות` : `${settledCount(prog, ids)}/${ids.length} כללים יושבים · ${u.sub}`}</small></span>
             </div>
@@ -36,7 +36,7 @@ export default function RulesPath({ onLesson, onLocked }: { onLesson: (id: strin
                     <span className={`pnode ${st === 'done' ? 'done' : st === 'open' ? 'open rules-open' : 'locked'}`} aria-hidden="true">
                       {st === 'done' ? <IconCheck size={18} /> : st === 'locked' ? <IconLock size={16} /> : <IconBook size={18} />}
                     </span>
-                    {' '}<span className="rules-lesson-t">{label}</span>
+                    {' '}<span className="rules-lesson-t">{label}</span>{' '}
                   </button>
                 )
               })}

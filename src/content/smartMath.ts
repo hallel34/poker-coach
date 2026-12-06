@@ -13,9 +13,17 @@ export function bbAmount(n: number, bb: number = STAKE.bb): number {
 }
 export const fmtShekels = (n: number): string => `₪${MARK}${Math.round(n)}`
 
-// "{bb}" → one big blind, "{bb*3}" → three, "{bb*2.5}" → two and a half (rounded to a whole shekel)
+// Round 5: a pot is never typed — it is the sum of what was put in, in big blinds.
+// "{pot:3+3+0.5}" = the open (3), the big blind's call (3) and the small blind's half that stayed in.
+// Example: at ₪1/₪2, "פתחת ל־₪6 והביג בליינד עשה קול" → 6 + 6 + 1 = ₪13 (it used to say ₪14).
+export function potBB(parts: number[]): number { return parts.reduce((a, b) => a + b, 0) }
+export const HEADS_UP_OPEN_POT = potBB([3, 3, 0.5]) // open to 3, the big blind calls, the small blind folded
+// "{bb}" → one big blind, "{bb*3}" → three, "{bb*2.5}" → two and a half (rounded to a whole shekel);
+// "{pot:3+3+0.5}" → the pot those actions make
 export function fillAmounts(text: string, bb: number = STAKE.bb): string {
-  return text.replace(/\{bb(?:\*(\d+(?:\.\d+)?))?\}/g, (_m, n: string | undefined) => fmtShekels(bbAmount(n ? Number(n) : 1, bb)))
+  return text
+    .replace(/\{pot:([\d.+]+)\}/g, (_m, sum: string) => fmtShekels(bbAmount(potBB(sum.split('+').map(Number)), bb)))
+    .replace(/\{bb(?:\*(\d+(?:\.\d+)?))?\}/g, (_m, n: string | undefined) => fmtShekels(bbAmount(n ? Number(n) : 1, bb)))
 }
 
 // CALL-03: the share of the time a call must win = the call / (the pot after the bet + the call)

@@ -27,10 +27,10 @@ export function CorrectBurst({ xp, text = 'נכון!', onDone, ms = 3500 }: { xp
   return (
     <div className="mo-correct" role="status" aria-live="polite" style={{ ['--ms' as string]: `${ms}ms` }}>
       <span className="mo-glow emerald" aria-hidden="true" />
-      <Particles />
-      <Bear pose="celebrate" size={150} eager className="mo-pop" />
-      <b className="mo-word">{text}</b>
-      {xp ? <span className="mo-xp">{plusXp(xp)}</span> : null}
+      {' '}<Particles />
+      {' '}<Bear pose="celebrate" size={150} eager className="mo-pop" />
+      {' '}<b className="mo-word">{text}</b>
+      {' '}{xp ? <span className="mo-xp">{plusXp(xp)}</span> : null}
     </div>
   )
 }
@@ -48,14 +48,14 @@ export function AchievementBurst({ title, sub, xp, onDone }: { title: string; su
       onClick={e => { stop(e); close() }} onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onTouchEnd={e => { stop(e); close() }}>
       <div className="mo-ach-stage">
         <span className="mo-rays" aria-hidden="true" />
-        <span className="mo-glow gold" aria-hidden="true" />
-        <Particles kind="coin" />
-        <Bear pose="crown" size={190} eager className="mo-pop" />
+        {' '}<span className="mo-glow gold" aria-hidden="true" />
+        {' '}<Particles kind="coin" />
+        {' '}<Bear pose="crown" size={190} eager className="mo-pop" />
       </div>
       {' '}<b className="mo-ach-h">הישג חדש!</b>
       {' '}<span className="mo-underline" aria-hidden="true" />
       {' '}<span className="mo-ach-title">{title}</span>
-      {sub && <>{' '}<span className="mo-ach-sub">{sub}</span></>}
+      {' '}{sub && <>{' '}<span className="mo-ach-sub">{sub}</span></>}
       {' '}<span className="mo-xp">{plusXp(xp)}</span>
       {' '}<span className="mo-tap">נגיעה לסגירה</span>
     </div>
@@ -69,17 +69,20 @@ export function introWanted(): boolean {
   if (typeof navigator !== 'undefined' && navigator.webdriver) return false // automated test runs
   try { return !localStorage.getItem(INTRO_KEY) } catch { return false }
 }
+export const INTRO_MS = 1200
 export function Intro({ onDone }: { onDone: () => void }) {
   const [out, setOut] = useState(false)
-  const finish = () => { if (out) return; setOut(true); try { localStorage.setItem(INTRO_KEY, 'seen') } catch { /* private mode */ } window.setTimeout(onDone, 380) }
-  useEffect(() => { const t = window.setTimeout(finish, reduced() ? 1600 : 7500); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // round 5: 1.2s, "דלג" or a tap anywhere ends it, and it never comes back (seen = remembered)
+  const finish = () => { if (out) return; setOut(true); try { localStorage.setItem(INTRO_KEY, 'seen') } catch { /* private mode */ } window.setTimeout(onDone, 300) }
+  useEffect(() => { const t = window.setTimeout(finish, INTRO_MS); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={`mo-intro${out ? ' out' : ''}`} onClick={finish} role="dialog" aria-label={`${BRAND.name} · ${BRAND.taglineHe}`}>
       <span className="mo-sweep" aria-hidden="true" />
-      <div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
+      {' '}<button type="button" className="mo-intro-skip" onClick={e => { e.stopPropagation(); finish() }}>דלג</button>
+      {' '}<div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
       {' '}<div className="mo-intro-word"><BrandWordmark height={30} /></div>
       {' '}<span className="mo-intro-line" aria-hidden="true" />
-      <span className="mo-intro-tag">{BRAND.name} · {BRAND.taglineHe}</span>
+      {' '}<span className="mo-intro-tag">{BRAND.name} · {BRAND.taglineHe}</span>
       {' '}<span className="mo-intro-tag2">{BRAND.taglineHe2}</span>
     </div>
   )

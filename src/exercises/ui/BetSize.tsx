@@ -12,7 +12,10 @@ import { withCards } from '../../RichText'
 
 export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSizePayload, BetSizeAnswer, number>) {
   const p = ex.payload
-  const [amt, setAmt] = useState<number | null>(null)
+  // round 5: the slider starts at its lowest amount and that value counts, so "בדיקה" works right
+  // away (at 0 hearts the retry card showed a slider with "בדיקה" still disabled). Not the middle:
+  // that would often already be the right answer.
+  const [amt, setAmt] = useState<number | null>(p.min)
   useEffect(() => { onChange(amt) }, [amt]) // eslint-disable-line react-hooks/exhaustive-deps
   const v = amt ?? 0
   const pctOfPot = p.pot ? Math.round((100 * v) / p.pot) : 0
@@ -39,17 +42,17 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
       </div>
       {' '}<div className="bet-readout" aria-live="polite">
         <b>{amt === null ? 'גרור את הצ׳יפים' : ils(v)}</b>
-        {amt !== null && <>{' '}<span>{pctOfPot}% מהקופה</span></>}
+        {' '}{amt !== null && <>{' '}<span>{pctOfPot}% מהקופה</span></>}
       </div>
       {' '}<div className="bet-track-wrap">
         {locked && (
           <span className="bet-band" style={{ insetInlineStart: `${frac(ex.answer.lo) * 100}%`, width: `${(frac(ex.answer.hi) - frac(ex.answer.lo)) * 100}%` }} aria-hidden="true" />
         )}
-        <input className="bet-track" type="range" dir="rtl" min={p.min} max={p.max} step={p.step} value={v}
+        {' '}<input className="bet-track" type="range" dir="rtl" min={p.min} max={p.max} step={p.step} value={v}
           disabled={locked} aria-label="סכום ההימור בשקלים" aria-valuetext={`${v} שקלים, ${pctOfPot} אחוז מהקופה`}
           onChange={e => set(Number(e.target.value))} />
       </div>
-      {p.board.length > 0 && <div className="bet-quick" role="group" aria-label="סכומים מהירים">
+      {' '}{p.board.length > 0 && <div className="bet-quick" role="group" aria-label="סכומים מהירים">
         {[1 / 3, 1 / 2, 2 / 3, 1].map(f => (
           <button key={f} type="button" className="chip-opt sm" disabled={locked} onClick={() => set(p.pot * f)}>{f === 1 ? 'קופה' : f === 0.5 ? 'חצי' : f < 0.5 ? 'שליש' : 'שני שליש'}</button>
         ))}

@@ -2018,13 +2018,15 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 .mo-tap { margin-top: 10px; font-size: 12.5px; color: var(--text-3); }
 .mo-intro { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 14px; overflow: hidden; cursor: pointer;
   background: radial-gradient(90% 60% at 50% 30%, rgba(20, 110, 84, .55), rgba(20, 110, 84, 0) 70%), linear-gradient(180deg, #06372B, #031A14); transition: opacity .38s ease; }
-.mo-intro.out { opacity: 0; pointer-events: none; }
-.mo-intro-emblem { animation: mo-push 7.5s cubic-bezier(.2, .7, .2, 1) both; }
-.mo-sweep { position: absolute; inset: -20% -60%; background: linear-gradient(115deg, transparent 40%, rgba(255, 228, 160, .16) 48%, rgba(255, 240, 200, .32) 50%, rgba(255, 228, 160, .16) 52%, transparent 60%); transform: translateX(-60%); animation: mo-sweep 2.6s .8s ease-in-out both; pointer-events: none; }
-.mo-intro-word { direction: ltr; animation: mo-letters 1s 2.2s cubic-bezier(.2, .8, .3, 1) both; }
-.mo-intro-line { width: 210px; height: 2px; background: linear-gradient(90deg, transparent, var(--brand-gold), transparent); transform-origin: center; animation: mo-draw .9s 3.1s ease-out both; }
-.mo-intro-tag { font-family: var(--brand-font); font-weight: 700; font-size: 15px; color: var(--brand-gold); direction: rtl; animation: mo-rise .8s 3.8s ease-out both; }
-.mo-intro-tag2 { font-family: var(--brand-font); font-weight: 700; font-size: 14px; color: var(--text-2); direction: rtl; animation: mo-rise .8s 4.4s ease-out both; }
+.mo-intro.out { opacity: 0; pointer-events: none !important; } /* round 5: from the first frame of the fade, taps reach the app */
+.mo-intro.out * { pointer-events: none !important; }
+.mo-intro-skip { position: absolute; top: calc(env(safe-area-inset-top) + 12px); inset-inline-end: 16px; min-width: 64px; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(242, 239, 231, .35); background: rgba(0, 0, 0, .25); color: #F2EFE7; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.mo-intro-emblem { animation: mo-push 1.2s cubic-bezier(.2, .7, .2, 1) both; } /* round 5: the whole splash is 1.2s */
+.mo-sweep { position: absolute; inset: -20% -60%; background: linear-gradient(115deg, transparent 40%, rgba(255, 228, 160, .16) 48%, rgba(255, 240, 200, .32) 50%, rgba(255, 228, 160, .16) 52%, transparent 60%); transform: translateX(-60%); animation: mo-sweep .9s .2s ease-in-out both; pointer-events: none; }
+.mo-intro-word { direction: ltr; animation: mo-letters .35s .15s cubic-bezier(.2, .8, .3, 1) both; }
+.mo-intro-line { width: 210px; height: 2px; background: linear-gradient(90deg, transparent, var(--brand-gold), transparent); transform-origin: center; animation: mo-draw .3s .4s ease-out both; }
+.mo-intro-tag { font-family: var(--brand-font); font-weight: 700; font-size: 15px; color: var(--brand-gold); direction: rtl; animation: mo-rise .3s .55s ease-out both; }
+.mo-intro-tag2 { font-family: var(--brand-font); font-weight: 700; font-size: 14px; color: var(--text-2); direction: rtl; animation: mo-rise .3s .7s ease-out both; }
 .mo-skip { position: absolute; top: calc(14px + env(safe-area-inset-top)); inset-inline-start: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(242, 239, 231, .25); background: rgba(0, 0, 0, .25); color: var(--text-2); font: inherit; }
 @keyframes mo-fade { 0% { opacity: 0; } 6% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes mo-pop { 0% { transform: scale(.4) translateY(20px); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -2388,3 +2390,11 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 /* the table's "למה?" button looks like the coach button next to it */
 .gt-statusbar .why-btn { flex: 0 0 auto; align-self: center; min-height: 44px; padding: 7px 12px; border-radius: 999px; background: var(--surface-2); color: var(--gold-hi); border: 1px solid var(--gold-deep); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .gt-sizer .sizer-tip { width: 100%; font-size: 13px; line-height: 1.4; color: var(--gold-hi); text-align: right; }
+/* round 5: points that went back to review after a mistake (the path says why "בדרך" dropped) */
+.zz-back { display: inline-flex; align-items: center; gap: 3px; color: var(--text-2); font-size: 12px; }
+/* round 5: why a strong-looking hand wins little (the board helps everyone) */
+.gt-odds .odds-warn { display: block; color: var(--gold-hi, #f2c46b); font-size: 12.5px; margin-top: 2px; }
+/* round 5: the rebuy button + how many entries tonight, side by side */
+.gt-dock .rebuy-count { align-self: center; color: var(--text-2); font-size: 12.5px; }
+/* round 5: every button answers the first tap (no double-tap-zoom wait on phones) */
+button, [role="button"] { touch-action: manipulation; }

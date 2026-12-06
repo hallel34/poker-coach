@@ -163,7 +163,7 @@ try {
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByRole('button', { name: /שב לשולחן|חזור לשולחן/ }).click()
     const seen = new Set()
     for (let k = 0; k < 400 && seen.size < 2; k++) {
-      if (await p.getByRole('button', { name: /יד הבאה|קנייה חוזרת/ }).count()) { await p.getByRole('button', { name: /יד הבאה|קנייה חוזרת/ }).first().click(); continue }
+      if (await p.getByRole('button', { name: /יד הבאה|חוזרים לשולחן/ }).count()) { await p.getByRole('button', { name: /יד הבאה|חוזרים לשולחן/ }).first().click(); continue }
       if (seen.has('bet') && k > 250) break // a raise spot is luck of the deal; the bet is required
       const open1 = p.locator('.actions button.raise', { hasText: /^(הימור|העלאה)…/ })
       if (await open1.count()) {

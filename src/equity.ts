@@ -66,13 +66,15 @@ export interface TableOdds { price: number | null; improveNext: number | null; i
 export function tableOdds(hero: CardT[], board: CardT[], cost: number | undefined, potBefore: number): TableOdds {
   const price = cost ? Math.round((cost / (potBefore + cost)) * 100) : null
   const o = estimateOuts([hero[0], hero[1]], board)
-  if (!o.outs) return { price, improveNext: null, improveRiver: null, outs: 0 }
+  if (!o.outs || board.length < 3 || board.length >= 5) return { price, improveNext: null, improveRiver: null, outs: o.outs || 0 }
   // The standard odds-chart numbers the lessons quote ("9 cards: 19% on
-  // the next card, 35% by the end"): counted from the 47 cards unseen on
-  // the flop, rounded the way the chart prints them (31.5% -> 32%).
+  // the next card, 35% by the end"): counted from the cards still unseen —
+  // 47 on the flop, 46 on the turn (round 5: the turn kept the flop's 47) —
+  // rounded the way the chart prints them (31.5% -> 32%).
   const chart = (x: number) => Math.round(Math.round(x * 1000) / 10)
-  const next = chart(o.outs / 47)
-  const river = board.length === 3 ? chart(1 - ((47 - o.outs) / 47) * ((46 - o.outs) / 46)) : null
+  const unseen = 52 - 2 - board.length
+  const next = chart(o.outs / unseen)
+  const river = board.length === 3 ? chart(1 - ((unseen - o.outs) / unseen) * ((unseen - 1 - o.outs) / (unseen - 1))) : null
   return { price, improveNext: next, improveRiver: river, outs: o.outs }
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import { readFileSync, readdirSync } from 'node:fs'
-import { evaluate7, compareScores, handClass, inOpenRange, facingRaiseAction, potOddsPct, posOf, handPlain, classPlain, plainify, POSITION_HE, rankDisplay, classDisplay, cardDisplay } from '/tmp/pokertest/poker.mjs'
+import { evaluate7, describeHeroHand, boardWarning, compareScores, handClass, inOpenRange, facingRaiseAction, potOddsPct, posOf, handPlain, classPlain, plainify, POSITION_HE, rankDisplay, classDisplay, cardDisplay } from '/tmp/pokertest/poker.mjs'
 const { drawGenerated, freshVariant, GEN_TEMPLATES, quizDisplay } = await import('/tmp/pokertest/quizgen.js')
 const { DAYS, GLOSSARY, NUMBER_QUIZ, POT_ODDS_QUIZ, FLOP_SCENARIOS, TABLE_SCENARIOS, EXAM, GOLDEN_RULES, CHECKLIST } = await import('/tmp/pokertest/data.js')
 
@@ -1056,9 +1056,44 @@ t('table odds: the price and the chance to improve match every number the draws 
     const said = d.actions.flatMap(a => (a.why.match(/(\d+)%/g) ?? []).map(x => Number(x.slice(0, -1))))
     if (!said.length) continue // this decision's text quotes no numbers
     assert.ok(said.includes(o.price), `${h.id} ${d.street}: price ${o.price}% not in the text (${said})`)
-    if (o.improveNext !== null) assert.ok(said.includes(o.improveNext) || said.includes(o.improveRiver), `${h.id} ${d.street}: improve ${o.improveNext}/${o.improveRiver} vs ${said}`)
+    // round 5: on the turn the table counts 46 unseen cards (9 outs → 20%); the lessons quote the
+    // chart's flop number (19%), so the turn may differ by one point
+    const near = x => said.includes(x) || (d.street === 'turn' && (said.includes(x - 1) || said.includes(x + 1)))
+    if (o.improveNext !== null) assert.ok(near(o.improveNext) || said.includes(o.improveRiver), `${h.id} ${d.street}: improve ${o.improveNext}/${o.improveRiver} vs ${said}`)
   }
   assert.equal(eqMod.tableOdds(P('A♠ K♦'), [], undefined, 1.5).price, null, 'nothing to pay -> no price')
+})
+
+t('table hand line (round 5): a pair that is all on the board reads as the board\'s, with your high card', () => {
+  const pk = { describeHeroHand, boardWarning }
+  assert.equal(pk.describeHeroHand(P('4♠ 2♦'), P('K♥ K♣ 9♦')), 'הזוג על הלוח, היד שלך: קלף גבוה 4')
+  assert.equal(pk.describeHeroHand(P('K♠ 2♦'), P('K♥ 7♣ 9♦')), 'זוג מלכים', 'a pair with your card is yours')
+  assert.equal(pk.describeHeroHand(P('4♠ 2♦'), P('K♥ K♣ 9♦ 9♠')), 'שני הזוגות על הלוח, היד שלך: קלף גבוה 4')
+  assert.match(pk.boardWarning(P('A♠ A♦'), P('K♥ 7♥ 2♥ 9♥'), 30), /על הלוח 4 לבבות/)
+  assert.equal(pk.boardWarning(P('A♠ A♦'), P('K♥ 7♥ 2♥ 9♥'), 60), null, 'no line when the win % is fine')
+})
+
+{
+  const J = await import('/tmp/pokertest/content/jargon.js')
+  t('jargon (round 5): "קול = משלמים כדי להישאר" — whole words, prefixes allowed, no false hits', () => {
+    const keys = tx => J.jargonIn([tx]).map(j => j.key)
+    assert.deepEqual(keys('פתחת והביג בליינד עשה קול.'), ['bigblind', 'call'])
+    assert.deepEqual(keys('ועשית ריראייז מהבאטון'), ['reraise', 'button'])
+    assert.deepEqual(keys('הקולות בחוץ, קולר אחד'), ['caller'], '"קולות" is not "קול"')
+    assert.deepEqual(keys('זה בטוח'), [], '"בטוח" is not "בט"')
+    assert.equal(J.JARGON.find(j => j.key === 'call').short, 'משלמים כדי להישאר')
+    assert.ok(J.textsOf({ a: ['x', { b: 'y' }], n: 3 }).join() === 'x,y')
+  })
+}
+
+t('table odds (round 5): "סיכוי לשפר" is recounted on the turn — 46 unseen cards, not the flop\'s 47', () => {
+  const flop = eqMod.tableOdds(P('A♥ 5♥'), P('K♥ 9♥ 2♣'), 10, 40)
+  const turn = eqMod.tableOdds(P('A♥ 5♥'), P('K♥ 9♥ 2♣ 7♠'), 10, 40)
+  assert.equal(flop.outs, turn.outs, 'same flush draw')
+  assert.equal(flop.improveNext, Math.round(Math.round((flop.outs / 47) * 1000) / 10))
+  assert.equal(turn.improveNext, Math.round(Math.round((turn.outs / 46) * 1000) / 10), `turn: ${turn.outs}/46`)
+  assert.equal(turn.improveRiver, null, 'on the turn only the next card is left')
+  assert.equal(eqMod.tableOdds(P('A♥ 5♥'), P('K♥ 9♥ 2♣ 7♠ 3♦'), 10, 40).improveNext, null, 'nothing to improve on the river')
 })
 
 t('TV percentages: the opponent cards come only from the script', () => {
@@ -1810,6 +1845,14 @@ t('bots never carry the player\'s own name; the replacement keeps the style', ()
   assert.equal(te.botBaseName(names[0]), 'דני')
   te.setBotNames(te.BOT_NAMES)
 })
+t('bot names (round 5): one switch renames every bot (no יוסי), each seat keeps its fixed style', () => {
+  const alt = te.botNamesFor(null, true)
+  assert.ok(!alt.includes('יוסי') && !alt.some(n => te.BOT_NAMES.includes(n)) && new Set(alt).size === 4, alt.join(','))
+  te.setBotNames(alt)
+  assert.deepEqual(alt.map(te.botBaseName), te.BOT_NAMES, 'the styles stay with the seats')
+  te.setBotNames(te.BOT_NAMES)
+  assert.deepEqual(te.botNamesFor(null, false), te.BOT_NAMES)
+})
 
 // ---- stage 4: the pot is the sum of the actions ----
 {
@@ -1985,7 +2028,7 @@ t('exercises: a retry is a fresh variant of the same type and concept', () => {
   }
 })
 
-t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is preflop decisions; multiplier ×1…×4', () => {
+t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is preflop decisions; multiplier ×1…×3', () => {
   const rng = exm.rngFrom(21)
   for (let k = 0; k < 30; k++) {
     const m = exg.genSpotMistake(rng)
@@ -1996,7 +2039,7 @@ t('exercises: spot-the-mistake marks exactly one wrong choice; the speed deck is
   }
   const deck = exg.speedDeck(rng)
   assert.ok(deck.length >= 30 && deck.every(d => d.type === 'decision' && d.payload.board.length === 0))
-  assert.deepEqual([0, 2, 3, 5, 6, 9, 10, 20].map(exg.speedMultiplier), [1, 1, 2, 2, 3, 3, 4, 4], 'round 4: ×3 after 6 in a row')
+  assert.deepEqual([0, 2, 3, 5, 6, 9, 10, 20].map(exg.speedMultiplier), [1, 1, 2, 2, 3, 3, 3, 3], 'round 5: ×2 after 3, ×3 after 6, and ×3 is the top')
 })
 
 t('path extras: a chest opens once after its unit; the unit challenge unlocks with the unit; neither gates the path', () => {
@@ -2268,6 +2311,24 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   const RM = await import('/tmp/pokertest/content/ruleMastery.js')
   const CE = await import('/tmp/pokertest/coachEngine.js')
   const MARK = '⁠'
+  t('rules (round 5): every pot is the sum of the actions — "פתחת ל־₪6, קול" → ₪13, not ₪14', () => {
+    const plain = x => x.replaceAll(MARK, '')
+    const ex = plain(SM.fillAmounts(SR.RULE_BY_ID['CBET-01'].example, 2))
+    assert.match(ex, /פתחת ל־₪6 .*בקופה ₪13/, ex)
+    assert.equal(SM.HEADS_UP_OPEN_POT, 6.5)
+    // no typed pot left next to an open / raise / limp in the rule texts
+    for (const r of Object.values(SR.RULE_BY_ID)) {
+      const tx = r.example ?? ''
+      if (/(פתחת|העלה|נכנס)/.test(tx)) assert.ok(!/בקופה( של)? \{bb\*\d/.test(tx), `${r.id}: a typed pot after actions: ${tx}`)
+    }
+    // the exercise specs: where the story has an open / raise / limp, the pot is potBB(...) of exactly those
+    const want = { 'PRE-02': 7.5, 'PRE-03': 6.5, 'PRE-05': 3.5, 'PRE-06': 7.5, 'PRE-07': 4.5, 'PRE-10': 1.5, 'PRE-11': 3.5, 'CBET-01': 6.5, 'CBET-04': 7.5, 'READ-02': 2.5, 'READ-06': 9.5, 'BOARD-04': 40, 'BOARD-06': 12, 'CALL-04': 24 }
+    for (const [id, pot] of Object.entries(want)) assert.equal(SE.SECOND[id].pot, pot, `${id}: pot ${SE.SECOND[id].pot} ≠ ${pot}`)
+    for (const [id, sp] of Object.entries(SE.SECOND)) if (sp.situation && /\{pot:/.test(sp.situation)) {
+      const shown = Number(plain(SM.fillAmounts(sp.situation.match(/\{pot:[^}]+\}/)[0], 2)).replace(/\D/g, ''))
+      assert.equal(shown, SM.bbAmount(sp.pot, 2), `${id}: the text and the exercise agree on the pot`)
+    }
+  })
   t('smart rules: 70 rules in 10 units, unique ids, every field filled', () => {
     assert.equal(SR.SMART_RULES.length, 70)
     assert.equal(SR.RULE_UNITS.length, 10)

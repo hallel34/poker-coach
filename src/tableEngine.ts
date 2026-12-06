@@ -16,6 +16,13 @@ export function botNamesAvoiding(userName: string | null | undefined): string[] 
   return BOT_NAMES.map(n => (words.has(n) ? spares.shift() ?? n : n))
 }
 export { localNickname } from './nick'
+// Round 5: "יוסי" (and the others) are common names. The player can switch every bot to a spare
+// name; each seat keeps its fixed playing style (bots.ts profiles do not change, only the label).
+export const ALT_NAMES_KEY = 'poker-coach-bot-names-v1'
+export function botNamesFor(userName: string | null | undefined, alt: boolean): string[] {
+  return alt ? BOT_NAMES.map((_, i) => SPARE_NAMES[i]) : botNamesAvoiding(userName)
+}
+export function altNamesOn(): boolean { try { return localStorage.getItem(ALT_NAMES_KEY) === 'alt' } catch { return false } }
 let botNames = BOT_NAMES
 export function currentBotNames(): string[] { return botNames }
 export function setBotNames(names: string[]): void { botNames = names.length === BOT_NAMES.length ? names : BOT_NAMES }

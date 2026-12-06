@@ -153,5 +153,18 @@ export function praiseOf(ex: Exercise, n: number): string {
   return list[((n % list.length) + list.length) % list.length]
 }
 export const CLOSE_LINE = 'קרוב! עוד קצת'
-export const MISS_LINE = 'כמעט'
+export const MISS_LINE = 'לא הפעם'
+export const NEAR_LINE = 'כמעט'
+// round 5: "כמעט" only when the answer really was near: fold ↔ call on a decision, or an amount
+// within 25% of the right one. Every other miss says "לא הפעם".
+export function nearMiss(ex: Exercise, value: unknown): boolean {
+  if (ex.type === 'decision') { const pair = new Set([value, ex.answer]); return pair.has('fold') && pair.has('call') && pair.size === 2 }
+  if (ex.type === 'bet-size' && typeof value === 'number') {
+    const { lo, hi } = ex.answer as { lo: number; hi: number }
+    const target = value < lo ? lo : value > hi ? hi : value
+    return target > 0 && Math.abs(value - target) <= 0.25 * target
+  }
+  if (ex.type === 'pot-odds' && typeof value === 'number') { const a = ex.answer as number; return a > 0 && Math.abs(value - a) <= 0.25 * a }
+  return false
+}
 export function praiseFor(n: number): string { return PRAISE[((n % PRAISE.length) + PRAISE.length) % PRAISE.length] }

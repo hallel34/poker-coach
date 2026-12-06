@@ -92,7 +92,7 @@ await page.screenshot({ path: `${SHOTS}/06-table.png` })
 
 let handsDone = 0
 for (let step = 0; step < 400 && handsDone < 3; step++) {
-  const nextBtn = page.getByText(/יד הבאה|קנייה חוזרת/)
+  const nextBtn = page.getByText(/יד הבאה|חוזרים לשולחן/)
   if (await nextBtn.count() > 0 && await nextBtn.first().isVisible().catch(() => false)) {
     handsDone++
     console.log(`hand ${handsDone} finished`)

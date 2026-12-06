@@ -17,17 +17,17 @@ export default function RuleBox({ type, folded = false }: { type: string | null 
   return (
     <div className="rule-box">
       <div className="rule-line"><b>הכלל:</b> {withCards(r.rule)}</div>
-      {open ? (
+      {' '}{open ? (
         <>
           {r.unless && <div className="rule-line"><b>מתי זה אחרת:</b> {withCards(r.unless)}</div>}
           {(lines.length > 0 || r.numbers) && (
             <div className="rule-numbers">
               <b>המספרים:</b>
-              <ul>
+              {' '}<ul>
                 {lines.map((l, i) => <li key={i}>{withCards(l)}</li>)}
-                {r.numbers && <li>{withCards(r.numbers)}</li>}
+                {' '}{r.numbers && <li>{withCards(r.numbers)}</li>}
               </ul>
-              {lines.length > 0 && <div className="rule-note">{ONE_OPPONENT_NOTE}</div>}
+              {' '}{lines.length > 0 && <div className="rule-note">{ONE_OPPONENT_NOTE}</div>}
             </div>
           )}
         </>
