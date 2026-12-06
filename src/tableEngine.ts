@@ -4,7 +4,7 @@ import { shekel } from './stakes'
 import type { CardT } from './poker'
 import { describeScore, evaluate7, compareScores, newDeck, shuffle } from './poker'
 import type { BotAction, BotView } from './bots'
-import { botDecide as decideBot } from './bots'
+import { botDecide as decideBot, hasStyle } from './bots'
 
 export const BOT_NAMES = ['דני', 'אבי', 'יוסי', 'רון']
 // Spare names for a bot whose name is the player's own (user test 2026-12-01: never give a bot
@@ -27,7 +27,12 @@ let botNames = BOT_NAMES
 export function currentBotNames(): string[] { return botNames }
 export function setBotNames(names: string[]): void { botNames = names.length === BOT_NAMES.length ? names : BOT_NAMES }
 // the original bot a (possibly renamed) seat stands for — its style stays the same
-export function botBaseName(name: string): string { const i = botNames.indexOf(name); return i >= 0 ? BOT_NAMES[i] : name }
+// A name with its own profile (the four table bots, and the ladder characters in a Friday match)
+// is its own base; a spare name stands for the seat's original bot.
+export function botBaseName(name: string): string {
+  if (hasStyle(name)) return name
+  const i = botNames.indexOf(name); return i >= 0 ? BOT_NAMES[i] : name
+}
 export const OPEN_TO = 30
 export const THREEBET_TO = 90
 
@@ -253,9 +258,17 @@ export function showdown(h: HSB): HSB {
   return h
 }
 
-// Bots play their fixed profiles (bots.ts); they see only their own cards.
+// Friday ladder matches: the other seats "watch" — they post their blinds and fold, so the
+// match is the player against one character. Empty outside a match.
+let sittingOut = new Set<string>()
+export function setSittingOut(names: string[]): void { sittingOut = new Set(names) }
+export function isSittingOut(name: string): boolean { return sittingOut.has(name) }
+
+// Bots play their fixed profiles (bots.ts); they see only their own cards. A seat named after a
+// ladder character plays that character's own profile.
 export function botDecide(h: HSB, idx: number): BotAction {
   const s = h.seats[idx]
+  if (sittingOut.has(s.name)) return h.currentBet - s.cRound > 0 ? 'fold' : 'check'
   return decideBot({
     name: botBaseName(s.name), hole: s.hole!, stack: s.stack,
     toCall: h.currentBet - s.cRound, currentBet: h.currentBet,

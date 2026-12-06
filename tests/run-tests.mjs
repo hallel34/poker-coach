@@ -2497,4 +2497,142 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---------- Friday: ladder, daily hand, group link, head to head ----------
+{
+  const L = await import('/tmp/pokertest/friday/ladder.js')
+  const FD = await import('/tmp/pokertest/friday/daily.js')
+  const G = await import('/tmp/pokertest/friday/group.js')
+  const P = await import('/tmp/pokertest/friday/places.js')
+  const B = await import('/tmp/pokertest/bots.js')
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  const SR = await import('/tmp/pokertest/content/smartRules.js')
+  t('friday ladder: 6 characters, each with a profile and a real module rule', () => {
+    assert.equal(L.LADDER.length, 6)
+    for (const c of L.LADDER) { assert.ok(B.hasStyle(c.seat), c.seat); assert.ok(SR.RULE_BY_ID[c.ruleId], c.ruleId); assert.ok(c.howToWin && c.revenge && c.tell) }
+    assert.equal(L.charById('ron').revenge, 'רון רוצה נקמה. הוא עדיין משלם על הכל?')
+    // the 3 new profiles are ladder-only: the practice table still seats the 4 fixed bots
+    assert.deepEqual(TE.BOT_NAMES, ['דני', 'אבי', 'יוסי', 'רון'])
+    for (const n of B.LADDER_ONLY) assert.ok(!TE.BOT_NAMES.includes(n))
+  })
+  t('friday: the 4 fixed bots decide exactly as before (no extra random draws)', () => {
+    // a seeded stream; the new fields are absent for the old four, so the same draws give the same actions
+    const mk = () => { let x = 7; return () => { x = (x * 16807) % 2147483647; return x / 2147483647 } }
+    const card = (r, s) => ({ r, s })
+    const view = (name, board, toCall) => ({ name, hole: [card(14, 's'), card(5, 'h')], board, street: board.length ? 'flop' : 'preflop', toCall, currentBet: toCall ? 40 : 0, pot: 100, stack: 500, isBigBlind: false })
+    for (const name of TE.BOT_NAMES) {
+      const r1 = mk(), r2 = mk()
+      const board = [card(9, 'c'), card(7, 'd'), card(2, 's')]
+      for (let i = 0; i < 20; i++) assert.deepEqual(B.botDecide(view(name, board, 0), r1), B.botDecide(view(name, board, 0), r2))
+    }
+    // a seat renamed to a spare keeps its original profile; a ladder seat plays its own
+    assert.equal(TE.botBaseName('שגיא'), 'שגיא'); assert.equal(TE.botBaseName('רון'), 'רון')
+  })
+  t('friday ladder: judging decisions by the character rule', () => {
+    const s = (o) => ({ street: 'flop', kind: 'check', cat: 0, topPair: false, outs: 0, facing: false, vsChar: false, charIn: true, leak: false, mistake: false, ...o })
+    assert.equal(L.judge('ron', s({ kind: 'bet' })).good, false) // bluffing Ron
+    assert.equal(L.judge('ron', s({ cat: 1, topPair: true })).good, false) // checking top pair vs Ron
+    assert.equal(L.judge('ron', s({ cat: 1, topPair: true, kind: 'bet' })).good, true)
+    assert.equal(L.judge('avi', s({ cat: 1, topPair: true, facing: true, vsChar: true, kind: 'call' })).good, false)
+    assert.equal(L.judge('avi', s({ cat: 1, topPair: true, facing: true, vsChar: true, kind: 'fold' })).good, true)
+    assert.equal(L.judge('sagi', s({ cat: 1, topPair: true, facing: true, vsChar: true, kind: 'fold' })).good, false)
+    assert.equal(L.judge('sagi', s({ cat: 1, topPair: true, facing: true, vsChar: true, kind: 'call' })).good, true)
+    assert.equal(L.judge('dod', s({ street: 'river', cat: 1, facing: true, vsChar: true, kind: 'fold' })).good, false)
+    assert.equal(L.judge('dod', s({ street: 'river', cat: 1, facing: true, vsChar: true, kind: 'call' })).ruleUsed, true)
+    assert.equal(L.judge('dani', s({ kind: 'bet' })).ruleUsed, false)
+    assert.equal(L.judge('dani', s({ leak: true })).good, false)
+    assert.equal(L.judge('ron', s({ street: 'preflop', kind: 'bet' })).ruleUsed, false)
+  })
+  t('friday ladder: a match is won at ≥70% of decisions, not by chips; share line', () => {
+    let m = L.newMatch('ron')
+    for (let i = 0; i < 8; i++) m = L.addDecision(m, { good: true, ruleUsed: i < 3 })
+    for (let i = 0; i < 2; i++) m = L.addDecision(m, { good: false, ruleUsed: true, note: 'x' })
+    for (let i = 0; i < 10; i++) m = L.addHand(m)
+    assert.ok(L.matchOver(m)); assert.equal(L.matchPct(m), 80); assert.ok(L.matchWon(m))
+    assert.equal(L.shareLine(m), 'ניצחתי את רון 8 מתוך 10 החלטות'); assert.deepEqual(m.notes, ['x'])
+    let k = L.newMatch('ron'); for (let i = 0; i < 10; i++) k = L.addDecision(k, { good: i < 6, ruleUsed: false })
+    assert.ok(!L.matchWon(k))
+  })
+  t('friday ladder: unlock order, revenge after 2 days, beaten stays beaten', () => {
+    const now = new Date('2026-12-06T10:00:00')
+    let p = {}
+    assert.equal(L.charState(p, 'dani', now), 'open'); assert.equal(L.charState(p, 'ron', now), 'locked')
+    const win = { ...L.newMatch('dani'), good: 9, total: 10, hands: 10 }
+    p = L.recordMatch(p, win, now)
+    assert.equal(L.charState(p, 'dani', now), 'beaten'); assert.equal(L.charState(p, 'ron', now), 'open')
+    p = L.recordMatch(p, { ...L.newMatch('ron'), good: 3, total: 10, hands: 10 }, now)
+    assert.equal(L.charState(p, 'ron', now), 'waiting')
+    const later = new Date(now.getTime() + 2 * 864e5)
+    assert.equal(L.charState(p, 'ron', later), 'revenge')
+    assert.deepEqual(L.revengeDue(p, later).map(c => c.id), ['ron'])
+    assert.equal(L.revengeAt(p, 'ron').getTime(), later.getTime())
+    p = L.recordMatch(p, { ...L.newMatch('ron'), good: 8, total: 10, hands: 10 }, later)
+    assert.equal(L.charState(p, 'ron', later), 'beaten'); assert.equal(L.revengeAt(p, 'ron'), null)
+    const mem = new Map(); const kv = { get: k => mem.get(k) ?? null, set: (k, v) => mem.set(k, v) }
+    L.saveLadder(p, kv); assert.deepEqual(L.loadLadder(kv), p)
+  })
+  t('friday daily hand: same hand per date, different across dates; score = decision quality', () => {
+    const a = FD.fridayHand('2026-12-06'), b = FD.fridayHand('2026-12-06')
+    assert.equal(a.id, b.id)
+    const ids = new Set(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'].map(d => FD.fridayHand(d).id))
+    assert.ok(ids.size >= 4)
+    for (const h of [a, FD.fridayHand('2026-12-07')]) {
+      const best = h.decisions.map(d => FD.correctIdx(d))
+      assert.equal(FD.scoreChoices(h, best), 100)
+      const wrong = h.decisions[0].actions.findIndex(x => !x.correct)
+      assert.equal(FD.scoreChoices(h, [wrong]), 0)
+      const rev = FD.reviewChoices(h, [wrong]); assert.equal(rev.length, 1); assert.equal(rev[0].good, false)
+      assert.ok(FD.handRule(h).title)
+    }
+    // one attempt: the first result stays
+    let all = FD.recordDaily({}, { date: '2026-12-06', handId: a.id, choices: [0], score: 40 })
+    all = FD.recordDaily(all, { date: '2026-12-06', handId: a.id, choices: [1], score: 100 })
+    assert.equal(all['2026-12-06'].score, 40)
+  })
+  t('friday group: link round trip with Hebrew nicks, merge, weekly table, group stat, game-day line', () => {
+    const today = '2026-12-06' // Sunday
+    let g = { code: '4821', day: G.FRIDAY, results: [] }
+    const h = FD.fridayHand(today)
+    const best = h.decisions.map(d => FD.correctIdx(d))
+    g = G.addMyResult(g, 'מיכל', { date: today, score: 100, choices: best })
+    const link = G.groupLink('https://x.test/', g, today)
+    const back = G.readGroupHash(new URL(link).hash)
+    assert.equal(back.code, '4821'); assert.equal(back.results[0].n, 'מיכל'); assert.equal(back.day, 5)
+    // a friend in another browser: merges, adds a result, sends it back
+    let f = G.mergeGroups(null, back, today)
+    const wrong = h.decisions[0].actions.findIndex(x => !x.correct)
+    f = G.addMyResult(f, 'יונתן', { date: today, score: 0, choices: [wrong] })
+    f = G.addMyResult(f, 'יונתן', { date: today, score: 100, choices: best }) // one attempt
+    assert.equal(f.results.filter(r => r.n === 'יונתן')[0].s, 0)
+    let g2 = G.mergeGroups(g, G.readGroupHash('#g=' + G.encodeGroup(f, today)), today)
+    g2 = G.mergeGroups(g2, G.decodeGroup(G.encodeGroup({ ...f, results: [...f.results, { n: 'רז', d: today, s: 100, c: best }] }, today)), today)
+    const tb = G.weeklyTable(g2, today)
+    assert.deepEqual(tb.map(r => [r.nick, r.place]), [['מיכל', 1], ['רז', 1], ['יונתן', 3]])
+    assert.deepEqual(G.myPlace(g2, today), { place: 1, of: 3 })
+    const st = G.groupStat(g2, h, today, best)
+    assert.ok(st && /^\d מתוך 2 בקבוצה בחרו "/.test(st), st)
+    assert.equal(G.groupStat({ ...g2, results: g2.results.slice(0, 1) }, h, today, best), null)
+    // last week's results drop
+    assert.equal(G.weeklyTable(g2, '2026-12-13').length, 0)
+    assert.equal(G.gameDayLine(g2, new Date('2026-12-18T09:00:00'), '2026-12-18'), 'הערב משחקים. תרגיל אחד לפני?')
+    assert.equal(G.gameDayLine(g2, new Date('2026-12-11T09:00:00'), today), 'הערב משחקים. מקום 1 מתוך 3 בקבוצה. תרגיל אחד לפני?')
+    assert.equal(G.gameDayLine(g2, new Date('2026-12-10T09:00:00'), today), null)
+    assert.equal(G.decodeGroup('garbage'), null)
+    assert.equal(G.cleanNick('<b>"דנה"</b>'), 'bדנה/b')
+    assert.ok(G.whatsappUrl(G.shareText(link, '4821')).startsWith('https://wa.me/?text='))
+  })
+  t('friday head to head: same hand, hidden choices, who was right', () => {
+    const h = FD.h2hHand('x')
+    const best = h.decisions.map(d => FD.correctIdx(d))
+    const wrong = h.decisions[0].actions.findIndex(x => !x.correct)
+    const r = FD.h2hCompare(h, best, [wrong])
+    assert.equal(r.winner, 'a'); assert.equal(r.scoreA, 100); assert.equal(r.rows[0].bGood, false); assert.ok(r.rows[0].why)
+    assert.equal(FD.h2hCompare(h, best, best).winner, 'tie')
+  })
+  t('friday places: 6 settings, break after 30 minutes, faces', () => {
+    assert.equal(P.PLACES.length, 6); assert.equal(P.placeForUnit(9).name, 'שולחן הגמר')
+    assert.ok(!P.needsBreak(0, 29 * 60e3, false)); assert.ok(P.needsBreak(0, 30 * 60e3, false)); assert.ok(!P.needsBreak(0, 40 * 60e3, true))
+    assert.equal(P.faceFor('bluff-won'), 'smile'); assert.equal(P.faceFor('folded'), 'sour')
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
