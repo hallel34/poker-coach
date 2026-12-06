@@ -86,3 +86,31 @@ export function h2hCompare(hand: ScriptedHand, a: number[], b: number[]): { rows
   const scoreA = scoreChoices(hand, a), scoreB = scoreChoices(hand, b)
   return { rows, scoreA, scoreB, winner: scoreA > scoreB ? 'a' : scoreB > scoreA ? 'b' : 'tie' }
 }
+
+// ---------- round 6: "X% מהשחקנים בחרו…" without a server ----------
+// No real players' data exists (no server, no tracking). The line comes from a local simulation of
+// 1,000 learners, the same for everyone on the same day: each learner has a skill level between
+// 35% and 90% (seeded by the date and the hand), picks the best action with that chance, and
+// otherwise one of the other actions at random. The screen says it is a simulation.
+export const CROWD_SIZE = 1000
+export function crowdShares(hand: ScriptedHand, decision: number, date: string): number[] {
+  const d = hand.decisions[decision]
+  const n = d.actions.length, best = correctIdx(d)
+  const counts = new Array<number>(n).fill(0)
+  let seed = hash32(`crowd:${date}:${hand.id}:${decision}`)
+  const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
+  for (let p = 0; p < CROWD_SIZE; p++) {
+    const skill = 0.35 + 0.55 * rnd()
+    if (rnd() < skill || n === 1) { counts[best]++; continue }
+    let k = Math.floor(rnd() * (n - 1)); if (k >= best) k++
+    counts[k]++
+  }
+  return counts.map(c => Math.round((100 * c) / CROWD_SIZE))
+}
+export function crowdLine(hand: ScriptedHand, decision: number, date: string, mine?: number): string {
+  const d = hand.decisions[decision]
+  const sh = crowdShares(hand, decision, date)
+  const best = correctIdx(d)
+  const head = `בסימולציה של ${CROWD_SIZE.toLocaleString('he-IL')} שחקנים: ${sh[best]}% בחרו "${d.actions[best].label}"`
+  return mine !== undefined && mine !== best && d.actions[mine] ? `${head}, ו־${sh[mine]}% בחרו כמוך "${d.actions[mine].label}".` : `${head}.`
+}

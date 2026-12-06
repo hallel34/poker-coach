@@ -2723,4 +2723,23 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+{
+  const FD = await import('/tmp/pokertest/friday/daily.js')
+  t('round 6: daily hand — a 0–100 score and a local, labelled "X% בחרו" line, the same for everyone that day', () => {
+    const hand = FD.fridayHand('2026-12-06')
+    const sh = FD.crowdShares(hand, 0, '2026-12-06')
+    assert.deepEqual(sh, FD.crowdShares(hand, 0, '2026-12-06'))
+    assert.ok(Math.abs(sh.reduce((a, b) => a + b, 0) - 100) <= sh.length)
+    const best = FD.correctIdx(hand.decisions[0])
+    assert.ok(sh[best] >= 50 && sh[best] <= 75, `best ${sh[best]}%`)
+    const line = FD.crowdLine(hand, 0, '2026-12-06')
+    assert.match(line, /^בסימולציה של 1,000 שחקנים: \d+% בחרו "/)
+    const wrong = hand.decisions[0].actions.findIndex(a => !a.correct)
+    assert.match(FD.crowdLine(hand, 0, '2026-12-06', wrong), /בחרו כמוך/)
+    const all = hand.decisions.map(d => FD.correctIdx(d))
+    assert.equal(FD.scoreChoices(hand, all), 100)
+    assert.ok(FD.scoreChoices(hand, [wrong]) < 100)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

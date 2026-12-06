@@ -26,3 +26,4 @@ jobs:
           echo "CHROME=" >> "$GITHUB_ENV"
       - run: node tests/smoke-glue.mjs
       - run: node tests/smoke-friday.mjs
+      - run: node tests/smoke-r6.mjs
