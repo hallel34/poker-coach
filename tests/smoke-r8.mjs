@@ -149,14 +149,13 @@ try {
   // ---------- 4. the table: 25+ hands, no stall, first bot ≤ 1.2 s ----------
   {
     const { ctx, p } = await fresh()
-    await p.locator('nav').getByText('שולחן', { exact: false }).first().click(); await p.waitForTimeout(600)
-    for (const sel of ['.gt-sit', '.gt-start', 'button:has-text("להתיישב")', 'button:has-text("לשבת")']) { const x = p.locator(sel).first(); if (await x.count()) { await x.click().catch(() => {}); await p.waitForTimeout(800) } }
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText('שב לשולחן').click(); await p.locator('.game-screen').waitFor()
     let hands = 0, slow = 0, actions = 0, lastNo = null
     const t0 = Date.now()
     while (hands < 25 && Date.now() - t0 < 240000) {
-      const next = p.locator('button', { hasText: /יד הבאה|יד חדשה/ }).first()
+      const next = p.locator('.actions button.raise', { hasText: 'יד הבאה' })
       if (await next.count() && await next.isVisible()) { await next.click().catch(() => {}); hands++; await p.waitForTimeout(300); continue }
-      const btns = p.locator('.gt-actions button:not([disabled])')
+      const btns = p.locator('.gt-dock .actions button.check:not([disabled]), .gt-dock .actions button.fold:not([disabled]), .gt-dock .actions button.call:not([disabled])')
       if (await btns.count()) {
         const label = await p.locator('.gt-title').innerText().catch(() => '')
         if (hands === 0 && actions === 0) await ax(p, 'table')
@@ -164,7 +163,7 @@ try {
         await btns.nth(i).click().catch(() => {}); actions++
         const a = Date.now()
         // the first bot answers within 1.2 s (or the hand moves on)
-        await p.waitForFunction(l => document.querySelector('.gt-title')?.innerText !== l || !!document.querySelector('.gt-actions button:not([disabled])') || !document.querySelector('.gt-waiting'), label, { timeout: 4000 }).catch(() => {})
+        await p.waitForFunction(l => document.querySelector('.gt-title')?.innerText !== l || !!document.querySelector('.gt-dock .actions button:not([disabled])') || !document.querySelector('.gt-waiting'), label, { timeout: 4000 }).catch(() => {})
         if (Date.now() - a > 1700) slow++
         lastNo = label
         continue
