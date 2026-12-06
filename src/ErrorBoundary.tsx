@@ -4,7 +4,7 @@
 // A screen boundary resets when the screen changes (resetKey).
 import { Component } from 'react'
 import type { ReactNode, ErrorInfo } from 'react'
-import { recordError, isChunkError } from './safeLoad'
+import { recordError, isChunkError, hardReload } from './safeLoad'
 
 interface Props { children: ReactNode; onHome?: () => void; resetKey?: string; full?: boolean }
 interface State { error: unknown; key?: string }
@@ -18,6 +18,8 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown, info: ErrorInfo) {
     recordError(error, `render${info.componentStack ? `: ${info.componentStack.split('\n').filter(Boolean)[0]?.trim()}` : ''}`)
     console.error('[PokerBear] screen error', error)
+    // round 10: files of two builds mixed → clear the service worker + caches and reload, once
+    if (isChunkError(error)) void hardReload()
   }
   render() {
     if (!this.state.error) return this.props.children
@@ -28,7 +30,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <h1 className="page">משהו השתבש</h1>
         {' '}<p>{chunk ? 'לא הצלחנו לטעון את המסך הזה. כנראה החיבור נחלש לרגע, או שיצאה גרסה חדשה.' : 'קרתה תקלה במסך הזה. ההתקדמות שלך שמורה.'}</p>
         {' '}<button type="button" className="big-btn" onClick={home}>חזרה למסלול</button>
-        {' '}<button type="button" className="big-btn secondary" onClick={() => location.reload()}>לרענן</button>
+        {' '}<button type="button" className="big-btn secondary" onClick={() => { void hardReload(true) }}>לרענן</button>
       </div>
     )
   }

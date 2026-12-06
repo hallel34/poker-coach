@@ -15,7 +15,8 @@ export function Labeled({ title, children, className }: { title: string; childre
 export const Sp = () => <>{' '}</>
 // round 9 (item 11): between flex items Chrome drops a plain space (innerText, TalkBack, copy), so
 // two items on one row glue ("לפני הפלופיד 1 מתוך 4"). A hidden comma only the reader hears.
-export const Sep = ({ t = ', ' }: { t?: string }) => <span className="sr-only">{t}</span>
+// round 10: the space at its end is a no-break space: a plain one at the end of the hidden box collapsed ("דיוק,נקודות")
+export const Sep = ({ t = ', ' }: { t?: string }) => <span className="sr-only">{t.replace(/ $/, '\u00a0')}</span>
 
 // Round 6 (item 1): one tile for every "number + label" on screen. The value and the label are two
 // elements with a gap (CSS), a space in the DOM, and one full aria-label ("1 יום ברצף") so a screen

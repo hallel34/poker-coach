@@ -101,7 +101,8 @@ export function plainify(text: string): string {
     if (RANK_CHARS.indexOf(a) < RANK_CHARS.indexOf(b)) return m
     if (/\d/.test(a) && /\d/.test(b) && !s && a !== b) return m
     const code = m.replace(/\+$/, '')
-    return `${code} (${classPlain(code)})${plus ? ' ומעלה' : ''}`
+    // round 10: the Hebrew first, the code after it in brackets ("זוג עשיריות (TT)")
+    return `${classPlain(code)} (${code})${plus ? ' ומעלה' : ''}`
   })
 }
 

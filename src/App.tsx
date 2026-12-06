@@ -358,8 +358,8 @@ function SetupCard({ onMore, onBack, onDone, simple = false }: { onMore: () => v
       {' '}<div className="setup-title">{simple ? 'על כמה כסף משחקים אצלכם?' : 'כמה עולה כניסה אצלכם?'}</div>
       {' '}<div className="setup-sub">{simple ? 'לא יודע? השאר ₪50. אפשר לשנות אחר כך בהגדרות.' : 'כל הסכומים בשיעורים יותאמו למשחק שלך. אפשר לשנות אחר כך בהגדרות.'}</div>
       {' '}{!simple && <ul className="setup-defs">
-        <li><b>כניסה:</b> הסכום שמשלמים בתחילת הערב, ומקבלים תמורתו צ׳יפים.</li>
-        {' '}<li><b>הימורי חובה:</b> שני סכומים קטנים ששני שחקנים חייבים לשים לפני שמחלקים קלפים, כדי שיהיה על מה לשחק.</li>
+        <li><b>{'כניסה: '}</b>הסכום שמשלמים בתחילת הערב, ומקבלים תמורתו צ׳יפים.</li>
+        {' '}<li><b>{'הימורי חובה: '}</b>שני סכומים קטנים ששני שחקנים חייבים לשים לפני שמחלקים קלפים, כדי שיהיה על מה לשחק.</li>
       </ul>}
       <StakeChoices onPick={pick} />
       {' '}<div className="setup-foot">
@@ -779,6 +779,13 @@ function PokioApp() {
     if (coinSession.current && !coinSession.current.settled) coinSession.current.coins += n
     else updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
   }
+  // round 10 (decision): the 60-second run counts in the profile — the decisions count, and each
+  // answer in "דיוק לפי רעיון" under its card's idea. It still costs no heart and gives no chips.
+  const countSpeed = (list: { idea?: string; ok: boolean }[]) => {
+    const by = new Map<string | undefined, { dec: number; ok: number }>()
+    for (const a of list) { const x = by.get(a.idea) ?? { dec: 0, ok: 0 }; x.dec++; if (a.ok) x.ok++; by.set(a.idea, x) }
+    updateJourney(j => [...by].reduce((acc, [idea, x]) => recordExtraDecisions(acc, x.dec, x.ok, new Date(), idea), j))
+  }
   const tallyAnswers = (right: number, total: number) => { if (coinSession.current) { coinSession.current.settled = false; coinSession.current.right += right; coinSession.current.total += total } }
   // a finished lesson/round: pay its chips (incl. the completion XP's) at ≥ 60%, then start afresh
   const finishCoinSession = (accuracy: number, xp: number) => {
@@ -918,6 +925,7 @@ function PokioApp() {
               : { kind: 'lesson', lessonTitle: node.title, ideaTitle: idea.title, xp: game.xp, streak: st }
         }}
         onBonusXp={xp => updateGame(g => ({ ...g, xp: g.xp + xp }))}
+        onSpeedDecisions={countSpeed}
         endInfo={() => ({
           streak: streakOf(game),
           streakUp: (journey.days[todayKey()]?.lessons ?? 0) === 1,
@@ -1225,7 +1233,7 @@ function PokioApp() {
         />
         </Suspense>
       )}
-      {' '}{view.kind === 'speed' && <Suspense fallback={<ScreenLoading />}><SpeedRound tapOnly={false} onDone={xp => { if (xp > 0) updateGame(g => ({ ...g, xp: g.xp + xp })); goBack({ kind: 'drill' }) }} /></Suspense>}
+      {' '}{view.kind === 'speed' && <Suspense fallback={<ScreenLoading />}><SpeedRound tapOnly={false} onDecisions={countSpeed} onDone={xp => { if (xp > 0) updateGame(g => ({ ...g, xp: g.xp + xp })); goBack({ kind: 'drill' }) }} /></Suspense>}
       {' '}{view.kind === 'ranges' && <Suspense fallback={<ScreenLoading />}><Tools.RangesPage /></Suspense>}
       {view.kind === 'checklist' && <Suspense fallback={<ScreenLoading />}><Tools.ChecklistPage /></Suspense>}
       {view.kind === 'glossary' && <Suspense fallback={<ScreenLoading />}><Tools.GlossaryPage /></Suspense>}

@@ -222,10 +222,10 @@ export function RangesPage() {
       </div>
       {' '}<div className="lesson" style={{ marginTop: 14 }}>
         <h3>{money("מול פתיחה של יריב (הוא פתח ל־30 צ׳יפים — ₪3)")}</h3>
-        {' '}<p><b>{money("העלאה חוזרת מעליו (3־בט, ל־90–100 צ׳יפים — ₪9–10):")}</b> {plainify('QQ, KK, AA ו־AK')} תמיד. מול פותח שמדבר מאוחר (הכפתור או השני מהסוף) — גם {plainify('JJ ו־AQ')}.</p>
-        {' '}<p><b>קריאה (לשלם ולהישאר):</b> {plainify('זוגות 22–TT (משחקים כדי לפגוע בשלישייה בפלופ), AJs, KQs')}. מול פותח מאוחר גם {plainify('ATs, KJs, QJs, JTs')}.</p>
-        {' '}<p><b>קיפול:</b> כל השאר — ובמיוחד ידיים כמו {plainify('KQo או AJo')} מול פותח שדיבר ראשון. הוא חזק; אל תשלם 30 רק כדי "לראות".</p>
-        {' '}<p><b>אם העלו מעליך בחזרה:</b> ממשיכים רק עם {plainify('JJ ומעלה ו־AK')}{money(". כל השאר — קיפול בלי כאב. פתחת, העלו מעליך, קיפלת: הפסדת 30 צ׳יפים (₪3). זה זול. להתעקש עלול לעלות 500 צ׳יפים (₪50).")}</p>
+        {' '}<p><b>{money("העלאה חוזרת מעליו (3־בט, ל־90–100 צ׳יפים — ₪9–10): ")}</b>{plainify('QQ, KK, AA ו־AK')} תמיד. מול פותח שמדבר מאוחר (הכפתור או השני מהסוף) — גם {plainify('JJ ו־AQ')}.</p>
+        {' '}<p><b>{'קריאה (לשלם ולהישאר): '}</b>{plainify('זוגות 22–TT (משחקים כדי לפגוע בשלישייה בפלופ), AJs, KQs')}. מול פותח מאוחר גם {plainify('ATs, KJs, QJs, JTs')}.</p>
+        {' '}<p><b>{'קיפול: '}</b>כל השאר — ובמיוחד ידיים כמו {plainify('KQo או AJo')} מול פותח שדיבר ראשון. הוא חזק; אל תשלם 30 רק כדי "לראות".</p>
+        {' '}<p><b>{'אם העלו מעליך בחזרה: '}</b>ממשיכים רק עם {plainify('JJ ומעלה ו־AK')}{money(". כל השאר — קיפול בלי כאב. פתחת, העלו מעליך, קיפלת: הפסדת 30 צ׳יפים (₪3). זה זול. להתעקש עלול לעלות 500 צ׳יפים (₪50).")}</p>
       </div>
     </div>
   )
@@ -245,7 +245,7 @@ export function ChecklistPage() {
       <h1 className="page">צ׳קליסט לערב המשחק{gameDateLabel() ? ` — ${gameDateLabel()}` : ''}</h1>
       {' '}<div className="sub">המשחק שלך: {STAKE_LINE()}.</div>
       {' '}<h3 style={{ color: 'var(--gold)' }}>חמשת כללי הזהב</h3>
-      {' '}{GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{i + 1}.</b> {withCards(plainify(r))}</div>)}
+      {' '}{GOLDEN_RULES.map((r, i) => <div key={i} className="gold-rule"><b>{`${i + 1}. `}</b>{withCards(plainify(r))}</div>)}
       {' '}<h3 style={{ color: 'var(--gold)', marginTop: 16 }}>לפני ובזמן המשחק</h3>
       {' '}{CHECKLIST.map((c, i) => (
         <label key={i} className="check-item">

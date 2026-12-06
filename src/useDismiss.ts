@@ -26,20 +26,26 @@ function install() {
 install()
 export const dialogOpen = (): boolean => handlers.length > 0
 
-export function useDismiss(open: boolean, close: () => void): () => void {
+export function useDismiss(open: boolean, close: () => void, staysOpen = false): () => void {
   const pushed = useRef(false)
   const closeRef = useRef(close)
   closeRef.current = close
+  const stayRef = useRef(staysOpen)
+  stayRef.current = staysOpen
   useEffect(() => {
     if (!open) return
     install()
-    try { history.pushState({ dlg: 1 }, ''); pushed.current = true } catch { /* ignore */ }
-    const onPop = () => { pushed.current = false; remove(); closeRef.current() }
+    let alive = true
+    const arm = () => { try { history.pushState({ dlg: 1 }, ''); pushed.current = true } catch { /* ignore */ } handlers.push(onPop) }
+    // round 10: a dialog that says it stays on screen after its close (staysOpen) (the speed round: X ends the round and
+    // shows "הסבב נגמר!" in the same dialog) takes a history entry again, so X / Escape / back keep working
+    const onPop = () => { const stay = stayRef.current; pushed.current = false; remove(); closeRef.current(); if (stay) window.setTimeout(() => { if (alive && !handlers.includes(onPop)) arm() }, 0) }
     const remove = () => { const i = handlers.indexOf(onPop); if (i >= 0) handlers.splice(i, 1) }
-    handlers.push(onPop)
+    arm()
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && handlers[handlers.length - 1] === onPop) { e.preventDefault(); e.stopPropagation(); dismiss() } }
     window.addEventListener('keydown', onKey)
     return () => {
+      alive = false
       window.removeEventListener('keydown', onKey)
       remove()
       // closed by something else (a button inside navigated): our history entry is left behind.

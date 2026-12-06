@@ -346,12 +346,19 @@ export function masteredCount(tp: TrainerProgress): { done: number; total: numbe
   for (const idea of IDEAS) for (const t of spotTypesOfIdea(idea.id)) { total++; if (isSettled(spotOf(tp, idea.id, t))) done++ }
   return { done, total }
 }
-export function rankOf(tp: TrainerProgress): { title: string; next: { min: number; title: string } | null; done: number; total: number } {
+// Round 10: the starting rank follows what the player said in onboarding ("משחק באופן קבוע" is not
+// "מתחיל"); settled points only move it up from there.
+export const LEVEL_FLOOR: Record<string, number> = { new: 0, some: 1, regular: 2 }
+export function rankOf(tp: TrainerProgress, level?: string | null): { title: string; next: { min: number; title: string } | null; done: number; total: number; idx: number; fromLevel: boolean } {
   const { done, total } = masteredCount(tp)
-  let cur = RANKS[0]
-  for (const r of RANKS) if (done >= r.min) cur = r
-  const next = RANKS[RANKS.indexOf(cur) + 1] ?? null
-  return { title: done === total && total > 0 ? 'מאסטר PokerBear' : cur.title, next: done === total ? null : next, done, total }
+  let earned = 0
+  RANKS.forEach((r, i) => { if (done >= r.min) earned = i })
+  const floor = Math.min(RANKS.length - 1, LEVEL_FLOOR[level ?? ''] ?? 0)
+  const idx = Math.max(earned, floor)
+  const cur = RANKS[idx]
+  const next = RANKS[idx + 1] ?? null
+  const master = done === total && total > 0
+  return { title: master ? 'מאסטר PokerBear' : cur.title, next: master ? null : next, done, total, idx, fromLevel: floor > earned }
 }
 
 // ---------------- personalised: "what to improve today" ----------------

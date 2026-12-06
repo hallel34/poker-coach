@@ -97,7 +97,7 @@ t('plain Hebrew hand spelling', () => {
   assert.equal(handPlain(C(8, 's'), C(8, 'd')), 'זוג שמיניות')
   assert.equal(classPlain('QJs'), 'מלכה ו־נסיך, באותו צבע')
   assert.equal(classPlain('AK'), 'אס ו־מלך') // no suit letter -> no invented suit
-  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
+  assert.ok(plainify('עם A4o מול העלאה').includes('אס ו־4, לא באותו צבע (A4o)'))
   assert.ok(plainify('פותחים A8s+ כאן').includes('ומעלה'))
 })
 t('generated quiz: >=6 templates, answers self-consistent, numbers vary', () => {
@@ -190,10 +190,10 @@ t('plainify: plain numbers survive untouched, real hand codes still spelled out'
   assert.equal(plainify('הימר 75 צ׳יפים מתוך 250'), 'הימר 75 צ׳יפים מתוך 250')
   assert.equal(plainify('פתיחה ל־25–30 צ׳יפים (2.5–3BB)'), 'פתיחה ל־25–30 צ׳יפים (2.5–3BB)')
   assert.equal(plainify('בקופה 65, צריך כ־25%'), 'בקופה 65, צריך כ־25%')
-  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
-  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('22 (זוג שניות)'))
-  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('TT (זוג עשיריות)'))
-  assert.ok(plainify('משחקים 76s מהכפתור').includes('76s (7 ו־6, באותו צבע)'))
+  assert.ok(plainify('עם A4o מול העלאה').includes('אס ו־4, לא באותו צבע (A4o)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('זוג שניות (22)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('זוג עשיריות (TT)'))
+  assert.ok(plainify('משחקים 76s מהכפתור').includes('7 ו־6, באותו צבע (76s)'))
 })
 
 // --- display forms: a ten is "10", never "T" (user screenshot, 2026-11-22) ---
@@ -2912,6 +2912,55 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
   t('round 9 decision: every daily challenge has its fixed "למה זה חשוב" line (no invented "X% chose")', () => {
     for (const s of D9.dailyBank()) assert.ok(s.money && s.money.length > 20, s.id)
+  })
+}
+
+// ---------------- round 10 ----------------
+{
+  const G10 = await import('/tmp/pokertest/exercises/gen.js')
+  const J10 = await import('/tmp/pokertest/journey.js')
+  const M10 = await import('/tmp/pokertest/exercises/model.js')
+  t('round 10: the speed round pays as its label says — ×2 from the 4th right in a row, ×3 from the 7th', () => {
+    // the component pays speedMultiplier(streak BEFORE the answer)
+    let streak = 0; const paid = []
+    for (let k = 0; k < 9; k++) { paid.push(G10.SPEED_XP * G10.speedMultiplier(streak)); streak++ }
+    assert.deepEqual(paid, [2, 2, 2, 4, 4, 4, 6, 6, 6])
+  })
+  t('round 10: the speed deck is long and never shows the same spot twice in a row', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const d = G10.speedDeck(M10.rngFrom(seed))
+      assert.ok(d.length >= 60, `${d.length}`)
+      for (let k = 1; k < d.length; k++) assert.notEqual(d[k].payload.spotId, d[k - 1].payload.spotId, `seed ${seed} at ${k}`)
+      assert.ok(d.every(x => x.idea), 'every card has its idea (counted in the profile)')
+    }
+  })
+  t('round 10: the rank title starts from the chosen level ("משחק באופן קבוע" is not "מתחיל"); settled points only raise it', () => {
+    assert.equal(J10.rankOf({}, 'new').title, 'מתחיל')
+    assert.equal(J10.rankOf({}, null).title, 'מתחיל')
+    assert.equal(J10.rankOf({}, 'some').title, 'מכיר את הבסיס')
+    assert.equal(J10.rankOf({}, 'regular').title, 'שחקן מחושב')
+    assert.equal(J10.rankOf({}, 'regular').fromLevel, true)
+    assert.equal(J10.rankOf({}, 'regular').next.title, 'קורא שולחן')
+  })
+  t('round 10: speed-round answers count per idea in "דיוק לפי רעיון" and in the decisions count', () => {
+    let j = J10.emptyJourney()
+    j = J10.recordExtraDecisions(j, 3, 2, new Date(), 'select')
+    j = J10.recordExtraDecisions(j, 2, 2, new Date(), 'raise')
+    assert.equal(j.counters.dec, 5)
+    assert.equal(J10.ideaStats(j).find(x => x.idea === 'select').acc, 67)
+    assert.equal(J10.ideaStats(j).find(x => x.idea === 'raise').acc, 100)
+  })
+}
+
+{
+  const CO10 = await import('/tmp/pokertest/coach.js')
+  t('round 10: BB check with 7‑2 — the tip says "יד חלשה, אבל הצ׳ק בחינם", never "יד בינונית"', () => {
+    const a = CO10.coachAdvice({ street: 'preflop', pos: 'bb', currentBet: 10, hole: [{ r: 7, s: 's' }, { r: 2, s: 'd' }], board: [] })
+    assert.match(a.why, /יד חלשה, אבל הצ׳ק בחינם/); assert.doesNotMatch(a.why, /בינונית/)
+  })
+  t('round 10: hand codes are written Hebrew first, the code in brackets ("זוג עשיריות (TT)")', () => {
+    assert.ok(plainify('זוגות TT').includes('(TT)'))
+    assert.doesNotMatch(plainify('גם JTs כאן'), /JTs \(/)
   })
 }
 
