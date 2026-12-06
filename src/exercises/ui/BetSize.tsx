@@ -15,9 +15,13 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
   // round 5: the slider starts at its lowest amount and that value counts, so "בדיקה" works right
   // away (at 0 hearts the retry card showed a slider with "בדיקה" still disabled). Not the middle:
   // that would often already be the right answer.
-  const [amt, setAmt] = useState<number | null>(p.min)
+  // round 8: the starting amount does NOT count until you touch the slider — a stray second tap on
+  // "המשך" used to land on "בדיקה" and grade ₪0.50 before you saw the card. Touching the slider
+  // (pointer or keyboard) makes its current amount count, so the lowest amount is still choosable.
+  const [amt, setAmt] = useState<number | null>(null)
   useEffect(() => { onChange(amt) }, [amt]) // eslint-disable-line react-hooks/exhaustive-deps
-  const v = amt ?? 0
+  const touch = () => { if (!locked && amt === null) setAmt(p.min) }
+  const v = amt ?? p.min
   const pctOfPot = p.pot ? Math.round((100 * v) / p.pot) : 0
   const frac = (x: number) => (x - p.min) / (p.max - p.min)
   const chips = Math.max(1, Math.min(12, Math.round(1 + frac(v) * 11)))
@@ -50,7 +54,7 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
         )}
         {' '}<input className="bet-track" type="range" dir="rtl" min={p.min} max={p.max} step={p.step} value={v}
           disabled={locked} aria-label="סכום ההימור בשקלים" aria-valuetext={`${v} שקלים, ${pctOfPot} אחוז מהקופה`}
-          onChange={e => set(Number(e.target.value))} />
+          onPointerDown={touch} onKeyDown={touch} onChange={e => set(Number(e.target.value))} />
       </div>
       {' '}{p.board.length > 0 && <div className="bet-quick" role="group" aria-label="סכומים מהירים">
         {[1 / 3, 1 / 2, 2 / 3, 1].map(f => (

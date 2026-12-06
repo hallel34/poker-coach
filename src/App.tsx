@@ -49,6 +49,7 @@ import { GENTLE_LESSONS } from './scoring'
 import { useInLesson } from './lessonGate'
 const Trainer = lazy(() => import('./Trainer'))
 const Friday = lazy(() => import('./friday/Friday'))
+const SpeedRound = lazy(() => import('./exercises/SpeedRound'))
 const FridayBanner = lazy(() => import('./friday/Friday').then(m => ({ default: m.FridayBanner })))
 // a Friday group link (#g=…) opens the Friday screen
 const groupLinkOpened = () => typeof location !== 'undefined' && /[#&]g=/.test(location.hash)
@@ -603,7 +604,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'ruleLesson'; lessonId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' } | { kind: 'friday' }
+type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'ruleLesson'; lessonId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' } | { kind: 'friday' } | { kind: 'speed' }
 
 export default function App() {
   if (typeof location !== 'undefined' && location.hash === '#brand') return <BrandSheet />
@@ -628,6 +629,7 @@ function PokioApp() {
     : v.kind === 'hands' ? { kind: 'handsList' }
     : v.kind === 'drillIdea' ? { kind: 'drill' }
       : v.kind === 'daily' ? { kind: 'today' }
+      : v.kind === 'speed' ? { kind: 'drill' }
       : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' || v.kind === 'today' || v.kind === 'friday' ? { kind: 'path' }
         : isRoot(v.kind) ? v : { kind: 'tools' }
   const viewKey = JSON.stringify(view)
@@ -1085,7 +1087,15 @@ function PokioApp() {
           <h1 className="page">תרגול מהיר</h1>
           {' '}<div className="sub">המצבים הקצרים, אחד אחד, עם הסבר מיד אחרי כל החלטה. השיעורים במפה משחקים ידיים מלאות; כאן מתאמנים על נקודה אחת בכל פעם.</div>
           {' '}<div className="day-list">
-            {(() => {
+            {/* round 8 (decision a): the 60-second run is a real entry here, not only a lesson-end bonus */}
+            <button className="day-card speed-entry" onClick={() => setView({ kind: 'speed' })}>
+              <div className="day-num"><IconFlame size={24} /></div>
+              {' '}<div>
+                <div className="t">סבב מהיר · 60 שניות</div>
+                {' '}<div className="s">החלטות ברצף: 3 נכונות ברצף נותנות ×2, ו־6 נותנות ×3</div>
+              </div>
+            </button>
+            {' '}{(() => {
               // "חיזוק אישי": the points this player misses most, in one short round (Phase 3)
               const f = personalFocus(trainerProgress, IDEAS.map(i => i.id))
               if (!f) return null
@@ -1150,6 +1160,7 @@ function PokioApp() {
         />
         </Suspense>
       )}
+      {' '}{view.kind === 'speed' && <Suspense fallback={<ScreenLoading />}><SpeedRound tapOnly={false} onDone={xp => { if (xp > 0) updateGame(g => ({ ...g, xp: g.xp + xp })); goBack({ kind: 'drill' }) }} /></Suspense>}
       {' '}{view.kind === 'ranges' && <Suspense fallback={<ScreenLoading />}><Tools.RangesPage /></Suspense>}
       {view.kind === 'checklist' && <Suspense fallback={<ScreenLoading />}><Tools.ChecklistPage /></Suspense>}
       {view.kind === 'glossary' && <Suspense fallback={<ScreenLoading />}><Tools.GlossaryPage /></Suspense>}
@@ -1172,7 +1183,7 @@ function PokioApp() {
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
       {/* round 3: no celebration over the skip check's cards — they wait for its result screen */}
-      <Celebrations items={(view.kind === 'placement' && !placementOver) || inLesson ? [] : celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
+      <Celebrations items={(view.kind === 'placement' && !placementOver) || inLesson ? [] : celebs} toastOnly={view.kind === 'table' || view.kind === 'friday'} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       {' '}<DebugPanel />
     </main>
   )

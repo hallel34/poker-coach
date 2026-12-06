@@ -44,6 +44,7 @@ export interface Seat {
 export type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown' | 'done'
 export interface HS {
   finalPot?: number // the whole pot awarded when the hand ended (shown with the winner)
+  potsWon?: { amount: number; winners: number[] }[] // round 8: who won each contested pot (main first)
   seats: Seat[]; button: number; board: CardT[]; deck: CardT[]
   currentBet: number; raises: number; toAct: number | null; street: Street
   log: string[]; coach: string; result: string; handNo: number
@@ -57,6 +58,22 @@ export interface HS {
 
 export const chipsILS = (c: number) => `${c} (${shekel(c / 10)})`
 // "דני" / "דני ואבי" / "דני, אבי ויוסי"
+// round 8: "לך ולרון", "לדני ולרון", "לדני, לרון ולך" — ל־ before every name ("אתה" → "לך")
+export const namesLe = (ns: string[]): string => {
+  const le = ns.map(n => (n === 'אתה' ? 'לך' : `ל${n}`))
+  return le.length <= 1 ? (le[0] ?? '') : `${le.slice(0, -1).join(', ')} ו${le[le.length - 1]}`
+}
+// the pot line under the table, built from who actually won each pot (main first, then side pots)
+export function potLine(seats: { name: string }[], pots: { amount: number; winners: number[] }[], money: (chips: number) => string): string {
+  if (!pots.length) return 'היד נגמרה'
+  const one = (p: { amount: number; winners: number[] }, label: string) => {
+    const names = p.winners.map(i => seats[i].name)
+    if (names.length === 1 && names[0] === 'אתה') return `${label} (${money(p.amount)}) שלך`
+    return `${label} (${money(p.amount)}) ${names.length > 1 ? 'התחלקה' : 'עברה'} ${namesLe(names)}`
+  }
+  if (pots.length === 1) return one(pots[0], 'הקופה')
+  return pots.map((p, k) => one(p, k === 0 ? 'הקופה הראשית' : pots.length > 2 ? `קופת צד ${k}` : 'קופת הצד')).join(' · ')
+}
 export const namesHe = (ns: string[]) => ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} ו${ns[ns.length - 1]}`
 // The result line: right person and number ("זכית" for you, "זכו" for two).
 export function resultLine(names: string[], pot: number, how: string): string {
@@ -173,7 +190,7 @@ export function progress(h: HSB, lastIdx: number): HSB {
   if (alive.length === 1) {
     const w = alive[0]
     const pot = totalPot(h)
-    w.stack += pot; h.finalPot = pot
+    w.stack += pot; h.finalPot = pot; h.potsWon = [{ amount: pot, winners: [h.seats.indexOf(w)] }]
     h.banked = 0; h.seats.forEach(s => { s.cRound = 0; s.inv = 0 })
     h.street = 'done'; h.toAct = null
     h.result = resultLine([w.name], pot, ', כי כל השאר קיפלו.')
@@ -245,6 +262,7 @@ export function showdown(h: HSB): HSB {
   h.street = 'showdown'; h.toAct = null
   // contested pots only in the line (a returned uncalled bet is not "won")
   const contested = pots.filter(p => !p.returned)
+  h.potsWon = (contested.length ? contested : pots).map(p => ({ amount: p.amount, winners: [...p.winners] }))
   const main = contested[0] ?? pots[0]
   const mw = main.winners.map(i => h.seats[i])
   const best = evaluate7([...mw[0].hole!, ...h.board])

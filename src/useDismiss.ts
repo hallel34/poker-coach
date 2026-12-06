@@ -1,6 +1,23 @@
-// Round 6 (item 11): a small dialog closes with its X, with Escape, and with Android / browser
-// back. Opening it adds one history entry; back closes the dialog instead of leaving the screen.
+// Round 6 (item 11) / round 8 (item 2): a dialog closes with its X, with Escape, and with Android /
+// browser back. Opening it adds one history entry; back closes the dialog instead of leaving the
+// screen. The dialog's own "back" never reaches the app's screen router (App.tsx listens to
+// popstate too): a capture-phase listener consumes it first. A dialog that unmounts some other way
+// (a button inside it navigated) drops its history entry, and that pop is consumed as well.
 import { useEffect, useRef } from 'react'
+
+let swallow = 0 // pops that belong to dialogs, not to the screen router
+const handlers: Array<() => void> = [] // open dialogs, top last
+let installed = false
+function install() {
+  if (installed || typeof window === 'undefined') return
+  installed = true
+  window.addEventListener('popstate', e => {
+    if (swallow > 0) { swallow--; e.stopImmediatePropagation(); return }
+    const top = handlers[handlers.length - 1]
+    if (top) { e.stopImmediatePropagation(); top() }
+  }, true)
+}
+export const dialogOpen = (): boolean => handlers.length > 0
 
 export function useDismiss(open: boolean, close: () => void): () => void {
   const pushed = useRef(false)
@@ -8,16 +25,23 @@ export function useDismiss(open: boolean, close: () => void): () => void {
   closeRef.current = close
   useEffect(() => {
     if (!open) return
+    install()
     try { history.pushState({ dlg: 1 }, ''); pushed.current = true } catch { /* ignore */ }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); dismiss() } }
-    const onPop = () => { pushed.current = false; closeRef.current() }
+    const onPop = () => { pushed.current = false; remove(); closeRef.current() }
+    const remove = () => { const i = handlers.indexOf(onPop); if (i >= 0) handlers.splice(i, 1) }
+    handlers.push(onPop)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && handlers[handlers.length - 1] === onPop) { e.preventDefault(); e.stopPropagation(); dismiss() } }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('popstate', onPop)
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('popstate', onPop) }
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      remove()
+      // closed by something else (a button inside navigated): take our history entry back out
+      if (pushed.current) { pushed.current = false; swallow++; try { history.back() } catch { swallow-- } }
+    }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  // closing from inside (X, tap): drop our history entry too
+  // closing from inside (X, tap, Escape): back out of our history entry; the pop closes the dialog
   const dismiss = () => {
-    if (pushed.current) { pushed.current = false; try { history.back() } catch { closeRef.current() } }
+    if (pushed.current) { try { history.back() } catch { pushed.current = false; closeRef.current() } }
     else closeRef.current()
   }
   return dismiss

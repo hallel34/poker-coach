@@ -13,7 +13,7 @@ export const LESSON_MIX: Record<IdeaId, Mix> = {
   raise: { 'decision': 3, 'bet-size': 3, 'fill-blank': 1, 'match-terms': 1, 'build-hand': 1, 'pot-odds': 1, 'who-wins': 1, 'seat-pick': 1 },
   weakace: { 'decision': 4, 'who-wins': 2, 'build-hand': 1, 'spot-mistake': 1, 'order-hands': 1, 'fill-blank': 1, 'match-terms': 1, 'bet-size': 1 },
   reads: { 'decision': 4, 'bet-size': 1, 'fill-blank': 1, 'who-wins': 1, 'build-hand': 1, 'match-terms': 1, 'pot-odds': 1, 'spot-mistake': 1, 'seat-pick': 1 },
-  draws: { 'decision': 3, 'find-outs': 2, 'pot-odds': 3, 'fill-blank': 1, 'match-terms': 1, 'build-hand': 1, 'bet-size': 1 },
+  draws: { 'decision': 3, 'find-outs': 2, 'pot-odds': 2, 'fill-blank': 1, 'match-terms': 1, 'build-hand': 1, 'bet-size': 1, 'who-wins': 1 },
 }
 export const LESSON_SIZE = 12
 

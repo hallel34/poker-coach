@@ -2412,3 +2412,12 @@ button, [role="button"] { touch-action: manipulation; }
 .skel-b.w60 { width: 60%; height: 28px; } .skel-b.w90 { width: 90%; } .skel-b.w75 { width: 75%; } .skel-b.w40 { width: 40%; } .skel-b.tall { height: 220px; border-radius: 20px; }
 @keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel-b { animation: none; } }
+
+/* round 8: one dialog (Dialog.tsx) — the X sits in the top corner (inline-start in RTL = right) */
+.pb-dialog { position: relative; }
+.mo-ach.pb-dialog, .ex-screen.pb-dialog { position: fixed; }
+.pb-dialog-x { position: absolute; top: max(10px, env(safe-area-inset-top)); inset-inline-start: 10px; z-index: 5; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--surface, #fff) 82%, transparent); color: var(--text, #1b1b1b); cursor: pointer; }
+.pb-dialog-x:focus-visible { outline: 3px solid var(--focus, #f2b53a); outline-offset: 2px; }
+.mo-ach .pb-dialog-x { background: rgba(255, 255, 255, .14); color: #fff; }
+.mo-ach-shield { display: contents; }
+.ex-confirm.pb-dialog { padding-top: 46px; }

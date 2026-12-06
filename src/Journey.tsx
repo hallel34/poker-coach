@@ -292,22 +292,24 @@ export function ShareButton({ make, className = 'big-btn secondary share-btn' }:
 // ---------- celebrations ----------
 export interface Celebration { id: string; kind: 'ach' | 'quest' | 'week'; title: string; sub: string; xp: number; icon: string }
 export const TOAST_MS = 2500
-export function Celebrations({ items, onDone }: { items: Celebration[]; onDone: (id: string) => void }) {
+// round 8: at the table an achievement is a toast (3 s), never a modal over "יד הבאה"
+export function Celebrations({ items, onDone, toastOnly = false }: { items: Celebration[]; onDone: (id: string) => void; toastOnly?: boolean }) {
   const cur = items[0]
+  const modal = cur?.kind === 'ach' && !toastOnly
   useEffect(() => {
     if (!cur) return
-    if (cur.kind === 'ach') return // the achievement moment closes itself (4 s) or on tap
-    const t = window.setTimeout(() => onDone(cur.id), TOAST_MS)
+    if (modal) return // the achievement moment closes itself (4 s), on tap, X, Escape or back
+    const t = window.setTimeout(() => onDone(cur.id), cur.kind === 'ach' ? 3000 : TOAST_MS)
     return () => window.clearTimeout(t)
-  }, [cur?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cur?.id, modal]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null
-  if (cur.kind === 'ach') return <AchievementBurst key={cur.id} title={cur.title} sub={cur.sub} xp={cur.xp} onDone={() => onDone(cur.id)} />
+  if (modal) return <AchievementBurst key={cur.id} title={cur.title} sub={cur.sub} xp={cur.xp} onDone={() => onDone(cur.id)} />
   return (
     <div className="celebrate-wrap" aria-live="polite">
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
         <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
         {' '}<span className="cel-text">
-          <span className="cel-kicker">{cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
+          <span className="cel-kicker">{cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
           {' '}<b>{cur.title}</b>
           {' '}{cur.sub && <span className="cel-sub">{cur.sub}</span>}
         </span>

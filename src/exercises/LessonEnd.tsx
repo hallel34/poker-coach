@@ -5,6 +5,7 @@
 //  3. the daily goal ring and the quests finished, each with an animated check.
 // Then "המשך" (and "סבב מהיר" when offered).
 import { useEffect, useState } from 'react'
+import { Dialog } from '../Dialog'
 import type { Idea } from '../scenarios'
 import { Bear } from '../Brand'
 import { IconFlame, IconCheck } from '../Icons'
@@ -59,13 +60,13 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
   useEffect(() => { if (step === 'streak') { play('combo'); haptic('success') } }, [step])
   const advance = () => { if (!last) setI(x => x + 1) }
   return (
-    <div className="ex-screen end" role="dialog" aria-label={doneTitle} onClick={advance}>
+    <Dialog className="ex-screen end" labelledBy="end-h" onClose={onExit} onClick={advance}>
       <div className="end-dots" aria-hidden="true">{steps.map((_, k) => <i key={k} className={k <= i ? 'on' : ''} />)}</div>
       {' '}{step === 'score' && (
         <section className="end-step" key="score">
           {result.perfect && !reducedMotion() && <div className="end-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</div>}
           <Bear pose={pass ? 'celebrate' : 'thumbs'} size={150} eager className="end-bear" />
-          {' '}<h1 className="end-title">{doneTitle}</h1>
+          {' '}<h1 className="end-title" id="end-h">{doneTitle}</h1>
           {' '}<p className="end-sub">{idea.title}</p>
           {' '}{result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
           {!pass && <p className="end-nochips">מתחת ל־{PASS_ACCURACY}% דיוק אין צ׳יפים. עוד סבב, והנקודות יתחילו לשבת.</p>}
@@ -80,14 +81,14 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
       {' '}{step === 'streak' && (
         <section className="end-step" key="streak">
           <div className="end-flame"><IconFlame size={96} /><span className="end-plus">+1</span></div>
-          {' '}<h1 className="end-title" dir="rtl">{N.day(info.streak)} ברצף</h1>
+          {' '}<h1 className="end-title" id="end-h" dir="rtl">{N.day(info.streak)} ברצף</h1>
           {' '}<p className="end-sub">שיעור אחד ביום שומר על הרצף. נתראה מחר!</p>
         </section>
       )}
       {' '}{step === 'goal' && (
         <section className="end-step" key="goal">
           <div className="end-goal"><Ring pct={Math.min(100, Math.round((100 * info.goal.value) / Math.max(1, info.goal.target)))} size={120} /><b dir="ltr">{info.goal.value}/{info.goal.target}</b></div>
-          {' '}<h1 className="end-title sm">היעד היומי: {info.goal.label}</h1>
+          {' '}<h1 className="end-title sm" id="end-h">היעד היומי: {info.goal.label}</h1>
           {' '}<ul className="end-quests">
             {info.quests.map((q, k) => (
               <li key={k} className={q.done ? 'done' : ''} style={{ ['--d' as string]: k }}>
@@ -108,6 +109,6 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
               {onSpeed && <button className="big-btn secondary" onClick={onSpeed}>סבב מהיר בונוס · 60 שניות</button>}
             </>}
       </div>
-    </div>
+    </Dialog>
   )
 }

@@ -6,6 +6,7 @@ import './exercises.css'
 // before leaving, the bear in the corner reacting, and hearts that only fall on a wrong
 // decision. Out of hearts → "תרגל כדי להחזיר לב": one review card = one heart back.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Dialog } from '../Dialog'
 import type { ComponentType } from 'react'
 import type { PathNode } from '../game'
 import type { Idea } from '../scenarios'
@@ -121,6 +122,10 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   useEffect(() => { setInLesson(!done || (speed && !speedOver)) }, [done, speed, speedOver])
   useEffect(() => () => setInLesson(false), [])
   const [cardKey, setCardKey] = useN()
+  // round 8: a stray second tap on "המשך" never grades the next card — the main button ignores taps
+  // in the first 400ms after a card (or its sheet) appears
+  const shownAt = useRef(Date.now())
+  useEffect(() => { shownAt.current = Date.now() }, [cardKey, verdict])
   const tp = useRef(trainerProgress)
   const seed = useRef(1 + Math.floor(Math.random() * 1e6))
   const t0 = useRef(Date.now())
@@ -263,20 +268,20 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
             ) : <button type="button" className="ex-why-btn" onClick={() => setWhy(true)}>למה?</button>}
           </div>
         )}
-        {' '}<button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={verdict ? next : check}>
+        {' '}<button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={() => { if (Date.now() - shownAt.current < 400) return; if (verdict) next(); else check() }}>
           {verdict ? 'המשך' : 'בדיקה'}
         </button>
       </footer>
 
       {confirmExit && (
-        <div className="ex-confirm-back" role="dialog" aria-modal="true" aria-label={isDrill ? 'לצאת מהתרגול?' : 'לצאת מהשיעור?'}>
-          <div className="ex-confirm">
+        <div className="ex-confirm-back">
+          <Dialog className="ex-confirm" labelledBy="exit-h" onClose={() => setConfirmExit(false)}>
             <Bear pose="rest" size={70} />
-            {' '}<h3>בטוח שאתה רוצה לצאת?</h3>
+            {' '}<h3 id="exit-h">{isDrill ? 'לצאת מהתרגול?' : 'לצאת מהשיעור?'}</h3>
             {' '}<p>{isDrill ? 'תאבד את ההתקדמות בתרגול הזה.' : 'תאבד את ההתקדמות בשיעור הזה.'}</p>
             {' '}<button className="big-btn" onClick={() => setConfirmExit(false)}>להמשיך ללמוד</button>
             {' '}<button className="big-btn secondary ex-leave" onClick={onExit}>לצאת</button>
-          </div>
+          </Dialog>
         </div>
       )}
     </div>

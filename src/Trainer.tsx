@@ -11,7 +11,8 @@ import { CardView } from './App'
 import ExerciseLesson from './exercises/ExerciseLesson'
 import type { EndInfo } from './exercises/LessonEnd'
 import type { Exercise } from './exercises/model'
-import { decisionFromSpot, betSizeFromSpot, swipeable, sizedSpot } from './exercises/gen'
+import { decisionFromSpot, betSizeFromSpot, swipeable, sizedSpot, genWhoWins } from './exercises/gen'
+import { rngFrom } from './exercises/model'
 import type { CardT } from './poker'
 import { DAILY_XP } from './daily'
 import { plusXp } from './hebrew'
@@ -66,7 +67,10 @@ export function drillExercises(idea: Idea['id'], progress: TrainerProgress, focu
   let q = buildSessionQueue(idea, progress, Math.random, loadRecent())
   pushRecent(q.map(s => s.id))
   if (focusTypes?.length) { const rank = (s: Scenario) => { const i = focusTypes.indexOf(s.type); return i < 0 ? focusTypes.length : i }; q = [...q].sort((a, b) => rank(a) - rank(b)) }
-  return q.map(s => (!swipeable(s) && sizedSpot(s) ? betSizeFromSpot(s) : decisionFromSpot(s)))
+  const out: Exercise[] = q.map(s => (!swipeable(s) && sizedSpot(s) ? betSizeFromSpot(s) : decisionFromSpot(s)))
+  // round 8: quick practice reads hands too — one "מי מנצח?" (one deck, the evaluator's answer)
+  if (!focusTypes?.length) out.splice(Math.min(3, out.length), 0, genWhoWins(rngFrom(Date.now() % 1e9)))
+  return out
 }
 export default function Trainer({ idea, progress, onSave, onBack, focusTypes, endInfo, onUntypedDecisions, onXp, onFinish }: {
   onFinish?: (accuracy: number, xp: number) => void // round 4: settles the round's chips (none under 60%)

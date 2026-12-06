@@ -22,7 +22,7 @@ import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
+import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -138,11 +138,33 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     const stacks = h ? h.seats.map(s => s.stack) : [500, 500, 500, 500, 500]
     const button = h ? (h.button + 1) % 5 : 0
     const handNo = h ? h.handNo + 1 : 1
-    const base = newHand(h, stacks, button, handNo) as HSB
+    let base: HSB
+    try { base = newHand(h, stacks, button, handNo) as HSB }
+    catch (e) {
+      // round 7: "יד הבאה" must always deal — log the state and start clean rather than freeze
+      console.error('[table] next hand failed', e, h && JSON.stringify({ handNo: h.handNo, street: h.street, toAct: h.toAct, seats: h.seats.map(x => [x.stack, x.folded, x.allin]) }))
+      base = newHand(null, stacks.map(x => (x < 10 ? 500 : x)), button, handNo) as HSB
+    }
     base.banked = 0
-    // if action settles immediately (rare), progress
     setH(base)
   }
+
+  // round 7 watchdog: a hand that is not over must always have someone able to act. If nothing moves
+  // for 3 s while it is not the player's turn (bots act after 0.6 s), log the state and deal again.
+  useEffect(() => {
+    if (!h || !seated) return
+    if (h.street === 'done' || h.street === 'showdown') return
+    const who = h.toAct === null ? null : h.seats[h.toAct]
+    if (who && who.isHero && !who.folded && !who.allin) return // waiting for the player is fine
+    const t = window.setTimeout(() => {
+      console.error('[table watchdog] no progress for 3s — dealing again', JSON.stringify({ handNo: h.handNo, street: h.street, toAct: h.toAct, currentBet: h.currentBet, seats: h.seats.map(x => ({ n: x.name, st: x.stack, c: x.cRound, f: x.folded, a: x.allin, acted: x.acted })) }))
+      const stacks = h.seats.map(x => x.stack + (x.inv ?? x.cRound)) // everyone gets back what they put in this hand
+      const base = newHand(h, stacks.map((x, i) => (i > 0 && x < 10 ? 500 : x)), (h.button + 1) % 5, h.handNo + 1) as HSB
+      base.banked = 0
+      setH(base)
+    }, 3000)
+    return () => window.clearTimeout(t)
+  }, [h, seated])
 
   // the game screen covers the page: lock the page behind it
   useEffect(() => {
@@ -453,7 +475,9 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const seatPos = (p: { x: number; y: number }) => ({ left: `clamp(72px, ${p.x}%, calc(100% - 72px))`, top: `${p.y}%` })
   const POS_SHORT: Record<Position, string> = { early: 'ראשון לדבר', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
   const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : t.includes('שילם') ? 'call' : 'check'
-  const isWinner = (i: number) => handOver && h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity)
+  // round 8: a winner is someone who won a contested pot — not anyone whose stack grew (an uncalled
+  // bet that came back is not a win)
+  const isWinner = (i: number) => handOver && (h.potsWon ? h.potsWon.some(p => p.winners.includes(i)) : h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity))
   const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null
 
   return (
@@ -471,7 +495,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
 
         <div className="gt-center" key={`c-${h.handNo}`}>
           {handOver && pot === 0
-            ? <div className="pot-line won">{(() => { const w = h.seats.map((x, i) => (isWinner(i) ? x.name : '')).filter(Boolean); const amt = h.finalPot ? ` (${h.finalPot} צ׳יפים, ${shekel(h.finalPot / 10)})` : ''; return w.length === 1 && w[0] === 'אתה' ? `הקופה שלך${amt}` : w.length ? `הקופה${amt} עברה ל${namesHe(w.map(n => (n === 'אתה' ? 'ך' : n)))}` : 'היד נגמרה' })()}</div>
+            ? <div className="pot-line won">{potLine(h.seats, h.potsWon ?? [], c => `${c} צ׳יפים, ${shekel(c / 10)}`)}</div>
             : <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>}
           {' '}<div className="board" dir="ltr">
             {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}

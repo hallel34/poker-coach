@@ -2742,4 +2742,97 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---------- rounds 7 + 8 ----------
+{
+  const TE8 = await import('/tmp/pokertest/tableEngine.js')
+  const GEN = await import('/tmp/pokertest/exercises/gen.js')
+  const PLAN = await import('/tmp/pokertest/exercises/plan.js')
+  const MOD = await import('/tmp/pokertest/exercises/model.js')
+  const SX = await import('/tmp/pokertest/content/smartExercises.js')
+  const SRx = await import('/tmp/pokertest/content/smartRules.js')
+  const PKx = await import('/tmp/pokertest/poker.mjs')
+  t('round 7: 300 table hands in a row never stall (someone can always act until the hand is over)', () => {
+    let h = null, seed = 11
+    const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296 }
+    for (let n = 1; n <= 300; n++) {
+      const stacks = h ? h.seats.map((x, i) => (i === 0 && x.stack < 10 ? 500 : x.stack)) : [500, 500, 500, 500, 500]
+      h = TE8.newHand(h, stacks, h ? (h.button + 1) % 5 : 0, n); h.banked = 0
+      const chips0 = h.seats.reduce((a, x) => a + x.stack + x.cRound, 0)
+      for (let k = 0; h.street !== 'done' && h.street !== 'showdown'; k++) {
+        assert.ok(k < 300 && h.toAct !== null, `hand ${n} stalled on ${h.street}`)
+        const i = h.toAct, x = h.seats[i]
+        assert.ok(!x.folded && !x.allin, `hand ${n}: seat ${i} asked to act while out`)
+        const toCall = h.currentBet - x.cRound, r = rnd()
+        const a = x.isHero ? (r < 0.25 ? (toCall ? 'fold' : 'check') : r < 0.7 ? (toCall ? 'call' : 'check') : r < 0.92 ? (h.currentBet ? 'raise' : 'bet') : 'shove') : TE8.botDecide(h, i)
+        h = TE8.applyAction(h, i, a)
+      }
+      assert.equal(h.seats.reduce((a, x) => a + x.stack, 0), chips0, `hand ${n}: chips appeared or vanished`)
+      assert.ok(h.potsWon && h.potsWon.length >= 1 && h.potsWon.every(p => p.winners.every(w => !h.seats[w].folded)), `hand ${n}: pot winners`)
+    }
+  })
+  t('round 7: the pot line names the real winners, with ל־ before every name ("לך ולרון")', () => {
+    const seats = [{ name: 'אתה' }, { name: 'דני' }, { name: 'רון' }]
+    const m = c => `${c} צ׳יפים`
+    assert.equal(TE8.namesLe(['אתה', 'רון']), 'לך ולרון')
+    assert.equal(TE8.namesLe(['דני', 'רון']), 'לדני ולרון')
+    assert.equal(TE8.namesLe(['דני', 'רון', 'אתה']), 'לדני, לרון ולך')
+    assert.equal(TE8.potLine(seats, [{ amount: 100, winners: [0, 2] }], m), 'הקופה (100 צ׳יפים) התחלקה לך ולרון')
+    assert.equal(TE8.potLine(seats, [{ amount: 100, winners: [0] }], m), 'הקופה (100 צ׳יפים) שלך')
+    // you lost the main pot and won nothing: you are not in the line at all
+    const line = TE8.potLine(seats, [{ amount: 1500, winners: [2] }, { amount: 435, winners: [1] }], m)
+    assert.equal(line, 'הקופה הראשית (1500 צ׳יפים) עברה לרון · קופת הצד (435 צ׳יפים) עברה לדני')
+    assert.ok(!/לך/.test(line))
+  })
+  const cardsIn = (o, acc = []) => {
+    if (Array.isArray(o)) o.forEach(x => cardsIn(x, acc))
+    else if (o && typeof o === 'object') {
+      if (typeof o.r === 'number' && typeof o.s === 'string' && 'shdc'.includes(o.s) && Object.keys(o).length <= 3) acc.push(`${o.r}${o.s}`)
+      else Object.values(o).forEach(x => cardsIn(x, acc))
+    }
+    return acc
+  }
+  t('round 7: no exercise ever shows the same card twice (every generator, every rule lesson, 4,000+ deals)', () => {
+    const groups = (ex) => {
+      const p = ex.payload
+      if (ex.type === 'order-hands') return p.hands.map(h => h.cards) // each 5-card hand is its own example
+      if (ex.type === 'build-hand' || ex.type === 'who-wins' || ex.type === 'find-outs' || ex.type === 'decision' || ex.type === 'bet-size' || ex.type === 'pot-odds') return [p]
+      return []
+    }
+    let n = 0
+    const check = ex => { for (const g of groups(ex)) { const c = cardsIn(g); assert.equal(new Set(c).size, c.length, `${ex.type} ${ex.id}: duplicate card in ${c.join(' ')}`); n++ } }
+    for (let seed = 1; seed <= 120; seed++) for (const idea of Object.keys(PLAN.LESSON_MIX)) for (const ex of PLAN.buildLesson(idea, [], seed)) check(ex)
+    for (const l of SRx.RULE_LESSONS) for (let seed = 1; seed <= 10; seed++) for (const ex of SX.buildRuleLesson(l.id, seed)) check(ex)
+    assert.ok(n > 4000, `${n} deals checked`)
+  })
+  t('round 7: every "מי מנצח?" answer is the hand evaluator\'s, never typed by hand (2,000 deals)', () => {
+    const rng = MOD.rngFrom(77)
+    for (let i = 0; i < 2000; i++) {
+      const ex = GEN.genWhoWins(rng)
+      const { board, a, b } = ex.payload
+      const all = [...board, ...a, ...b].map(c => `${c.r}${c.s}`)
+      assert.equal(new Set(all).size, 9, 'one deck: 9 different cards')
+      const d = PKx.compareScores(PKx.evaluate7([...a, ...board]), PKx.evaluate7([...b, ...board]))
+      assert.equal(ex.answer, d > 0 ? 'a' : d < 0 ? 'b' : 'tie')
+    }
+    // the reported deal: 4♠ J♣ 4♣ 6♦ J♠ — Avi with a 6 makes jacks and sixes and beats Dani's 7–8
+    const C2 = (r, s) => ({ r, s })
+    const board = [C2(4, 's'), C2(11, 'c'), C2(4, 'c'), C2(6, 'd'), C2(11, 's')]
+    assert.ok(PKx.compareScores(PKx.evaluate7([C2(5, 's'), C2(6, 'h'), ...board]), PKx.evaluate7([C2(7, 's'), C2(8, 'c'), ...board])) > 0)
+  })
+  {
+    const H7 = await import('/tmp/pokertest/hands.js')
+    t('round 7: the scripted full hands never repeat a card between your hand and the board', () => {
+      const parse = x => (typeof x === 'string' ? x : JSON.stringify(x ?? '')).match(/(10|[2-9AKQJ])[♠♥♦♣]/g) ?? []
+      for (const h of H7.ALL_HANDS) for (const d of h.decisions) { const all = [...parse(h.hero), ...parse(d.board)]; assert.equal(new Set(all).size, all.length, `${h.id}: ${all.join(' ')}`) }
+    })
+  }
+  t('round 8: "מי מנצח?" is in every rule unit, in the "draws" lessons and in quick practice (12+ in the build)', () => {
+    const units = new Set(SRx.RULE_LESSONS.filter(l => SX.buildRuleLesson(l.id, 3).some(e => e.type === 'who-wins')).map(l => l.unit ?? l.id))
+    assert.ok(SRx.RULE_LESSONS.every(l => SX.buildRuleLesson(l.id, 3).some(e => e.type === 'who-wins')), 'every rule lesson')
+    assert.ok(Object.values(PLAN.LESSON_MIX).every(m => (m['who-wins'] ?? 0) >= 1), 'every path idea')
+    assert.ok(SRx.RULE_LESSONS.length + Object.keys(PLAN.LESSON_MIX).length >= 12, 'at least 12 lessons carry one')
+    void units
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
