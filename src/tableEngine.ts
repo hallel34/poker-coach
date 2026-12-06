@@ -268,7 +268,7 @@ export function isSittingOut(name: string): boolean { return sittingOut.has(name
 // ladder character plays that character's own profile.
 export function botDecide(h: HSB, idx: number): BotAction {
   const s = h.seats[idx]
-  if (sittingOut.has(s.name)) return h.currentBet - s.cRound > 0 ? 'fold' : 'check'
+  if (sittingOut.has(s.name)) return 'fold' // even when a check is free: a watcher never sees a flop
   return decideBot({
     name: botBaseName(s.name), hole: s.hole!, stack: s.stack,
     toCall: h.currentBet - s.cRound, currentBet: h.currentBet,

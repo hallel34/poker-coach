@@ -8,7 +8,8 @@ import {
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
-import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
+import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
+import type { MatchSpot } from './friday/ladder'
 import { tableOdds, winVsRandom } from './equity'
 import { play } from './sound'
 import { S } from './strings'
@@ -21,7 +22,7 @@ import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames } from './tableEngine'
+import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -90,7 +91,24 @@ const satBefore = () => { try { return !!localStorage.getItem(SAT_KEY) } catch {
 // round 5: the current street, once, in the table's title (no repeated street headings)
 const STREET_TITLE: Record<string, string> = { preflop: 'לפני הפלופ', flop: 'פלופ', turn: 'טרן', river: 'ריבר', showdown: 'חשיפת קלפים', done: 'סוף היד' }
 
-export default function Table({ onHandDone, sound, returning = false, goal }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number } } = {}) {
+// Friday ladder (2026-12-06): a 10-hand match against one character. The other three seats
+// watch: they post their blinds and fold. Every hero decision is reported for scoring.
+export const MATCH_FILLERS = ['גדי', 'עומר', 'נועם']
+export interface TableMatch {
+  villain: string // the character's seat name (= his bots.ts profile)
+  title: string // "מול רון"
+  handNo: number // the hand being played, 1…of
+  of: number
+  over: boolean // the match is over: no next hand
+  strip?: ReactNode // the character's face, the place and a hint, at the top of the game screen
+  onDecision: (s: MatchSpot) => void
+  onHandEnd: (e: { charWon: boolean; charFolded: boolean; showdown: boolean; heroWon: boolean }) => void
+  onExit: () => void
+}
+
+export default function Table({ onHandDone, sound, returning = false, goal, match }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
+  useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } return 0 })
+  useEffect(() => () => { if (match) { setSittingOut([]); setBotNames(botNamesFor(localNickname(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [h, setH] = useState<HSB | null>(null)
   const handDoneFired = useRef(0)
   const [rebuys, setRebuys] = useState(0)
@@ -163,6 +181,16 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
       if (countsAsFullHand(h as HSB)) onHandDone()
     }
   }, [h, onHandDone])
+  const matchFired = useRef(0)
+  useEffect(() => {
+    if (!h || !match || !(h.street === 'done' || h.street === 'showdown') || matchFired.current === h.handNo) return
+    matchFired.current = h.handNo
+    const vi = h.seats.findIndex(x => x.name === match.villain)
+    const st = handStart.current.stacks
+    match.onHandEnd({ charWon: vi > 0 && h.seats[vi].stack > (st[vi] ?? Infinity), charFolded: vi > 0 && h.seats[vi].folded, showdown: h.street === 'showdown', heroWon: h.seats[0].stack > (st[0] ?? Infinity) })
+  }, [h, match])
+  // a match starts at the table right away
+  useEffect(() => { if (match && !h) start() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!h || h.toAct === null) return
@@ -301,6 +329,17 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
     const postLine = leak && h.street !== 'preflop' && !h.postMistake ? LEAK_TAKEAWAY[leak] : undefined
     // the smart rules this decision touches (coachEngine.ts): one bubble a hand, ≤ 2 rules in the summary
     const hits = h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river' ? ruleHits(ruleSpot(kind, amount)) : []
+    if (match && hero.hole) {
+      const made = h.board.length ? madeHandInfo(hero.hole, h.board) : { cat: 0, topPair: false }
+      const vi = h.seats.findIndex(x => x.name === match.villain)
+      const bettor = h.seats.find(x => !x.isHero && !x.folded && h.currentBet > 0 && x.cRound === h.currentBet)
+      match.onDecision({
+        street: h.street as MatchSpot['street'], kind, cat: made.cat, topPair: !!made.topPair,
+        outs: h.board.length >= 3 && h.board.length < 5 ? estimateOuts(hero.hole, h.board).outs : 0,
+        facing: toCall > 0, vsChar: !!bettor && bettor.name === match.villain, charIn: vi > 0 && !h.seats[vi].folded,
+        leak: !!leak, mistake: hits.some(x => x.kind === 'mistake') || line.startsWith('✗'),
+      })
+    }
     setH(prev => {
       if (!prev) return prev
       const next = applyAction(prev, 0, kind, line || undefined, postLine, amount)
@@ -409,12 +448,13 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
   return (
     <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
-        <button className="x-btn" onClick={() => setSeated(false)} aria-label="יציאה מהשולחן"><IconClose size={20} /></button>
-        {' '}<div className="gt-title">{goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
+        <button className="x-btn" onClick={() => (match ? match.onExit() : setSeated(false))} aria-label="יציאה מהשולחן"><IconClose size={20} /></button>
+        {' '}<div className="gt-title">{match ? <>{match.title} <span>· יד {Math.min(match.handNo, match.of)}/{match.of} · {STREET_TITLE[h.street]}</span></> : goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
         {' '}{sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
         <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
       </div>
 
+      {match?.strip}
       <div className="table-wrap gt-table-area">
         <div className="gt-table" aria-hidden="true"><div className="gt-felt"><span className="gt-mark"><BrandMark size={64} /></span></div></div>
 
@@ -558,7 +598,7 @@ export default function Table({ onHandDone, sound, returning = false, goal }: { 
         {handOver && (
           <div className="actions">
             {hero.stack >= 10
-              ? <button className="raise" onClick={start}>יד הבאה</button>
+              ? match?.over ? <button className="raise" onClick={match.onExit}>לתוצאה של המשחקון</button> : <button className="raise" onClick={start}>יד הבאה</button>
               : <>
                   {/* round 5: the main button says what happens, and the count of entries tonight sits next to it */}
                   <button className="raise rebuy-btn" onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>חוזרים לשולחן עם 500 צ׳יפים (כסף דמיוני)</button>

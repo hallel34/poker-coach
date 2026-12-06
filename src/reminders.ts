@@ -52,3 +52,20 @@ export async function scheduleReminder(time: string | null, doneToday: () => boo
     void scheduleReminder(time, doneToday)
   }, msUntil(time))
 }
+
+// Friday ladder (2026-12-06): "רון רוצה נקמה…" when a character the player lost to comes back.
+// Only when notifications are already allowed — this never asks for permission by itself.
+let revengeTimer: number | null = null
+export async function scheduleRevenge(body: string | null, at: Date | null): Promise<void> {
+  if (revengeTimer !== null) { clearTimeout(revengeTimer); revengeTimer = null }
+  const cap = capacitor()
+  if (cap) {
+    await cap.cancel({ notifications: [{ id: 2 }] }).catch(() => {})
+    if (body && at && at.getTime() > Date.now()) await cap.schedule({ notifications: [{ id: 2, title: 'PokerBear', body, schedule: { at } }] }).catch(() => {})
+    return
+  }
+  if (!body || !at || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  const ms = at.getTime() - Date.now()
+  if (ms <= 0 || ms > 2 ** 31 - 1) return
+  revengeTimer = window.setTimeout(() => { revengeTimer = null; try { new Notification('PokerBear', { body, icon: '/icon-192.png', tag: 'pb-revenge' }) } catch { /* not allowed here */ } }, ms)
+}
