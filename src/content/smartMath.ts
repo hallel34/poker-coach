@@ -1,9 +1,8 @@
 // The numbers behind "כללי המשחק החכם" (2026-12-05). Pure, unit-tested.
 // Every amount a player sees comes from THEIR blinds (stakes.ts) and is rounded to a whole
 // shekel — never agorot, never a sum typed into the text.
-import { STAKE } from '../stakes'
+import { STAKE, formatShekel } from '../stakes'
 
-const MARK = '⁠' // the word joiner money() reads as "already scaled" (stakes.ts), so an amount is never scaled twice
 
 // one big blind in shekels, for the player's game (₪1, ₪2 or ₪4)
 export const bbShekels = (bb: number = STAKE.bb): number => Math.max(1, Math.round(bb))
@@ -11,7 +10,7 @@ export const bbShekels = (bb: number = STAKE.bb): number => Math.max(1, Math.rou
 export function bbAmount(n: number, bb: number = STAKE.bb): number {
   return Math.max(1, Math.round(n * bb))
 }
-export const fmtShekels = (n: number): string => `₪${MARK}${Math.round(n)}`
+export const fmtShekels = (n: number): string => formatShekel(Math.round(n))
 
 // Round 5: a pot is never typed — it is the sum of what was put in, in big blinds.
 // "{pot:3+3+0.5}" = the open (3), the big blind's call (3) and the small blind's half that stayed in.
@@ -20,10 +19,15 @@ export function potBB(parts: number[]): number { return parts.reduce((a, b) => a
 export const HEADS_UP_OPEN_POT = potBB([3, 3, 0.5]) // open to 3, the big blind calls, the small blind folded
 // "{bb}" → one big blind, "{bb*3}" → three, "{bb*2.5}" → two and a half (rounded to a whole shekel);
 // "{pot:3+3+0.5}" → the pot those actions make
+// Round 6: a placeholder that does not resolve (unknown name, empty, NaN) throws, so a sentence
+// with a hole ("ומנצחים אותו בערך … בלבד") can never reach the screen; the content test catches it.
 export function fillAmounts(text: string, bb: number = STAKE.bb): string {
-  return text
+  const out = text
     .replace(/\{pot:([\d.+]+)\}/g, (_m, sum: string) => fmtShekels(bbAmount(potBB(sum.split('+').map(Number)), bb)))
     .replace(/\{bb(?:\*(\d+(?:\.\d+)?))?\}/g, (_m, n: string | undefined) => fmtShekels(bbAmount(n ? Number(n) : 1, bb)))
+  const hole = /\{[^}]*\}|NaN|undefined/.exec(out)
+  if (hole) throw new Error(`template: unresolved "${hole[0]}" in "${text}"`)
+  return out
 }
 
 // CALL-03: the share of the time a call must win = the call / (the pot after the bet + the call)

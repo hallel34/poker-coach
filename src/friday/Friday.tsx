@@ -18,7 +18,7 @@ import { haptic } from '../haptics'
 import type { CharId, Character, MatchState, LadderProgress } from './ladder'
 import { LADDER, MATCH_HANDS, WIN_PCT, charById, newMatch, addDecision, addHand, matchOver, matchPct, matchWon, judge, shareLine, loadLadder, saveLadder, recordMatch, charState, revengeDue, revengeAt, ladderDone } from './ladder'
 import type { DailyResult } from './daily'
-import { dateKey, fridayHand, scoreChoices, reviewChoices, handRule, loadDaily, recordDaily, FRIDAY_DAILY_KEY, h2hHand, h2hCompare } from './daily'
+import { dateKey, fridayHand, scoreChoices, reviewChoices, handRule, loadDaily, recordDaily, FRIDAY_DAILY_KEY, h2hHand, h2hCompare, crowdLine } from './daily'
 import type { Group } from './group'
 import { GROUP_KEY, FRIDAY, INVITE_LINE, newCode, cleanNick, groupLink, readGroupHash, mergeGroups, addMyResult, weeklyTable, myPlace, groupStat, gameDayLine, shareText, whatsappUrl, MAX_NICK } from './group'
 import type { Face } from './places'
@@ -113,11 +113,14 @@ function DailyHand({ group, onGroup, onBack }: { group: Group | null; onGroup: (
   const rule = handRule(hand)
   const stat = group ? groupStat(group, hand, today, mine.choices) : null
   const best = rev.find(r => !r.good) ?? rev[rev.length - 1]
+  const bestAt = rev.indexOf(best)
+  const crowd = crowdLine(hand, bestAt, today, mine.choices[bestAt])
   return (
     <div className="fr-page">
       <h1 className="page">יד אחת ביום</h1>
       {' '}<div className="fr-score" role="status"><b>{mine.score}</b>{' '}<span>מתוך 100</span></div>
       {' '}<p className="sub">{mine.score === 100 ? 'כל ההחלטות נכונות. ככה משחקים בערב שישי.' : 'היד של מחר מחכה. בינתיים, זה מה שכדאי לזכור:'}</p>
+      {' '}<div className="fr-crowd">{crowd}</div>
       {' '}{stat && <div className="fr-stat">{stat}</div>}
       <div className="fr-best">
         <div className="fr-k">המהלך הטוב ביותר {best.street}</div>

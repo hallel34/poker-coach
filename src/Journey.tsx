@@ -15,6 +15,8 @@ import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
 import { streakUnit, plusXp, xpAmount, N, unitOf } from './hebrew'
+import { StatTile } from './Stat'
+import { useDismiss } from './useDismiss'
 import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
 import { strengthLabel, showAsStrength } from './skills'
@@ -80,13 +82,13 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
       </button>
       {' '}<div className="stats-bar">
         <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" onClick={() => setCal(true)}>
-          <IconFlame size={18} className="ic-flame" /><b>{streak}</b>{' '}<span className="stat-sub">{streakUnit(streak)}</span>
+          <IconFlame size={18} className="ic-flame" /><b>{streak}</b>{' '}<span className="stat-sub">{streakUnit(streak)}</span>{' '}<span className="sr-only">· לוח החודש</span>
         </button>
         {' '}<div className="stat-pill" title="נקודות ניסיון">
           <IconBolt size={18} className="ic-xp" /><b className={game.xp >= 10000 ? "xp-long" : undefined}><CountUp value={game.xp} />{" "}{' '}<small className="stat-unit">XP</small></b>{' '}<span className="stat-sub">{lvl.level.title}</span>
         </div>
         {' '}<div className="stat-pill hearts-pill" title="לבבות — לב חדש כל 30 דקות, ומלא בכל יום חדש">
-          <IconHeart size={18} className="ic-heart" /><b>{game.hearts}</b>{' '}<span className="stat-sub">לבבות</span>
+          <IconHeart size={18} className="ic-heart" /><b aria-hidden="true">{game.hearts}</b>{' '}<span className="stat-sub" aria-hidden="true">לבבות</span>{' '}<span className="sr-only">{N.heart(game.hearts)}</span>
         </div>
       </div>
     </section>
@@ -201,6 +203,7 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
 const MONTHS_HE = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
 const WEEKDAYS_HE = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
 export function StreakCalendar({ days, streak, onClose }: { days: string[]; streak: number; onClose: () => void }) {
+  const close = useDismiss(true, onClose) // round 6: X, Escape and Android back all close it
   const now = new Date()
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
   const active = new Set(days)
@@ -208,12 +211,8 @@ export function StreakCalendar({ days, streak, onClose }: { days: string[]; stre
   const shift = (k: number) => setYm(({ y, m }) => { const d = new Date(y, m + k, 1); return { y: d.getFullYear(), m: d.getMonth() } })
   const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth()
   const inMonth = monthGrid(ym.y, ym.m).flat().filter((k): k is string => !!k && active.has(k)).length
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc)
-  }, [onClose])
   return (
-    <div className="cal-backdrop" onClick={onClose} role="presentation">
+    <div className="cal-backdrop" onClick={close} role="presentation">
       <div className="cal-sheet" role="dialog" aria-modal="true" aria-label="לוח הרצף" onClick={e => e.stopPropagation()}>
         <div className="cal-head">
           <button className="cal-nav" onClick={() => shift(-1)} aria-label="החודש הקודם">›</button>
@@ -227,7 +226,7 @@ export function StreakCalendar({ days, streak, onClose }: { days: string[]; stre
             : <div key={`x${i}`} className="cal-day empty" aria-hidden="true" />)}
         </div>
         {' '}<p className="cal-sum"><IconFlame size={16} /> רצף נוכחי: {streak} {streak === 1 ? 'יום' : 'ימים'} · החודש: {inMonth} {inMonth === 1 ? 'יום' : 'ימים'} עם שיעור</p>
-        {' '}<button className="big-btn secondary" onClick={onClose}>סגירה</button>
+        {' '}<button className="big-btn secondary" onClick={close}>סגירה</button>
       </div>
     </div>
   )
@@ -342,17 +341,17 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         {' '}<div>
           <h1 className="page">{rank.title}</h1>
           {' '}<div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}</div>
-          {' '}<div className="rank-line">דרגת מיומנות: {rank.done}/{rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
+          {' '}<div className="rank-line">דרגת מיומנות: {rank.done} מתוך {rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
         </div>
       </section>
 
       <div className="profile-stats">
-        <div><b>{streakOf(game)}</b>{' '}<span>{streakUnit(streakOf(game))}</span></div>
-        {' '}<div><b>{j.counters.lessons}</b>{' '}<span>{unitOf(j.counters.lessons, 'שיעור', 'שיעורים')}</span></div>
-        {' '}<div><b>{j.counters.dec}</b>{' '}<span>{unitOf(j.counters.dec, 'החלטה', 'החלטות')}</span></div>
-        {' '}<div><b>{acc === null ? '—' : `${acc}%`}</b>{' '}<span>דיוק באימון</span></div>
-        {' '}<div><b>{rank.done}/{rank.total}</b>{' '}<span>נקודות יושבות</span></div>
-        {' '}<div><b>{j.counters.hands}</b>{' '}<span>{unitOf(j.counters.hands, 'יד שהגיעה לפלופ', 'ידיים שהגיעו לפלופ')}</span></div>
+        <StatTile value={streakOf(game)} label={streakUnit(streakOf(game))} />
+        {' '}<StatTile value={j.counters.lessons} label={unitOf(j.counters.lessons, 'שיעור', 'שיעורים')} />
+        {' '}<StatTile value={j.counters.dec} label={unitOf(j.counters.dec, 'החלטה', 'החלטות')} />
+        {' '}<StatTile value={acc === null ? '—' : `${acc}%`} label="דיוק באימון" />
+        {' '}<StatTile className="tile-frac" value={`${rank.done} מתוך ${rank.total}`} label="נקודות יושבות" />
+        {' '}<StatTile value={j.counters.hands} label={unitOf(j.counters.hands, 'יד שהגיעה לפלופ', 'ידיים שהגיעו לפלופ')} />
       </div>
       {' '}<h2 className="settings-h">הדרגה שלך</h2>
       {' '}<ol className="league" aria-label="דרגות המיומנות">
@@ -481,7 +480,7 @@ export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string)
   return (
     <div className="shop">
       <h1 className="page">החנות</h1>
-      {' '}<div className="shop-balance"><CoinIcon size={26} /><b>{w.coins}</b>{' '}<span>צ׳יפים של PokerBear</span></div>
+      {' '}<StatTile className="shop-balance" icon={<CoinIcon size={26} />} value={w.coins} label="צ׳יפים של PokerBear" />
       {' '}<p className="profile-note">צוברים צ׳יפים מלימוד: 1 על כל XP, 1 על כל תשובה נכונה, 5 על כל יד בשולחן שהגיעה לפלופ. הצ׳יפים הם כסף של משחק בלבד — אי אפשר לקנות אותם, למכור אותם או להמיר אותם לכסף או לפרסים.</p>
       {' '}<ul className="shop-list">
         {SHOP.map(it => {
@@ -496,7 +495,7 @@ export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string)
               </span>
               {' '}<span className="shop-text">
                 <b>{it.title}</b>
-                {' '}<small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? (worn ? 'בשימוש' : 'שלך') : 'משנה רק את המראה'}</small>
+                {' '}<small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? 'שלך' : 'משנה רק את המראה'}</small>
               </span>
               {' '}{has
                 ? (worn ? <span className="shop-tag">בשימוש</span> : <button className="big-btn secondary shop-btn" onClick={() => { if (it.kind !== 'freeze') onWear({ ...j.look, [it.kind]: it.value }) }}>ללבוש</button>)

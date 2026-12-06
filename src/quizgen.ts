@@ -1,4 +1,4 @@
-import { money, FACTOR } from './stakes'
+import { money, FACTOR, fmtNum } from './stakes'
 // Generated quiz questions: numbers are randomized on every draw, so a
 // second attempt can never be answered from memory — only from understanding.
 import type { QuizQ } from './data'
@@ -78,8 +78,8 @@ export const GEN_TEMPLATES: GenQ[] = [
       const chips = rounds * 15
       return build(
         `בכל סיבוב מלא של השולחן אתה משלם פעם אחת 5 ופעם אחת 10 על ההימורי חובה (הבליינדים) — יחד 15 צ׳יפים. כמה יעלו לך ${rounds} סיבובים?`,
-        `${chips} צ׳יפים = ₪${(chips / 10).toFixed(1)}`,
-        [`${rounds * 10} צ׳יפים = ₪${rounds}`, `${rounds * 25} צ׳יפים = ₪${(rounds * 2.5).toFixed(1)}`, `${rounds * 5} צ׳יפים = ₪${(rounds / 2).toFixed(1)}`],
+        `${chips} צ׳יפים = ₪${fmtNum(chips / 10)}`,
+        [`${rounds * 10} צ׳יפים = ₪${rounds}`, `${rounds * 25} צ׳יפים = ₪${fmtNum(rounds * 2.5)}`, `${rounds * 5} צ׳יפים = ₪${fmtNum(rounds / 2)}`],
         `סיבוב אחד עולה 15 צ׳יפים, אז מכפילים: ${rounds} כפול 15 = ${chips} צ׳יפים. זה מעט מאוד — לכן אין סיבה למהר לשחק ידיים חלשות "כי משעמם".`,
         'orbit-cost',
       )

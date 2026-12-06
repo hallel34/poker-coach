@@ -64,9 +64,18 @@ export function fmtNum(n: number): string {
   if (Number.isInteger(n)) return `${n}`
   return n.toFixed(2) // one format for money: "₪1.50", never "₪1.5" (round 3)
 }
-export function shekel(n: number, factor: number = FACTOR): string {
-  return factor === 1 ? `₪${fmtNum(n)}` : `₪${MARK}${fmtNum(n * factor)}`
+// Round 6: ONE formatter for a final shekel amount. Every "₪" the code builds goes through it,
+// so the same amount is always the same string: "₪2" at ₪0.50/₪1, "₪⁠4" (with the marker) when
+// money() would otherwise scale it again. Never write `₪${n}` by hand.
+export function formatShekel(n: number, factor: number = FACTOR): string {
+  return factor === 1 ? `₪${fmtNum(n)}` : `₪${MARK}${fmtNum(n)}`
 }
+// chips/10 in the base game (₪0.50/₪1) → the user's stake level
+export function shekel(n: number, factor: number = FACTOR): string {
+  return formatShekel(n * factor, factor)
+}
+// for share text, clipboard and speech: the marker is invisible but would travel with the text
+export const plainMoney = (t: string): string => t.split(MARK).join('')
 
 // One format for money (round 3): whole shekels, or two decimals ("₪7.50").
 function scaleLiteral(lit: string, factor: number): string {

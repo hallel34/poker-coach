@@ -68,3 +68,13 @@ export const N = {
   chip: (n: number) => plural(n, 'צ׳יפ', 'צ׳יפים'),
   task: (n: number) => plural(n, 'משימה', 'משימות', true),
 }
+
+// Round 6: one template filler for the code's own strings. "{name}" takes vars.name; a missing,
+// empty or NaN value throws instead of leaving a hole in the sentence.
+export function tpl(template: string, vars: Record<string, string | number | undefined | null>): string {
+  return template.replace(/\{(\w+)\}/g, (_m, k: string) => {
+    const v = vars[k]
+    if (v === undefined || v === null || (typeof v === 'number' && !Number.isFinite(v)) || String(v).trim() === '') throw new Error(`tpl: empty "${k}" in "${template}"`)
+    return String(v)
+  })
+}

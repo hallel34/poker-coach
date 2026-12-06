@@ -6,6 +6,7 @@ import { rankDisplay } from '../../poker'
 import { S } from '../../strings'
 import { RANK_HE } from '../../poker'
 import type { Exercise, Verdict } from '../model'
+import { formatShekel } from '../../stakes'
 
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' } as const
 export function cardName(c: CardT): string { return `${RANK_HE[c.r]} ${S.cards.suit[c.s]}` }
@@ -24,7 +25,7 @@ export function CardRow({ children, label }: { children: ReactNode; label?: stri
   return <div className="xcard-row" dir="ltr" role="group" aria-label={label}>{children}</div>
 }
 // "₪3.50" — always an isolated LTR run inside Hebrew
-export const ils = (n: number) => `⁦₪${Number.isInteger(n) ? n : n.toFixed(2)}⁩`
+export const ils = (n: number) => `⁦${formatShekel(n)}⁩` // one formatter (stakes.ts), kept left-to-right
 
 // what every exercise component receives
 export interface ExProps<P = unknown, A = unknown, V = unknown> {

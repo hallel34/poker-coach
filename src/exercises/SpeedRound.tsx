@@ -1,6 +1,6 @@
 // 12. "סבב מהיר" (bonus after a lesson): 60 seconds of preflop decisions. Swipe right = raise,
-// left = fold, tap = call. Right answers in a row grow the multiplier (×2 at 3, ×3 at 6,
-// ×4 at 10); a wrong answer resets it and says so. No hearts here — it is a bonus. Tap-only: three buttons.
+// left = fold, tap = call. Right answers in a row grow the multiplier (×2 at 3, ×3 at 6 — the top;
+// round 5); a wrong answer resets it and says so. No hearts here — it is a bonus. Tap-only: three buttons.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { play } from '../sound'
 import { haptic } from '../haptics'

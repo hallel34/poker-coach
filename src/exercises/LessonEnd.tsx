@@ -43,7 +43,7 @@ function Ring({ pct, size = 64 }: { pct: number; size?: number }) {
     </svg>
   )
 }
-const timeHe = (s: number) => (s < 60 ? `${s} שניות` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} דקות`)
+const timeHe = (s: number) => (s < 60 ? `${s} שניות` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
 
 export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onSpeed, onShare, idea, practice = false, onAgain }: {
   result: LessonResult; info: EndInfo; onNext?: () => void; nextTitle?: string | null; onExit: () => void; onSpeed?: () => void; onShare?: () => ShareInput; idea: Idea
@@ -72,7 +72,7 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
           <div className="end-cards">
             <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP</span>{' '}<b dir="ltr">+<CountUp to={result.xp} /></b></div>
             {' '}<div className="end-card acc" style={{ ['--d' as string]: 1 }}><span>דיוק</span>{' '}<div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
-            {' '}<div className="end-card time" style={{ ['--d' as string]: 2 }}><span>זמן</span>{' '}<b>{timeHe(result.seconds)}</b></div>
+            {' '}<div className="end-card time" style={{ ['--d' as string]: 2 }}><span>זמן:</span>{' '}<b dir="ltr">{timeHe(result.seconds)}</b></div>
           </div>
           {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}</p>
         </section>

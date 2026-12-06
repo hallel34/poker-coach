@@ -131,7 +131,7 @@ const EXPECTED = {
   'stack-bb': (q) => `${Number(q.q.match(/ערימה של (\d+) צ׳יפים/)[1]) / 10}`,
   'orbit-cost': (q) => {
     const r = Number(q.q.match(/יעלו לך (\d+) סיבובים/)[1])
-    return `${r * 15} צ׳יפים = ₪${((r * 15) / 10).toFixed(1)}`
+    { const v = (r * 15) / 10; return `${r * 15} צ׳יפים = ₪${Number.isInteger(v) ? v : v.toFixed(2)}` } // round 6: one money format
   },
   'pot-odds': (q) => {
     const m = q.q.match(/בקופה יש (\d+) צ׳יפים\. יריב הימר (\d+)/)
@@ -1302,12 +1302,12 @@ t('progress: partial credit — a type right once is "on the way" (half), master
   tp = mastery.recordAnswer(tp, 'select', types[2], false)
   let p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.total, p.pct], [0, 2, 4, 25])
-  assert.equal(skillsMod2.progressLabel(p), '0/4 נקודות יושבות · 2 בדרך')
+  assert.equal(skillsMod2.progressLabel(p), '0 מתוך 4 נקודות יושבות · 2 בדרך')
   tp = mastery.recordAnswer(tp, 'select', types[0], true) // second clean pass -> mastered
   p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.pct], [1, 1, 38])
   assert.equal(mastery.masteryPct(tp, 'select') >= 0, true, 'masteryPct still counts mastered types only')
-  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0/4 נקודות יושבות')
+  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0 מתוך 4 נקודות יושבות')
 })
 t('settings: a save without reload updates the in-memory settings (setup card stays dismissed)', () => {
   const before = stakesMod2.SETTINGS.dismissedSetup
@@ -1739,7 +1739,7 @@ const R = (type, action, actions) => ({ decision: { type, actions }, action })
 t('scoring: a wrong decision in a hand the player WON costs no heart and shows the lucky card', () => {
   const acts = [A('הימור — ₪7', true), A('הימור — ₪40 (הכול)', false, 'hero')]
   const sc = scoring.scoreHand([R('t1', acts[1], acts)])
-  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 0); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
+  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 1, 'round 6: a wrong decision costs a heart even when the hand was won'); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
 })
 t('scoring: a wrong decision in a lost hand costs one heart; right decisions cost none', () => {
   const acts = [A('קיפול', true, 'villain'), A('השוואה — ₪4', false)]
@@ -1747,12 +1747,12 @@ t('scoring: a wrong decision in a lost hand costs one heart; right decisions cos
   assert.equal(sc.hearts, 2); assert.equal(sc.luckyWin, false)
   assert.equal(scoring.scoreHand([R('t1', acts[0], acts)]).hearts, 0)
 })
-t('scoring: "never played" in lessons 1–3 — a bet-SIZE miss costs no heart; a wrong kind of action still does', () => {
+t('scoring (round 6): one heart rule — a bet-SIZE miss costs a heart for beginners too', () => {
   const acts = [A('העלאה ל־₪4', true), A('העלאה ל־₪2', false, 'villain'), A('השוואה — ₪1', false, 'villain')]
   const size = [R('t1', acts[1], acts)], kind = [R('t1', acts[2], acts)]
   assert.equal(scoring.isSizingMiss(size[0]), true); assert.equal(scoring.isSizingMiss(kind[0]), false)
-  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 0)
-  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 0)
   assert.equal(scoring.scoreHand(size).hearts, 1, 'other players: the heart is lost')
   assert.equal(scoring.scoreHand(kind, { gentleSizing: true }).hearts, 1)
   assert.equal(scoring.scoreHand(size, { gentleSizing: true }).wrong, 1, 'still counted as a wrong decision')
@@ -2248,9 +2248,9 @@ t('exercises: a missed card comes back at most twice, never more than once strai
   assert.ok(exm.finished(t2)); assert.equal(exm.progress01(t2), 1)
 })
 
-t('hearts (round 3): every wrong answer costs one, except "close" on an amount and the word-matching card; praise fits the action', () => {
+t('hearts (round 6): every wrong answer costs one, "close" too; matching pays per wrong pair; praise fits the action', () => {
   assert.equal(exm.costsHeart(fakeEx('build-hand', 0), 'incorrect'), true)
-  assert.equal(exm.costsHeart(fakeEx('bet-size', 0), 'close'), false)
+  assert.equal(exm.costsHeart(fakeEx('bet-size', 0), 'close'), true)
   assert.equal(exm.costsHeart(fakeEx('match-terms', 0), 'incorrect'), false)
   assert.equal(exm.costsHeart(fakeEx('decision', 0), 'correct'), false)
   const raise = { ...fakeEx('decision', 0), answer: 'raise' }, fold = { ...fakeEx('decision', 1), answer: 'fold' }
@@ -2349,9 +2349,9 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
   t('smart math: amounts follow the blinds, whole shekels only (no agorot)', () => {
     for (const bb of [1, 2, 4]) for (const n of [0.5, 1, 2.5, 3, 7.5]) assert.ok(Number.isInteger(SM.bbAmount(n, bb)) && SM.bbAmount(n, bb) >= 1)
-    assert.equal(SM.fillAmounts('{bb*3}', 2), `₪${MARK}6`)
-    assert.equal(SM.fillAmounts('{bb*2.5}', 1), `₪${MARK}3`)
-    assert.equal(SM.fillAmounts('{bb}', 4), `₪${MARK}4`)
+    assert.equal(SM.fillAmounts('{bb*3}', 2), '₪6')
+    assert.equal(SM.fillAmounts('{bb*2.5}', 1), '₪3')
+    assert.equal(SM.fillAmounts('{bb}', 4), '₪4')
     assert.ok(SM.isBigBet(75, 100) && !SM.isBigBet(74, 100) && SM.isSmallBet(33, 100) && !SM.isSmallBet(34, 100))
     assert.equal(SM.allInEv(300, 40, 100), 20)
   })
@@ -2632,6 +2632,113 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.equal(P.PLACES.length, 6); assert.equal(P.placeForUnit(9).name, 'שולחן הגמר')
     assert.ok(!P.needsBreak(0, 29 * 60e3, false)); assert.ok(P.needsBreak(0, 30 * 60e3, false)); assert.ok(!P.needsBreak(0, 40 * 60e3, true))
     assert.equal(P.faceFor('bluff-won'), 'smile'); assert.equal(P.faceFor('folded'), 'sour')
+  })
+}
+
+// ---------- Round 6 (item 3): a colon or a period is always followed by a space in Hebrew content ----------
+{
+  const mods = ['content/smartRules', 'scenarios', 'hands', 'terms', 'strings', 'data', 'rules', 'cheatsheet', 'journey', 'content/jargon', 'friday/ladder', 'friday/places']
+  const out = []; let nstr = 0; const seen = new Set()
+  const walk = (v, path, depth = 0) => {
+    if (depth > 9) return
+    if (typeof v === 'string') { nstr++; if (/[א-ת]/.test(v)) for (const m of v.matchAll(/[:.](?=[^\s\d])/g)) { const nx = v.slice(m.index, m.index + 3); if (!/^[.:][.…!?"'״”)\]A-Za-z]/.test(nx)) out.push(`${path}: «${v.slice(Math.max(0, m.index - 12), m.index + 12)}»`) } return }
+    if (v && typeof v === 'object') { if (seen.has(v)) return; seen.add(v); for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`, depth + 1) }
+  }
+  for (const m of mods) walk(await import(`/tmp/pokertest/${m}.js`), m)
+  t(`content: no Hebrew string glues a colon or a period to the next word (${nstr} strings)`, () => {
+    assert.ok(nstr > 3000); assert.deepEqual(out, [])
+  })
+}
+
+// ---------- Round 6: one heart rule, "כמעט" only from content ----------
+{
+  const HP = await import('/tmp/pokertest/heartPolicy.js')
+  const EM = await import('/tmp/pokertest/exercises/model.js')
+  t('heartPolicy: every wrong answer costs one heart; only the first wrong pair in matching is free', () => {
+    for (const exType of ['decision', 'bet-size', 'pot-odds', 'fill-blank', 'build-hand']) {
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'incorrect', exType }), 1, exType)
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'close', exType }), 1, `${exType} close`)
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'correct', exType }), 0)
+    }
+    assert.deepEqual([1, 2, 3].map(n => HP.heartCost({ kind: 'wrong-pair', n })), [0, 1, 1])
+    assert.equal(HP.heartCost({ kind: 'hand-decision', correct: false }), 1); assert.equal(HP.heartCost({ kind: 'hand-decision', correct: true }), 0)
+    // the lesson model and the rules module use the same function
+    assert.equal(EM.costsHeart({ type: 'bet-size' }, 'close'), true); assert.equal(EM.costsHeart({ type: 'decision' }, 'incorrect'), true)
+    assert.equal(EM.costsHeart({ type: 'match-terms' }, 'incorrect', 1), false); assert.equal(EM.costsHeart({ type: 'match-terms' }, 'incorrect', 2), true)
+  })
+  t('near miss: "כמעט" only when the content defines it; fold instead of call is "לא הפעם"', () => {
+    assert.equal(EM.nearMiss({ type: 'decision', answer: 'fold' }, 'call'), false)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25 }, 26), false)
+    assert.equal(EM.nearMiss({ type: 'decision', answer: 'fold', nearMiss: ['check'] }, 'check'), true)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 27), true)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 30), false)
+  })
+}
+
+// ---------- round 6, part C ----------
+{
+  const PK = await import('/tmp/pokertest/poker.mjs')
+  const CO = await import('/tmp/pokertest/coach.js')
+  const EQ = await import('/tmp/pokertest/equity.js')
+  const SMx = await import('/tmp/pokertest/content/smartMath.js')
+  const HB = await import('/tmp/pokertest/hebrew.js')
+  const ST = await import('/tmp/pokertest/stakes.js')
+  t('round 6: a late call after limpers with a speculative hand is not an error; premium limps still are', () => {
+    assert.equal(PK.limpCallVerdict('65s', 'co', 2), 'ok') // suited connector behind two limpers
+    assert.equal(PK.limpCallVerdict('55', 'btn', 1), 'maybe') // playable; the chart would raise it ("אפשרי, אבל…")
+    assert.equal(PK.limpCallVerdict('A5s', 'btn', 1), 'maybe') // in the open range: "אפשרי, אבל…" (a raise is better)
+    assert.equal(PK.limpCallVerdict('AKo', 'btn', 2), 'bad') // never limp a premium hand
+    assert.equal(PK.limpCallVerdict('QQ', 'co', 1), 'bad')
+    assert.equal(PK.limpCallVerdict('K4o', 'btn', 1), 'bad') // junk
+    assert.equal(PK.limpCallVerdict('87s', 'co', 0), 'bad') // nobody limped: open or fold
+    assert.notEqual(PK.limpCallVerdict('33', 'mp', 3), 'bad') // cheap-pair-vs-limpers: three in, a small pair sets mines
+    assert.equal(PK.limpCallVerdict('65s', 'early', 1), 'bad') // an early seat: not a late speculative call
+    const inp = (hole, pos, limpers) => ({ street: 'preflop', hole, board: [], potBefore: 15 + 10 * limpers, toCall: 10, currentBet: 10, heroIn: 0, pos, raiserPos: 'co', limpers })
+    assert.equal(CO.classifyLeak(inp([C(5, 's'), C(5, 'h')], 'btn', 1), 'call'), null)
+    assert.equal(CO.classifyLeak(inp([C(14, 's'), C(13, 'h')], 'btn', 1), 'call'), 'limp')
+  })
+  t('round 6: a pair of 4s before the flop wins ~57% vs one random hand and ~37% vs two (math, not a bug)', () => {
+    const h = [C(4, 's'), C(4, 'h')]
+    const one = EQ.winVsRandom(h, [], 1, 5000), two = EQ.winVsRandom(h, [], 2, 5000)
+    assert.ok(Math.abs(one - 57) <= 3, `vs 1: ${one}`)
+    assert.ok(Math.abs(two - 37) <= 3, `vs 2: ${two}`)
+    assert.ok(two > 100 / 3, 'still better than the fair share of 3 players')
+  })
+  t('round 6: a 3-suited board warns a hand without that suit', () => {
+    const w = PK.boardWarning([C(13, 'c'), C(13, 'd')], [C(9, 'h'), C(5, 'h'), C(2, 'h')], 40)
+    assert.ok(w && /3 /.test(w) && /צבע/.test(w), String(w))
+    assert.equal(PK.boardWarning([C(13, 'h'), C(13, 'd')], [C(9, 'h'), C(5, 'h'), C(2, 'h')], 40), null)
+  })
+  t('round 6: a template with an empty or unknown variable throws instead of leaving a hole', () => {
+    assert.throws(() => SMx.fillAmounts('ומנצחים אותו {value} בלבד', 2))
+    assert.throws(() => HB.tpl('לכל אחד {chips} צ׳יפים', { chips: '' }))
+    assert.throws(() => HB.tpl('מולך {names}', {}))
+    assert.equal(HB.tpl('מולך {names}', { names: 'דני' }), 'מולך דני')
+  })
+  t('round 6: one shekel format; shekel() and formatShekel() give the same string for the same amount', () => {
+    for (const f of [1, 2, 4]) for (const base of [5, 20, 35]) assert.equal(ST.shekel(base / 10, f), ST.formatShekel((base / 10) * f, f))
+    assert.equal(ST.formatShekel(1.5, 1), '₪1.50')
+    assert.equal(ST.plainMoney(ST.formatShekel(4, 2)), '₪4')
+    assert.equal(ST.money(ST.formatShekel(4, 2)), ST.formatShekel(4, 2)) // never scaled twice
+  })
+}
+
+{
+  const FD = await import('/tmp/pokertest/friday/daily.js')
+  t('round 6: daily hand — a 0–100 score and a local, labelled "X% בחרו" line, the same for everyone that day', () => {
+    const hand = FD.fridayHand('2026-12-06')
+    const sh = FD.crowdShares(hand, 0, '2026-12-06')
+    assert.deepEqual(sh, FD.crowdShares(hand, 0, '2026-12-06'))
+    assert.ok(Math.abs(sh.reduce((a, b) => a + b, 0) - 100) <= sh.length)
+    const best = FD.correctIdx(hand.decisions[0])
+    assert.ok(sh[best] >= 50 && sh[best] <= 75, `best ${sh[best]}%`)
+    const line = FD.crowdLine(hand, 0, '2026-12-06')
+    assert.match(line, /^בסימולציה של 1,000 שחקנים: \d+% בחרו "/)
+    const wrong = hand.decisions[0].actions.findIndex(a => !a.correct)
+    assert.match(FD.crowdLine(hand, 0, '2026-12-06', wrong), /בחרו כמוך/)
+    const all = hand.decisions.map(d => FD.correctIdx(d))
+    assert.equal(FD.scoreChoices(hand, all), 100)
+    assert.ok(FD.scoreChoices(hand, [wrong]) < 100)
   })
 }
 

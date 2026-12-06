@@ -55,3 +55,31 @@ export function innerTextScan() {
   for (const rx of RX) for (const m of text.matchAll(rx)) out.push(`${rx.source}: «${text.slice(Math.max(0, m.index - 16), m.index + 16).replace(/\n/g, '⏎')}»`)
   return [...new Set(out)]
 }
+
+// Round 6 (item 6): what TalkBack says — every visible aria-label (and alt/title on images) — under
+// the same rules, plus word pairs that are known to glue ("בשימושבשימוש", "לנצחמול") and empty
+// template slots ("undefined", "NaN", a double space before a period).
+export function ariaScan() {
+  const out = []
+  const RX = [/\d[א-ת]/g, /[א-ת]\d/g, /[א-ת]:[א-תA-Z0-9]/g, /%[א-ת]|[א-ת]%/g, /₪\d+%/g, /undefined|NaN|null/g, /\s{2,}[.,]/g]
+  for (const el of document.querySelectorAll('[aria-label], img[alt]')) {
+    if (!el.checkVisibility() && !el.closest('dialog')) continue
+    const t = (el.getAttribute('aria-label') ?? el.getAttribute('alt') ?? '').replace(/[⁦-⁩⁠‎‏]/g, '')
+    for (const rx of RX) for (const m of t.matchAll(rx)) out.push(`aria ${rx.source}: «${t.slice(Math.max(0, m.index - 16), m.index + 16)}»`)
+  }
+  return [...new Set(out)]
+}
+export const GLUED_WORDS = ['בשימושבשימוש', 'לנצחמול', 'יותרבבאטון', 'המשךקטן', 'הושלמה5', 'לבתשובה', '(בלוקרים)נפתח', 'כחולבשימוש']
+export function wordScan(words) {
+  const text = document.body.innerText.replace(/[⁦-⁩⁠‎‏]/g, '')
+  const parts = []
+  const walk = n => {
+    if (n.nodeType === 3) { parts.push(n.textContent); return }
+    if (n.nodeType !== 1 || n.matches('script, style, .sr-only') || !n.checkVisibility()) return
+    if (n.matches('svg, .xcard, .pcard, .card-run')) { parts.push(' '); return }
+    for (const c of n.childNodes) walk(c)
+  }
+  walk(document.body)
+  const flat = parts.join('').replace(/[⁦-⁩⁠‎‏]/g, '')
+  return words.filter(w => text.includes(w) || flat.includes(w)).map(w => `word: ${w}`)
+}
