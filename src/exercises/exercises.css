@@ -285,4 +285,4 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 .ex-jargon { margin: 2px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.4; }
 .ex-jargon b { color: var(--gold-hi, var(--text)); }
 .ex-screen.speed .speed-top { padding-inline-start: 64px; }
-.end-settle { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; opacity: .85; text-align: center; }
+.end-settle { display: block; margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; opacity: .85; text-align: center; }

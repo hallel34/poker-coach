@@ -35,7 +35,7 @@ try {
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click()
     await p.locator('.game-screen').waitFor()
     let checks = 0, stuck = 0, folds = 0, mineAfterFold = 0
-    for (let k = 0; k < 400 && (checks < 6 || folds < 6); k++) {
+    for (let k = 0; k < 900 && (checks < 6 || folds < 6); k++) {
       await p.waitForTimeout(200)
       const txt = await p.locator('.game-screen').innerText()
       if (await p.locator('.gt-hero.folded').count() && /יש לך כרגע/.test(txt)) mineAfterFold++
@@ -48,7 +48,7 @@ try {
         continue
       }
       const fold = p.locator('.game-screen .actions button.fold')
-      if (await fold.count() && await fold.first().isVisible() && (checks >= 6 || k % 3 === 0)) { await fold.first().click({ timeout: 2000 }).catch(() => {}); folds++; continue }
+      if (await fold.count() && await fold.first().isVisible() && (checks >= 6 || k % 2 === 0)) { await fold.first().click({ timeout: 2000 }).catch(() => {}); folds++; continue }
       const nxt = p.locator('.game-screen button', { hasText: /יד הבאה/ })
       if (await nxt.count() && await nxt.first().isVisible()) { await nxt.first().click({ timeout: 2000 }).catch(() => {}); continue }
       const call = p.locator('.game-screen .actions button.call')
@@ -71,15 +71,19 @@ try {
       if (i) await nodes()
       await p.locator('.hands-node').nth(i).click(); await p.waitForTimeout(600)
       for (let k = 0; k < 4 && !seen; k++) {
-        const said = await p.evaluate(() => [...document.querySelectorAll('.q-text .sr-only')].map(e => ({ sr: e.textContent, vis: e.nextElementSibling?.getAttribute('aria-hidden') })))
-        for (const x of said) { seen++; if (x.vis !== 'true' || /דילג\s+ו|^\s*ו\./.test(x.sr)) bad.push(x.sr) }
+        const said = await p.evaluate(() => [...document.querySelectorAll('.q-text .term-text')].map(e => ({ text: e.textContent, own: [...e.querySelectorAll('.term')].filter(t => t.onclick || t.getAttribute('role') || t.tabIndex >= 0).length })))
+        for (const x of said) { seen++; if (x.own) bad.push(x.text) }
         if (!seen) { const go = p.locator('button:visible', { hasText: /^(התחל|להתחיל|בוא נתחיל|המשך)/ }).first(); if (await go.count()) await go.click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(500) }
       }
     }
     const snap = seen ? await p.locator('.q-text').first().ariaSnapshot() : ''
     assert.deepEqual(bad, [])
     if (seen) {
-      assert.ok(!/- text: ו\./.test(snap), `snapshot: ${snap}`)
+      assert.ok(!/- text: ו\./.test(snap) && !/- (button|link)/.test(snap), `snapshot: ${snap}`)
+      const sit = (await p.locator('.q-text').first().innerText()).trim(), head = sit.slice(0, 15)
+      assert.equal(sit.split(head).length - 1, 1, `the sentence is on the page once: ${sit}`)
+      await p.locator('.q-text .term').first().click(); await p.locator('.term-pop').waitFor({ timeout: 3000 })
+      console.log('  ✓ tapping a term still opens its explanation')
       console.log(`✓ a situation with a term is one text for the reader: ${snap.split('\n')[0].slice(0, 90)}`)
     } else console.log('· no situation with a term on the first cards (unit test covers splitTerms)')
     await ctx.close()

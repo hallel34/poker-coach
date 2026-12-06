@@ -434,7 +434,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {' '}{lastHand?.lucky && (
             <div className="lucky-card" role="note">
               <b>{S.result.luckyTitle}</b>
-              {' '}<span>{S.result.luckyBody}</span>
+              <Sep t=". " /><span>{S.result.luckyBody}</span>
             </div>
           )}
           {' '}{lastHand && !lastHand.lucky && lastHand.forgiven > 0 && <p className="forgiven-note">{S.result.forgivenSizing}</p>}

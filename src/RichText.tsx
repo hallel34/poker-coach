@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, MouseEvent } from 'react'
 import type { TermDef } from './terms'
 import { splitTerms } from './terms'
-import { Said } from './Stat'
 
 // Card codes inside Hebrew sentences ("הפלופ: K♣ 7♦ 2♠") are isolated as
 // left-to-right runs so the bidi algorithm cannot reorder them, and red
@@ -26,15 +25,21 @@ export function withCards(text: string): ReactNode {
 // tapping opens the definition popup without leaving the lesson.
 export function TermText({ text, onTerm }: { text: string; onTerm: (t: TermDef) => void }) {
   const parts = splitTerms(text)
-  // Round 11 (item 13): a screen reader read each tappable term as its own piece ("דילג" … "ו.").
-  // The reader now gets the whole sentence once; the visible pieces (terms, LTR card runs) are hidden from it.
+  // Round 11 (item 13): each tappable term had its own click handler, so Android made it a separate
+  // node and TalkBack read the sentence in pieces ("דילג" … "ו."). Now one handler sits on the whole
+  // sentence (the tap finds its term by data-term): the reader gets one text, nothing is doubled.
   if (!parts.some(p => p.term)) return <>{withCards(text)}</>
+  const onTap = (e: MouseEvent<HTMLSpanElement>) => {
+    const el = (e.target as HTMLElement).closest('[data-term]')
+    if (!el) return
+    e.stopPropagation(); onTerm(parts[Number(el.getAttribute('data-term'))].term!)
+  }
   return (
-    <Said text={text}>
+    <span className="term-text" onClick={onTap}>
       {parts.map((p, i) => (p.term
-        ? <span key={i} className="term" onClick={e => { e.stopPropagation(); onTerm(p.term!) }}>{p.text}</span>
+        ? <span key={i} className="term" data-term={i}>{p.text}</span>
         : <span key={i}>{withCards(p.text)}</span>))}
-    </Said>
+    </span>
   )
 }
 

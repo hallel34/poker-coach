@@ -604,7 +604,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         })}
 
         {/* you: cards above, your plate below (never overlapping), chips beside it */}
-        <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
+        <Sep /><div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
           {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}

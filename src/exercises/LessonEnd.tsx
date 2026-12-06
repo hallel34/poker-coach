@@ -76,9 +76,10 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
             {' '}<div className="end-card acc" role="group" aria-label={`דיוק: ${result.accuracy}%`} style={{ ['--d' as string]: 1 }}><span>דיוק</span>{' '}<Sep t=": " /><div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
             {' '}<div className="end-card time" role="group" aria-label={`זמן: ${timeHe(result.seconds)}`} style={{ ['--d' as string]: 2 }}><span>זמן</span>{' '}<Sep t=": " /><b dir="ltr">{timeHe(result.seconds)}</b></div>
           </div>
-          {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}</p>
-          {/* round 11 (item 8): why "0% מהנקודות יושבות" after a perfect first session */}
-          {pass && <p className="end-settle">נקודה &quot;יושבת&quot; אחרי תשובות נכונות בשני ימים שונים. מה שענית נכון היום יושב אחרי עוד תשובה נכונה ביום אחר.</p>}
+          {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}.
+            {/* round 11 (item 8): why "0% מהנקודות יושבות" after a perfect first session */}
+            {pass && <>{' '}<span className="end-settle">נקודה &quot;יושבת&quot; אחרי תשובות נכונות בשני ימים שונים. מה שענית נכון היום יושב אחרי עוד תשובה נכונה ביום אחר.</span></>}</p>
+
         </section>
       )}
       {' '}{step === 'streak' && (
