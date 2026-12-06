@@ -1,3 +1,4 @@
+import { Dialog } from './Dialog'
 import './exercises/exercises.css'
 import { useMemo, useState } from 'react'
 import type React from 'react'
@@ -64,9 +65,9 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
   if (done) {
     const passed = placementPassed(right, qs.length)
     return (
-      <div className="pause-screen">
+      <Dialog className="pause-screen" labelledBy="placement-end-h" onClose={onExit}>
         <Mascot mood={passed ? 'cheer' : 'idle'} size={56} />
-        {' '}<h2>{passed ? 'עברת את הבדיקה' : 'כדאי לעבור את השיעורים'}</h2>
+        {' '}<h2 id="placement-end-h">{passed ? 'עברת את הבדיקה' : 'כדאי לעבור את השיעורים'}</h2>
         {' '}<p className="complete-line"><b>{right}/{qs.length}</b> תשובות נכונות</p>
         {' '}<p>{passed ? `השיעורים של "${idea.title}" סומנו כהושלמו, וקיבלת עליהם XP. היום נספר ברצף וביעד היומי. אפשר תמיד לחזור אליהם מהמסלול.` : `צריך ${PLACEMENT_PASS} נכונות כדי לדלג. השיעורים עוברים מהר למי שכבר מכיר.`}</p>
         {passed
@@ -75,7 +76,7 @@ export default function Placement({ idea, progress, onSave, onPass, onStartLesso
               <button className="big-btn" onClick={onStartLesson}>להתחיל את השיעור</button>
               {' '}<button className="big-btn secondary" style={{ marginTop: 8 }} onClick={onExit}>חזרה למסלול</button>
             </>}
-      </div>
+      </Dialog>
     )
   }
 

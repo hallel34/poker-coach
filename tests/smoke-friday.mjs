@@ -35,6 +35,7 @@ const newUser = async (extra = {}) => {
 const scan = async (p, tag) => { for (const x of await p.evaluate(innerTextScan)) glue.add(`[${tag}] ${x}`) }
 const noHScroll = async (p, tag) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `no horizontal scroll: ${tag}`)
 const openFriday = async p => {
+  await p.waitForTimeout(400) // round 9: a closed result dialog gives back its history step first
   await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(400)
   await p.locator('.friday-entry').click(); await p.locator('.fr-home').waitFor()
 }

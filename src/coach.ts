@@ -235,3 +235,12 @@ export function classifyLeak(inp: DecisionInput, action: ActionKind): LeakType |
   }
   return null
 }
+
+// round 9: "when you hit, you are still behind" — built from the hand itself (the ace/king version
+// was said about 9-2 and 8-7 too)
+export function hitLine(hole: { r: number }[]): string {
+  const hi = Math.max(hole[0].r, hole[1].r), lo = Math.min(hole[0].r, hole[1].r)
+  if (hole[0].r === hole[1].r) return 'וזוג קטן מול העלאה צריך לפגוע בשלישייה כדי לנצח, וזה קורה בערך פעם אחת מכל שמונה.'
+  if (hi >= 13) return `ורוב הפעמים שתפגע ב${hi === 14 ? 'אס' : 'מלך'}, למי שהעלה יהיה אותו זוג עם קלף שני חזק משלך.`
+  return lo <= 6 ? 'וכשתפגע בזוג, הקלף השני שלך חלש, ולמי שהעלה יש בדרך כלל קלפים גבוהים יותר.' : 'וגם כשתפגע בזוג, למי שהעלה יש בדרך כלל קלף גבוה יותר או זוג גדול יותר.'
+}

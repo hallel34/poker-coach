@@ -15,7 +15,7 @@ import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
 import { streakUnit, plusXp, xpAmount, N, unitOf } from './hebrew'
-import { StatTile } from './Stat'
+import { StatTile, Sep } from './Stat'
 import { useDismiss } from './useDismiss'
 import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
@@ -310,10 +310,10 @@ export function Celebrations({ items, onDone, toastOnly = false }: { items: Cele
         <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
         {' '}<span className="cel-text">
           <span className="cel-kicker">{cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
-          {' '}<b>{cur.title}</b>
-          {' '}{cur.sub && <span className="cel-sub">{cur.sub}</span>}
+          {' '}<Sep /><b>{cur.title}</b>
+          {' '}{cur.sub && <><Sep /><span className="cel-sub">{cur.sub}</span></>}
         </span>
-        {' '}{cur.xp > 0 && <span className="cel-xp">{plusXp(cur.xp)}</span>}
+        {' '}{cur.xp > 0 && <><Sep /><span className="cel-xp">{plusXp(cur.xp)}</span></>}
       </div>
     </div>
   )
@@ -387,8 +387,8 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
             </div>
           )
         })}
-        <div className="cb-legend"><span><i className="lg-acc" />דיוק</span>{' '}<span><i className="lg-m" />נקודות יושבות</span></div>
-        {' '}<p className="profile-note">{S.stats.explain}</p>
+        <Sep t=". " /><div className="cb-legend"><span><i className="lg-acc" />דיוק</span>{' '}<Sep /><span><i className="lg-m" />נקודות יושבות</span></div>
+        <Sep t=". " /><p className="profile-note">{S.stats.explain}</p>
       </div>
 
       <h2 className="settings-h">התקדמות לפי שבוע</h2>
@@ -402,7 +402,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           </div>
         ))}
       </div>
-      {' '}<div className="cb-legend"><span><i className="lg-dec" />החלטות</span>{' '}<span><i className="lg-acc" />מתוכן נכונות</span></div>
+      {' '}<Sep t=". " /><div className="cb-legend"><span><i className="lg-dec" />החלטות</span>{' '}<Sep /><span><i className="lg-acc" />מתוכן נכונות</span></div>
       </>}
 
       <h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2>
@@ -413,8 +413,8 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
             <div key={a.id} className={`ach${got ? ' got' : ''}`}>
               <span className="ach-icon">{got ? <AchIcon name={a.icon} /> : <IconLock size={18} />}</span>
               {' '}<b>{a.title}</b>
-              {' '}<span className="ach-desc">{a.desc}</span>
-              {' '}<span className="ach-xp">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span>
+              {' '}<Sep t=". " /><span className="ach-desc">{a.desc}</span>
+              {' '}<Sep t=". " /><span className="ach-xp">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span><Sep t=". " />
             </div>
           )
         })}
@@ -498,7 +498,7 @@ export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string)
               </span>
               {' '}<span className="shop-text">
                 <b>{it.title}</b>
-                {' '}<small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? 'שלך' : 'משנה רק את המראה'}</small>
+                {' '}<Sep /><small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? 'שלך' : 'משנה רק את המראה'}</small>
               </span>
               {' '}{has
                 ? (worn ? <span className="shop-tag">בשימוש</span> : <button className="big-btn secondary shop-btn" onClick={() => { if (it.kind !== 'freeze') onWear({ ...j.look, [it.kind]: it.value }) }}>ללבוש</button>)

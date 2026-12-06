@@ -2,7 +2,7 @@
 //  1. "גודל ההימור": leave a lesson mid-way, come back — the slider is live, nothing graded before you touch it
 //  2. every dialog (exit lesson, lesson end, speed round, head to head exit) closes with its X, Escape and back
 //  3. "עצור!" stops the story on the FIRST tap — 10 out of 10
-//  4. the table: 25+ hands with no stall, every action answered within 1.2 s by the first bot
+//  4. the table: 25+ hands with no stall, every action answered within 2.5 s (round 9)
 //  5. the quick-practice tab has the speed run entry with the ×2 / ×3 rule
 //  6. Chrome's accessibility tree (what TalkBack reads) has no glued names on the screens we pass
 import assert from 'node:assert/strict'
@@ -146,9 +146,11 @@ try {
     console.log('✓ head to head: "יציאה" asks first; Escape / back keep the hand; "לצאת" leaves')
     await ctx.close()
   }
-  // ---------- 4. the table: 25+ hands, no stall, first bot ≤ 1.2 s ----------
+  // ---------- 4. the table: 25+ hands, no stall, whole wait ≤ 2.5 s (round 9) ----------
   {
     const { ctx, p } = await fresh()
+    // round 9: "no stall" over 25 hands runs with fast bots (smoke-r9 times both speeds against 2.5 s)
+    await p.evaluate(() => { const k = 'poker-coach-prefs-v1'; const v = JSON.parse(localStorage.getItem(k) ?? '{}'); v.botSpeed = 'fast'; localStorage.setItem(k, JSON.stringify(v)) })
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText('שב לשולחן').click(); await p.locator('.game-screen').waitFor()
     let hands = 0, slow = 0, actions = 0, lastNo = null
     const t0 = Date.now()
@@ -162,16 +164,16 @@ try {
         const i = Math.floor(Math.random() * Math.min(2, await btns.count()))
         await btns.nth(i).click().catch(() => {}); actions++
         const a = Date.now()
-        // the first bot answers within 1.2 s (or the hand moves on)
+        // round 9 (owner): bots think 0.6–0.9 s each, the whole wait ≤ 2.5 s (was 1.2 s in round 8)
         await p.waitForFunction(l => document.querySelector('.gt-title')?.innerText !== l || !!document.querySelector('.gt-dock .actions button:not([disabled])') || !document.querySelector('.gt-waiting'), label, { timeout: 4000 }).catch(() => {})
-        if (Date.now() - a > 1700) slow++
+        if (Date.now() - a > 2500) slow++
         lastNo = label
         continue
       }
       await p.waitForTimeout(250)
     }
     assert.ok(hands >= 25, `played ${hands} hands`)
-    assert.ok(slow <= 2, `${slow} of ${actions} actions waited over 1.2 s (+ test overhead)`)
+    assert.ok(slow <= 2, `${slow} of ${actions} actions waited over 2.5 s`)
     assert.ok(!errors.some(e => /watchdog/.test(e)), 'the watchdog never fired')
     console.log(`✓ table: ${hands} hands, ${actions} actions, no stall (${slow} slow answers)`)
     void lastNo

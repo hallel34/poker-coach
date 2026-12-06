@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Dialog } from './Dialog'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { shuffleArr } from './shuffle'
 import type { ReactNode } from 'react'
 import type { Idea } from './scenarios'
@@ -31,6 +32,7 @@ import type { ShareInput } from './share'
 import { S } from './strings'
 import { plusXp, xpAmount, leadSentence, restAfterLead, N } from './hebrew'
 import { scoreHand } from './scoring'
+import { Sep } from './Stat'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -295,7 +297,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     <div className="lesson-top">
       <button className="x-btn" onClick={onExit} aria-label="סגור"><IconClose size={22} /></button>
       {' '}<div className="pbar-track"><div className="pbar-fill" style={{ width: `${Math.min(100, Math.round(frac * 100))}%` }} /></div>
-      {' '}<Hearts n={heartsLeft} />
+      {' '}<Hearts n={heartsLeft} />{' '}<Sep t=". " />
     </div>
   )
 
@@ -349,10 +351,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     rows.sort((x, y) => order[x.status] - order[y.status])
     const toStrengthen = rows.filter(r => r.status === 'missed')
     return shell(
-      <div className="pause-screen complete-screen">
+      <Dialog className="pause-screen complete-screen" labelledBy="complete-h" onClose={onExit}>
         {!reinforce && <Confetti />}
         <Mascot mood="cheer" size={44} />
-        {' '}<h2>השיעור הושלם</h2>
+        {' '}<h2 id="complete-h">השיעור הושלם</h2>
         {' '}{streakMilestone && (
           <div className="streak-milestone" role="status">
             <span className="sm-flame" aria-hidden="true">{streakMilestone}</span>
@@ -397,7 +399,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             ? <button className="big-btn secondary" onClick={nextTitle ? onNext : onExit}>{nextTitle ? S.complete.next(nextTitle) : S.complete.home}</button>
             : nextTitle && <button className="big-btn secondary" onClick={onExit}>{S.complete.home}</button>}
         </div>
-      </div>,
+      </Dialog>,
     )
   }
 
@@ -442,13 +444,13 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
                 <div className="review-head">
                   <span className={`review-mark ${r.action.correct ? 'ok' : 'bad'}`}>{r.action.correct ? <IconCheck size={14} /> : <IconX size={14} />}</span>
                   {' '}<span className="review-pick">{r.action.label}</span>
-                  {' '}<span className="street-chip">{STREET_HE[r.decision.street]}</span>
+                  {' '}<Sep /><span className="street-chip">{STREET_HE[r.decision.street]}</span>
                 </div>
                 {' '}{reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
                 {' '}{r.decision.type && <div className={`review-skill ${r.action.correct ? 'ok' : 'bad'}`}>
                   <span>הנקודה: {spotLabel(r.decision.type)}</span>
-                  {' '}{!r.action.correct && reviewNote?.(r.decision.type) && <span className="review-next">{reviewNote(r.decision.type)}</span>}
+                  {' '}{!r.action.correct && reviewNote?.(r.decision.type) && <><Sep t=". " /><span className="review-next">{reviewNote(r.decision.type)}</span></>}
                 </div>}
                 <RuleBox type={r.decision.type} folded />
                 {' '}{openWhy.has(i) ? (
@@ -465,8 +467,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {' '}{handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
           <div className="hand-score">
             <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת</span>
-            {' '}{lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(lastHand.hearts)}</span>}
-            {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}</span>}
+            {' '}{lastHand && lastHand.hearts > 0 && <><Sep t=". " /><span className="hand-score-hearts">{S.hearts.lost(lastHand.hearts)}</span></>}
+            {lastHand && lastHand.wrong === 0 && <>{' '}<Sep t=". " /><span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}</span></>}
           </div>
         </div>
 
@@ -501,7 +503,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       <div className="play-scroll" ref={playScrollRef}>
         <div className="hand-meta">
           <span className="street-pill">{STREET_HE[decision.street]}</span>
-          {' '}<span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
+          {' '}<Sep /><span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
         </div>
         {' '}<h1 className="hand-title">{hand.title}</h1>
         {' '}{history.length > 0 && (
@@ -545,14 +547,14 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {' '}<div className="action-dock">
           <div className="dock-meta">
             <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-            {' '}{odds && odds.improveNext !== null
+            {' '}<Sep />{odds && odds.improveNext !== null
               ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>
               : <span className="muted">ההסבר בסוף היד</span>}
           </div>
-          {' '}{shownActions.map(a => (
+          {' '}{shownActions.map(a => (<Fragment key={`${handIdx}-${stepIdx}-${a.label}`}>{' '}
             <button key={`${handIdx}-${stepIdx}-${a.label}`} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
               <span className="act-dot" aria-hidden="true" />{a.label}
-            </button>
+            </button></Fragment>
           ))}
         </div>
       </div>

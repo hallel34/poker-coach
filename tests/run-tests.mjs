@@ -2867,4 +2867,52 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---------------- round 9 ----------------
+{
+  const CO9 = await import('/tmp/pokertest/coach.js')
+  const P9 = await import('/tmp/pokertest/poker.mjs')
+  const TE9 = await import('/tmp/pokertest/tableEngine.js')
+  const J9 = await import('/tmp/pokertest/journey.js')
+  const D9 = await import('/tmp/pokertest/daily.js')
+  const C = (r, s) => ({ r, s })
+  t('round 9: the "when you hit" sentence is built from the hand — ace/king only when the hand has one', () => {
+    assert.match(CO9.hitLine([C(14, 's'), C(5, 'd')]), /באס/)
+    assert.match(CO9.hitLine([C(13, 's'), C(7, 'd')]), /במלך/)
+    for (const h of [[C(9, 's'), C(2, 'd')], [C(8, 's'), C(7, 'd')], [C(12, 's'), C(10, 'd')]]) {
+      const line = CO9.hitLine(h)
+      assert.doesNotMatch(line, /אס|מלך/, `${JSON.stringify(h)}: ${line}`)
+    }
+    assert.match(CO9.hitLine([C(9, 's'), C(2, 'd')]), /הקלף השני שלך חלש/)
+  })
+  t('round 9: a pair limping behind 2+ limpers is "ok" from any seat; first in (no limpers) stays a mistake', () => {
+    assert.equal(P9.limpCallVerdict('77', 'early', 2), 'ok')
+    assert.equal(P9.limpCallVerdict('77', 'mp', 3), 'ok')
+    assert.equal(P9.limpCallVerdict('77', 'mp', 0), 'mistake')
+    assert.equal(P9.limpCallVerdict('77', 'early', 1), 'mistake')
+  })
+  t('round 9: shared pots name every winner (formatWinners): 2 and 3 winners, with and without you', () => {
+    const seats = [{ name: 'אתה' }, { name: 'דני' }, { name: 'רון' }, { name: 'מיכל' }]
+    const m = c => `${c} צ׳יפים`
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [0, 2] }], m), 'הקופה (120 צ׳יפים) התחלקה לך ולרון')
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [1, 2] }], m), 'הקופה (120 צ׳יפים) התחלקה לדני ולרון')
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [1, 2, 3] }], m), 'הקופה (120 צ׳יפים) התחלקה לדני, לרון ולמיכל')
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [0, 1, 3] }], m), 'הקופה (120 צ׳יפים) התחלקה לך, לדני ולמיכל')
+    assert.doesNotMatch(TE9.potLine(seats, [{ amount: 120, winners: [1, 3] }], m), /לך/)
+  })
+  t('round 9: table decisions count in "דיוק לפי רעיון" (ideaExtra)', () => {
+    let j = J9.emptyJourney()
+    assert.equal(J9.ideaStats(j).find(x => x.idea === 'select').acc, null)
+    j = J9.recordExtraDecisions(j, 1, 1, new Date(), 'select')
+    j = J9.recordExtraDecisions(j, 1, 0, new Date(), 'select')
+    j = J9.recordExtraDecisions(j, 1, 1, new Date(), 'draws')
+    const st = J9.ideaStats(j)
+    assert.equal(st.find(x => x.idea === 'select').acc, 50)
+    assert.equal(st.find(x => x.idea === 'draws').acc, 100)
+    assert.equal(j.counters.dec, 3)
+  })
+  t('round 9 decision: every daily challenge has its fixed "למה זה חשוב" line (no invented "X% chose")', () => {
+    for (const s of D9.dailyBank()) assert.ok(s.money && s.money.length > 20, s.id)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
