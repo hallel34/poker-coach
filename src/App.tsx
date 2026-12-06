@@ -270,6 +270,10 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
         {' '}{prefs.reminder && <input type="time" className="acc-input reminder-time" value={prefs.reminder} onChange={e => onPrefs({ ...prefs, reminder: e.target.value || '20:00' })} aria-label="שעת התזכורת" />}
       </div>
       {' '}<label className="toggle-row">
+        <input type="checkbox" checked={prefs.botSpeed === 'fast'} onChange={e => onPrefs({ ...prefs, botSpeed: e.target.checked ? 'fast' : 'normal' })} />
+        {' '}<span>מהירות בוטים בשולחן: מהיר (בלי זמן חשיבה)</span>
+      </label>
+      {' '}<label className="toggle-row">
         <input type="checkbox" checked={prefs.tapOnly === true} onChange={e => onPrefs({ ...prefs, tapOnly: e.target.checked })} />
         {' '}<span>תרגילים בהקשה בלבד, בלי גרירה והחלקה (מופעל לבד כשהמכשיר מבקש פחות תנועה)</span>
       </label>
@@ -898,7 +902,7 @@ function PokioApp() {
         idea={idea}
         trainerProgress={trainerProgress}
         onTrainerSave={saveTrainer}
-        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), idea.id)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
         hearts={game.hearts}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
         tapOnly={prefs.tapOnly === true || reducedMotion()}
@@ -979,7 +983,7 @@ function PokioApp() {
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={(n?: number) => updateGame(g => refillHearts(g, new Date(), n))}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
-        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), node.idea)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
         onComplete={(gain, r) => { updateGame(g => ({ ...recordLessonResult(g, node.id, r.correct, r.decisions, r.missedTypes), xp: g.xp + gain })); updateJourney(j => recordLesson(j, `ידיים מלאות · ${ideaOf(node.idea!).title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
         onShare={() => {
@@ -1112,7 +1116,7 @@ function PokioApp() {
             {' '}<span className="cs-dots" aria-hidden="true">{Array.from({ length: CHALLENGE_HANDS }, (_, i) => <i key={i} className={i < challengeHands ? 'on' : ''} />)}</span>
           </div>
         )}
-        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={ok => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0))} onHandDone={() => {
+        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))} onHandDone={() => {
           completeNodeOnce('table', TABLE_XP); updateJourney(j => { const n = recordHand(j); return { ...n, wallet: earn(n.wallet, COINS.perHand) } })
           if (view.challenge) {
             const idea = view.challenge
@@ -1202,7 +1206,7 @@ function PokioApp() {
           progress={trainerProgress}
           onSave={saveTrainer}
           onBack={() => setView({ kind: 'path' })}
-          onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+          onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), view.idea)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
           onXp={xp => updateGame(g => ({ ...g, xp: g.xp + xp }))}
           onFinish={finishCoinSession}
           endInfo={() => ({

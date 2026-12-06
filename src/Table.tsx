@@ -1,3 +1,5 @@
+import type { IdeaId } from './scenarios'
+import { loadPrefs } from './prefs'
 import { money, shekel, fmtNum } from './stakes'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -8,7 +10,7 @@ import {
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
-import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
+import { hitLine, coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
 import type { MatchSpot } from './friday/ladder'
 import { tableOdds, winVsRandom, bbDefence } from './equity'
 import { play } from './sound'
@@ -106,7 +108,7 @@ export interface TableMatch {
   onExit: () => void
 }
 
-export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match }: { onHandDone?: () => void; onDecision?: (ok: boolean) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
+export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match }: { onHandDone?: () => void; onDecision?: (ok: boolean, idea: IdeaId) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
   useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } return 0 })
   useEffect(() => () => { if (match) { setSittingOut([]); setBotNames(botNamesFor(localNickname(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [h, setH] = useState<HSB | null>(null)
@@ -130,6 +132,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const [sizer, setSizer] = useState<{ sig: string; to: number } | null>(null) // round 3: the bet/raise slider after the flop
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const firstBot = useRef(true)
+  const heroAt = useRef(Date.now())
   const defCache = useRef<{ key: string; ok: boolean }>({ key: '', ok: false })
 
   const start = () => {
@@ -222,7 +225,12 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     if (h.seats[idx].isHero) { firstBot.current = true; return }
     // round 8: the wait after the player's move is capped at 1.2 s for the whole orbit — the first
     // bot "thinks" 450 ms, each next one 250 ms (4 bots = 1.2 s), with "X חושב…" on screen.
-    const ms = firstBot.current ? 450 : 250
+    // round 9: each bot "thinks" 0.6–0.9 s (normal) or 0.2–0.3 s (fast, "מהירות בוטים" in המשחק שלי),
+    // and the whole wait from the player's tap until the player can act again stays under 2.4 s
+    const fast = loadPrefs().botSpeed === 'fast'
+    const want = fast ? (firstBot.current ? 300 : 200) : (firstBot.current ? 900 : 600)
+    const left = BOT_BUDGET_MS - (Date.now() - heroAt.current)
+    const ms = Math.max(120, Math.min(want, left / Math.max(1, botsBeforeHero(h, idx))))
     firstBot.current = false
     timer.current = setTimeout(() => {
       setH(prev => {
@@ -287,7 +295,9 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       const strong = inOpenRange(cls, 'bb')
       if (kind === 'check') return strong
         ? `✓ מאמן: צ׳ק בסדר גמור — כבר שמת 10 צ׳יפים (₪1) ואתה רואה פלופ בחינם; עם ${plain} אפשר גם להעלות, אבל לא חייבים.`
-        : `✓ מאמן: צ׳ק נכון — כבר שמת 10 צ׳יפים (₪1), אז עם ${plain} פשוט רואים פלופ בחינם ולא שמים עוד כסף על יד בינונית.`
+        : inOpenRange(cls, 'btn')
+          ? `✓ מאמן: צ׳ק נכון — כבר שמת 10 צ׳יפים (₪1), אז עם ${plain} פשוט רואים פלופ בחינם ולא שמים עוד כסף על יד בינונית.`
+          : `✓ מאמן: צ׳ק נכון — ${plain} היא יד חלשה, אבל הצ׳ק בחינם: כבר שמת 10 צ׳יפים (₪1) ורואים פלופ בלי לשים עוד.`
       if (kind === 'raise') return strong
         ? `✓ מאמן: העלאה טובה — ${plain} חזקה מספיק כדי לקחת את ההובלה גם ממקום ההימור החובה הגדול.`
         : `✗ מאמן: חבל על הכסף — עם ${plain} ממקום ההימור החובה הגדול לא מעלים; צ׳ק היה נותן לך פלופ בחינם.`
@@ -333,7 +343,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     }
     // round 7 (c): a strong hand that calls where the re-raise was best — playable, not a mistake
     if (mine === 'call' && rec === '3bet' && isStrongCaller(cls)) return `• מאמן: אפשרי, אבל להעלות עדיף. ${plain} חזקה מספיק להעלאה חוזרת, שבונה קופה ליד חזקה. גם לשלם זה לא טעות.`
-    if (rec === 'fold') return `✗ מאמן: המהלך הנכון הוא לקפל — ${plain} חלשה מדי מול העלאה, ורוב הפעמים שתפגע באס או במלך, למישהו יהיה אותו זוג עם קלף שני חזק משלך.`
+    if (rec === 'fold') return `✗ מאמן: המהלך הנכון הוא לקפל — ${plain} חלשה מדי מול העלאה, ${hitLine(hero.hole!)}`
     if (rec === 'call') return `✗ מאמן: המהלך הנכון הוא לשלם ולהישאר — ${plain} מספיק טובה לראות פלופ מול ההעלאה שלו, במיוחד אם תפגע חזק.`
     return `✗ מאמן: המהלך הנכון הוא להעלות מעליו — ${plain} היא מהידיים הכי חזקות שיש, ורק לשלם איתה מבזבז את הכוח שלה.`
   }
@@ -378,15 +388,27 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     }
   }
 
+  // round 9: which of the five ideas this table decision trains ("דיוק לפי רעיון" in the profile)
+  const decisionIdea = (kind: string): IdeaId => {
+    const [a, b] = hero.hole!
+    const weakAce = (a.r === 14 || b.r === 14) && Math.min(a.r, b.r) <= 9 && a.r !== b.r
+    if (h.street === 'preflop') {
+      if (h.raises > 0 && h.currentBet > 10 && !(heroPos === 'bb' && h.currentBet <= 10)) return weakAce ? 'weakace' : 'reads'
+      if (weakAce) return 'weakace'
+      return kind === 'raise' ? 'raise' : 'select'
+    }
+    return estimateOuts([a, b], h.board).outs > 0 && h.board.length < 5 ? 'draws' : weakAce ? 'weakace' : 'reads'
+  }
   const act = (kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', amount?: number) => {
     setSizer(null)
+    heroAt.current = Date.now() // round 9: the bots' wait is counted from this tap
     const line = coachFor(kind, kind === 'raise' ? amount : undefined)
     // Session leak tally: classify the decision BEFORE it is applied.
     const leak = classifyLeak(decisionInput(), kind)
     if (leak) setLeaks(prev => ({ ...prev, [leak]: (prev[leak] ?? 0) + 1 }))
     // round 8: every table decision counts in the profile. Preflop: the coach's mark (✗ = mistake;
     // ✓ and "אפשרי, אבל…" are not). After the flop: the same leak tally the session summary uses.
-    onDecision?.(line ? !line.startsWith('✗') : !leak)
+    onDecision?.(line ? !line.startsWith('✗') : !leak, decisionIdea(kind))
     const postLine = leak && h.street !== 'preflop' && !h.postMistake ? LEAK_TAKEAWAY[leak] : undefined
     // the smart rules this decision touches (coachEngine.ts): one bubble a hand, ≤ 2 rules in the summary
     const hits = h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river' ? ruleHits(ruleSpot(kind, amount)) : []
@@ -709,6 +731,17 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
 }
 
 // One smart-rule bubble (coachEngine.ts): the rule's title and sentence, and its reason behind "למה?".
+// round 9: how many bots act, from this one, before it is the player's turn again (or the street ends)
+const BOT_BUDGET_MS = 2400
+function botsBeforeHero(h: { seats: { isHero?: boolean; folded: boolean; allin?: boolean }[] }, from: number): number {
+  let n = 0
+  for (let k = 0; k < h.seats.length; k++) {
+    const s = h.seats[(from + k) % h.seats.length]
+    if (s.isHero) break
+    if (!s.folded && !s.allin) n++
+  }
+  return n
+}
 // No coach name or picture (the owner's notes).
 function RuleBubble({ id }: { id: string }) {
   const r = RULE_BY_ID[id]

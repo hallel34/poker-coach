@@ -408,7 +408,7 @@ export function limpCallWhy(cls: string, pos: Position, limpers: number): LimpCa
   if (pos === 'sb' && limpers >= 2) return 'sb'
   if (isStrongCaller(cls)) return 'strong'
   if (LATE_SEATS.includes(pos) && (isSpeculative(cls) || inOpenRange(cls, pos))) return 'late'
-  if (parseClass(cls).pair && limpers >= 3 && pos !== 'early') return 'pairs'
+  if (parseClass(cls).pair && limpers >= 2) return 'pairs' // round 9: set mining with 2+ limpers is playable from any seat
   return 'none'
 }
 export const limpCallVerdict = (cls: string, pos: Position, limpers: number): LimpCallVerdict => (limpCallWhy(cls, pos, limpers) === 'none' ? 'mistake' : 'ok')

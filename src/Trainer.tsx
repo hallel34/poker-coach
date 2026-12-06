@@ -1,3 +1,4 @@
+import { Labeled } from './Stat'
 import { withCards } from './RichText'
 import RuleBox from './RuleBox'
 import { useRef, useState } from 'react'
@@ -171,6 +172,9 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
               {ok ? <><MarkText text="✓ נכון." /> {withCards(spot.why)}</> : <MarkText text="✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם." />}
             </div>
           </div>
+          {' '}{ok && spot.money && <p className="daily-money"><Labeled title="למה זה חשוב">{spot.money}</Labeled></p>}
+          {/* round 9 decision: no "X% מהשחקנים בחרו" line here — there is no server, so no real players'
+              data; a fixed line per challenge (its cost over an evening) replaces it. */}
           {' '}{ok && <RuleBox type={spot.type} />}
           {ok
             ? <button className="big-btn" style={{ marginTop: 10 }} onClick={onExit}>חזרה להיום שלי</button>
