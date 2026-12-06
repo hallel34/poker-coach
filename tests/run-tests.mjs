@@ -97,7 +97,7 @@ t('plain Hebrew hand spelling', () => {
   assert.equal(handPlain(C(8, 's'), C(8, 'd')), 'זוג שמיניות')
   assert.equal(classPlain('QJs'), 'מלכה ו־נסיך, באותו צבע')
   assert.equal(classPlain('AK'), 'אס ו־מלך') // no suit letter -> no invented suit
-  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
+  assert.ok(plainify('עם A4o מול העלאה').includes('אס ו־4, לא באותו צבע (A4o)'))
   assert.ok(plainify('פותחים A8s+ כאן').includes('ומעלה'))
 })
 t('generated quiz: >=6 templates, answers self-consistent, numbers vary', () => {
@@ -190,10 +190,10 @@ t('plainify: plain numbers survive untouched, real hand codes still spelled out'
   assert.equal(plainify('הימר 75 צ׳יפים מתוך 250'), 'הימר 75 צ׳יפים מתוך 250')
   assert.equal(plainify('פתיחה ל־25–30 צ׳יפים (2.5–3BB)'), 'פתיחה ל־25–30 צ׳יפים (2.5–3BB)')
   assert.equal(plainify('בקופה 65, צריך כ־25%'), 'בקופה 65, צריך כ־25%')
-  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
-  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('22 (זוג שניות)'))
-  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('TT (זוג עשיריות)'))
-  assert.ok(plainify('משחקים 76s מהכפתור').includes('76s (7 ו־6, באותו צבע)'))
+  assert.ok(plainify('עם A4o מול העלאה').includes('אס ו־4, לא באותו צבע (A4o)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('זוג שניות (22)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('זוג עשיריות (TT)'))
+  assert.ok(plainify('משחקים 76s מהכפתור').includes('7 ו־6, באותו צבע (76s)'))
 })
 
 // --- display forms: a ten is "10", never "T" (user screenshot, 2026-11-22) ---
@@ -2949,6 +2949,18 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.equal(j.counters.dec, 5)
     assert.equal(J10.ideaStats(j).find(x => x.idea === 'select').acc, 67)
     assert.equal(J10.ideaStats(j).find(x => x.idea === 'raise').acc, 100)
+  })
+}
+
+{
+  const CO10 = await import('/tmp/pokertest/coach.js')
+  t('round 10: BB check with 7‑2 — the tip says "יד חלשה, אבל הצ׳ק בחינם", never "יד בינונית"', () => {
+    const a = CO10.coachAdvice({ street: 'preflop', pos: 'bb', currentBet: 10, hole: [{ r: 7, s: 's' }, { r: 2, s: 'd' }], board: [] })
+    assert.match(a.why, /יד חלשה, אבל הצ׳ק בחינם/); assert.doesNotMatch(a.why, /בינונית/)
+  })
+  t('round 10: hand codes are written Hebrew first, the code in brackets ("זוג עשיריות (TT)")', () => {
+    assert.ok(plainify('זוגות TT').includes('(TT)'))
+    assert.doesNotMatch(plainify('גם JTs כאן'), /JTs \(/)
   })
 }
 

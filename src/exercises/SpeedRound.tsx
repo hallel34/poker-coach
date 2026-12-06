@@ -13,6 +13,7 @@ import { withCards } from '../RichText'
 import { Bear } from '../Brand'
 import { IconArrowLeft, IconArrowRight } from '../Icons'
 import { kv } from '../hebrew'
+import { Sep } from '../Stat'
 import { Dialog, useDialogDismiss } from '../Dialog'
 
 export default function SpeedRound({ onDone, onOver, onDecisions, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; onOver?: () => void; onDecisions?: (list: { idea?: string; ok: boolean }[]) => void; tapOnly?: boolean }) {
@@ -67,9 +68,9 @@ export default function SpeedRound({ onDone, onOver, onDecisions, tapOnly = fals
         <Bear pose="crown" size={130} eager className="end-bear" />
         {' '}<h1 className="end-title" id="speed-end-h">הסבב נגמר!</h1>
         {' '}<div className="end-cards three">
-          <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span>{' '}<b dir="ltr">+{xp}</b></div>
-          {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span>{' '}<b>{right} מתוך {i}</b></div>
-          {' '}<div className="end-card speed-bonus" style={{ ['--d' as string]: 2 }}><span>מתוכם מהמכפיל</span>{' '}<b dir="ltr">+{bonus}</b></div>
+          <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span>{' '}<Sep t=": " /><b dir="ltr">+{xp}</b></div>
+          {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span>{' '}<Sep t=": " /><b>{right} מתוך {i}</b></div>
+          {' '}<div className="end-card speed-bonus" style={{ ['--d' as string]: 2 }}><span>מתוכם מהמכפיל</span>{' '}<Sep t=": " /><b dir="ltr">+{bonus}</b></div>
         </div>
         {' '}<div className="end-actions"><GoOn /></div>
       </> : <>

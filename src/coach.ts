@@ -104,7 +104,10 @@ function coachAdviceRaw(inp: DecisionInput): CoachAdvice {
     if (inp.pos === 'bb' && inp.currentBet <= 10) {
       return inOpenRange(cls, 'bb')
         ? { action: 'צ׳ק או העלאה ל־30 (₪3)', why: `כבר שמת 10 צ׳יפים (₪1). עם ${plain} אפשר לדלג ולראות פלופ בחינם — או להעלות, היד חזקה מספיק.` }
-        : { action: 'צ׳ק', why: `כבר שמת 10 צ׳יפים (₪1), ועם ${plain} פשוט מדלגים ורואים את הפלופ בחינם — בלי לשים עוד כסף על יד בינונית.` }
+        : inOpenRange(cls, 'btn')
+          ? { action: 'צ׳ק', why: `כבר שמת 10 צ׳יפים (₪1), ועם ${plain} פשוט מדלגים ורואים את הפלופ בחינם — בלי לשים עוד כסף על יד בינונית.` }
+          // round 10: the tip too — 7‑2 is a weak hand, not a medium one
+          : { action: 'צ׳ק', why: `${plain} היא יד חלשה, אבל הצ׳ק בחינם: כבר שמת 10 צ׳יפים (₪1) ורואים פלופ בלי לשים עוד.` }
     }
     if (inp.currentBet <= 10) {
       return inOpenRange(cls, inp.pos)
