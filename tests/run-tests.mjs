@@ -131,7 +131,7 @@ const EXPECTED = {
   'stack-bb': (q) => `${Number(q.q.match(/ערימה של (\d+) צ׳יפים/)[1]) / 10}`,
   'orbit-cost': (q) => {
     const r = Number(q.q.match(/יעלו לך (\d+) סיבובים/)[1])
-    return `${r * 15} צ׳יפים = ₪${((r * 15) / 10).toFixed(1)}`
+    { const v = (r * 15) / 10; return `${r * 15} צ׳יפים = ₪${Number.isInteger(v) ? v : v.toFixed(2)}` } // round 6: one money format
   },
   'pot-odds': (q) => {
     const m = q.q.match(/בקופה יש (\d+) צ׳יפים\. יריב הימר (\d+)/)
@@ -2349,9 +2349,9 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
   t('smart math: amounts follow the blinds, whole shekels only (no agorot)', () => {
     for (const bb of [1, 2, 4]) for (const n of [0.5, 1, 2.5, 3, 7.5]) assert.ok(Number.isInteger(SM.bbAmount(n, bb)) && SM.bbAmount(n, bb) >= 1)
-    assert.equal(SM.fillAmounts('{bb*3}', 2), `₪${MARK}6`)
-    assert.equal(SM.fillAmounts('{bb*2.5}', 1), `₪${MARK}3`)
-    assert.equal(SM.fillAmounts('{bb}', 4), `₪${MARK}4`)
+    assert.equal(SM.fillAmounts('{bb*3}', 2), '₪6')
+    assert.equal(SM.fillAmounts('{bb*2.5}', 1), '₪3')
+    assert.equal(SM.fillAmounts('{bb}', 4), '₪4')
     assert.ok(SM.isBigBet(75, 100) && !SM.isBigBet(74, 100) && SM.isSmallBet(33, 100) && !SM.isSmallBet(34, 100))
     assert.equal(SM.allInEv(300, 40, 100), 20)
   })
@@ -2672,6 +2672,54 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.equal(EM.nearMiss({ type: 'decision', answer: 'fold', nearMiss: ['check'] }, 'check'), true)
     assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 27), true)
     assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 30), false)
+  })
+}
+
+// ---------- round 6, part C ----------
+{
+  const PK = await import('/tmp/pokertest/poker.mjs')
+  const CO = await import('/tmp/pokertest/coach.js')
+  const EQ = await import('/tmp/pokertest/equity.js')
+  const SMx = await import('/tmp/pokertest/content/smartMath.js')
+  const HB = await import('/tmp/pokertest/hebrew.js')
+  const ST = await import('/tmp/pokertest/stakes.js')
+  t('round 6: a late call after limpers with a speculative hand is not an error; premium limps still are', () => {
+    assert.equal(PK.limpCallVerdict('65s', 'co', 2), 'ok') // suited connector behind two limpers
+    assert.equal(PK.limpCallVerdict('55', 'btn', 1), 'maybe') // playable; the chart would raise it ("אפשרי, אבל…")
+    assert.equal(PK.limpCallVerdict('A5s', 'btn', 1), 'maybe') // in the open range: "אפשרי, אבל…" (a raise is better)
+    assert.equal(PK.limpCallVerdict('AKo', 'btn', 2), 'bad') // never limp a premium hand
+    assert.equal(PK.limpCallVerdict('QQ', 'co', 1), 'bad')
+    assert.equal(PK.limpCallVerdict('K4o', 'btn', 1), 'bad') // junk
+    assert.equal(PK.limpCallVerdict('87s', 'co', 0), 'bad') // nobody limped: open or fold
+    assert.notEqual(PK.limpCallVerdict('33', 'mp', 3), 'bad') // cheap-pair-vs-limpers: three in, a small pair sets mines
+    assert.equal(PK.limpCallVerdict('65s', 'early', 1), 'bad') // an early seat: not a late speculative call
+    const inp = (hole, pos, limpers) => ({ street: 'preflop', hole, board: [], potBefore: 15 + 10 * limpers, toCall: 10, currentBet: 10, heroIn: 0, pos, raiserPos: 'co', limpers })
+    assert.equal(CO.classifyLeak(inp([C(5, 's'), C(5, 'h')], 'btn', 1), 'call'), null)
+    assert.equal(CO.classifyLeak(inp([C(14, 's'), C(13, 'h')], 'btn', 1), 'call'), 'limp')
+  })
+  t('round 6: a pair of 4s before the flop wins ~57% vs one random hand and ~37% vs two (math, not a bug)', () => {
+    const h = [C(4, 's'), C(4, 'h')]
+    const one = EQ.winVsRandom(h, [], 1, 5000), two = EQ.winVsRandom(h, [], 2, 5000)
+    assert.ok(Math.abs(one - 57) <= 3, `vs 1: ${one}`)
+    assert.ok(Math.abs(two - 37) <= 3, `vs 2: ${two}`)
+    assert.ok(two > 100 / 3, 'still better than the fair share of 3 players')
+  })
+  t('round 6: a 3-suited board warns a hand without that suit', () => {
+    const w = PK.boardWarning([C(13, 'c'), C(13, 'd')], [C(9, 'h'), C(5, 'h'), C(2, 'h')], 40)
+    assert.ok(w && /3 /.test(w) && /צבע/.test(w), String(w))
+    assert.equal(PK.boardWarning([C(13, 'h'), C(13, 'd')], [C(9, 'h'), C(5, 'h'), C(2, 'h')], 40), null)
+  })
+  t('round 6: a template with an empty or unknown variable throws instead of leaving a hole', () => {
+    assert.throws(() => SMx.fillAmounts('ומנצחים אותו {value} בלבד', 2))
+    assert.throws(() => HB.tpl('לכל אחד {chips} צ׳יפים', { chips: '' }))
+    assert.throws(() => HB.tpl('מולך {names}', {}))
+    assert.equal(HB.tpl('מולך {names}', { names: 'דני' }), 'מולך דני')
+  })
+  t('round 6: one shekel format; shekel() and formatShekel() give the same string for the same amount', () => {
+    for (const f of [1, 2, 4]) for (const base of [5, 20, 35]) assert.equal(ST.shekel(base / 10, f), ST.formatShekel((base / 10) * f, f))
+    assert.equal(ST.formatShekel(1.5, 1), '₪1.50')
+    assert.equal(ST.plainMoney(ST.formatShekel(4, 2)), '₪4')
+    assert.equal(ST.money(ST.formatShekel(4, 2)), ST.formatShekel(4, 2)) // never scaled twice
   })
 }
 

@@ -104,3 +104,8 @@ export function addHandRule(list: string[], ruleId: string): string[] {
 
 // the rules that have a trigger at the table (for the report and the tests)
 export const TRIGGERED_RULES = ['PRE-01', 'PRE-02', 'PRE-03', 'PRE-05', 'CBET-01', 'VALUE-01', 'VALUE-02', 'BLUFF-01', 'BLUFF-02', 'CALL-01', 'CALL-02', 'MIND-02'] as const
+
+
+// round 6: the limp-call verdict lives in poker.ts (coach.ts uses it too)
+export { limpCallVerdict, isSpeculative } from './poker'
+export type { LimpCallVerdict } from './poker'

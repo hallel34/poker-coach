@@ -342,7 +342,7 @@ export function genSeat(rng: () => number): Exercise<SeatPayload, number> {
     id: nextId('seat-pick'), type: 'seat-pick', conceptId: 'position', difficulty: 1,
     prompt: SEAT_Q[payload.ask], payload, answer: seatAnswer(payload),
     explanation: {
-      point: payload.ask === 'big-blind' ? 'הימור החובה הגדול הוא שני כיסאות אחרי הכפתור (D).' : payload.ask === 'first-before-flop' ? 'לפני הפלופ, הראשון לדבר יושב מיד אחרי הימור החובה הגדול.' : 'הכפתור (D) מדבר אחרון אחרי הפלופ — רואה מה כולם עשו.',
+      point: payload.ask === 'big-blind' ? 'הימור החובה הגדול הוא שני כיסאות אחרי הכפתור.' : payload.ask === 'first-before-flop' ? 'לפני הפלופ, הראשון לדבר יושב מיד אחרי הימור החובה הגדול.' : 'הכפתור מדבר אחרון אחרי הפלופ — רואה מה כולם עשו.',
       rule: 'התור זז עם כיוון השעון. הכפתור עובר כיסא אחד בכל יד.',
       whenDifferent: 'לפני הפלופ, שני הימורי החובה מדברים אחרונים.',
     },

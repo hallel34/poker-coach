@@ -109,7 +109,7 @@ export function plainify(text: string): string {
 // Game: 500 chips, blinds 5/10 => 50BB. Standard open = 25-30 chips (2.5-3BB).
 export type Position = 'early' | 'mp' | 'co' | 'btn' | 'sb' | 'bb'
 export const POSITION_HE: Record<Position, string> = {
-  early: 'הראשון שמדבר (UTG)',
+  early: 'הראשון שמדבר',
   mp: 'עמדה אמצעית — באמצע התור לדבר',
   co: 'השני מהסוף (קאט־אוף)',
   btn: 'האחרון שמדבר — העמדה הכי טובה (הכפתור)',
@@ -344,6 +344,8 @@ export function boardWarning(hole: CardT[], board: CardT[], winPct: number | nul
   const [suit, n] = [...bySuit.entries()].sort((a, b) => b[1] - a[1])[0]
   if (n >= 4 && sc[0] === 5) return `על הלוח ${n} ${SUIT_PLURAL_HE[suit]}: יריב עם קלף אחד גבוה יותר בצורה הזאת עושה צבע גבוה משלך.`
   if (n >= 4 && sc[0] < 5) return `על הלוח ${n} ${SUIT_PLURAL_HE[suit]}: מי שמחזיק קלף אחד בצורה הזאת עושה צבע, ולכן הסיכוי שלך נמוך.`
+  if (n === 3 && sc[0] < 5 && !hole.some(c => c.s === suit) && board.length < 5) return `על הלוח 3 ${SUIT_PLURAL_HE[suit]}: מי שמחזיק שני קלפים בצורה הזאת כבר עשה צבע, ומי שמחזיק אחד מחכה לעוד קלף.`
+  if (n === 3 && sc[0] < 5 && !hole.some(c => c.s === suit)) return `על הלוח 3 ${SUIT_PLURAL_HE[suit]}: מי שמחזיק שני קלפים בצורה הזאת כבר עשה צבע.`
   if (sc[0] >= 2 && sc[0] < 5) return 'היד שלך נראית חזקה, אבל הלוח עוזר גם ליריבים: חלק גדול מהיד נמצא על הלוח, אצל כולם.'
   return null
 }
@@ -379,4 +381,30 @@ export function randomHand(rng: () => number = Math.random): [CardT, CardT] {
 export function potOddsPct(call: number, potBefore: number): number {
   // potBefore = pot including opponent's bet, before your call
   return Math.round((call / (potBefore + call)) * 100)
+}
+
+// Round 6: only calling the big blind after others limped ("להשלים"). At ₪1/₪2 home games a
+// late-seat call with a speculative hand (small pair, suited connector, suited ace) is a fine
+// play: cheap, many players in, a big pot when it hits. Not every limp is an error.
+//   'ok'    — a legitimate call; the coach says so
+//   'maybe' — playable, but the rule says a raise is better ("אפשרי, אבל…"), not a mistake
+//   'bad'   — a real mistake (premium hands, junk, early seats with nobody in)
+export type LimpCallVerdict = 'ok' | 'maybe' | 'bad'
+const LATE_SEATS: Position[] = ['co', 'btn', 'sb']
+export function isSpeculative(cls: string): boolean {
+  const p = parseClass(cls)
+  if (p.pair) return p.hi <= 9
+  if (!p.suited) return false
+  if (p.hi === 14) return p.lo <= 9 // suited ace (A2s–A9s)
+  return p.hi - p.lo <= 2 && p.lo >= 4 // suited connector / one-gapper, 64s and up
+}
+export function limpCallVerdict(cls: string, pos: Position, limpers: number): LimpCallVerdict {
+  const p = parseClass(cls)
+  const premium = (p.pair && p.hi >= 11) || (p.hi === 14 && p.lo === 13)
+  if (premium || limpers < 1) return 'bad'
+  const late = LATE_SEATS.includes(pos)
+  const spec = isSpeculative(cls)
+  if (spec && (late || (p.pair && limpers >= 3 && pos !== 'early'))) return inOpenRange(cls, pos) ? 'maybe' : 'ok'
+  if (late && inOpenRange(cls, pos)) return 'maybe'
+  return 'bad'
 }

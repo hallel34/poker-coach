@@ -10,7 +10,7 @@ import { money } from './stakes'
 // price". Where no clear mistake exists, classifyLeak returns null.
 import type { CardT, Position } from './poker'
 import {
-  evaluate7, describeScore, handClass, handPlain, inOpenRange,
+  evaluate7, describeScore, handClass, handPlain, inOpenRange, limpCallVerdict,
   facingRaiseAction,
 } from './poker'
 import { fmtILS } from './scenarios'
@@ -28,6 +28,7 @@ export interface DecisionInput {
   heroIn: number // chips the hero already put in this street
   pos: Position
   raiserPos: Position // approximation of the raiser's position (preflop facing logic)
+  limpers?: number // preflop: players who only called the big blind before the hero
 }
 
 // ---------- outs: test every unseen card with the real evaluator ----------
@@ -200,7 +201,7 @@ export function classifyLeak(inp: DecisionInput, action: ActionKind): LeakType |
         if (action === 'raise' && !inOpenRange(cls, 'bb')) return 'junk'
         return null
       }
-      if (action === 'call') return 'limp'
+      if (action === 'call') return limpCallVerdict(cls, inp.pos, inp.limpers ?? 0) === 'bad' ? 'limp' : null
       if (action === 'raise' && !inOpenRange(cls, inp.pos)) return 'junk'
       return null
     }

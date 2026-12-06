@@ -1,4 +1,4 @@
-import { money, shekel } from './stakes'
+import { money, shekel, fmtNum } from './stakes'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CardT, Position } from './poker'
@@ -16,7 +16,7 @@ import { S } from './strings'
 import { handsEnded, N, kv } from './hebrew'
 import { BrandMark } from './Brand'
 import { track } from './analytics'
-import { ruleHits, addHandRule } from './coachEngine'
+import { ruleHits, addHandRule, limpCallVerdict } from './coachEngine'
 import { whyFacts, whyLines } from './why'
 import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
@@ -223,7 +223,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
         <div className="drill">
           <h3>שולחן אימון — 5 שחקנים</h3>
           {/* 2–3 short lines (user test 2026-12-01: the intro was a wall of text) */}
-          <p className="q-text table-intro">{S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
+          <p className="q-text table-intro">{/* round 6: the starting stacks are true only before hand 1 */}{h && h.handNo > 1 ? S.table.introLater(namesHe(currentBotNames())) : S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
           {' '}<button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
           {/* round 5: a bot with the player's own name — one tap gives every bot another name (same styles) */}
           {!h && <>{' '}<button type="button" className="link-btn rename-bots" onClick={() => {
@@ -243,12 +243,15 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const heroPos = posOf(0, h.button)
   const oppsIn = h.seats.filter(x => !x.isHero && !x.folded).length
   const winKey = `${h.handNo}|${h.board.length}|${oppsIn}|${hero.folded}`
-  if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn) : null }
+  if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn, h.board.length === 0 ? 5000 : 2000) : null }
   const winPct = winCache.current.pct
   if (handStart.current.hand !== h.handNo) handStart.current = { hand: h.handNo, stacks: h.seats.map(x => x.stack + x.cRound) }
 
-  const coachFor = (kind: string): string => {
+  // round 6: the coach quotes the amount the hero actually chose, not a default 30
+  const coachFor = (kind: string, amount?: number): string => {
     if (h.street !== 'preflop') return ''
+    const chipsAt = (c: number) => `${c} צ׳יפים (₪${fmtNum(c / 10)})` // base ₪: money() scales it
+    const to = chipsAt(amount ?? 30)
     const cls = handClass(hero.hole![0], hero.hole![1])
     const plain = handPlain(hero.hole![0], hero.hole![1])
     // --- Big blind, nobody raised: checking is free and often correct ---
@@ -266,9 +269,14 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     if (h.currentBet <= 10) {
       const inR = inOpenRange(cls, heroPos)
       if (kind === 'raise') return inR
-        ? `✓ מאמן: העלאה נכונה — ${plain} היא יד שמשחקים מהמקום הזה, והעלאה ל־30 צ׳יפים (₪3) לוקחת את ההובלה.`
+        ? `✓ מאמן: העלאה נכונה — ${plain} היא יד שמשחקים מהמקום הזה, והעלאה ל־${to} לוקחת את ההובלה.`
         : `✗ מאמן: זו העלאה רופפת — ${plain} חלשה מדי למקום הזה, וקיפול היה חוסך לך כסף.`
-      if (kind === 'call') return `✗ מאמן: לא נכנסים ככה — עם ${plain} או שמעלים ל־30 צ׳יפים (₪3) או שמקפלים; רק להשלים ל־10 צ׳יפים (₪1) מוותר על ההובלה ומזמין את כולם פנימה.`
+      if (kind === 'call') {
+        const v = limpCallVerdict(cls, heroPos, limpers)
+        if (v === 'ok') return `✓ מאמן: השלמה סבירה — ${limpers === 1 ? 'שחקן אחד כבר נכנס' : `${limpers} שחקנים כבר נכנסו`}, ו־${plain} היא יד שמחכה לפגיעה גדולה בקופה מרובת שחקנים. זול, ושווה לנסות.`
+        if (v === 'maybe') return `• מאמן: אפשרי, אבל… ${plain} מספיק טובה כדי להעלות מהמקום הזה (${chipsAt(30 + 10 * limpers)}): ככה לוקחים את ההובלה ומקטינים את מספר היריבים. גם להשלים זה לא טעות.`
+        return `✗ מאמן: לא נכנסים ככה — עם ${plain} או שמעלים ל־${chipsAt(30 + 10 * limpers)} או שמקפלים; רק להשלים ל־10 צ׳יפים (₪1) מוותר על ההובלה ומזמין את כולם פנימה.`
+      }
       if (kind === 'check') return inR
         ? `✗ מאמן: פספסת הזדמנות — ${plain} שווה העלאה ל־30 צ׳יפים (₪3) מהמקום הזה, וצ׳ק מוותר על ההובלה בחינם.`
         : `✓ מאמן: צ׳ק סביר — ${plain} לא מספיק טובה להעלאה מהמקום הזה.`
@@ -302,6 +310,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     heroIn: hero.cRound,
     pos: heroPos,
     raiserPos: h.raises > 0 && h.currentBet >= 90 ? 'early' : 'co',
+    limpers: h.street === 'preflop' && h.currentBet <= 10 ? h.seats.filter(x => !x.isHero && !x.folded && x.acted && x.cRound === 10).length : 0,
   })
 
   // the same decision in coachEngine terms (who is still in, who bet, how many limped)
@@ -322,7 +331,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
 
   const act = (kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', amount?: number) => {
     setSizer(null)
-    const line = coachFor(kind)
+    const line = coachFor(kind, kind === 'raise' ? amount : undefined)
     // Session leak tally: classify the decision BEFORE it is applied.
     const leak = classifyLeak(decisionInput(), kind)
     if (leak) setLeaks(prev => ({ ...prev, [leak]: (prev[leak] ?? 0) + 1 }))
@@ -356,6 +365,8 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const sizeSig = `${h.handNo}|${h.street}|${h.currentBet}`
   const maxTo = hero.cRound + hero.stack
   const minTo = Math.min(maxTo, minRaiseTo(h))
+  // round 6: the last step of the slider is always "all your chips" (235 is reachable, not just 230)
+  const rangeTop = minTo + Math.ceil((maxTo - minTo) / 10) * 10
   const r10 = (x: number) => Math.min(maxTo, Math.max(minTo, Math.round(x / 10) * 10))
   const facingBet = toCall > 0
   // before the flop (the owner's call, 2026-12-05): the raise is picked too. Nobody raised: 3 big
@@ -516,7 +527,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
               <>{' '}<span className="gt-odds-tag" dir="rtl">
                 <span className="ot-hand">{h.board.length ? describeHeroHand(hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
                 {' '}{!handOver && winPct !== null && <>{' '}</>}
-                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות`}</small></span>}
+                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות · ממוצע לשחקן ${Math.round(100 / (oppsIn + 1))}%`}</small></span>}
               </span></>
             )}
           </div>
@@ -573,12 +584,12 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
             {' '}<div className="sizer-chips" dir="ltr">
               {sizeShortcuts.map(c => <button key={c.label} type="button" className={`chip-opt${sizing === c.to ? ' on' : ''}`} aria-pressed={sizing === c.to} onClick={() => { setSizer({ sig: sizeSig, to: c.to }); play('chip') }}>{c.label}</button>)}
             </div>
-            {' '}<input className="gt-bet-range" type="range" dir="ltr" min={minTo} max={maxTo} step={10} value={sizing}
+            {' '}<input className="gt-bet-range" type="range" dir="ltr" min={minTo} max={rangeTop} step={10} value={Math.min(sizing, rangeTop)}
               aria-label={facingBet || pre ? 'להעלות ל־' : 'להמר'} aria-valuetext={`${sizing} צ׳יפים`}
-              onChange={e => setSizer({ sig: sizeSig, to: Number(e.target.value) })} />
+              onChange={e => setSizer({ sig: sizeSig, to: Math.min(maxTo, Number(e.target.value)) })} />
             {' '}<div className="sizer-btns">
               <button type="button" className="check" onClick={() => setSizer(null)}>ביטול</button>
-              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= maxTo ? `אול־אין (${maxTo})` : facingBet || pre ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
+              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= maxTo ? `אול־אין ${maxTo}` : facingBet || pre ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
             </div>
           </div>
         )}
