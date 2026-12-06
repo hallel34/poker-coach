@@ -214,7 +214,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   })
 
   if (speed) return <SpeedRound tapOnly={tapOnly} onOver={() => setSpeedOver(true)} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
-  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
+  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} lessonTitle={isDrill ? undefined : node.title} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
 
   const p = progress01(s)
   const glow = s.combo >= COMBO_GLOW
@@ -268,7 +268,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
             ) : <button type="button" className="ex-why-btn" onClick={() => setWhy(true)}>למה?</button>}
           </div>
         )}
-        {' '}<button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={() => { if (Date.now() - shownAt.current < 400) return; if (verdict) next(); else check() }}>
+        {' '}<button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={() => { if (verdict) { if (Date.now() - shownAt.current >= 400) next() } else check() }}>
           {verdict ? 'המשך' : 'בדיקה'}
         </button>
       </footer>

@@ -106,7 +106,7 @@ export interface TableMatch {
   onExit: () => void
 }
 
-export default function Table({ onHandDone, sound, returning = false, goal, match }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
+export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match }: { onHandDone?: () => void; onDecision?: (ok: boolean) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
   useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } return 0 })
   useEffect(() => () => { if (match) { setSittingOut([]); setBotNames(botNamesFor(localNickname(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [h, setH] = useState<HSB | null>(null)
@@ -129,6 +129,8 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const [toastHand, setToastHand] = useState<number | null>(null) // the +5 chips toast was shown for this hand
   const [sizer, setSizer] = useState<{ sig: string; to: number } | null>(null) // round 3: the bet/raise slider after the flop
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const firstBot = useRef(true)
+  const defCache = useRef<{ key: string; ok: boolean }>({ key: '', ok: false })
 
   const start = () => {
     track('table_sit', { returning })
@@ -150,7 +152,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   }
 
   // round 7 watchdog: a hand that is not over must always have someone able to act. If nothing moves
-  // for 3 s while it is not the player's turn (bots act after 0.6 s), log the state and deal again.
+  // for 3 s while it is not the player's turn (bots act after ≤ 0.45 s), log the state and deal again.
   useEffect(() => {
     if (!h || !seated) return
     if (h.street === 'done' || h.street === 'showdown') return
@@ -217,13 +219,17 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   useEffect(() => {
     if (!h || h.toAct === null) return
     const idx = h.toAct
-    if (h.seats[idx].isHero) return
+    if (h.seats[idx].isHero) { firstBot.current = true; return }
+    // round 8: the wait after the player's move is capped at 1.2 s for the whole orbit — the first
+    // bot "thinks" 450 ms, each next one 250 ms (4 bots = 1.2 s), with "X חושב…" on screen.
+    const ms = firstBot.current ? 450 : 250
+    firstBot.current = false
     timer.current = setTimeout(() => {
       setH(prev => {
         if (!prev || prev.toAct !== idx) return prev
         return applyAction(prev, idx, botDecide(prev, idx))
       })
-    }, 620)
+    }, ms)
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [h])
 
@@ -347,7 +353,13 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     defendOk: defendOk(),
   })
   // round 7: the big blind facing exactly one raise, judged against the opener's range
-  const defendOk = () => h.street === 'preflop' && heroPos === 'bb' && h.raises === 1 && toCall > 0 && bbDefence(hero.hole!, toCall, pot, h.currentBet >= 90 ? 'early' : 'co').ok
+  const defendOk = () => {
+    if (!(h.street === 'preflop' && heroPos === 'bb' && h.raises === 1 && toCall > 0)) return false
+    const rp = h.currentBet >= 90 ? 'early' : 'co'
+    const k = `${h.handNo}|${toCall}|${pot}|${rp}` // round 8: once per spot, not on every render
+    if (defCache.current.key !== k) defCache.current = { key: k, ok: bbDefence(hero.hole!, toCall, pot, rp).ok }
+    return defCache.current.ok
+  }
 
   // the same decision in coachEngine terms (who is still in, who bet, how many limped)
   const ruleSpot = (kind: CoachSpot['kind'], amount?: number): CoachSpot => {
@@ -372,6 +384,9 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     // Session leak tally: classify the decision BEFORE it is applied.
     const leak = classifyLeak(decisionInput(), kind)
     if (leak) setLeaks(prev => ({ ...prev, [leak]: (prev[leak] ?? 0) + 1 }))
+    // round 8: every table decision counts in the profile. Preflop: the coach's mark (✗ = mistake;
+    // ✓ and "אפשרי, אבל…" are not). After the flop: the same leak tally the session summary uses.
+    onDecision?.(line ? !line.startsWith('✗') : !leak)
     const postLine = leak && h.street !== 'preflop' && !h.postMistake ? LEAK_TAKEAWAY[leak] : undefined
     // the smart rules this decision touches (coachEngine.ts): one bubble a hand, ≤ 2 rules in the summary
     const hits = h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river' ? ruleHits(ruleSpot(kind, amount)) : []
@@ -499,7 +514,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
         <button className="x-btn" onClick={() => (match ? match.onExit() : setSeated(false))} aria-label="יציאה מהשולחן"><IconClose size={20} /></button>
-        {' '}<div className="gt-title">{match ? <>{match.title} <span>· יד {Math.min(match.handNo, match.of)}/{match.of} · {STREET_TITLE[h.street]}</span></> : goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
+        {' '}<div className="gt-title" role="group" aria-label={match ? `${match.title}, יד ${Math.min(match.handNo, match.of)} מתוך ${match.of}, ${STREET_TITLE[h.street]}` : goal ? `אתגר היחידה, ${Math.min(goal.done, goal.of)} מתוך ${goal.of} ידיים מלאות` : `שולחן אימון, יד ${h.handNo}, ${STREET_TITLE[h.street]}`}>{match ? <>{match.title} <span>· יד {Math.min(match.handNo, match.of)}/{match.of} · {STREET_TITLE[h.street]}</span></> : goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
         {' '}{sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
         <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
       </div>

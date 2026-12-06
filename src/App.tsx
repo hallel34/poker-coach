@@ -453,7 +453,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
             <section key={idea.id} className={`zz-section unit-${ui}`} data-idea={idea.id}>
               {' '}<div className="zz-banner">
                 <span className="zz-letter" aria-hidden="true">{ui + 1}</span>
-                {' '}<span className="zz-bt"><span>{kv(`יחידה ${ui + 1}`, idea.title)}</span>{' '}{(() => { const tpu = typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)); return <><small className="zz-sub">{progressLabel(tpu)}</small>{tpu.back > 0 && <>{' '}<small className="zz-back" title="טעות מחזירה נקודה לחזרה, ותשובה נכונה מחזירה אותה לדרך"><IconRepeat size={13} />{' '}{backLabel(tpu.back)}</small></>}</> })()}</span>
+                {' '}{(() => { const tpu = typesProgress(trainerProgress, idea.id, spotTypesOfIdea(idea.id)); return <span className="zz-bt" role="group" aria-label={`יחידה ${ui + 1}: ${idea.title}. ${progressLabel(tpu)}${tpu.back > 0 ? `. ${backLabel(tpu.back)}` : ''}`}><span aria-hidden="true">{kv(`יחידה ${ui + 1}`, idea.title)}</span>{' '}<small className="zz-sub" aria-hidden="true">{progressLabel(tpu)}</small>{tpu.back > 0 && <>{' '}<small className="zz-back" aria-hidden="true" title="טעות מחזירה נקודה לחזרה, ותשובה נכונה מחזירה אותה לדרך"><IconRepeat size={13} />{' '}{backLabel(tpu.back)}</small></>}</span> })()}
                 {' '}{canJump && <button className="zz-jump" onClick={() => onPlacement(idea.id)} aria-label={`בדיקה קצרה ודילוג על יחידה ${ui + 1}`}><IconJump size={22} /></button>}
               </div>
               {' '}{ideaNodes(idea.id).map(renderNode)}
@@ -1058,7 +1058,7 @@ function PokioApp() {
             {' '}<span className="cs-dots" aria-hidden="true">{Array.from({ length: CHALLENGE_HANDS }, (_, i) => <i key={i} className={i < challengeHands ? 'on' : ''} />)}</span>
           </div>
         )}
-        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onHandDone={() => {
+        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={ok => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0))} onHandDone={() => {
           completeNodeOnce('table', TABLE_XP); updateJourney(j => { const n = recordHand(j); return { ...n, wallet: earn(n.wallet, COINS.perHand) } })
           if (view.challenge) {
             const idea = view.challenge

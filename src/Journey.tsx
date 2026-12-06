@@ -361,8 +361,9 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           const reached = rank.done >= r.min && (i < all.length - 1 || rank.done === rank.total)
           const current = rank.title === r.title
           return (
-            <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}>
-              <span className="lg-num">{i + 1}</span>{' '}<b>{r.title}</b>{' '}<span className="lg-min">{r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}</span>{' '}
+            <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}
+              aria-label={`${i + 1}. ${r.title}, ${r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}`}>
+              <span className="lg-num" aria-hidden="true">{i + 1}</span>{' '}<b aria-hidden="true">{r.title}</b>{' '}<span className="lg-min" aria-hidden="true">{r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}</span>{' '}
             </li>
           )
         })}

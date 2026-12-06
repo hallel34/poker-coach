@@ -34,7 +34,7 @@ function Choice({ ex, locked, verdict, onChange }: ExProps<DecisionPayload, stri
           <div className="dc-situation">{withCards(p.situation)}</div>
           {' '}{p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           {' '}{p.hero.length > 0 && <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>}
-          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
+          {' '}<div className="dc-money" role="group" aria-label={`בקופה: ${ils(p.pot)}${p.cost ? `, כדי להישאר: ${ils(p.cost)}` : ''}`}><span aria-hidden="true">{`בקופה ${ils(p.pot)}`}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</span></div>
         </div>
       </div>
       {' '}<div className="dc-buttons visible choices" role="group" aria-label="ההחלטה שלך">
@@ -102,7 +102,7 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
           <div className="dc-situation">{withCards(p.situation)}</div>
           {' '}{p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           {p.hero.length > 0 && <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>}
-          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
+          {' '}<div className="dc-money" role="group" aria-label={`בקופה: ${ils(p.pot)}${p.cost ? `, כדי להישאר: ${ils(p.cost)}` : ''}`}><span aria-hidden="true">{`בקופה ${ils(p.pot)}`}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</span></div>
         </div>
       </div>
       {/* always visible, real buttons (round 3): tap or swipe — both select the same way */}

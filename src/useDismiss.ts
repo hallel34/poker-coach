@@ -17,6 +17,11 @@ function install() {
     if (top) { e.stopImmediatePropagation(); top() }
   }, true)
 }
+// Installed when this module loads — BEFORE App.tsx adds its own popstate listener. At the window
+// (the event's target) Chrome runs listeners in the order they were added, capture flag or not, so
+// a listener added on the first dialog open came too late: App's router saw the dialog's "back" and
+// left the lesson (round 8, found by smoke-r8).
+install()
 export const dialogOpen = (): boolean => handlers.length > 0
 
 export function useDismiss(open: boolean, close: () => void): () => void {

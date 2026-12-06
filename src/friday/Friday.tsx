@@ -18,6 +18,7 @@ import { haptic } from '../haptics'
 import type { CharId, Character, MatchState, LadderProgress } from './ladder'
 import { LADDER, MATCH_HANDS, WIN_PCT, charById, newMatch, addDecision, addHand, matchOver, matchPct, matchWon, judge, shareLine, loadLadder, saveLadder, recordMatch, charState, revengeDue, revengeAt, ladderDone } from './ladder'
 import type { DailyResult } from './daily'
+import { Dialog } from '../Dialog'
 import { dateKey, fridayHand, scoreChoices, reviewChoices, handRule, loadDaily, recordDaily, FRIDAY_DAILY_KEY, h2hHand, h2hCompare, crowdLine } from './daily'
 import type { Group } from './group'
 import { GROUP_KEY, FRIDAY, INVITE_LINE, newCode, cleanNick, groupLink, readGroupHash, mergeGroups, addMyResult, weeklyTable, myPlace, groupStat, gameDayLine, shareText, whatsappUrl, MAX_NICK } from './group'
@@ -72,7 +73,7 @@ function HandPlay({ hand, title, onDone }: { hand: ScriptedHand; title: string; 
   }
   return (
     <div className="fr-play">
-      <div className="fr-play-meta"><span className="street-pill">{STREET_HE[d.street]}</span>{' '}<span>{title}</span></div>
+      <div className="fr-play-meta" role="group" aria-label={`${STREET_HE[d.street]} · ${title}`}><span className="street-pill" aria-hidden="true">{STREET_HE[d.street]}</span>{' '}<span aria-hidden="true">{title}</span></div>
       {' '}{di === 0 && <div className="fr-intro">{hand.intro.map((l, k) => <p key={k}>{withCards(l)}{' '}</p>)}</div>}
       <div className="fr-situation"><p className="q-text">{d.situation}</p></div>
       {' '}<div className="felt-box fr-felt">
@@ -196,6 +197,23 @@ function HeadToHead({ onBack }: { onBack: () => void }) {
   const [a, setA] = useState<number[]>([])
   const [b, setB] = useState<number[]>([])
   const nm = (i: number) => cleanNick(names[i]) || `שחקן ${i + 1}`
+  const [leaving, setLeaving] = useState(false)
+  // round 8: leaving in the middle asks first, like leaving a lesson
+  const exitBar = (
+    <>
+      <div className="fr-h2h-bar"><button type="button" className="link-btn fr-h2h-exit" onClick={() => setLeaving(true)}>יציאה</button></div>
+      {leaving && (
+        <div className="ex-confirm-back">
+          <Dialog className="ex-confirm" labelledBy="h2h-exit-h" onClose={() => setLeaving(false)}>
+            <h3 id="h2h-exit-h">לצאת מראש בראש?</h3>
+            {' '}<p>ההחלטות של היד הזאת לא יישמרו.</p>
+            {' '}<button className="big-btn" onClick={() => setLeaving(false)}>להמשיך לשחק</button>
+            {' '}<button className="big-btn secondary" onClick={onBack}>לצאת</button>
+          </Dialog>
+        </div>
+      )}
+    </>
+  )
   if (phase === 'names') return (
     <div className="fr-page">
       <h1 className="page">ראש בראש</h1>
@@ -205,20 +223,21 @@ function HeadToHead({ onBack }: { onBack: () => void }) {
       {' '}<button className="big-btn ghost" onClick={onBack}>חזרה</button>
     </div>
   )
-  if (phase === 'a') return <div className="fr-page"><HandPlay key="a" hand={hand} title={`התור של ${nm(0)}`} onDone={c => { setA(c); setPhase('pass') }} /></div>
+  if (phase === 'a') return <div className="fr-page">{exitBar}<HandPlay key="a" hand={hand} title={`התור של ${nm(0)}`} onDone={c => { setA(c); setPhase('pass') }} /></div>
   if (phase === 'pass') return (
     <div className="fr-page fr-pass">
+      {exitBar}
       <h1 className="page">מעבירים את הטלפון</h1>
       {' '}<p className="sub">{`${nm(0)}: סיום. עכשיו התור של ${nm(1)}, בלי להציץ.`}</p>
       {' '}<button className="big-btn" onClick={() => setPhase('b')}>{`${nm(1)}, מתחילים`}</button>
     </div>
   )
-  if (phase === 'b') return <div className="fr-page"><HandPlay key="b" hand={hand} title={`התור של ${nm(1)}`} onDone={c => { setB(c); setPhase('end'); play('win') }} /></div>
+  if (phase === 'b') return <div className="fr-page">{exitBar}<HandPlay key="b" hand={hand} title={`התור של ${nm(1)}`} onDone={c => { setB(c); setPhase('end'); play('win') }} /></div>
   const r = h2hCompare(hand, a, b)
   return (
     <div className="fr-page">
       <h1 className="page">{r.winner === 'tie' ? 'תיקו' : `הניצחון של ${nm(r.winner === 'a' ? 0 : 1)}`}</h1>
-      {' '}<div className="fr-h2h-score"><span>{nm(0)}: {r.scoreA}</span>{' '}<span>{nm(1)}: {r.scoreB}</span></div>
+      {' '}<div className="fr-h2h-score" role="group" aria-label={`${nm(0)}: ${r.scoreA}, ${nm(1)}: ${r.scoreB}`}><span aria-hidden="true">{nm(0)}: {r.scoreA}</span>{' '}<span aria-hidden="true">{nm(1)}: {r.scoreB}</span></div>
       {' '}<ol className="fr-review">
         {r.rows.map((x, i) => (
           <li key={i}>
@@ -229,10 +248,12 @@ function HeadToHead({ onBack }: { onBack: () => void }) {
           </li>
         ))}
       </ol>
+      {' '}{(() => { const last = hand.decisions[hand.decisions.length - 1]; return last.street !== 'river' ? <p className="fr-note">{`היד נעצרת ב${STREET_NAME[last.street] ?? 'רחוב הזה'}: שם הייתה ההחלטה החשובה. את מה שקורה אחריה לא משחקים בתרגיל.`}</p> : null })()}
       {' '}<button className="big-btn ghost" onClick={onBack}>חזרה לערב שישי</button>
     </div>
   )
 }
+const STREET_NAME: Record<string, string> = { preflop: 'לפני הפלופ', flop: 'פלופ', turn: 'טרן', river: 'ריבר' }
 
 // ---------- a ladder match at the practice table ----------
 function Match({ c, onEnd, onQuit }: { c: Character; onEnd: (m: MatchState) => void; onQuit: () => void }) {
@@ -335,7 +356,7 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
           {' '}<div className="fr-nick">{c.nick} · {PLACES[i].name}</div>
         </div>
         {' '}<div className="fr-rule"><div className="fr-k">איך מנצחים אותו</div>{' '}<p>{c.howToWin}</p>{' '}<p className="muted">{`הכלל: ${rule?.title ?? ''}`}</p></div>
-        {' '}<p className="sub">{`${MATCH_HANDS} ידיים בשולחן האימון, רק שניכם. מנצחים ב־${WIN_PCT}% החלטות טובות, לא בצ׳יפים.`}</p>
+        {' '}<p className="sub">{`${MATCH_HANDS} ידיים בשולחן האימון. השחקנים האחרים יושבים ומקפלים, ההכרעה רק בינך לבין היריב. מנצחים ב־${WIN_PCT}% החלטות טובות, לא בצ׳יפים.`}</p>
         {' '}<button className="big-btn" onClick={() => setSub({ k: 'match', id: c.id })}>מתיישבים מול {c.name}</button>
         {' '}<button className="big-btn ghost" onClick={() => setSub({ k: 'home' })}>חזרה</button>
       </div>
@@ -364,7 +385,7 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
           return (
             <li key={c.id} className={`fr-step s-${st}`}>
               <button className="fr-step-btn" disabled={!can} onClick={() => setSub({ k: 'intro', id: c.id })}
-                aria-label={`${c.name}, ${c.nick}. ${st === 'beaten' ? 'ניצחת אותו' : st === 'locked' ? 'עוד לא נפתח' : st === 'waiting' ? `חוזר בעוד ${days === 1 ? 'יום' : `${days} ימים`}` : st === 'revenge' ? 'חזר לנקמה' : 'מחכה לך'}`}>
+                aria-label={`${c.name}, ${c.nick}, ${PLACES[i].name}. ${st === 'beaten' ? 'ניצחת אותו' : st === 'locked' ? 'עוד לא נפתח' : st === 'waiting' ? `חוזר בעוד ${days === 1 ? 'יום' : `${days} ימים`}` : st === 'revenge' ? 'חזר לנקמה' : 'מחכה לך'}`}>
                 <CharFace id={c.id} face={st === 'beaten' ? 'defeated' : st === 'revenge' ? 'smile' : 'calm'} size={52} />
                 {' '}<span className="fr-step-t">
                   <b>{c.name}</b>{' '}<span>{c.nick}</span>{' '}<span className="fr-place">{PLACES[i].name}</span>

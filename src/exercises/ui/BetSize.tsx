@@ -35,7 +35,7 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
     <div className={`ex-bet${verdict ? ` v-${verdict}` : ''}`}>
       <div className="ex-situation">{withCards(p.situation)}</div>
       {' '}<div className="bet-felt">
-        <div className="bet-pot" aria-label={`בקופה ${p.pot} שקלים`}><span className="bet-pot-chips" aria-hidden="true" />בקופה {ils(p.pot)}</div>
+        <div className="bet-pot" role="group" aria-label={`בקופה: ${ils(p.pot)}`}><span className="bet-pot-chips" aria-hidden="true" /><span aria-hidden="true">{`בקופה ${ils(p.pot)}`}</span></div>
         {' '}<div className="bet-cards">
           {p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
@@ -44,9 +44,9 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
           {Array.from({ length: chips }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}
         </div>
       </div>
-      {' '}<div className="bet-readout" aria-live="polite">
-        <b>{amt === null ? 'גרור את הצ׳יפים' : ils(v)}</b>
-        {' '}{amt !== null && <>{' '}<span>{pctOfPot}% מהקופה</span></>}
+      {' '}<div className="bet-readout" aria-live="polite" role="group" aria-label={amt === null ? 'גרור את הצ׳יפים' : `${ils(v)}, ${pctOfPot}% מהקופה`}>
+        <b aria-hidden="true">{amt === null ? 'גרור את הצ׳יפים' : ils(v)}</b>
+        {' '}{amt !== null && <>{' '}<span aria-hidden="true">{pctOfPot}% מהקופה</span></>}
       </div>
       {' '}<div className="bet-track-wrap">
         {locked && (
