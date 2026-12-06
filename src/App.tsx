@@ -1,6 +1,8 @@
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDismiss, takeOrphans } from './useDismiss'
+import { lazyRetry, lastError, clearLastError } from './safeLoad'
+import { ErrorBoundary } from './ErrorBoundary'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
 import type { CardT } from './poker'
@@ -37,28 +39,28 @@ import { BrandSheet, BrandLogo, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
-const Table = lazy(() => import('./Table'))
-const Lesson = lazy(() => import('./Lesson'))
-const ExerciseLesson = lazy(() => import('./exercises/ExerciseLesson'))
-const RuleLesson = lazy(() => import('./content/RuleLesson'))
-const RulesPath = lazy(() => import('./content/RulesPath'))
+const Table = lazy(() => lazyRetry(() => import('./Table')))
+const Lesson = lazy(() => lazyRetry(() => import('./Lesson')))
+const ExerciseLesson = lazy(() => lazyRetry(() => import('./exercises/ExerciseLesson')))
+const RuleLesson = lazy(() => lazyRetry(() => import('./content/RuleLesson')))
+const RulesPath = lazy(() => lazyRetry(() => import('./content/RulesPath')))
 import { reducedMotion } from './motion'
 import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
 import { GENTLE_LESSONS } from './scoring'
 import { useInLesson } from './lessonGate'
-const Trainer = lazy(() => import('./Trainer'))
-const Friday = lazy(() => import('./friday/Friday'))
-const SpeedRound = lazy(() => import('./exercises/SpeedRound'))
-const FridayBanner = lazy(() => import('./friday/Friday').then(m => ({ default: m.FridayBanner })))
+const Trainer = lazy(() => lazyRetry(() => import('./Trainer')))
+const Friday = lazy(() => lazyRetry(() => import('./friday/Friday')))
+const SpeedRound = lazy(() => lazyRetry(() => import('./exercises/SpeedRound')))
+const FridayBanner = lazy(() => lazyRetry(() => import('./friday/Friday')).then(m => ({ default: m.FridayBanner })))
 // a Friday group link (#g=…) opens the Friday screen
 const groupLinkOpened = () => typeof location !== 'undefined' && /[#&]g=/.test(location.hash)
-const Placement = lazy(() => import('./Placement'))
-const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
-const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
-  RangesPage: lazy(() => import('./Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => import('./Tools').then(m => ({ default: m.ChecklistPage }))),
-  GlossaryPage: lazy(() => import('./Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => import('./Tools').then(m => ({ default: m.CheatSheetPage }))),
-  LessonsPage: lazy(() => import('./Tools').then(m => ({ default: m.LessonsPage }))) }
+const Placement = lazy(() => lazyRetry(() => import('./Placement')))
+const DailyChallenge = lazy(() => lazyRetry(() => import('./Trainer')).then(m => ({ default: m.DailyChallenge })))
+const Tools = { Quiz: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.Quiz }))), DayView: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.DayView }))),
+  RangesPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.ChecklistPage }))),
+  GlossaryPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.CheatSheetPage }))),
+  LessonsPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.LessonsPage }))) }
 
 // round 6 (item 13): a skeleton of the screen instead of a "טוען…" line, and the heavy screens
 // (table, tools, lessons) are fetched in the background once the first screen is up
@@ -72,7 +74,7 @@ function ScreenLoading() {
 let warmed = false
 function warmScreens() {
   if (warmed) return; warmed = true
-  const go = () => { void import('./Table'); void import('./Tools'); void import('./exercises/ExerciseLesson'); void import('./content/RulesPath') }
+  const go = () => { const quiet = () => { /* a failed preload is retried when the screen opens (safeLoad.ts) */ }; import('./Table').catch(quiet); import('./Tools').catch(quiet); import('./exercises/ExerciseLesson').catch(quiet); import('./content/RulesPath').catch(quiet) }
   const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }
   if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 2500 }); else window.setTimeout(go, 1500)
 }
@@ -287,7 +289,50 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
         <DateField value={SETTINGS.gameDate} onSave={iso => saveSettings({ gameDate: iso, dismissedSetup: true })} />
         {' '}{SETTINGS.gameDate && <button className="link-btn" onClick={() => saveSettings({ gameDate: null })}>בלי תאריך</button>}
       </div>
+      {' '}<ResetProgress />
+      {' '}<LastErrorBox />
     </div>
+  )
+}
+
+// Round 9 (item 12): start over, on this device only. Two confirmations. Accounts / cloud keys are
+// not touched (the account card has its own controls).
+function ResetProgress() {
+  const [step, setStep] = useState(0)
+  const reset = () => {
+    try { Object.keys(localStorage).filter(k => k.startsWith('poker-coach') || k.startsWith('passivo.') || k.startsWith('pokerbear')).forEach(k => localStorage.removeItem(k)) } catch { /* ignore */ }
+    try { sessionStorage.clear() } catch { /* ignore */ }
+    location.assign(location.pathname)
+  }
+  return (
+    <section className="reset-box" aria-labelledby="reset-h">
+      <h3 className="settings-h" id="reset-h">להתחיל מחדש</h3>
+      {' '}{step === 0 && <button type="button" className="big-btn secondary reset-1" onClick={() => setStep(1)}>איפוס התקדמות</button>}
+      {step === 1 && <>
+        <p className="sub">כל ההתקדמות במכשיר הזה תימחק: שיעורים, XP, לבבות, רצף, צ׳יפים והחלטות. אי אפשר לבטל.</p>
+        {' '}<button type="button" className="big-btn secondary reset-2" onClick={() => setStep(2)}>כן, למחוק</button>
+        {' '}<button type="button" className="link-btn" onClick={() => setStep(0)}>ביטול</button>
+      </>}
+      {step === 2 && <>
+        <p className="sub">בטוח? זה הצעד האחרון.</p>
+        {' '}<button type="button" className="big-btn danger reset-3" onClick={reset}>למחוק הכול ולהתחיל מחדש</button>
+        {' '}<button type="button" className="link-btn" onClick={() => setStep(0)}>ביטול</button>
+      </>}
+    </section>
+  )
+}
+
+// Round 9 (P0 c): the last error on this device, for debugging. Stays on the device.
+function LastErrorBox() {
+  const [e, setE] = useState(lastError)
+  if (!e) return null
+  return (
+    <section className="last-error" aria-labelledby="lasterr-h">
+      <h3 className="settings-h" id="lasterr-h">התקלה האחרונה (לדיבאג)</h3>
+      {' '}<p className="sub">{`${new Date(e.at).toLocaleString('he-IL')} · ${e.where}`}</p>
+      {' '}<pre className="err-log">{e.message}</pre>
+      {' '}<button type="button" className="link-btn" onClick={() => { clearLastError(); setE(null) }}>לנקות</button>
+    </section>
   )
 }
 
@@ -844,6 +889,7 @@ function PokioApp() {
     const node = nodeById(view.nodeId)
     const idea = ideaOf(node.idea!)
     return (
+      <ErrorBoundary resetKey={viewKey} onHome={() => setView({ kind: 'path' })}>
       <>
       <Suspense fallback={<ScreenLoading />}>
       <ExerciseLesson
@@ -880,6 +926,7 @@ function PokioApp() {
       </Suspense>
       {/* achievements and quest toasts wait until the lesson is over (they covered the lesson header) */}
       </>
+      </ErrorBoundary>
     )
   }
 
@@ -887,6 +934,7 @@ function PokioApp() {
   if (view.kind === 'ruleLesson') {
     const lessonId = view.lessonId
     return (
+      <ErrorBoundary resetKey={viewKey} onHome={() => setView({ kind: 'path' })}>
       <Suspense fallback={<ScreenLoading />}>
       <RuleLesson
         key={lessonId}
@@ -910,6 +958,7 @@ function PokioApp() {
         onNext={() => setView({ kind: 'path', from: lessonId })}
       />
       </Suspense>
+      </ErrorBoundary>
     )
   }
 
@@ -917,6 +966,7 @@ function PokioApp() {
   if (view.kind === 'hands') {
     const node = nodeById(view.nodeId)
     return (
+      <ErrorBoundary resetKey={viewKey} onHome={() => setView({ kind: 'path' })}>
       <>
       <Suspense fallback={<ScreenLoading />}>
       <Lesson
@@ -948,6 +998,7 @@ function PokioApp() {
       </Suspense>
       {' '}<Celebrations items={celebs} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       </>
+      </ErrorBoundary>
     )
   }
 
@@ -974,7 +1025,8 @@ function PokioApp() {
           {' '}{view.kind !== 'profile' && <button className="icon-btn" onClick={() => setView({ kind: 'profile' })} aria-label="הפרופיל שלי"><IconUser size={20} /></button>}
         </div>
       </header>
-
+      {/* round 9: a screen that fails shows "משהו השתבש" here; the header and the tab bar stay */}
+      <ErrorBoundary resetKey={viewKey} onHome={() => setView({ kind: 'path' })}>
       {!atRoot && view.kind !== 'drillIdea' && (
         <button className="back-btn" onClick={() => goBack(backTo)}><IconChevron size={16} className="flip" />{backLabel}</button>
       )}
@@ -1184,6 +1236,7 @@ function PokioApp() {
       )}
 
       <TabBar tab={tab} onTab={k => setView({ kind: k })} />
+      </ErrorBoundary>
       {/* round 3: no celebration over the skip check's cards — they wait for its result screen */}
       <Celebrations items={(view.kind === 'placement' && !placementOver) || inLesson ? [] : celebs} toastOnly={view.kind === 'table' || view.kind === 'friday'} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       {' '}<DebugPanel />
