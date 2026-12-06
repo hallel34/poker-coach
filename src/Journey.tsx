@@ -1,6 +1,7 @@
 // Journey UI (2026-11-29): the home's player header, "what to improve
 // today", daily quests, the weekly challenge, the profile page and the
 // achievement/quest celebrations. Data and rules live in journey.ts.
+import { loadPrefs } from './prefs'
 import { useEffect, useState } from 'react'
 import type { Journey, CardBack, Felt, Avatar, Achievement } from './journey'
 import { ACHIEVEMENTS, RANKS, questProgress, weeklyChallenge, dailyOf, goalProgress, GOAL_HE, monthGrid, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
@@ -66,7 +67,7 @@ export function CountUp({ value }: { value: number }) {
 export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: TrainerProgress; j: Journey; onProfile: () => void }) {
   const lvl = levelOf(game.xp)
   const pct = lvl.next ? Math.round((100 * lvl.intoLevel) / lvl.span) : 100
-  const rank = rankOf(tp)
+  const rank = rankOf(tp, loadPrefs().level)
   const streak = streakOf(game)
   const [cal, setCal] = useState(false)
   return (
@@ -330,7 +331,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
 }) {
   const lvl = levelOf(game.xp)
   const pct = lvl.next ? Math.round((100 * lvl.intoLevel) / lvl.span) : 100
-  const rank = rankOf(tp)
+  const rank = rankOf(tp, loadPrefs().level)
   const acc = j.counters.dec ? Math.round((100 * j.counters.ok) / j.counters.dec) : null
   const weeks = weeklySeries(j)
   const maxDec = Math.max(1, ...weeks.map(w => w.dec))
@@ -344,6 +345,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           <h1 className="page">{rank.title}</h1>
           {' '}<div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}</div>
           {' '}<div className="rank-line">דרגת מיומנות: {rank.done} מתוך {rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
+          {rank.fromLevel && <>{' '}<div className="rank-line">הדרגה ההתחלתית לפי מה שבחרת בהתחלה. נקודות יושבות מעלות אותה מכאן.</div></>}
         </div>
       </section>
 
@@ -358,7 +360,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<h2 className="settings-h">הדרגה שלך</h2>
       {' '}<ol className="league" aria-label="דרגות המיומנות">
         {[...RANKS, { min: rank.total, title: 'מאסטר PokerBear' }].map((r, i, all) => {
-          const reached = rank.done >= r.min && (i < all.length - 1 || rank.done === rank.total)
+          const reached = i < all.length - 1 ? i <= rank.idx : rank.done === rank.total
           const current = rank.title === r.title
           return (
             <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}

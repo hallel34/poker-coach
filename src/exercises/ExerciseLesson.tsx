@@ -78,7 +78,7 @@ const POSE: Record<Mood, BearPose> = { idle: 'wave', think: 'think', happy: 'thu
 
 export interface LessonResult { xp: number; correct: number; decisions: number; accuracy: number; perfect: boolean; seconds: number; missedTypes: string[]; bestCombo: number }
 
-export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, noHearts = false, finishable = false, isDrill = false, title, tapOnly = false, exercises }: {
+export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, onSpeedDecisions, noHearts = false, finishable = false, isDrill = false, title, tapOnly = false, exercises }: {
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -93,6 +93,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   nextTitle?: string | null
   onShare?: () => ShareInput
   onBonusXp?: (xp: number) => void // the speed round after the lesson
+  onSpeedDecisions?: (list: { idea?: string; ok: boolean }[]) => void // round 10: its answers count in the profile
   noHearts?: boolean // the quick drill: practice, no hearts
   finishable?: boolean // a "סיים" button that ends early with a summary (the quick drill)
   isDrill?: boolean // round 4: the quick drill says "התרגול", ends with "חזרה למסלול" + "עוד סבב"
@@ -213,7 +214,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   })
 
-  if (speed) return <SpeedRound tapOnly={tapOnly} onOver={() => setSpeedOver(true)} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
+  if (speed) return <SpeedRound tapOnly={tapOnly} onOver={() => setSpeedOver(true)} onDecisions={onSpeedDecisions} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
   if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} lessonTitle={isDrill ? undefined : `${node.title} · ${idea.title}`} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
 
   const p = progress01(s)

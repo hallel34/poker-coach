@@ -2915,4 +2915,41 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---------------- round 10 ----------------
+{
+  const G10 = await import('/tmp/pokertest/exercises/gen.js')
+  const J10 = await import('/tmp/pokertest/journey.js')
+  const M10 = await import('/tmp/pokertest/exercises/model.js')
+  t('round 10: the speed round pays as its label says — ×2 from the 4th right in a row, ×3 from the 7th', () => {
+    // the component pays speedMultiplier(streak BEFORE the answer)
+    let streak = 0; const paid = []
+    for (let k = 0; k < 9; k++) { paid.push(G10.SPEED_XP * G10.speedMultiplier(streak)); streak++ }
+    assert.deepEqual(paid, [2, 2, 2, 4, 4, 4, 6, 6, 6])
+  })
+  t('round 10: the speed deck is long and never shows the same spot twice in a row', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const d = G10.speedDeck(M10.rngFrom(seed))
+      assert.ok(d.length >= 60, `${d.length}`)
+      for (let k = 1; k < d.length; k++) assert.notEqual(d[k].payload.spotId, d[k - 1].payload.spotId, `seed ${seed} at ${k}`)
+      assert.ok(d.every(x => x.idea), 'every card has its idea (counted in the profile)')
+    }
+  })
+  t('round 10: the rank title starts from the chosen level ("משחק באופן קבוע" is not "מתחיל"); settled points only raise it', () => {
+    assert.equal(J10.rankOf({}, 'new').title, 'מתחיל')
+    assert.equal(J10.rankOf({}, null).title, 'מתחיל')
+    assert.equal(J10.rankOf({}, 'some').title, 'מכיר את הבסיס')
+    assert.equal(J10.rankOf({}, 'regular').title, 'שחקן מחושב')
+    assert.equal(J10.rankOf({}, 'regular').fromLevel, true)
+    assert.equal(J10.rankOf({}, 'regular').next.title, 'קורא שולחן')
+  })
+  t('round 10: speed-round answers count per idea in "דיוק לפי רעיון" and in the decisions count', () => {
+    let j = J10.emptyJourney()
+    j = J10.recordExtraDecisions(j, 3, 2, new Date(), 'select')
+    j = J10.recordExtraDecisions(j, 2, 2, new Date(), 'raise')
+    assert.equal(j.counters.dec, 5)
+    assert.equal(J10.ideaStats(j).find(x => x.idea === 'select').acc, 67)
+    assert.equal(J10.ideaStats(j).find(x => x.idea === 'raise').acc, 100)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

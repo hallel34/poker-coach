@@ -13,9 +13,11 @@ import { withCards } from '../RichText'
 import { Bear } from '../Brand'
 import { IconArrowLeft, IconArrowRight } from '../Icons'
 import { kv } from '../hebrew'
-import { Dialog } from '../Dialog'
+import { Dialog, useDialogDismiss } from '../Dialog'
 
-export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; onOver?: () => void; tapOnly?: boolean }) {
+export default function SpeedRound({ onDone, onOver, onDecisions, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; onOver?: () => void; onDecisions?: (list: { idea?: string; ok: boolean }[]) => void; tapOnly?: boolean }) {
+  // round 10: every answer counts in the profile ("דיוק לפי רעיון" and the decisions count), by the card's idea
+  const answers = useRef<{ idea?: string; ok: boolean }[]>([])
   const deck = useMemo(() => speedDeck(rngFrom(Date.now() % 1e9)), [])
   const [i, setI] = useState(0)
   // automated test runs may shorten the round (window.__pbSpeedSeconds); players always get 60 s
@@ -38,18 +40,30 @@ export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone
   }, [over])
   const ex = deck[i % deck.length]
   if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as { __pbSpeedEx?: unknown }).__pbSpeedEx = ex // browser tests only
+  // round 10: one answer per card. Taps are locked only while the card flies away (≤ 300 ms), then
+  // the next card takes taps again — a tap is never swallowed for longer than the animation.
+  const busy = useRef(false)
   const answer = (k: ActKind) => {
-    if (over || !ex.payload.labels[k]) return
+    if (over || busy.current || !ex.payload.labels[k]) return
+    busy.current = true
     const ok = k === ex.answer
-    if (ok) { const m = speedMultiplier(streak + 1); setXp(x => x + SPEED_XP * m); setBonus(b => b + SPEED_XP * (m - 1)); setRight(r => r + 1); setStreak(s => s + 1); play('ding'); haptic('light') }
+    answers.current.push({ idea: ex.idea, ok })
+    // round 10: the multiplier the header shows is the one this answer gets (×2 from the 4th right in a row)
+    if (ok) { const m = speedMultiplier(streak); setXp(x => x + SPEED_XP * m); setBonus(b => b + SPEED_XP * (m - 1)); setRight(r => r + 1); setStreak(s => s + 1); play('ding'); haptic('light') }
     else { if (speedMultiplier(streak) > 1) { setReset(true); window.setTimeout(() => setReset(false), 1100) } setStreak(0); play('low'); haptic('error') }
     setFlash(ok ? 'ok' : 'bad'); setDx(0)
-    window.setTimeout(() => { setFlash(null); setI(n => n + 1) }, reducedMotion() ? 100 : 260)
+    window.setTimeout(() => { setFlash(null); setI(n => n + 1); busy.current = false }, reducedMotion() ? 100 : 260)
   }
   const mult = speedMultiplier(streak)
-  if (over) {
-    return (
-      <Dialog className="ex-screen end speed-end" labelledBy="speed-end-h" onClose={() => onDone(xp, right, i)}>
+  // round 10: ONE dialog for the round and its end. Two dialogs swapped in one render left their
+  // history entries crossed: X / Escape on "הסבב נגמר!" did nothing and "המשך" went one step too far
+  // (about:blank). X / Escape / back during the round end it; on the end screen they go on.
+  const doneRef = useRef(false)
+  const finish = () => { if (doneRef.current) return; doneRef.current = true; onDecisions?.(answers.current); onDone(xp, right, i) }
+  return (
+    <Dialog className={over ? 'ex-screen end speed-end' : 'ex-screen speed'} labelledBy={over ? 'speed-end-h' : undefined} label={over ? undefined : 'סבב מהיר'}
+      closeLabel={over ? 'סגירה' : 'סיום הסבב'} onClose={over ? finish : () => setLeft(0)} staysOpen={!over}>
+      {over ? <>
         <Bear pose="crown" size={130} eager className="end-bear" />
         {' '}<h1 className="end-title" id="speed-end-h">הסבב נגמר!</h1>
         {' '}<div className="end-cards three">
@@ -57,12 +71,8 @@ export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone
           {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span>{' '}<b>{right} מתוך {i}</b></div>
           {' '}<div className="end-card speed-bonus" style={{ ['--d' as string]: 2 }}><span>מתוכם מהמכפיל</span>{' '}<b dir="ltr">+{bonus}</b></div>
         </div>
-        {' '}<div className="end-actions"><button className="big-btn" onClick={() => onDone(xp, right, i)}>המשך</button></div>
-      </Dialog>
-    )
-  }
-  return (
-    <Dialog className="ex-screen speed" label="סבב מהיר" closeLabel="סיום הסבב" onClose={() => setLeft(0)}>
+        {' '}<div className="end-actions"><GoOn /></div>
+      </> : <>
       <header className="ex-top speed-top">
         <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות</span>
         {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}</span>
@@ -87,6 +97,13 @@ export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone
           ))}
         </div>
       </main>
+      </>}
     </Dialog>
   )
+}
+
+// "המשך": the same close as the X (see useDialogDismiss)
+function GoOn() {
+  const dismiss = useDialogDismiss()
+  return <button className="big-btn" onClick={dismiss}>המשך</button>
 }
