@@ -15,8 +15,8 @@ import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
-import { streakUnit, plusXp, xpAmount, N, unitOf } from './hebrew'
-import { StatTile, Sep } from './Stat'
+import { streakUnit, plusXp, xpAmount, N, unitOf, joinText } from './hebrew'
+import { StatTile, Sep, Said } from './Stat'
 import { useDismiss } from './useDismiss'
 import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
@@ -82,12 +82,12 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
         {' '}<span className="pc-profile"><IconUser size={18} />פרופיל</span>
       </button>
       {' '}<div className="stats-bar">
-        <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" onClick={() => setCal(true)}>
+        <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" aria-label={joinText([`${streak} ${streakUnit(streak)}`, 'לוח החודש'])} onClick={() => setCal(true)}>
           <IconFlame size={18} className="ic-flame" /><b>{streak}</b>{' '}<span className="stat-sub">{streakUnit(streak)}</span>{' '}<span className="sr-only">· לוח החודש</span>
         </button>
-        {' '}<div className="stat-pill" title="נקודות ניסיון">
+        {' '}<Said as="div" className="stat-pill" title="נקודות ניסיון" text={joinText([`${game.xp} XP`, lvl.level.title])}>
           <IconBolt size={18} className="ic-xp" /><b className={game.xp >= 10000 ? "xp-long" : undefined}><CountUp value={game.xp} />{" "}{' '}<small className="stat-unit">XP</small></b>{' '}<span className="stat-sub">{lvl.level.title}</span>
-        </div>
+        </Said>
         {' '}<div className="stat-pill hearts-pill" title="לבבות — לב חדש כל 30 דקות, ומלא בכל יום חדש">
           <IconHeart size={18} className="ic-heart" /><b aria-hidden="true">{game.hearts}</b>{' '}<span className="stat-sub" aria-hidden="true">לבבות</span>{' '}<span className="sr-only">{N.heart(game.hearts)}</span>
         </div>
@@ -318,12 +318,12 @@ export function Celebrations({ items, onDone, toastOnly = false }: { items: Cele
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
         <button type="button" className="cel-x" aria-label="סגירה" onClick={() => onDone(cur.id)}><IconClose size={18} /></button>
         <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
-        {' '}<span className="cel-text">
+        {' '}<Said className="cel-text" text={joinText([cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה', cur.title, cur.sub, cur.xp > 0 && plusXp(cur.xp)])}>
           <span className="cel-kicker">{cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
-          {' '}<Sep /><b>{cur.title}</b>
-          {' '}{cur.sub && <><Sep /><span className="cel-sub">{cur.sub}</span></>}
-        </span>
-        {' '}{cur.xp > 0 && <><Sep /><span className="cel-xp">{plusXp(cur.xp)}</span></>}
+          {' '}<b>{cur.title}</b>
+          {' '}{cur.sub && <span className="cel-sub">{cur.sub}</span>}
+        </Said>
+        {' '}{cur.xp > 0 && <span className="cel-xp" aria-hidden="true">{plusXp(cur.xp)}</span>}
       </div>
     </div>
   )
@@ -509,10 +509,11 @@ export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string)
               <span className={`shop-prev ${it.kind === 'cardBack' ? `look-opt cb cb-${it.value}` : it.kind === 'felt' ? `look-opt fe fe-${it.value}` : it.kind === 'avatar' ? 'av' : 'fz'}`} aria-hidden="true">
                 {it.kind === 'avatar' ? LOOK_PREVIEW[it.value] : it.kind === 'freeze' ? <IconFlame size={20} /> : null}
               </span>
-              {' '}<span className="shop-text">
-                <b>{it.title}</b>
-                {' '}<Sep /><small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? 'שלך' : 'משנה רק את המראה'}</small>
-              </span>
+              {' '}{(() => { const sub = it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? 'שלך' : 'משנה רק את המראה'; return (
+                <Said className="shop-text" text={joinText([it.title, sub], '. ')}>
+                  <b>{it.title}</b>
+                  {' '}<small>{sub}</small>
+                </Said>) })()}
               {' '}{has
                 ? (worn ? <span className="shop-tag">בשימוש</span> : <button className="big-btn secondary shop-btn" onClick={() => { if (it.kind !== 'freeze') onWear({ ...j.look, [it.kind]: it.value }) }}>ללבוש</button>)
                 : <button className="big-btn shop-btn" disabled={short || full} onClick={() => onBuy(it.id)} aria-label={`לקנות ${it.title} ב־${it.price} צ׳יפים`}>

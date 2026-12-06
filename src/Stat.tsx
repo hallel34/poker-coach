@@ -9,13 +9,19 @@ export function Stat({ value, label, className = '', as: Tag = 'span' }: { value
 // "title: value" with the colon and one space made here, never in the strings
 export function Labeled({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   // round 8: the colon AND the space live inside one text node, so no copy / innerText / reader glues them
-  return <span className={className}><b>{`${title.replace(/\s*:\s*$/, '')}: `}</b>{children}</span>
+  return <span className={className}><b>{`${title.replace(/\s*:\s*$/, '')}:\u00a0`}</b>{children}</span>
 }
 // two blocks that sit apart on screen (a title and its sub-line): a space between them in the DOM
 export const Sp = () => <>{' '}</>
 // round 9 (item 11): between flex items Chrome drops a plain space (innerText, TalkBack, copy), so
 // two items on one row glue ("לפני הפלופיד 1 מתוך 4"). A hidden comma only the reader hears.
 // round 10: the space at its end is a no-break space: a plain one at the end of the hidden box collapsed ("דיוק,נקודות")
+// Round 11 (item 11): a piece of UI made of several visible parts is read as ONE sentence: the full text
+// (built with joinText, hebrew.ts) is the only thing the screen reader gets; the visible parts are hidden
+// from it. One text node can never come out glued, whatever order or layout the reader uses.
+export function Said({ text, children, as: Tag = 'span', className, title }: { text: string; children: ReactNode; as?: 'span' | 'div' | 'li'; className?: string; title?: string }) {
+  return <Tag className={className} title={title}><span className="sr-only">{text}</span><span className="said-vis" aria-hidden="true">{children}</span></Tag>
+}
 export const Sep = ({ t = ', ' }: { t?: string }) => <span className="sr-only">{t.replace(/ $/, '\u00a0')}</span>
 
 // Round 6 (item 1): one tile for every "number + label" on screen. The value and the label are two

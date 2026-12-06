@@ -3014,4 +3014,24 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+{
+  const hb = await import('/tmp/pokertest/hebrew.js')
+  const { S: SS } = await import('/tmp/pokertest/strings.js')
+  t('round 11 (item 11): one join function — no glued text in the cases from the report, and none in any UI string', () => {
+    assert.equal(hb.joinText(['227 XP', 'מתחיל']), '227 XP · מתחיל')
+    assert.equal(hb.joinText(['הקפאת רצף', 'שומרת על הרצף ליום אחד'], '. '), 'הקפאת רצף. שומרת על הרצף ליום אחד')
+    assert.equal(hb.joinText(['הישג חדש!', 'השיעור הראשון']), 'הישג חדש! השיעור הראשון')
+    assert.equal(hb.joinText(['משימה הושלמה', null, '', false, 'לשחק יד מלאה']), 'משימה הושלמה · לשחק יד מלאה')
+    assert.equal(hb.joinText(['5 XP מהיד הזאת.', 'ירד לב אחד.'], ' '), '5 XP מהיד הזאת. ירד לב אחד.')
+    assert.equal(hb.labelText('קיפול:', 'לפני הפלופ'), 'קיפול: לפני הפלופ')
+    for (const bad of ['לא כל יד משחקים0/8 יושבות', 'קיפוללפני הפלופ'.replace('לל', 'ל:ל'), 'העלאה ל־₪3לפני הפלופ', '227צ׳יפים', 'הקפאת רצף.שומרת', 'הישג חדש!השיעור הראשון', 'משימה הושלמהלשחק יד מלאה', 'מהיד הזאתירדו 1 לב'.replace('זאתי', 'זאת.י')])
+      assert.ok(hb.glueIn(bad), `glueIn should catch: ${bad}`)
+    for (const ok of ['227 XP · מתחיל', 'העלאה ל־₪3 לפני הפלופ', '0/8 יושבות', 'הישג חדש! השיעור הראשון', 'הפלופ: A♥ 8♦ 3♣.', '50 הימורי חובה גדולים (50BB)'])
+      assert.equal(hb.glueIn(ok), null, ok)
+    const walk = (o, path, out) => { if (typeof o === 'string') out.push([path, o]); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${path}.${k}`, out); return out }
+    const glued = walk(SS, 'S', []).filter(([, v]) => hb.glueIn(v)).map(([k, v]) => `${k}: ${hb.glueIn(v)}`)
+    assert.deepEqual(glued, [])
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

@@ -78,3 +78,23 @@ export function tpl(template: string, vars: Record<string, string | number | und
     return String(v)
   })
 }
+
+// ---------- round 11 (item 11): ONE way to put two texts together ----------
+// Two pieces that sit apart on screen ("משימה הושלמה" and "5 החלטות נכונות") were read by TalkBack as
+// "משימה הושלמה5 החלטות…": the space between them lived in the layout, not in the text. Every pair now
+// goes through joinText — ' · ' between parts, or ': ' after a label — and the whole sentence is given
+// to the screen reader as ONE text (Said, Stat.tsx). A part that already ends with : . ! ? , gets a space.
+type Part = string | number | null | undefined | false
+export function joinText(parts: Part[], sep: ' · ' | ': ' | ', ' | '. ' = ' · '): string {
+  const xs = parts.filter((p): p is string | number => p !== null && p !== undefined && p !== false && String(p).trim() !== '').map(p => String(p).trim())
+  return xs.reduce((acc, p) => (!acc ? p : /[:.!?,]$/.test(acc) ? `${acc} ${p}` : `${acc}${sep}${p}`), '')
+}
+export const labelText = (label: string, text: Part): string => joinText([label.replace(/\s*:\s*$/, ''), text], ': ')
+// glue a reader would announce: a Hebrew letter right next to a digit / ₪ / %, a number right before a
+// Hebrew letter, punctuation stuck to the next word, or a known pair of words with no space
+export const GLUE_RX = [/[א-ת][0-9₪]/, /[0-9%][א-ת]/, /[א-ת)][:.,!][א-ת0-9(]/, /\d(XP|צ׳יפים)/, /(הושלמה|הושלם|חדש!)[א-ת0-9]/]
+export function glueIn(text: string): string | null {
+  const t = text.replace(/[⁦-⁩⁠‎‏]/g, '')
+  for (const rx of GLUE_RX) { const m = t.match(rx); if (m) return `«${t.slice(Math.max(0, (m.index ?? 0) - 10), (m.index ?? 0) + 12)}»` }
+  return null
+}

@@ -30,9 +30,9 @@ import { play, soundEnabled } from './sound'
 import { CountUp, ShareButton } from './Journey'
 import type { ShareInput } from './share'
 import { S } from './strings'
-import { plusXp, xpAmount, leadSentence, restAfterLead, N } from './hebrew'
+import { plusXp, xpAmount, leadSentence, restAfterLead, N, joinText } from './hebrew'
 import { scoreHand } from './scoring'
-import { Sep } from './Stat'
+import { Sep, Said } from './Stat'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -441,11 +441,11 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           <ol className="review-list">
             {records.map((r, i) => (
               <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
-                <div className="review-head">
+                <Said as="div" className="review-head" text={joinText([r.action.correct ? 'נכון' : 'לא נכון', r.action.label, STREET_HE[r.decision.street]])}>
                   <span className={`review-mark ${r.action.correct ? 'ok' : 'bad'}`}>{r.action.correct ? <IconCheck size={14} /> : <IconX size={14} />}</span>
                   {' '}<span className="review-pick">{r.action.label}</span>
-                  {' '}<Sep /><span className="street-chip">{STREET_HE[r.decision.street]}</span>
-                </div>
+                  {' '}<span className="street-chip">{STREET_HE[r.decision.street]}</span>
+                </Said>
                 {' '}{reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
                 {' '}{r.decision.type && <div className={`review-skill ${r.action.correct ? 'ok' : 'bad'}`}>
@@ -465,11 +465,12 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             ))}
           </ol>
           {' '}{handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
-          <div className="hand-score">
-            <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת</span>
-            {' '}{lastHand && lastHand.hearts > 0 && <><Sep t=". " /><span className="hand-score-hearts">{S.hearts.lost(lastHand.hearts)}</span></>}
-            {lastHand && lastHand.wrong === 0 && <>{' '}<Sep t=". " /><span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}</span></>}
-          </div>
+          {/* round 11 (item 13): one sentence — "+5 XP מהיד הזאת. ירד לב אחד." (it was "מהיד הזאתירדו 1 לב") */}
+          <Said as="div" className="hand-score" text={joinText([`${plusXp(lastHand?.xp ?? 0)} מהיד הזאת.`, lastHand && lastHand.hearts > 0 && `${S.hearts.lost(Number(lastHand.hearts))}.`, lastHand && lastHand.wrong === 0 && `כל ההחלטות נכונות — בונוס ${xpAmount(PERFECT_BONUS)}.`])}>
+            <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת.</span>
+            {' '}{lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(Number(lastHand.hearts))}.</span>}
+            {lastHand && lastHand.wrong === 0 && <>{' '}<span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}.</span></>}
+          </Said>
         </div>
 
         <div className="play-fixed">
@@ -501,10 +502,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       {topBar(frac)}
       {flash > 0 && <div key={flash} className="decision-flash" aria-live="polite"><IconCheck size={18} />החלטה נכונה · {plusXp(XP_PER_CORRECT)}</div>}
       <div className="play-scroll" ref={playScrollRef}>
-        <div className="hand-meta">
+        <Said as="div" className="hand-meta" text={joinText([STREET_HE[decision.street], `יד ${handIdx + 1} מתוך ${queue.length}`])}>
           <span className="street-pill">{STREET_HE[decision.street]}</span>
-          {' '}<Sep /><span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
-        </div>
+          {' '}<span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
+        </Said>
         {' '}<h1 className="hand-title">{hand.title}</h1>
         {' '}{history.length > 0 && (
           <button type="button" className="hh-toggle" aria-expanded={histOpen} onClick={() => setHistOpen(o => !o)}>
