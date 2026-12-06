@@ -203,7 +203,7 @@ function HeadToHead({ onBack }: { onBack: () => void }) {
     <>
       <div className="fr-h2h-bar"><button type="button" className="link-btn fr-h2h-exit" onClick={() => setLeaving(true)}>יציאה</button></div>
       {leaving && (
-        <div className="ex-confirm-back">
+        <div className="ex-confirm-back fr-confirm-back">
           <Dialog className="ex-confirm" labelledBy="h2h-exit-h" onClose={() => setLeaving(false)}>
             <h3 id="h2h-exit-h">לצאת מראש בראש?</h3>
             {' '}<p>ההחלטות של היד הזאת לא יישמרו.</p>

@@ -214,7 +214,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   })
 
   if (speed) return <SpeedRound tapOnly={tapOnly} onOver={() => setSpeedOver(true)} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
-  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} lessonTitle={isDrill ? undefined : node.title} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
+  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} lessonTitle={isDrill ? undefined : `${node.title} · ${idea.title}`} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
 
   const p = progress01(s)
   const glow = s.combo >= COMBO_GLOW
