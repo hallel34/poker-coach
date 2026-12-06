@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import type { Account } from './cloud'
 import { rememberNickname } from './nick'
+import { bootStep } from './safeLoad'
 import { cloudConfigured, googleEnabled, currentAccount, signInWithEmail, signInWithGoogle, signOut, deleteAccount, setNickname, validNickname, syncOnSignIn, startAutoSync, onAuthChange } from './cloud'
 
 // App-level: once a session exists, merge local ↔ cloud (once per sign-in) and keep saving.
@@ -13,6 +14,7 @@ export function useCloudSync(): void {
     let stop: (() => void) | null = null
     let unsub: (() => void) | null = null
     const run = async () => {
+      bootStep('sync') // round 11: in the background, after the first screen (never blocks it)
       const acc = await currentAccount().catch(() => null)
       stop?.(); stop = null
       if (!acc) return
@@ -21,7 +23,9 @@ export function useCloudSync(): void {
       if (!sessionStorage.getItem(flag)) {
         sessionStorage.setItem(flag, '1')
         const choice = await syncOnSignIn(acc).catch(() => 'same' as const)
-        if (choice === 'download') { location.reload(); return }
+        // round 11: never a reload on its own (the start could look stuck): the app says
+        // "התקדמות חדשה נטענה" and reloads when the player taps (App.tsx, 'pokerbear:cloud-progress')
+        if (choice === 'download') { window.dispatchEvent(new Event('pokerbear:cloud-progress')); return }
       }
       stop = startAutoSync(acc.id)
     }

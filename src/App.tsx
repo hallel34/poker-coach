@@ -663,6 +663,9 @@ export default function App() {
 
 function PokioApp() {
   useCloudSync()
+  // round 11: progress downloaded from the account is shown after a reload the player chooses
+  const [cloudNew, setCloudNew] = useState(false)
+  useEffect(() => { const on = () => setCloudNew(true); window.addEventListener('pokerbear:cloud-progress', on); return () => window.removeEventListener('pokerbear:cloud-progress', on) }, [])
   const [intro, setIntro] = useState(introWanted)
   const [view, setView] = useState<View>(() => (groupLinkOpened() ? { kind: 'friday' } : { kind: 'path' }))
   useEffect(() => { warmScreens() }, [])
@@ -1026,6 +1029,12 @@ function PokioApp() {
   return (
     <main className={`app${view.kind === 'path' || view.kind === 'profile' ? ' wide' : ''}`}>
       {intro && <Intro onDone={() => setIntro(false)} />}
+      {cloudNew && (
+        <div className="cloud-new" role="status">
+          <span>התקדמות חדשה נטענה מהחשבון שלך.</span>
+          {' '}<button type="button" className="big-btn small" onClick={() => location.reload()}>להציג אותה</button>
+        </div>
+      )}
       <header className="topbar">
         <div className="logo">
           <BrandLogo size={40} />

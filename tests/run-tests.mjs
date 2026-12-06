@@ -2964,4 +2964,30 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---- round 11 (P0): an unreadable save never stops the start ----
+{
+  const { migrateStorage } = await import('/tmp/pokertest/boot.js')
+  const mem = init => { const m = new Map(Object.entries(init)); return { m, getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } }
+  t('round 11: storage check — bad JSON is backed up and dropped, wrong types repaired, good saves untouched', () => {
+    const good = JSON.stringify({ xp: 60, hearts: 4, doneNodes: ['select-1'], lessonDays: ['2026-12-06'], reinforce: {} })
+    const s = mem({ 'poker-coach-game-v1': '{"xp":"lots","doneNodes":5,"hearts":3}', 'poker-coach-journey-v1': '[1,2', 'poker-coach-prefs-v1': '{"level":"some","termsSeen":7}', 'poker-coach-trainer-v1': '{}' })
+    const r = migrateStorage(s)
+    assert.deepEqual(JSON.parse(s.getItem('poker-coach-game-v1')), { hearts: 3 })
+    assert.equal(s.getItem('poker-coach-game-v1.backup'), '{"xp":"lots","doneNodes":5,"hearts":3}')
+    assert.equal(s.getItem('poker-coach-journey-v1'), null); assert.equal(s.getItem('poker-coach-journey-v1.backup'), '[1,2')
+    assert.deepEqual(JSON.parse(s.getItem('poker-coach-prefs-v1')), { level: 'some' })
+    assert.deepEqual(r.dropped, ['poker-coach-journey-v1']); assert.deepEqual(r.repaired.sort(), ['poker-coach-game-v1', 'poker-coach-prefs-v1'])
+    assert.equal(s.getItem('poker-coach-trainer-v1.backup'), null)
+    const s2 = mem({ 'poker-coach-game-v1': good, 'poker-coach-game-v1.backup': 'older' })
+    assert.deepEqual(migrateStorage(s2), { checked: 1, repaired: [], dropped: [] }); assert.equal(s2.getItem('poker-coach-game-v1'), good)
+    // a storage that throws on every call: no throw out of the check
+    const bad = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') }, removeItem: () => {} }
+    assert.doesNotThrow(() => migrateStorage(bad))
+  })
+  const { autoReloadUsed } = await import('/tmp/pokertest/safeLoad.js')
+  t('round 11: one reload counter — no sessionStorage (Node) means "not used", never a throw', () => {
+    assert.equal(autoReloadUsed(), false)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
