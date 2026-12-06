@@ -88,6 +88,60 @@ try {
     console.log('✓ "איפוס התקדמות": two confirmations, then the app starts from onboarding')
     await ctx.close()
   }
+  // ---------- 5. head to head is discoverable for a new user (item 7) ----------
+  {
+    const { ctx, p } = await newUser()
+    const card = p.locator('.friday-entry.locked')
+    await card.waitFor({ timeout: 4000 })
+    const t = await card.innerText()
+    assert.match(t, /ראש בראש/); assert.match(t, /נפתח אחרי השיעור הראשון/)
+    assert.ok(await card.isDisabled(), 'locked card is not a dead tap')
+    console.log('✓ new user: "החבר\'ה של ערב שישי" card shows "ראש בראש" and "נפתח אחרי השיעור הראשון"')
+    await ctx.close()
+  }
+  // ---------- 6. bots: from a tap until the next button ≤ 2.5 s (item 3) ----------
+  for (const speed of ['normal', 'fast']) {
+    const { ctx, p } = await newUser()
+    await p.evaluate(sp => { const k = 'poker-coach-prefs-v1'; const v = JSON.parse(localStorage.getItem(k) ?? '{}'); v.botSpeed = sp; localStorage.setItem(k, JSON.stringify(v)) }, speed)
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(400)
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
+    const ready = '.gt-dock .actions button.check, .gt-dock .actions button.call, .gt-dock .actions button.fold, .gt-dock .actions button.raise'
+    const times = []
+    for (let k = 0; k < 30 && times.length < 16; k++) {
+      await p.locator(ready).first().waitFor({ timeout: 8000 })
+      const btns = p.locator('.gt-dock .actions button.check, .gt-dock .actions button.call')
+      const b = (await btns.count()) ? btns.first() : p.locator(ready).first()
+      const t0 = Date.now(); await b.click()
+      // the next thing to tap: an action of yours, or "יד הבאה"
+      await p.waitForFunction(() => [...document.querySelectorAll('.gt-dock .actions button')].some(x => !x.disabled && x.offsetParent), null, { timeout: 8000, polling: 50 })
+      times.push(Date.now() - t0)
+    }
+    const max = Math.max(...times)
+    assert.ok(max <= 2500, `${speed}: slowest wait ${max} ms (${times.join(', ')})`)
+    console.log(`✓ bots (${speed === 'fast' ? 'מהיר' : 'רגיל'}): ${times.length} taps, slowest ${max} ms until the next button (≤2500)`)
+    await ctx.close()
+  }
+  // ---------- 7. the full-hands lesson end is the same Dialog with X (item 8) ----------
+  {
+    const { ctx, p } = await newUser()
+    await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('poker-coach-game-v1')); g.hearts = 99; localStorage.setItem('poker-coach-game-v1', JSON.stringify(g)) })
+    await p.reload({ waitUntil: 'networkidle' })
+    const { openHands } = await import(new URL('./ex-driver.mjs', import.meta.url))
+    await openHands(p, 0); await p.getByText('התחל שיעור').click(); await p.waitForSelector('.opt-btn')
+    for (let k = 0; k < 40 && !(await p.locator('.complete-screen').count()); k++) {
+      const next = p.locator('.big-btn', { hasText: /^(ליד הבאה|לסיום השיעור)$/ })
+      if (await next.count()) { await next.click(); await p.waitForTimeout(250); continue }
+      const o = p.locator('.opt-btn'); if (await o.count()) await o.first().click().catch(() => {})
+      await p.waitForTimeout(250)
+    }
+    const end = p.locator('.complete-screen[role="dialog"]')
+    await end.waitFor({ timeout: 5000 })
+    assert.equal(await end.getAttribute('aria-labelledby'), 'complete-h')
+    await end.locator('.pb-dialog-x[aria-label="סגירה"]').click()
+    await p.locator('.complete-screen').waitFor({ state: 'detached', timeout: 4000 })
+    console.log('✓ full-hands lesson end: one Dialog, X "סגירה" closes it')
+    await ctx.close()
+  }
   const real = errors.filter(e => !/dynamically imported module|Failed to fetch/.test(e))
   assert.deepEqual(real, [], 'no page errors')
   console.log('\nsmoke-r9: all passed')

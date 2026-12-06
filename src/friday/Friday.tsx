@@ -296,10 +296,10 @@ function MatchResult({ c, m, onBack }: { c: Character; m: MatchState; onBack: ()
     window.open(whatsappUrl(text), '_blank', 'noopener')
   }
   return (
-    <div className="fr-page">
+    <Dialog className="fr-page" labelledBy="fr-result-h" onClose={onBack}>
       <div className={`fr-card${won ? ' won' : ''}`}>
         <CharFace id={c.id} face={won ? 'defeated' : 'smile'} size={72} />
-        {' '}<div className="fr-card-t">{line}</div>
+        {' '}<div className="fr-card-t" id="fr-result-h">{line}</div>
         {' '}<div className="fr-card-s">{`${matchPct(m)}% החלטות טובות · צריך ${WIN_PCT}%`}</div>
       </div>
       {' '}<p className="sub">{won ? `${c.name} מובס. הוא נשאר על השביל, והבא כבר מחכה.` : `${c.name} ניצח הפעם. הוא יחזור בעוד יומיים לנקמה.`}</p>
@@ -307,7 +307,7 @@ function MatchResult({ c, m, onBack }: { c: Character; m: MatchState; onBack: ()
       {' '}{m.notes.length > 0 && <ul className="fr-notes">{m.notes.slice(0, 3).map(n => <li key={n}>{n}{' '}</li>)}</ul>}
       <button className="big-btn" onClick={() => { void share() }}>שיתוף התוצאה</button>
       {' '}<button className="big-btn ghost" onClick={onBack}>חזרה לשביל</button>
-    </div>
+    </Dialog>
   )
 }
 

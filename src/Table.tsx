@@ -25,6 +25,7 @@ import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
 import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
+import { Sep } from './Stat'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -226,11 +227,13 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     // round 8: the wait after the player's move is capped at 1.2 s for the whole orbit — the first
     // bot "thinks" 450 ms, each next one 250 ms (4 bots = 1.2 s), with "X חושב…" on screen.
     // round 9: each bot "thinks" 0.6–0.9 s (normal) or 0.2–0.3 s (fast, "מהירות בוטים" in המשחק שלי),
-    // and the whole wait from the player's tap until the player can act again stays under 2.4 s
+    // and the whole wait from the player's tap until the player can act again stays under 2.5 s
     const fast = loadPrefs().botSpeed === 'fast'
     const want = fast ? (firstBot.current ? 300 : 200) : (firstBot.current ? 900 : 600)
     const left = BOT_BUDGET_MS - (Date.now() - heroAt.current)
-    const ms = Math.max(120, Math.min(want, left / Math.max(1, botsBeforeHero(h, idx))))
+    // a street that ends mid-orbit brings more bots before the player: once the budget is spent each
+    // one only shows its move (60 ms), so the whole wait stays inside it
+    const ms = left <= 0 ? 60 : Math.max(60, Math.min(want, left / Math.max(1, botsBeforeHero(h, idx))))
     firstBot.current = false
     timer.current = setTimeout(() => {
       setH(prev => {
@@ -577,8 +580,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
                     <div className="gt-avatar" aria-hidden="true" data-initial={s.name.slice(0, 1)} style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }} />
                     {' '}<div className="gt-plate">
                       <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
-                      {' '}<span className="st">{N.chip(s.stack)}</span>
-                      {' '}<span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
+                      {' '}<Sep /><span className="st">{N.chip(s.stack)}</span>
+                      {' '}<Sep /><span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
                     </div>
                   </div>
                   {' '}
@@ -610,8 +613,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           {' '}<div className="gt-hero-row">
             <div className="gt-plate">
               <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
-              {' '}<span className="st">{N.chip(hero.stack)}</span>
-              {' '}<span className="gt-pos">{POS_SHORT[heroPos]}</span>
+              {' '}<Sep /><span className="st">{N.chip(hero.stack)}</span>
+              {' '}<Sep /><span className="gt-pos">{POS_SHORT[heroPos]}</span>
             </div>
             {' '}<HeroStacks chips={hero.stack} />
           </div>
@@ -648,7 +651,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           return (
             <div className="dock-meta gt-odds">
               <span>{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{' '}{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-              {' '}{odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
+              {' '}<Sep />{odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
               {(() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <>{' '}<span className="odds-warn">{w}</span></> : null })()}
             </div>
           )
@@ -732,7 +735,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
 
 // One smart-rule bubble (coachEngine.ts): the rule's title and sentence, and its reason behind "למה?".
 // round 9: how many bots act, from this one, before it is the player's turn again (or the street ends)
-const BOT_BUDGET_MS = 2400
+const BOT_BUDGET_MS = 2000 // + dealing / render: the player waits ≤ 2.5 s from a tap to the next button
 function botsBeforeHero(h: { seats: { isHero?: boolean; folded: boolean; allin?: boolean }[] }, from: number): number {
   let n = 0
   for (let k = 0; k < h.seats.length; k++) {

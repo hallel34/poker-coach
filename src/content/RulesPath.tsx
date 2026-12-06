@@ -1,3 +1,4 @@
+import { Sep } from '../Stat'
 // "כללי המשחק החכם" on the path (2026-12-05): one section per unit, its lessons in order, and
 // "X/Y כללים יושבים" from ruleMastery.ts. The advanced unit (חוסמים) opens after the first six.
 // Lazy-loaded with the rules data, so the home screen bundle stays small.
@@ -24,7 +25,7 @@ export default function RulesPath({ onLesson, onLocked }: { onLesson: (id: strin
           <div key={u.id} className={`rules-unit${lockedUnit ? ' locked' : ''}`} data-unit={u.id}>
             {' '}<div className="rules-unit-h">
               <span className="zz-letter" aria-hidden="true">{ui + 1}</span>
-              {' '}<span className="rules-unit-t"><b className="rut-title">{u.title}</b>{' '}<small className="rut-desc">{lockedUnit ? `נפתח אחרי ${BEFORE_ADVANCED.length} היחידות הראשונות` : `${settledCount(prog, ids)}/${ids.length} כללים יושבים · ${u.sub}`}</small>{' '}<small className="rules-unit-place">{placeForUnit(ui).name}</small></span>
+              {' '}<span className="rules-unit-t"><b className="rut-title">{u.title}</b>{' '}<Sep /><small className="rut-desc">{lockedUnit ? `נפתח אחרי ${BEFORE_ADVANCED.length} היחידות הראשונות` : `${settledCount(prog, ids)}/${ids.length} כללים יושבים · ${u.sub}`}</small>{' '}<Sep /><small className="rules-unit-place">{placeForUnit(ui).name}</small></span>
             </div>
             {' '}<div className="rules-lessons">
               {lessons.map(l => {

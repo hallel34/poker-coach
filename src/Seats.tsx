@@ -52,6 +52,7 @@ export default function SeatDiagram({ seats }: { seats: SeatInfo }) {
               {' '}{blind && (
                 <text x={x} y={y + (isVillain ? 38 : 26)} textAnchor="middle" fontSize="11" fill="#ffffffcc">{blind}</text>
               )}
+              {' '}
             </g>
           )
         })}

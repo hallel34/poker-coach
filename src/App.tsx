@@ -1,3 +1,4 @@
+import { Sep } from './Stat'
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDismiss, takeOrphans } from './useDismiss'
@@ -617,14 +618,14 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
         {tools.map(x => (
           <button key={x.v} className="tool-btn" onClick={() => onTool(x.v)}>
             <span className="tool-ic">{x.icon}</span>
-            {' '}<span className="tool-text"><span className="tool-title">{x.title}</span>{' '}<span className="tool-sub">{x.sub}</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">{x.title}</span>{' '}<Sep /><span className="tool-sub">{x.sub}</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         ))}
         {/* brief task 6: the owner's companion app for running the home game (chip count + settle-up). Opens outside the app. */}
         <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
           <span className="tool-ic"><IconCards /></span>
-          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span>{' '}<span className="tool-sub">{S.tools.nashSub}</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span>{' '}<Sep /><span className="tool-sub">{S.tools.nashSub}</span></span>
           {' '}<span className="tool-ext-tag" aria-hidden="true"><IconExternal /></span>
           {' '}<span className="sr-only">{S.tools.opensOutside}</span>
         </a>
@@ -1058,17 +1059,23 @@ function PokioApp() {
         />
      
       )}
-      {/* Friday (2026-12-06): the home-game ladder, the daily hand and the group — after the first lesson */}
-      {view.kind === 'path' && (game.doneNodes.length > 0 || game.xp > 0) && (
+      {/* Friday (2026-12-06): the home-game ladder, the daily hand, head to head and the group.
+          Round 9 (item 7): a new user sees the card too, locked, with when it opens */}
+      {view.kind === 'path' && ((game.doneNodes.length > 0 || game.xp > 0) ? (
         <Suspense fallback={null}>
           <FridayBanner onOpen={() => setView({ kind: 'friday' })} />
           <button className="tool-btn friday-entry" onClick={() => setView({ kind: 'friday' })}>
             <span className="tool-ic"><IconCards /></span>
-            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<span className="tool-sub">שישה חבר'ה, יד יומית וקבוצה עם החברים</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<Sep /><span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         </Suspense>
-      )}
+      ) : (
+        <button className="tool-btn friday-entry locked" disabled aria-disabled="true">
+          <span className="tool-ic"><IconLock size={20} /></span>
+          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<Sep /><span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
+        </button>
+      ))}
       {' '}{view.kind === 'friday' && <Suspense fallback={<ScreenLoading />}><Friday /></Suspense>}
       {/* the smart rules open after the first lesson (not during the first-run questions) */}
       {view.kind === 'path' && (game.doneNodes.length > 0 || game.xp > 0) && (
@@ -1098,7 +1105,7 @@ function PokioApp() {
             {PATH.filter(n => n.kind === 'idea').map(n => (
               <button key={n.id} className="tool-btn hands-node" onClick={() => setView({ kind: 'hands', nodeId: n.id })}>
                 <span className="tool-ic"><IconCards /></span>
-                {' '}<span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span>{' '}<span className="tool-sub">{n.title}</span></span>
+                {' '}<span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span>{' '}<Sep /><span className="tool-sub">{n.title}</span></span>
                 {' '}<IconChevron size={18} className="node-chev" />
               </button>
             ))}
