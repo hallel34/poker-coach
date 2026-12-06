@@ -2399,6 +2399,8 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 /* round 5: every button answers the first tap (no double-tap-zoom wait on phones) */
 button, [role="button"] { touch-action: manipulation; }
 .friday-entry { margin: 12px 0; background: var(--surface); border: 1px solid var(--hair) !important; border-radius: var(--r-lg); color: var(--text); min-height: 56px; }
+.friday-entry.locked { opacity: .75; cursor: default; }
+.friday-entry.locked .tool-sub { color: var(--text-2); }
 .rules-unit-place { display: block; color: var(--gold-hi); opacity: .8; }
 .zz-sub { display: block; }
 .stat-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -2412,3 +2414,18 @@ button, [role="button"] { touch-action: manipulation; }
 .skel-b.w60 { width: 60%; height: 28px; } .skel-b.w90 { width: 90%; } .skel-b.w75 { width: 75%; } .skel-b.w40 { width: 40%; } .skel-b.tall { height: 220px; border-radius: 20px; }
 @keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel-b { animation: none; } }
+
+/* round 8: one dialog (Dialog.tsx) — the X sits in the top corner (inline-start in RTL = right) */
+.pb-dialog { position: relative; }
+.mo-ach.pb-dialog, .ex-screen.pb-dialog { position: fixed; }
+.pb-dialog-x { position: absolute; top: max(10px, env(safe-area-inset-top)); inset-inline-start: 10px; z-index: 5; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--surface, #fff) 82%, transparent); color: var(--text, #1b1b1b); cursor: pointer; }
+.pb-dialog-x:focus-visible { outline: 3px solid var(--focus, #f2b53a); outline-offset: 2px; }
+.mo-ach .pb-dialog-x { background: rgba(255, 255, 255, .14); color: #fff; }
+.mo-ach-shield { display: contents; }
+.ex-confirm.pb-dialog { padding-top: 46px; }
+/* round 9: the error screen (never an empty page) */
+.err-screen { display: flex; flex-direction: column; gap: 12px; padding: 32px 16px; max-width: 480px; margin: 0 auto; text-align: center; color: var(--text); }
+.err-screen.full { min-height: 100dvh; justify-content: center; background: var(--bg, #0f1113); }
+.err-screen p { color: var(--text-2); line-height: 1.5; }
+.err-log { white-space: pre-wrap; font-size: 12px; direction: ltr; text-align: left; background: var(--surface-2); border-radius: 8px; padding: 8px; max-height: 160px; overflow: auto; }
+.big-btn.danger { background: var(--red, #d64545); color: #fff; } .reset-box, .last-error { margin-top: 24px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

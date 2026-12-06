@@ -59,6 +59,7 @@ export interface Journey {
   activity: Activity[]
   look: { cardBack: CardBack; felt: Felt; avatar: Avatar }
   sound: boolean
+  ideaExtra?: Record<string, { dec: number; ok: number }> // round 9: table / untyped decisions by idea
   daily: { day: string; done: boolean; tries: number } // daily challenge (added 2026-11-29)
   wallet: Wallet // PokerBear chips (added 2026-11-30)
 }
@@ -108,6 +109,7 @@ export function sanitizeJourney(raw: unknown): Journey | null {
     quests: { day: String(r.quests?.day ?? ''), done: Array.isArray(r.quests?.done) ? r.quests!.done : [] },
     week: { key: String(r.week?.key ?? ''), types: Array.isArray(r.week?.types) ? r.week!.types : [], done: !!r.week?.done },
     activity: Array.isArray(r.activity) ? r.activity.slice(0, 30) : [],
+    ideaExtra: r.ideaExtra && typeof r.ideaExtra === 'object' ? r.ideaExtra : {},
     look,
     sound: r.sound !== false,
     // older saves have no daily challenge yet: start empty (migration, unit-tested)
@@ -236,10 +238,12 @@ export function recordLesson(j0: Journey, title: string, correct: number, decisi
 
 // Lesson decisions that train no single point (a hand's follow-up decisions) still count as
 // decisions: the profile's "decisions / accuracy" equals the sum of the lesson summaries.
-export function recordExtraDecisions(j0: Journey, dec: number, ok: number, d: Date = new Date()): Journey {
+export function recordExtraDecisions(j0: Journey, dec: number, ok: number, d: Date = new Date(), idea?: string): Journey {
   if (dec <= 0) return j0
   const j = rollPeriods(j0, d)
-  return { ...j, days: bumpDay(j, d, { dec, ok }), counters: { ...j.counters, dec: j.counters.dec + dec, ok: j.counters.ok + ok } }
+  // round 9: a decision with an idea also counts in "דיוק לפי רעיון" (the table's decisions had none)
+  const ideaExtra = idea ? { ...(j.ideaExtra ?? {}), [idea]: { dec: (j.ideaExtra?.[idea]?.dec ?? 0) + dec, ok: (j.ideaExtra?.[idea]?.ok ?? 0) + ok } } : j.ideaExtra
+  return { ...j, ideaExtra, days: bumpDay(j, d, { dec, ok }), counters: { ...j.counters, dec: j.counters.dec + dec, ok: j.counters.ok + ok } }
 }
 
 export function recordHand(j0: Journey, d: Date = new Date()): Journey {
@@ -365,6 +369,8 @@ export function ideaStats(j: Journey, now: number = Date.now()): IdeaStat[] {
       seen += m.seen; ok += m.ok; wrong += m.wrong
       if (isDue(m, now)) due++
     }
+    const x = j.ideaExtra?.[idea.id]
+    if (x) { seen += x.dec; ok += x.ok; wrong += x.dec - x.ok }
     return { idea: idea.id, seen, ok, acc: seen ? Math.round((ok / seen) * 100) : null, due, wrong }
   })
 }

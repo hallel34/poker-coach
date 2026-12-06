@@ -284,3 +284,4 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 /* round 5: the first time a poker word shows up in a lesson, one short line explains it */
 .ex-jargon { margin: 2px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.4; }
 .ex-jargon b { color: var(--gold-hi, var(--text)); }
+.ex-screen.speed .speed-top { padding-inline-start: 64px; }

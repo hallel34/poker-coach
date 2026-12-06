@@ -8,10 +8,14 @@ export function Stat({ value, label, className = '', as: Tag = 'span' }: { value
 }
 // "title: value" with the colon and one space made here, never in the strings
 export function Labeled({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
-  return <span className={className}><b>{title.replace(/\s*:\s*$/, '')}:</b>{' '}{children}</span>
+  // round 8: the colon AND the space live inside one text node, so no copy / innerText / reader glues them
+  return <span className={className}><b>{`${title.replace(/\s*:\s*$/, '')}: `}</b>{children}</span>
 }
 // two blocks that sit apart on screen (a title and its sub-line): a space between them in the DOM
 export const Sp = () => <>{' '}</>
+// round 9 (item 11): between flex items Chrome drops a plain space (innerText, TalkBack, copy), so
+// two items on one row glue ("לפני הפלופיד 1 מתוך 4"). A hidden comma only the reader hears.
+export const Sep = ({ t = ', ' }: { t?: string }) => <span className="sr-only">{t}</span>
 
 // Round 6 (item 1): one tile for every "number + label" on screen. The value and the label are two
 // elements with a gap (CSS), a space in the DOM, and one full aria-label ("1 יום ברצף") so a screen

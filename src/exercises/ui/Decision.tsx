@@ -2,7 +2,7 @@
 // tap = call / check. The label grows in while dragging; past the threshold the card stays
 // tilted with a stamp. The tap-only version (screen reader, reduced motion or the setting)
 // shows three large buttons; screen readers always get them.
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { play } from '../../sound'
 import { haptic } from '../../haptics'
 import type { DecisionPayload, ActKind } from '../gen'
@@ -34,13 +34,13 @@ function Choice({ ex, locked, verdict, onChange }: ExProps<DecisionPayload, stri
           <div className="dc-situation">{withCards(p.situation)}</div>
           {' '}{p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           {' '}{p.hero.length > 0 && <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>}
-          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
+          {' '}<div className="dc-money" role="group" aria-label={`בקופה: ${ils(p.pot)}${p.cost ? `, כדי להישאר: ${ils(p.cost)}` : ''}`}><span aria-hidden="true">{`בקופה ${ils(p.pot)}`}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</span></div>
         </div>
       </div>
       {' '}<div className="dc-buttons visible choices" role="group" aria-label="ההחלטה שלך">
-        {p.choices!.map(c => (
-          <button key={c} type="button" aria-pressed={pick === c} disabled={locked}
-            className={`chip-opt dc-btn${pick === c ? ' on' : ''}${locked && c === ex.answer ? ' right' : ''}`} onClick={() => { if (!locked) { setPick(c); play('chip'); haptic('medium') } }}>{c}</button>
+        {p.choices!.map((c, i) => (
+          <Fragment key={c}>{i > 0 && ' '}<button type="button" aria-pressed={pick === c} disabled={locked}
+            className={`chip-opt dc-btn${pick === c ? ' on' : ''}${locked && c === ex.answer ? ' right' : ''}`} onClick={() => { if (!locked) { setPick(c); play('chip'); haptic('medium') } }}>{c}</button></Fragment>
         ))}
       </div>
     </div>
@@ -102,7 +102,7 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
           <div className="dc-situation">{withCards(p.situation)}</div>
           {' '}{p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           {p.hero.length > 0 && <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="lg" />)}</CardRow>}
-          {' '}<div className="dc-money">בקופה {ils(p.pot)}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</div>
+          {' '}<div className="dc-money" role="group" aria-label={`בקופה: ${ils(p.pot)}${p.cost ? `, כדי להישאר: ${ils(p.cost)}` : ''}`}><span aria-hidden="true">{`בקופה ${ils(p.pot)}`}{p.cost ? <> · {kv('כדי להישאר', ils(p.cost))}</> : null}</span></div>
         </div>
       </div>
       {/* always visible, real buttons (round 3): tap or swipe — both select the same way */}

@@ -13,6 +13,7 @@ import { withCards } from '../RichText'
 import { Bear } from '../Brand'
 import { IconArrowLeft, IconArrowRight } from '../Icons'
 import { kv } from '../hebrew'
+import { Dialog } from '../Dialog'
 
 export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone: (xp: number, right: number, total: number) => void; onOver?: () => void; tapOnly?: boolean }) {
   const deck = useMemo(() => speedDeck(rngFrom(Date.now() % 1e9)), [])
@@ -48,20 +49,20 @@ export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone
   const mult = speedMultiplier(streak)
   if (over) {
     return (
-      <div className="ex-screen end speed-end" role="dialog" aria-label="הסבב המהיר נגמר">
+      <Dialog className="ex-screen end speed-end" labelledBy="speed-end-h" onClose={() => onDone(xp, right, i)}>
         <Bear pose="crown" size={130} eager className="end-bear" />
-        {' '}<h1 className="end-title">הסבב נגמר!</h1>
+        {' '}<h1 className="end-title" id="speed-end-h">הסבב נגמר!</h1>
         {' '}<div className="end-cards three">
           <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span>{' '}<b dir="ltr">+{xp}</b></div>
           {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span>{' '}<b>{right} מתוך {i}</b></div>
           {' '}<div className="end-card speed-bonus" style={{ ['--d' as string]: 2 }}><span>מתוכם מהמכפיל</span>{' '}<b dir="ltr">+{bonus}</b></div>
         </div>
         {' '}<div className="end-actions"><button className="big-btn" onClick={() => onDone(xp, right, i)}>המשך</button></div>
-      </div>
+      </Dialog>
     )
   }
   return (
-    <div className="ex-screen speed" role="dialog" aria-label="סבב מהיר">
+    <Dialog className="ex-screen speed" label="סבב מהיר" closeLabel="סיום הסבב" onClose={() => setLeft(0)}>
       <header className="ex-top speed-top">
         <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות</span>
         {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}</span>
@@ -86,6 +87,6 @@ export default function SpeedRound({ onDone, onOver, tapOnly = false }: { onDone
           ))}
         </div>
       </main>
-    </div>
+    </Dialog>
   )
 }

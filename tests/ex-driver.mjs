@@ -36,6 +36,7 @@ export async function answer(p, right = true) {
     const cat = right ? ex.answer.category : ex.payload.names.find(n => n !== ex.answer.category)
     await p.locator('.bh-names .chip-opt').filter({ hasText: new RegExp(`^${CATEGORY_HE[cat].replace(/[()]/g, '\\$&')}$`) }).first().click()
   } else if (t === 'bet-size') {
+    await p.locator('.bet-track').dispatchEvent('pointerdown', { button: 0 }) // round 8: touching the slider makes it count
     await setRange(p, '.bet-track', right ? ex.answer.lo : ex.payload.max)
   } else if (t === 'pot-odds') {
     await setRange(p, '.odds-range', right ? ex.answer : Math.min(100, ex.answer + 30))
@@ -93,6 +94,7 @@ export async function step(p, right = true, shot = null) {
   await p.locator('.ex-main').click()
   await p.locator('.ex-sheet').waitFor({ timeout: 3000 })
   if (shot) await shot(t)
+  await p.waitForTimeout(420) // round 8: "המשך" ignores taps in the first 400 ms after the verdict (double-tap guard)
   await p.locator('.ex-main').click()
   await p.waitForTimeout(120)
   return t

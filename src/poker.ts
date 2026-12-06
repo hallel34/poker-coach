@@ -383,14 +383,18 @@ export function potOddsPct(call: number, potBefore: number): number {
   return Math.round((call / (potBefore + call)) * 100)
 }
 
-// Round 6: only calling the big blind after others limped ("להשלים"). At ₪1/₪2 home games a
-// late-seat call with a speculative hand (small pair, suited connector, suited ace) is a fine
-// play: cheap, many players in, a big pot when it hits. Not every limp is an error.
-//   'ok'    — a legitimate call; the coach says so
-//   'maybe' — playable, but the rule says a raise is better ("אפשרי, אבל…"), not a mistake
-//   'bad'   — a real mistake (premium hands, junk, early seats with nobody in)
-export type LimpCallVerdict = 'ok' | 'maybe' | 'bad'
-const LATE_SEATS: Position[] = ['co', 'btn', 'sb']
+// Rounds 6–8: only calling the big blind after others limped ("להשלים"). Three levels, like
+// every coach grade: 'best' / 'ok' / 'mistake'. 'ok' = "אפשרי, אבל…": no heart, not a session
+// mistake. A call after limpers is ok when
+//   (a) you are the small blind and 2+ limped — it is half a bet into a multi-way pot
+//   (c) the hand is strong (AQ+, TT+) — raising is best, calling is not a mistake
+//   (d) a late seat (cutoff / button) limps behind with a small pair, a suited connector or a
+//       suited ace — or any hand the chart would open from there
+//   and a small pair behind 3+ limpers from any seat but the first (cheap set-mining)
+// Everything else (junk, early seats, nobody limped yet) stays a mistake.
+export type LimpCallVerdict = 'ok' | 'mistake'
+export type LimpCallWhy = 'sb' | 'strong' | 'late' | 'pairs' | 'none'
+const LATE_SEATS: Position[] = ['co', 'btn']
 export function isSpeculative(cls: string): boolean {
   const p = parseClass(cls)
   if (p.pair) return p.hi <= 9
@@ -398,13 +402,13 @@ export function isSpeculative(cls: string): boolean {
   if (p.hi === 14) return p.lo <= 9 // suited ace (A2s–A9s)
   return p.hi - p.lo <= 2 && p.lo >= 4 // suited connector / one-gapper, 64s and up
 }
-export function limpCallVerdict(cls: string, pos: Position, limpers: number): LimpCallVerdict {
-  const p = parseClass(cls)
-  const premium = (p.pair && p.hi >= 11) || (p.hi === 14 && p.lo === 13)
-  if (premium || limpers < 1) return 'bad'
-  const late = LATE_SEATS.includes(pos)
-  const spec = isSpeculative(cls)
-  if (spec && (late || (p.pair && limpers >= 3 && pos !== 'early'))) return inOpenRange(cls, pos) ? 'maybe' : 'ok'
-  if (late && inOpenRange(cls, pos)) return 'maybe'
-  return 'bad'
+export const isStrongCaller = (cls: string): boolean => { const p = parseClass(cls); return (p.pair && p.hi >= 10) || (p.hi === 14 && p.lo >= 12) }
+export function limpCallWhy(cls: string, pos: Position, limpers: number): LimpCallWhy {
+  if (limpers < 1) return 'none'
+  if (pos === 'sb' && limpers >= 2) return 'sb'
+  if (isStrongCaller(cls)) return 'strong'
+  if (LATE_SEATS.includes(pos) && (isSpeculative(cls) || inOpenRange(cls, pos))) return 'late'
+  if (parseClass(cls).pair && limpers >= 2) return 'pairs' // round 9: set mining with 2+ limpers is playable from any seat
+  return 'none'
 }
+export const limpCallVerdict = (cls: string, pos: Position, limpers: number): LimpCallVerdict => (limpCallWhy(cls, pos, limpers) === 'none' ? 'mistake' : 'ok')

@@ -73,7 +73,7 @@ try {
     await (await import(new URL('./ex-driver.mjs', import.meta.url))).answer(page, true)
     await page.locator('.ex-main').click(); await page.locator('.ex-sheet').waitFor()
     await axe(page, 'review')
-    await page.locator('.ex-main').click()
+    await page.waitForTimeout(420); await page.locator('.ex-main').click() // round 8: double-tap guard
     await playLesson(page)
     const cta = page.locator('.end-actions .big-btn').first()
     for (let k = 0; k < 3 && !(await page.locator('.next-lesson-cta').count()); k++) { await cta.click(); await page.waitForTimeout(300) }

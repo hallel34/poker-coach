@@ -10,7 +10,7 @@ import { money } from './stakes'
 // price". Where no clear mistake exists, classifyLeak returns null.
 import type { CardT, Position } from './poker'
 import {
-  evaluate7, describeScore, handClass, handPlain, inOpenRange, limpCallVerdict,
+  evaluate7, describeScore, handClass, handPlain, inOpenRange, limpCallVerdict, isStrongCaller,
   facingRaiseAction,
 } from './poker'
 import { fmtILS } from './scenarios'
@@ -29,6 +29,7 @@ export interface DecisionInput {
   pos: Position
   raiserPos: Position // approximation of the raiser's position (preflop facing logic)
   limpers?: number // preflop: players who only called the big blind before the hero
+  defendOk?: boolean // round 7: big blind vs one raise, the hand beats the opener's range by the price + 5%
 }
 
 // ---------- outs: test every unseen card with the real evaluator ----------
@@ -201,11 +202,13 @@ export function classifyLeak(inp: DecisionInput, action: ActionKind): LeakType |
         if (action === 'raise' && !inOpenRange(cls, 'bb')) return 'junk'
         return null
       }
-      if (action === 'call') return limpCallVerdict(cls, inp.pos, inp.limpers ?? 0) === 'bad' ? 'limp' : null
+      if (action === 'call') return limpCallVerdict(cls, inp.pos, inp.limpers ?? 0) === 'mistake' ? 'limp' : null
       if (action === 'raise' && !inOpenRange(cls, inp.pos)) return 'junk'
       return null
     }
     const rec = facingRaiseAction(cls, inp.raiserPos)
+    if (action === 'call' && inp.defendOk) return null
+    if (action === 'call' && isStrongCaller(cls)) return null // round 7 (c): playable, not a leak
     if ((action === 'call' || action === 'raise' || action === 'shove') && rec === 'fold') {
       return 'weak-call-raise'
     }
@@ -231,4 +234,13 @@ export function classifyLeak(inp: DecisionInput, action: ActionKind): LeakType |
     return null
   }
   return null
+}
+
+// round 9: "when you hit, you are still behind" — built from the hand itself (the ace/king version
+// was said about 9-2 and 8-7 too)
+export function hitLine(hole: { r: number }[]): string {
+  const hi = Math.max(hole[0].r, hole[1].r), lo = Math.min(hole[0].r, hole[1].r)
+  if (hole[0].r === hole[1].r) return 'וזוג קטן מול העלאה צריך לפגוע בשלישייה כדי לנצח, וזה קורה בערך פעם אחת מכל שמונה.'
+  if (hi >= 13) return `ורוב הפעמים שתפגע ב${hi === 14 ? 'אס' : 'מלך'}, למי שהעלה יהיה אותו זוג עם קלף שני חזק משלך.`
+  return lo <= 6 ? 'וכשתפגע בזוג, הקלף השני שלך חלש, ולמי שהעלה יש בדרך כלל קלפים גבוהים יותר.' : 'וגם כשתפגע בזוג, למי שהעלה יש בדרך כלל קלף גבוה יותר או זוג גדול יותר.'
 }

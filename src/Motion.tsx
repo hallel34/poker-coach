@@ -8,6 +8,7 @@
 //   light sweep, staggered wordmark reveal, gold underline draw, taglines fade in.
 import { useEffect, useState } from 'react'
 import { BRAND } from './brand'
+import { Dialog } from './Dialog'
 import { plusXp } from './hebrew'
 import { BrandEmblem, BrandWordmark, Bear } from './Brand'
 
@@ -44,21 +45,23 @@ export function AchievementBurst({ title, sub, xp, onDone }: { title: string; su
   useEffect(() => { const t = window.setTimeout(close, reduced() ? 2400 : 4000); return () => window.clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const stop = (e: { stopPropagation: () => void; preventDefault: () => void }) => { e.stopPropagation(); e.preventDefault() }
   return (
-    <div className={`mo-ach${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={`הישג חדש: ${title}`}
-      onClick={e => { stop(e); close() }} onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onTouchEnd={e => { stop(e); close() }}>
+    <Dialog className={`mo-ach${closing ? ' closing' : ''}`} labelledBy="ach-h ach-t" onClose={close}
+      onClick={e => { stop(e); close() }}>
+      <div className="mo-ach-shield" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onTouchEnd={e => { stop(e); close() }}>
       <div className="mo-ach-stage">
         <span className="mo-rays" aria-hidden="true" />
         {' '}<span className="mo-glow gold" aria-hidden="true" />
         {' '}<Particles kind="coin" />
         {' '}<Bear pose="crown" size={190} eager className="mo-pop" />
       </div>
-      {' '}<b className="mo-ach-h">הישג חדש!</b>
+      {' '}<b className="mo-ach-h" id="ach-h">הישג חדש!</b>
       {' '}<span className="mo-underline" aria-hidden="true" />
-      {' '}<span className="mo-ach-title">{title}</span>
+      {' '}<span className="mo-ach-title" id="ach-t">{title}</span>
       {' '}{sub && <>{' '}<span className="mo-ach-sub">{sub}</span></>}
       {' '}<span className="mo-xp">{plusXp(xp)}</span>
       {' '}<span className="mo-tap">נגיעה לסגירה</span>
-    </div>
+      </div>
+    </Dialog>
   )
 }
 

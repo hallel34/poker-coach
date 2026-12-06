@@ -2,8 +2,8 @@
 // moment, given both players' cards and the board so far. Exact on the
 // flop and turn (every remaining card is dealt out); preflop uses a fixed
 // seeded sample so the number is the same every time it is shown.
-import type { CardT } from './poker'
-import { evaluate7, compareScores, newDeck } from './poker'
+import type { CardT, Position } from './poker'
+import { evaluate7, compareScores, newDeck, handClass, inOpenRange } from './poker'
 import { estimateOuts } from './coach'
 
 export interface Equity { hero: number; villain: number; tie: number } // percents, sum 100
@@ -107,3 +107,35 @@ export function winVsRandom(hole: CardT[], board: CardT[], opponents: number, it
   return Math.round((score / iters) * 100)
 }
 
+
+// Round 7/8: equity against the OPENER'S RANGE (not random hands). Every two-card combo outside
+// the hero's cards that the raiser would open from his seat is equally likely; a seeded sampler
+// keeps the number steady. Used to judge a big-blind defence: the call is fine when the hand wins
+// more often against that range than the price asks, with a 5-point margin.
+export function equityVsRange(hole: CardT[], inRange: (cls: string) => boolean, iters = 1500): number {
+  const key = (c: CardT) => c.r * 4 + 'shdc'.indexOf(c.s)
+  const used = new Set(hole.map(key))
+  const rest = newDeck().filter(c => !used.has(key(c)))
+  const combos: [CardT, CardT][] = []
+  for (let i = 0; i < rest.length; i++) for (let j = i + 1; j < rest.length; j++) if (inRange(handClass(rest[i], rest[j]))) combos.push([rest[i], rest[j]])
+  if (!combos.length) return 100
+  let seed = hole.reduce((a, c) => (a * 31 + key(c) + 7) >>> 0, 2166136261)
+  const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
+  let score = 0
+  for (let it = 0; it < iters; it++) {
+    const v = combos[Math.floor(rnd() * combos.length)]
+    const vk = new Set(v.map(key))
+    const d = rest.filter(c => !vk.has(key(c)))
+    const board: CardT[] = []
+    for (let k = 0; k < 5; k++) board.push(d.splice(Math.floor(rnd() * d.length), 1)[0])
+    const c = compareScores(evaluate7([...hole, ...board]), evaluate7([...v, ...board]))
+    score += c > 0 ? 1 : c === 0 ? 0.5 : 0
+  }
+  return Math.round((score / iters) * 100)
+}
+// the big blind facing one raise: { need, eq, ok } — need = the share of the final pot the call is
+export function bbDefence(hole: CardT[], toCall: number, potBefore: number, raiserPos: Position): { need: number; eq: number; ok: boolean } {
+  const need = Math.round((100 * toCall) / (potBefore + toCall))
+  const eq = equityVsRange(hole, cls => inOpenRange(cls, raiserPos))
+  return { need, eq, ok: eq >= need + 5 }
+}
