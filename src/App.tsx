@@ -1,6 +1,6 @@
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { useDismiss } from './useDismiss'
+import { useDismiss, takeOrphans } from './useDismiss'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
 import type { CardT } from './poker'
@@ -635,8 +635,10 @@ function PokioApp() {
   const viewKey = JSON.stringify(view)
   useEffect(() => {
     if (fromPop.current) { fromPop.current = false; return }
-    if (!isRoot(view.kind)) { history.pushState({ pc: pushed.current + 1 }, ''); pushed.current++ }
-    else if (pushed.current > 0) { skipPop.current++; history.go(-pushed.current); pushed.current = 0 }
+    // a dialog that a button inside it just closed left its history entry: reuse it / step over it
+    const orphan = takeOrphans()
+    if (!isRoot(view.kind)) { history[orphan > 0 ? 'replaceState' : 'pushState']({ pc: pushed.current + 1 }, ''); pushed.current++; if (orphan > 1) { skipPop.current++; history.go(-(orphan - 1)) } }
+    else if (pushed.current + orphan > 0) { skipPop.current++; history.go(-(pushed.current + orphan)); pushed.current = 0 }
   }, [viewKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onPop = () => {
@@ -1087,15 +1089,7 @@ function PokioApp() {
           <h1 className="page">תרגול מהיר</h1>
           {' '}<div className="sub">המצבים הקצרים, אחד אחד, עם הסבר מיד אחרי כל החלטה. השיעורים במפה משחקים ידיים מלאות; כאן מתאמנים על נקודה אחת בכל פעם.</div>
           {' '}<div className="day-list">
-            {/* round 8 (decision a): the 60-second run is a real entry here, not only a lesson-end bonus */}
-            <button className="day-card speed-entry" onClick={() => setView({ kind: 'speed' })}>
-              <div className="day-num"><IconFlame size={24} /></div>
-              {' '}<div>
-                <div className="t">סבב מהיר · 60 שניות</div>
-                {' '}<div className="s">החלטות ברצף: 3 נכונות ברצף נותנות ×2, ו־6 נותנות ×3</div>
-              </div>
-            </button>
-            {' '}{(() => {
+            {(() => {
               // "חיזוק אישי": the points this player misses most, in one short round (Phase 3)
               const f = personalFocus(trainerProgress, IDEAS.map(i => i.id))
               if (!f) return null
@@ -1122,6 +1116,14 @@ function PokioApp() {
                 </button>
               )
             })}
+            {' '}{/* round 8 (decision a): the 60-second run is a real entry here (after the drill cards), not only a lesson-end bonus */}
+            <button className="day-card speed-entry" onClick={() => setView({ kind: 'speed' })}>
+              <div className="day-num"><IconFlame size={24} /></div>
+              {' '}<div>
+                <div className="t">סבב מהיר · 60 שניות</div>
+                {' '}<div className="s">החלטות ברצף: 3 נכונות ברצף נותנות ×2, ו־6 נותנות ×3</div>
+              </div>
+            </button>
           </div>
         </>
       )}

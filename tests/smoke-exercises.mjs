@@ -79,7 +79,7 @@ try {
       if (await p.locator('.ex-combo').count()) { comboSeen = true; if (!seen.has('combo')) { seen.add('combo'); await p.screenshot({ path: `${SHOTS}/combo.png` }) } }
       seen.add(t)
       assert.equal((await p.locator('.ex-main').innerText()).trim(), 'המשך')
-      await p.locator('.ex-main').click()
+      await p.waitForTimeout(420); await p.locator('.ex-main').click() // round 8: 400 ms double-tap guard on "המשך"
       await p.waitForTimeout(150)
     }
     const kinds = [...seen].filter(x => !['sheet-good', 'combo'].includes(x))
@@ -115,7 +115,7 @@ try {
     await p.screenshot({ path: `${SHOTS}/speed-end.png` })
     const bonus = Number((await p.locator('.speed-end .end-card.xp b').innerText()).replace(/\D/g, ''))
     await p.locator('.speed-end .big-btn').click()
-    await p.locator('.hs-pill.xp').waitFor()
+    await p.locator('.hs-pill.xp').waitFor({ timeout: 5000 }).catch(async e => { await p.screenshot({ path: `${SHOTS}/FAIL-after-speed.png` }); console.log('URL', p.url(), await p.evaluate(() => [history.length, JSON.stringify(history.state), document.body.innerText.slice(0, 300)])); throw e })
     assert.equal((await game(p)).xp, g.xp + bonus, `speed-round bonus XP added: +${bonus}`)
     g = await game(p)
     assert.equal(Number((await p.locator('.hs-pill.xp').innerText()).replace(/\D/g, '')), g.xp, 'XP on the home = saved XP')

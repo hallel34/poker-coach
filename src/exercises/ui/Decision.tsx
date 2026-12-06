@@ -2,7 +2,7 @@
 // tap = call / check. The label grows in while dragging; past the threshold the card stays
 // tilted with a stamp. The tap-only version (screen reader, reduced motion or the setting)
 // shows three large buttons; screen readers always get them.
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { play } from '../../sound'
 import { haptic } from '../../haptics'
 import type { DecisionPayload, ActKind } from '../gen'
@@ -38,9 +38,9 @@ function Choice({ ex, locked, verdict, onChange }: ExProps<DecisionPayload, stri
         </div>
       </div>
       {' '}<div className="dc-buttons visible choices" role="group" aria-label="ההחלטה שלך">
-        {p.choices!.map(c => (
-          <button key={c} type="button" aria-pressed={pick === c} disabled={locked}
-            className={`chip-opt dc-btn${pick === c ? ' on' : ''}${locked && c === ex.answer ? ' right' : ''}`} onClick={() => { if (!locked) { setPick(c); play('chip'); haptic('medium') } }}>{c}</button>
+        {p.choices!.map((c, i) => (
+          <Fragment key={c}>{i > 0 && ' '}<button type="button" aria-pressed={pick === c} disabled={locked}
+            className={`chip-opt dc-btn${pick === c ? ' on' : ''}${locked && c === ex.answer ? ' right' : ''}`} onClick={() => { if (!locked) { setPick(c); play('chip'); haptic('medium') } }}>{c}</button></Fragment>
         ))}
       </div>
     </div>

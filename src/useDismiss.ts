@@ -6,6 +6,8 @@
 import { useEffect, useRef } from 'react'
 
 let swallow = 0 // pops that belong to dialogs, not to the screen router
+let orphans = 0 // history entries of dialogs that unmounted without their "back"
+export const takeOrphans = (): number => { const n = orphans; orphans = 0; return n }
 const handlers: Array<() => void> = [] // open dialogs, top last
 let installed = false
 function install() {
@@ -40,8 +42,15 @@ export function useDismiss(open: boolean, close: () => void): () => void {
     return () => {
       window.removeEventListener('keydown', onKey)
       remove()
-      // closed by something else (a button inside navigated): take our history entry back out
-      if (pushed.current) { pushed.current = false; swallow++; try { history.back() } catch { swallow-- } }
+      // closed by something else (a button inside navigated): our history entry is left behind.
+      // The screen router (App.tsx) runs right after this in the same commit and takes it over
+      // (takeOrphans: it reuses the entry or steps back over it in its own single traversal). Two
+      // traversals at once (our back + the router's go) overshot — the app went to about:blank.
+      // If the router doesn't take it (the dialog closed and the screen stayed), we step back here.
+      if (pushed.current) {
+        pushed.current = false; orphans++
+        window.setTimeout(() => { if (orphans > 0) { const n = orphans; orphans = 0; swallow += n; try { history.go(-n) } catch { swallow -= n } } }, 0)
+      }
     }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   // closing from inside (X, tap, Escape): back out of our history entry; the pop closes the dialog
