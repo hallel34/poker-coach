@@ -2683,19 +2683,15 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   const SMx = await import('/tmp/pokertest/content/smartMath.js')
   const HB = await import('/tmp/pokertest/hebrew.js')
   const ST = await import('/tmp/pokertest/stakes.js')
-  t('round 6: a late call after limpers with a speculative hand is not an error; premium limps still are', () => {
-    assert.equal(PK.limpCallVerdict('65s', 'co', 2), 'ok') // suited connector behind two limpers
-    assert.equal(PK.limpCallVerdict('55', 'btn', 1), 'maybe') // playable; the chart would raise it ("אפשרי, אבל…")
-    assert.equal(PK.limpCallVerdict('A5s', 'btn', 1), 'maybe') // in the open range: "אפשרי, אבל…" (a raise is better)
-    assert.equal(PK.limpCallVerdict('AKo', 'btn', 2), 'bad') // never limp a premium hand
-    assert.equal(PK.limpCallVerdict('QQ', 'co', 1), 'bad')
-    assert.equal(PK.limpCallVerdict('K4o', 'btn', 1), 'bad') // junk
-    assert.equal(PK.limpCallVerdict('87s', 'co', 0), 'bad') // nobody limped: open or fold
-    assert.notEqual(PK.limpCallVerdict('33', 'mp', 3), 'bad') // cheap-pair-vs-limpers: three in, a small pair sets mines
-    assert.equal(PK.limpCallVerdict('65s', 'early', 1), 'bad') // an early seat: not a late speculative call
+  t('round 6→8: calling after limpers is "ok" (אפשרי, אבל…) for the right reasons, a mistake otherwise', () => {
+    assert.equal(PK.limpCallVerdict('65s', 'co', 2), 'ok')
+    assert.equal(PK.limpCallVerdict('55', 'btn', 1), 'ok')
+    assert.equal(PK.limpCallVerdict('K4o', 'btn', 1), 'mistake') // junk
+    assert.equal(PK.limpCallVerdict('87s', 'co', 0), 'mistake') // nobody limped: open or fold
+    assert.equal(PK.limpCallVerdict('65s', 'early', 1), 'mistake') // an early seat
     const inp = (hole, pos, limpers) => ({ street: 'preflop', hole, board: [], potBefore: 15 + 10 * limpers, toCall: 10, currentBet: 10, heroIn: 0, pos, raiserPos: 'co', limpers })
     assert.equal(CO.classifyLeak(inp([C(5, 's'), C(5, 'h')], 'btn', 1), 'call'), null)
-    assert.equal(CO.classifyLeak(inp([C(14, 's'), C(13, 'h')], 'btn', 1), 'call'), 'limp')
+    assert.equal(CO.classifyLeak(inp([C(13, 's'), C(4, 'h')], 'btn', 1), 'call'), 'limp')
   })
   t('round 6: a pair of 4s before the flop wins ~57% vs one random hand and ~37% vs two (math, not a bug)', () => {
     const h = [C(4, 's'), C(4, 'h')]
@@ -2832,6 +2828,42 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.ok(Object.values(PLAN.LESSON_MIX).every(m => (m['who-wins'] ?? 0) >= 1), 'every path idea')
     assert.ok(SRx.RULE_LESSONS.length + Object.keys(PLAN.LESSON_MIX).length >= 12, 'at least 12 lessons carry one')
     void units
+  })
+}
+
+{
+  const PK8 = await import('/tmp/pokertest/poker.mjs')
+  const EQ8 = await import('/tmp/pokertest/equity.js')
+  const CO8 = await import('/tmp/pokertest/coach.js')
+  const CE8 = await import('/tmp/pokertest/coachEngine.js')
+  const Cc = (r, s) => ({ r, s })
+  const level = (cls, pos, limpers) => PK8.limpCallVerdict(cls, pos, limpers)
+  t('rounds 7–8 coach: the nine reported spots get best / ok / mistake as specified', () => {
+    // 1. Q-9 in the big blind vs a raise to 30 (price 31%): beats the cutoff's opening range → correct
+    const q9 = [Cc(12, 's'), Cc(9, 'h')]
+    const d = EQ8.bbDefence(q9, 20, 45, 'co')
+    assert.ok(d.ok && d.eq >= d.need + 5, JSON.stringify(d))
+    const bbIn = { street: 'preflop', hole: q9, board: [], potBefore: 45, toCall: 20, currentBet: 30, heroIn: 10, pos: 'bb', raiserPos: 'co', defendOk: d.ok }
+    assert.equal(CO8.classifyLeak(bbIn, 'call'), null)
+    assert.ok(!CE8.ruleHits({ street: 'preflop', hole: q9, board: [], pos: 'bb', kind: 'call', toCall: 20, currentBet: 30, potStreetStart: 0, limpers: 0, heroWasRaiser: false, opponents: [], defendOk: true }).some(x => x.kind === 'mistake'))
+    //    8-2 vs the same raise stays a fold
+    assert.equal(EQ8.bbDefence([Cc(8, 's'), Cc(2, 'h')], 20, 45, 'co').ok, false)
+    // 2. Q-9 in the small blind after 3 limpers: half a bet into a multi-way pot → ok
+    assert.equal(PK8.limpCallWhy('Q9o', 'sb', 3), 'sb'); assert.equal(level('Q9o', 'sb', 3), 'ok')
+    // 3. A-Q suited after a limper: raising is best, calling is ok
+    assert.equal(PK8.limpCallWhy('AQs', 'mp', 1), 'strong')
+    // 4. 6-4 offsuit on the button and J-2 suited in the middle: folding is correct (not in the range)
+    assert.ok(!PK8.inOpenRange('64o', 'btn') && !PK8.inOpenRange('J2s', 'mp'))
+    // round 8: 9-4 suited and 4-3 suited complete from the small blind after 2–3 limpers → ok
+    assert.equal(level('94s', 'sb', 3), 'ok'); assert.equal(level('43s', 'sb', 2), 'ok')
+    // round 8: A-Q offsuit calls after a limper → ok ("אפשרי, אבל להעלות עדיף")
+    assert.equal(PK8.limpCallWhy('AQo', 'co', 1), 'strong'); assert.equal(level('AQo', 'mp', 1), 'ok')
+    // round 8: K-10 from the button behind a limper → ok
+    assert.equal(level('KTo', 'btn', 1), 'ok')
+    // round 8: limping FIRST in with K-J, 9-7 or A-Q suited stays a mistake
+    for (const cls of ['KJo', '97s', 'AQs']) assert.equal(level(cls, 'mp', 0), 'mistake', cls)
+    // a strong hand that only calls a raise (re-raise was best): ok, not a leak
+    assert.equal(CO8.classifyLeak({ street: 'preflop', hole: [Cc(14, 's'), Cc(12, 's')], board: [], potBefore: 45, toCall: 30, currentBet: 30, heroIn: 0, pos: 'btn', raiserPos: 'co' }, 'call'), null)
   })
 }
 

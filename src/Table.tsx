@@ -10,13 +10,13 @@ import {
 import type { DecisionInput, LeakType } from './coach'
 import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
 import type { MatchSpot } from './friday/ladder'
-import { tableOdds, winVsRandom } from './equity'
+import { tableOdds, winVsRandom, bbDefence } from './equity'
 import { play } from './sound'
 import { S } from './strings'
 import { handsEnded, N, kv } from './hebrew'
 import { BrandMark } from './Brand'
 import { track } from './analytics'
-import { ruleHits, addHandRule, limpCallVerdict } from './coachEngine'
+import { ruleHits, addHandRule, limpCallWhy, isStrongCaller } from './coachEngine'
 import { whyFacts, whyLines } from './why'
 import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
@@ -294,9 +294,13 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
         ? `✓ מאמן: העלאה נכונה — ${plain} היא יד שמשחקים מהמקום הזה, והעלאה ל־${to} לוקחת את ההובלה.`
         : `✗ מאמן: זו העלאה רופפת — ${plain} חלשה מדי למקום הזה, וקיפול היה חוסך לך כסף.`
       if (kind === 'call') {
-        const v = limpCallVerdict(cls, heroPos, limpers)
-        if (v === 'ok') return `✓ מאמן: השלמה סבירה — ${limpers === 1 ? 'שחקן אחד כבר נכנס' : `${limpers} שחקנים כבר נכנסו`}, ו־${plain} היא יד שמחכה לפגיעה גדולה בקופה מרובת שחקנים. זול, ושווה לנסות.`
-        if (v === 'maybe') return `• מאמן: אפשרי, אבל… ${plain} מספיק טובה כדי להעלות מהמקום הזה (${chipsAt(30 + 10 * limpers)}): ככה לוקחים את ההובלה ומקטינים את מספר היריבים. גם להשלים זה לא טעות.`
+        // rounds 7–8: three levels — ok ("אפשרי, אבל…") costs no heart and is not a session mistake
+        const why = limpCallWhy(cls, heroPos, limpers)
+        const many = limpers === 1 ? 'שחקן אחד כבר בקופה' : `${limpers} שחקנים כבר בקופה`
+        if (why === 'sb') return `• מאמן: אפשרי, אבל… מהסמול זה רק חצי הימור ויש ${limpers} שחקנים בקופה, אז ${plain} שווה את המחיר. רק אל תתאהב ביד אם הפלופ לא עוזר.`
+        if (why === 'strong') return `• מאמן: אפשרי, אבל להעלות עדיף. ${plain} היא יד כזאת שרוצה קופה גדולה: העלאה ל־${chipsAt(30 + 10 * limpers)} בונה אותה ומורידה את מספר היריבים.`
+        if (why === 'late') return `• מאמן: אפשרי, אבל… ${many} ואתה מדבר מאוחר, אז השלמה עם ${plain} זולה ומחכה לפגיעה גדולה.${inOpenRange(cls, heroPos) ? ` מהמקום הזה אפשר גם להעלות ל־${chipsAt(30 + 10 * limpers)} ולקחת את ההובלה.` : ''}`
+        if (why === 'pairs') return `• מאמן: אפשרי, אבל… ${many}, אז זוג קטן נכנס במחיר נמוך ומחכה לשלישייה. אם היא לא מגיעה בפלופ, משחררים.`
         return `✗ מאמן: לא נכנסים ככה — עם ${plain} או שמעלים ל־${chipsAt(30 + 10 * limpers)} או שמקפלים; רק להשלים ל־10 צ׳יפים (₪1) מוותר על ההובלה ומזמין את כולם פנימה.`
       }
       if (kind === 'check') return inR
@@ -316,6 +320,13 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
       if (rec === 'call') return `✓ מאמן: קריאה נכונה — ${plain} מספיק טובה כדי לראות פלופ מול ההעלאה שלו, במיוחד אם תפגע חזק.`
       return `✓ מאמן: העלאה נכונה — ${plain} היא מהידיים הכי חזקות שיש, ואיתן לוקחים את ההובלה ולא רק משלמים.`
     }
+    // round 7 (b): the big blind closes the action — judged against the OPENER'S range, not random hands
+    if (mine === 'call' && rec === 'fold' && heroPos === 'bb' && h.raises === 1) {
+      const d = bbDefence(hero.hole!, toCall, pot, raiserPos)
+      if (d.ok) return `✓ מאמן: הגנה נכונה מהביג בליינד — כבר שמת 10 צ׳יפים, וצריך לנצח רק ${d.need}% מהפעמים. ${plain} מנצחת בערך ${d.eq}% מול הידיים שפותחים איתן מהמקום שלו.`
+    }
+    // round 7 (c): a strong hand that calls where the re-raise was best — playable, not a mistake
+    if (mine === 'call' && rec === '3bet' && isStrongCaller(cls)) return `• מאמן: אפשרי, אבל להעלות עדיף. ${plain} חזקה מספיק להעלאה חוזרת, שבונה קופה ליד חזקה. גם לשלם זה לא טעות.`
     if (rec === 'fold') return `✗ מאמן: המהלך הנכון הוא לקפל — ${plain} חלשה מדי מול העלאה, ורוב הפעמים שתפגע באס או במלך, למישהו יהיה אותו זוג עם קלף שני חזק משלך.`
     if (rec === 'call') return `✗ מאמן: המהלך הנכון הוא לשלם ולהישאר — ${plain} מספיק טובה לראות פלופ מול ההעלאה שלו, במיוחד אם תפגע חזק.`
     return `✗ מאמן: המהלך הנכון הוא להעלות מעליו — ${plain} היא מהידיים הכי חזקות שיש, ורק לשלם איתה מבזבז את הכוח שלה.`
@@ -333,7 +344,10 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     pos: heroPos,
     raiserPos: h.raises > 0 && h.currentBet >= 90 ? 'early' : 'co',
     limpers: h.street === 'preflop' && h.currentBet <= 10 ? h.seats.filter(x => !x.isHero && !x.folded && x.acted && x.cRound === 10).length : 0,
+    defendOk: defendOk(),
   })
+  // round 7: the big blind facing exactly one raise, judged against the opener's range
+  const defendOk = () => h.street === 'preflop' && heroPos === 'bb' && h.raises === 1 && toCall > 0 && bbDefence(hero.hole!, toCall, pot, h.currentBet >= 90 ? 'early' : 'co').ok
 
   // the same decision in coachEngine terms (who is still in, who bet, how many limped)
   const ruleSpot = (kind: CoachSpot['kind'], amount?: number): CoachSpot => {
@@ -348,6 +362,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
       opponents: h.seats.filter(x => !x.isHero && !x.folded).map(x => botBaseName(x.name)),
       bettor: bettor ? botBaseName(bettor.name) : undefined,
       allIn: kind === 'shove' || (kind === 'call' && toCall >= hero.stack),
+      defendOk: kind === 'call' && defendOk(),
     }
   }
 

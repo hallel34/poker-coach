@@ -10,7 +10,7 @@ import { money } from './stakes'
 // price". Where no clear mistake exists, classifyLeak returns null.
 import type { CardT, Position } from './poker'
 import {
-  evaluate7, describeScore, handClass, handPlain, inOpenRange, limpCallVerdict,
+  evaluate7, describeScore, handClass, handPlain, inOpenRange, limpCallVerdict, isStrongCaller,
   facingRaiseAction,
 } from './poker'
 import { fmtILS } from './scenarios'
@@ -29,6 +29,7 @@ export interface DecisionInput {
   pos: Position
   raiserPos: Position // approximation of the raiser's position (preflop facing logic)
   limpers?: number // preflop: players who only called the big blind before the hero
+  defendOk?: boolean // round 7: big blind vs one raise, the hand beats the opener's range by the price + 5%
 }
 
 // ---------- outs: test every unseen card with the real evaluator ----------
@@ -201,11 +202,13 @@ export function classifyLeak(inp: DecisionInput, action: ActionKind): LeakType |
         if (action === 'raise' && !inOpenRange(cls, 'bb')) return 'junk'
         return null
       }
-      if (action === 'call') return limpCallVerdict(cls, inp.pos, inp.limpers ?? 0) === 'bad' ? 'limp' : null
+      if (action === 'call') return limpCallVerdict(cls, inp.pos, inp.limpers ?? 0) === 'mistake' ? 'limp' : null
       if (action === 'raise' && !inOpenRange(cls, inp.pos)) return 'junk'
       return null
     }
     const rec = facingRaiseAction(cls, inp.raiserPos)
+    if (action === 'call' && inp.defendOk) return null
+    if (action === 'call' && isStrongCaller(cls)) return null // round 7 (c): playable, not a leak
     if ((action === 'call' || action === 'raise' || action === 'shove') && rec === 'fold') {
       return 'weak-call-raise'
     }
