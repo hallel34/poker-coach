@@ -1302,12 +1302,12 @@ t('progress: partial credit — a type right once is "on the way" (half), master
   tp = mastery.recordAnswer(tp, 'select', types[2], false)
   let p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.total, p.pct], [0, 2, 4, 25])
-  assert.equal(skillsMod2.progressLabel(p), '0/4 נקודות יושבות · 2 בדרך')
+  assert.equal(skillsMod2.progressLabel(p), '0 מתוך 4 נקודות יושבות · 2 בדרך')
   tp = mastery.recordAnswer(tp, 'select', types[0], true) // second clean pass -> mastered
   p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.pct], [1, 1, 38])
   assert.equal(mastery.masteryPct(tp, 'select') >= 0, true, 'masteryPct still counts mastered types only')
-  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0/4 נקודות יושבות')
+  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0 מתוך 4 נקודות יושבות')
 })
 t('settings: a save without reload updates the in-memory settings (setup card stays dismissed)', () => {
   const before = stakesMod2.SETTINGS.dismissedSetup
@@ -2632,6 +2632,21 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.equal(P.PLACES.length, 6); assert.equal(P.placeForUnit(9).name, 'שולחן הגמר')
     assert.ok(!P.needsBreak(0, 29 * 60e3, false)); assert.ok(P.needsBreak(0, 30 * 60e3, false)); assert.ok(!P.needsBreak(0, 40 * 60e3, true))
     assert.equal(P.faceFor('bluff-won'), 'smile'); assert.equal(P.faceFor('folded'), 'sour')
+  })
+}
+
+// ---------- Round 6 (item 3): a colon or a period is always followed by a space in Hebrew content ----------
+{
+  const mods = ['content/smartRules', 'scenarios', 'hands', 'terms', 'strings', 'data', 'rules', 'cheatsheet', 'journey', 'content/jargon', 'friday/ladder', 'friday/places']
+  const out = []; let nstr = 0; const seen = new Set()
+  const walk = (v, path, depth = 0) => {
+    if (depth > 9) return
+    if (typeof v === 'string') { nstr++; if (/[א-ת]/.test(v)) for (const m of v.matchAll(/[:.](?=[^\s\d])/g)) { const nx = v.slice(m.index, m.index + 3); if (!/^[.:][.…!?"'״”)\]A-Za-z]/.test(nx)) out.push(`${path}: «${v.slice(Math.max(0, m.index - 12), m.index + 12)}»`) } return }
+    if (v && typeof v === 'object') { if (seen.has(v)) return; seen.add(v); for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`, depth + 1) }
+  }
+  for (const m of mods) walk(await import(`/tmp/pokertest/${m}.js`), m)
+  t(`content: no Hebrew string glues a colon or a period to the next word (${nstr} strings)`, () => {
+    assert.ok(nstr > 3000); assert.deepEqual(out, [])
   })
 }
 

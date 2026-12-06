@@ -57,8 +57,8 @@ async function homeNumbers(p) {
   await domLint(p, 'home')
   const xp = Number((await p.locator('.hs-pill.xp').innerText()).replace(/\D/g, ''))
   const subs = await p.locator('.zz-sub').allInnerTexts()
-  const settled = subs.reduce((a, s) => a + Number(s.match(/^(\d+)\//)?.[1] ?? 0), 0)
-  const total = subs.reduce((a, s) => a + Number(s.match(/\/(\d+)/)?.[1] ?? 0), 0)
+  const settled = subs.reduce((a, s) => a + Number(s.match(/^(\d+) מתוך/)?.[1] ?? 0), 0)
+  const total = subs.reduce((a, s) => a + Number(s.match(/מתוך (\d+)/)?.[1] ?? 0), 0)
   return { xp, settled, total }
 }
 try {
@@ -92,7 +92,7 @@ try {
     assert.equal(prof.acc, `${Math.round(100 * sumOk / sumDec)}%`, 'profile accuracy = lesson summaries')
     assert.equal(home.xp, g.xp, 'home XP = saved XP')
     assert.ok(prof.sub.includes(`${g.xp} XP`), `profile XP: ${prof.sub}`)
-    assert.equal(prof.settled, `${home.settled}/${home.total}`, `settled: home ${home.settled}/${home.total} vs profile ${prof.settled}`)
+    assert.equal(prof.settled, `${home.settled} מתוך ${home.total}`, `settled: home ${home.settled}/${home.total} vs profile ${prof.settled}`)
     console.log(`✓ A beginner: 10 lessons, ${sumOk}/${sumDec} right = profile ${prof.dec} · ${prof.acc}; XP ${g.xp} on home and profile; settled ${prof.settled} on both`)
     await ctx.close()
   }
@@ -116,7 +116,7 @@ try {
     assert.ok(g.xp >= 5 * 2 * 15, `XP from skips: ${g.xp}`)
     assert.equal(home.xp, g.xp); assert.ok(prof.sub.includes(`${g.xp} XP`))
     assert.equal(prof.dec, 30, '30 check answers counted as decisions')
-    assert.equal(prof.settled, `${home.settled}/${home.total}`)
+    assert.equal(prof.settled, `${home.settled} מתוך ${home.total}`)
     const streak = (await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).lessonDays)).length
     assert.equal(streak, 1, 'today counts for the streak')
     console.log(`✓ B experienced: 5 ideas skipped, XP ${g.xp} on home and profile, ${prof.dec} decisions, settled ${prof.settled}, streak day counted`)

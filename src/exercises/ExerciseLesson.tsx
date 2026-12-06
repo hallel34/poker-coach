@@ -223,12 +223,12 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
           {' '}{s.combo >= COMBO_AT && <span className="ex-flame" style={{ insetInlineStart: `calc(${Math.max(2, p * 100)}% - 12px)` }} aria-hidden="true"><IconFlame size={20} /></span>}
         </div>
         {' '}{finishable && s.attempts.length > 0 && <button className="ex-finish" onClick={() => { setChecked(null); setVerdict(null); end() }}>סיים</button>}
-        {!noHearts && <>{' '}<span className="ex-hearts" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span></>}
+        {!noHearts && <>{' '}<span className="ex-hearts" role="img" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span></>}
       </header>
       {' '}{comboMsg && <div className="ex-combo" role="status">{comboMsg}</div>}
 
       {' '}<main className="ex-body" tabIndex={0} aria-label="התרגיל">
-        {practice && <div className="ex-practice-note" role="status"><b>תרגל כדי להחזיר לב</b>{' '}<span>תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</span></div>}
+        {practice && <div className="ex-practice-note" role="status"><div className="pn-title"><b>תרגול להחזרת לב</b></div>{' '}<div className="pn-desc">תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</div></div>}
         {ex && kind ? (
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>

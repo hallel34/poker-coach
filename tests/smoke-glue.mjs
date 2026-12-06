@@ -9,8 +9,8 @@ const { chromium } = await import(PW_CORE)
 const BASE = 'http://localhost:8963'
 const server = spawn('python3', ['-m', 'http.server', '8963', '-d', new URL('../dist', import.meta.url).pathname], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1000))
-const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
-const { innerTextScan } = await import(new URL('./glue-scan.mjs', import.meta.url))
+const browser = await chromium.launch({ executablePath: CHROME || undefined, args: ['--no-sandbox'] })
+const { innerTextScan, ariaScan, wordScan, GLUED_WORDS } = await import(new URL('./glue-scan.mjs', import.meta.url))
 const { step, finishEnd } = await import(new URL('./ex-driver.mjs', import.meta.url))
 const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
 try {
@@ -18,11 +18,16 @@ try {
     const ctx = await browser.newContext({ viewport: vp })
     await ctx.addInitScript(t => { if (localStorage.getItem('x')) return; localStorage.setItem('x', '1'); localStorage.setItem('poker-coach-intro-v1', 'seen'); localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ level: 'some', autoSpeak: false, termsSeen: {}, showOdds: true, dailyGoal: 'regular' })); localStorage.setItem('poker-coach-settings-v1', JSON.stringify({ stakes: 's100', dismissedSetup: true })); localStorage.setItem('poker-coach-game-v1', JSON.stringify({ xp: 60, hearts: 5, heartsDay: t, doneNodes: ['select-1'], lessonDays: [t], reinforce: {} })) }, today)
     const p = await ctx.newPage()
-    const all = new Set(); const scan = async tag => { for (const x of await p.evaluate(innerTextScan)) all.add(`[${tag}] ${x}`) }
+    const all = new Set(); const scan = async tag => { for (const x of [...await p.evaluate(innerTextScan), ...await p.evaluate(ariaScan), ...await p.evaluate(wordScan, GLUED_WORDS)]) all.add(`[${tag}] ${x}`) }
     const home = async () => { await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(500) }
     await home(); await scan('path')
     await p.locator('.hs-pill').first().click().catch(() => {}); await p.waitForTimeout(500); await scan('today')
     await home(); await p.locator('.icon-btn[aria-label="הפרופיל שלי"]').click(); await p.waitForTimeout(600); await scan('profile')
+    // round 6: the shop, the daily-goal dialog, the hearts tip, the tools page
+    await home(); await p.locator('.coin-chip, [aria-label*="צ׳יפים"]').first().click().catch(() => {}); await p.waitForTimeout(500); await scan('shop')
+    await home(); await p.locator('.hs-pill.hearts').click().catch(() => {}); await p.waitForTimeout(200); await scan('hearts-tip')
+    await p.locator('.hs-pill.xp').click().catch(() => {}); await p.waitForTimeout(200); await scan('xp-tip')
+    await home(); await p.locator('.tab-btn', { hasText: 'כלים' }).click().catch(() => {}); await p.waitForTimeout(500); await scan('tools')
     await home(); await p.locator('.continue-btn').click(); await p.locator('.ex-screen').waitFor()
     for (let i = 0; i < 30 && !(await p.locator('.ex-screen.end').count()); i++) { await scan('lesson'); await step(p, i % 3 !== 1, async () => scan('lesson-sheet')) }
     await scan('lesson-end'); await finishEnd(p); await scan('path-after')
@@ -45,5 +50,5 @@ try {
     assert.deepEqual([...all], [], `glued text at ${vp.width}px:\n${[...all].join('\n')}`)
     await ctx.close()
   }
-  console.log('smoke-glue: 0 glued matches on path, today, profile, lesson, rules lesson, practice, table')
+  console.log('smoke-glue: 0 glued matches (text + aria-label) on path, today, profile, shop, tips, tools, lesson, lesson end, rules lesson, practice, table')
 } finally { await browser.close(); server.kill() }

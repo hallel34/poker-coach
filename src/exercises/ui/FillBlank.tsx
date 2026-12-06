@@ -13,6 +13,7 @@ export default function FillBlank({ ex, locked, verdict, onChange }: ExProps<Fil
   const { before, after, chips } = ex.payload
   // round 5: the sentence is [before, word, after] joined by single spaces (no glue, no double space)
   const pre = before.trim(), post = after.trim()
+  const sentence = (slot: string) => [pre, slot].filter(Boolean).join(' ') + (post ? (/^[.,;:!?)]/.test(post) ? post : ` ${post}`) : '')
   // round 5: the choice is the chip's id (its place in the list), never matched back by text;
   // the answer handed to the grader is that chip's own word
   const [pickId, setPickId] = useState<number | null>(null)
@@ -48,8 +49,9 @@ export default function FillBlank({ ex, locked, verdict, onChange }: ExProps<Fil
   }
   return (
     <div className={`ex-fill${verdict ? ` v-${verdict}` : ''}`}>
+      {/* round 6: the sentence as [prefix, " ", slot, " ", suffix]; the slot carries the whole sentence for a screen reader */}
       <p className="fill-sentence">
-        {pre}{pre && ' '}<span ref={gap} className={`fill-gap${word ? ' full' : ''}${drag && overGap(drag.x, drag.y) ? ' hot' : ''}`} aria-live="polite">{word ?? '_____'}</span>{post && !/^[.,;:!?)]/.test(post) ? ' ' : ''}{post}
+        {pre}{pre && ' '}<span ref={gap} role="img" aria-label={sentence(word ?? 'מילה חסרה')} className={`fill-gap${word ? ' full' : ''}${drag && overGap(drag.x, drag.y) ? ' hot' : ''}`} aria-live="polite">{word ?? '_____'}</span>{post && !/^[.,;:!?)]/.test(post) ? ' ' : ''}{post}
       </p>
       {' '}<div className="fill-chips" role="group" aria-label="מילים להשלמה">
         {chips.map((w, id) => (

@@ -1,0 +1,28 @@
+# Round 6 (item 6): every pull request runs the unit tests, the build, and the glued-text check
+# (innerText + aria-label on every main screen, at 360 and 390 px). No deploy here.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run budget
+      - name: Browser for the screen checks
+        run: |
+          npm i --no-save playwright-core@1.57.0
+          npx playwright-core install --with-deps chromium
+          echo "PW_CORE=$PWD/node_modules/playwright-core/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROME=" >> "$GITHUB_ENV"
+      - run: node tests/smoke-glue.mjs
+      - run: node tests/smoke-friday.mjs

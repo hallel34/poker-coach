@@ -12,3 +12,15 @@ export function Labeled({ title, children, className }: { title: string; childre
 }
 // two blocks that sit apart on screen (a title and its sub-line): a space between them in the DOM
 export const Sp = () => <>{' '}</>
+
+// Round 6 (item 1): one tile for every "number + label" on screen. The value and the label are two
+// elements with a gap (CSS), a space in the DOM, and one full aria-label ("1 יום ברצף") so a screen
+// reader never says "היום2". The visible parts are hidden from the reader (it reads the label once).
+export function StatTile({ value, label, className = '', as: Tag = 'div', title, icon }: { value: ReactNode; label: string; className?: string; as?: 'div' | 'span'; title?: string; icon?: ReactNode }) {
+  const v = typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  return (
+    <Tag className={`stat-tile ${className}`.trim()} role="group" aria-label={`${v} ${label}`.trim()} title={title}>
+      {icon}<b className="stat-v" aria-hidden="true">{value}</b>{' '}<span className="stat-l" aria-hidden="true">{label}</span>
+    </Tag>
+  )
+}

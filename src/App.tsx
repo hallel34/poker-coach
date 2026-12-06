@@ -504,7 +504,7 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
       )}
       {' '}{onToday && (<>{' '}
         <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft === 1 ? 'משימה אחת פתוחה' : `${questsLeft} משימות פתוחות`}` : 'היום שלי'}>
-          <IconGift size={20} /><span className="hs-label">היום</span>{' '}{questsLeft > 0 && <span className="hs-badge">{questsLeft}</span>}
+          <IconGift size={20} /><span className="hs-label" aria-hidden="true">היום</span>{' '}{questsLeft > 0 && <span className="hs-badge" aria-hidden="true">· {questsLeft}</span>}
         </button>
       </>)}
     </div>
