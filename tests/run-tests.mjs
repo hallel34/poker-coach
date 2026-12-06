@@ -1739,7 +1739,7 @@ const R = (type, action, actions) => ({ decision: { type, actions }, action })
 t('scoring: a wrong decision in a hand the player WON costs no heart and shows the lucky card', () => {
   const acts = [A('הימור — ₪7', true), A('הימור — ₪40 (הכול)', false, 'hero')]
   const sc = scoring.scoreHand([R('t1', acts[1], acts)])
-  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 0); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
+  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 1, 'round 6: a wrong decision costs a heart even when the hand was won'); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
 })
 t('scoring: a wrong decision in a lost hand costs one heart; right decisions cost none', () => {
   const acts = [A('קיפול', true, 'villain'), A('השוואה — ₪4', false)]
@@ -1747,12 +1747,12 @@ t('scoring: a wrong decision in a lost hand costs one heart; right decisions cos
   assert.equal(sc.hearts, 2); assert.equal(sc.luckyWin, false)
   assert.equal(scoring.scoreHand([R('t1', acts[0], acts)]).hearts, 0)
 })
-t('scoring: "never played" in lessons 1–3 — a bet-SIZE miss costs no heart; a wrong kind of action still does', () => {
+t('scoring (round 6): one heart rule — a bet-SIZE miss costs a heart for beginners too', () => {
   const acts = [A('העלאה ל־₪4', true), A('העלאה ל־₪2', false, 'villain'), A('השוואה — ₪1', false, 'villain')]
   const size = [R('t1', acts[1], acts)], kind = [R('t1', acts[2], acts)]
   assert.equal(scoring.isSizingMiss(size[0]), true); assert.equal(scoring.isSizingMiss(kind[0]), false)
-  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 0)
-  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 0)
   assert.equal(scoring.scoreHand(size).hearts, 1, 'other players: the heart is lost')
   assert.equal(scoring.scoreHand(kind, { gentleSizing: true }).hearts, 1)
   assert.equal(scoring.scoreHand(size, { gentleSizing: true }).wrong, 1, 'still counted as a wrong decision')
@@ -2248,9 +2248,9 @@ t('exercises: a missed card comes back at most twice, never more than once strai
   assert.ok(exm.finished(t2)); assert.equal(exm.progress01(t2), 1)
 })
 
-t('hearts (round 3): every wrong answer costs one, except "close" on an amount and the word-matching card; praise fits the action', () => {
+t('hearts (round 6): every wrong answer costs one, "close" too; matching pays per wrong pair; praise fits the action', () => {
   assert.equal(exm.costsHeart(fakeEx('build-hand', 0), 'incorrect'), true)
-  assert.equal(exm.costsHeart(fakeEx('bet-size', 0), 'close'), false)
+  assert.equal(exm.costsHeart(fakeEx('bet-size', 0), 'close'), true)
   assert.equal(exm.costsHeart(fakeEx('match-terms', 0), 'incorrect'), false)
   assert.equal(exm.costsHeart(fakeEx('decision', 0), 'correct'), false)
   const raise = { ...fakeEx('decision', 0), answer: 'raise' }, fold = { ...fakeEx('decision', 1), answer: 'fold' }
@@ -2647,6 +2647,31 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   for (const m of mods) walk(await import(`/tmp/pokertest/${m}.js`), m)
   t(`content: no Hebrew string glues a colon or a period to the next word (${nstr} strings)`, () => {
     assert.ok(nstr > 3000); assert.deepEqual(out, [])
+  })
+}
+
+// ---------- Round 6: one heart rule, "כמעט" only from content ----------
+{
+  const HP = await import('/tmp/pokertest/heartPolicy.js')
+  const EM = await import('/tmp/pokertest/exercises/model.js')
+  t('heartPolicy: every wrong answer costs one heart; only the first wrong pair in matching is free', () => {
+    for (const exType of ['decision', 'bet-size', 'pot-odds', 'fill-blank', 'build-hand']) {
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'incorrect', exType }), 1, exType)
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'close', exType }), 1, `${exType} close`)
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'correct', exType }), 0)
+    }
+    assert.deepEqual([1, 2, 3].map(n => HP.heartCost({ kind: 'wrong-pair', n })), [0, 1, 1])
+    assert.equal(HP.heartCost({ kind: 'hand-decision', correct: false }), 1); assert.equal(HP.heartCost({ kind: 'hand-decision', correct: true }), 0)
+    // the lesson model and the rules module use the same function
+    assert.equal(EM.costsHeart({ type: 'bet-size' }, 'close'), true); assert.equal(EM.costsHeart({ type: 'decision' }, 'incorrect'), true)
+    assert.equal(EM.costsHeart({ type: 'match-terms' }, 'incorrect', 1), false); assert.equal(EM.costsHeart({ type: 'match-terms' }, 'incorrect', 2), true)
+  })
+  t('near miss: "כמעט" only when the content defines it; fold instead of call is "לא הפעם"', () => {
+    assert.equal(EM.nearMiss({ type: 'decision', answer: 'fold' }, 'call'), false)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25 }, 26), false)
+    assert.equal(EM.nearMiss({ type: 'decision', answer: 'fold', nearMiss: ['check'] }, 'check'), true)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 27), true)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 30), false)
   })
 }
 

@@ -1,5 +1,6 @@
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useDismiss } from './useDismiss'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
 import type { CardT } from './poker'
@@ -23,7 +24,7 @@ import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetwee
 import type { Celebration } from './Journey'
 import { ShopPage, CoinChip, StreakCalendar, PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
-import { IconUser, IconCalendar, IconChest, IconRepeat, IconJump, IconExternal, IconSpeaker, IconMute } from './Icons'
+import { IconUser, IconCalendar, IconChest, IconRepeat, IconJump, IconExternal, IconSpeaker, IconMute, IconClose } from './Icons'
 import { S } from './strings'
 import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
@@ -32,7 +33,7 @@ import { buildPathExam } from './exam'
 import { earn, buy, applyFreezes, freezeForStreak, COINS, PASS_ACCURACY } from './coins'
 import { AccountCard, useCloudSync } from './Account'
 import { streakUnit, N, kv } from './hebrew'
-import { BrandSheet, BrandLogo, BrandLoader, Bear } from './Brand'
+import { BrandSheet, BrandLogo, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
@@ -58,7 +59,22 @@ const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz 
   GlossaryPage: lazy(() => import('./Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => import('./Tools').then(m => ({ default: m.CheatSheetPage }))),
   LessonsPage: lazy(() => import('./Tools').then(m => ({ default: m.LessonsPage }))) }
 
-function ScreenLoading() { return <div className="screen-loading"><BrandLoader /></div> }
+// round 6 (item 13): a skeleton of the screen instead of a "טוען…" line, and the heavy screens
+// (table, tools, lessons) are fetched in the background once the first screen is up
+function ScreenLoading() {
+  return (
+    <div className="screen-loading skel" role="status" aria-label="המסך נטען">
+      <span className="skel-b w60" /><span className="skel-b w90" /><span className="skel-b tall" /><span className="skel-b w75" /><span className="skel-b w40" />
+    </div>
+  )
+}
+let warmed = false
+function warmScreens() {
+  if (warmed) return; warmed = true
+  const go = () => { void import('./Table'); void import('./Tools'); void import('./exercises/ExerciseLesson'); void import('./content/RulesPath') }
+  const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }
+  if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 2500 }); else window.setTimeout(go, 1500)
+}
 
 
 const LS_KEY = 'poker-coach-progress-v1'
@@ -482,6 +498,7 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
   const streak = streakOf(game)
   const [cal, setCal] = useState(false)
   const [tip, setTip] = useState<'hearts' | 'xp' | null>(null)
+  const closeTip = useDismiss(tip !== null, () => setTip(null))
   const gp = goalProgress(goal, journey)
   const todayXp = journey.days[todayKey()]?.xp ?? 0
   const gpct = Math.min(100, Math.round((100 * gp.value) / Math.max(1, gp.target)))
@@ -496,7 +513,8 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
         <span className="hs-goal" style={{ ['--g' as string]: `${gpct * 3.6}deg` }} aria-hidden="true"><IconBolt size={16} className="ic-xp" /></span>{' '}<b>{game.xp} XP</b>
       </button>
       {' '}{tip && (
-        <div className="hs-tip" role="dialog" aria-label={tip === 'hearts' ? 'לבבות' : 'XP והיעד היומי'} onClick={() => setTip(null)}>
+        <div className="hs-tip" role="dialog" aria-label={tip === 'hearts' ? 'לבבות' : 'XP והיעד היומי'} onClick={closeTip}>
+          <button type="button" className="hs-tip-x" aria-label="סגירה" onClick={e => { e.stopPropagation(); closeTip() }}><IconClose size={18} /></button>
           {tip === 'hearts'
             ? <><b>{N.heart(game.hearts)}</b>{' '}<span>כלל אחד: כל טעות מורידה לב אחד (בהתאמת מושגים הזוג השגוי הראשון חינם), ומזל אף פעם לא מוריד לב. נגמרו? תשובה נכונה אחת בתרגיל חזרה מחזירה לב. לב חדש מגיע כל 30 דקות{minutesToNextHeart(game) !== null ? ` (הבא בעוד ${minutesToNextHeart(game)} דקות)` : ''}, ובכל יום חדש הלבבות מתמלאים.</span></>
             : <><b>{kv('היום', `${todayXp} XP`)} · {kv('היעד', `${GOAL_HE[goal].title} (${gp.value}/${gp.target})`)}</b>{' '}<span>XP מקבלים על כל תשובה נכונה, עם בונוס על רצף ועל שיעור מושלם. סך הכול: {game.xp} XP.</span></>}
@@ -596,6 +614,7 @@ function PokioApp() {
   useCloudSync()
   const [intro, setIntro] = useState(introWanted)
   const [view, setView] = useState<View>(() => (groupLinkOpened() ? { kind: 'friday' } : { kind: 'path' }))
+  useEffect(() => { warmScreens() }, [])
   const [challengeHands, setChallengeHands] = useState(0)
   useEffect(() => { if (view.kind === 'table') setChallengeHands(0) }, [view.kind]) // eslint-disable-line react-hooks/exhaustive-deps
   // Android / browser back: every inner screen adds one history entry; back

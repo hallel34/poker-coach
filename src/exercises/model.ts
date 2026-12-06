@@ -1,3 +1,4 @@
+import { heartCost } from '../heartPolicy'
 // Exercise engine (2026-12-02, "Duolingo-level" brief, stage 1). Pure — no DOM, unit-tested.
 //
 // A lesson is a run of 10–15 exercise CARDS of mixed types. Every type shares one shape
@@ -30,6 +31,7 @@ export interface Exercise<P = unknown, A = unknown> {
   difficulty: 1 | 2 | 3
   decision?: boolean // a wrong answer is a wrong poker decision → costs a heart
   variantOf?: string // a retry: the id of the exercise it replaces
+  nearMiss?: unknown[] | { within: number } // round 6: defined in content only; else no "כמעט"
 }
 
 export type Phase = 'idle' | 'answering' | 'checking' | 'correct' | 'incorrect'
@@ -137,8 +139,9 @@ export function shuffled<T>(arr: readonly T[], rng: () => number): T[] {
 // word-matching card (a wrong tap there only flashes red and vibrates).
 // round 4: matching costs a heart on the second wrong pair in the same card (the first is a free
 // slip); finding every pair is always right. Every other card: a wrong answer costs a heart.
+// round 6: the one rule lives in heartPolicy.ts (matching pays per wrong pair, when it is tapped)
 export function costsHeart(ex: Exercise, verdict: Verdict, mistakes = 0): boolean {
-  return ex.type === 'match-terms' ? mistakes >= 2 : verdict === 'incorrect'
+  return ex.type === 'match-terms' ? mistakes >= 2 : heartCost({ kind: 'answer', verdict, exType: ex.type }) > 0
 }
 // Praise that fits what was done (round 3: "יופי של קריאה!" came after a raise).
 export const PRAISE = ['יפה!', 'בדיוק!', 'מעולה!', 'נכון מאוד!', 'כל הכבוד!', 'מדויק!', 'בול!', 'ככה עושים את זה!']
@@ -157,14 +160,14 @@ export const MISS_LINE = 'לא הפעם'
 export const NEAR_LINE = 'כמעט'
 // round 5: "כמעט" only when the answer really was near: fold ↔ call on a decision, or an amount
 // within 25% of the right one. Every other miss says "לא הפעם".
+// round 6 (item 7): "כמעט" ONLY when the content defines a near miss for this exercise
+// (ex.nearMiss: the answers that count as almost, or a numeric distance). Every other wrong
+// answer — lessons and the smart-rules module alike — says "לא הפעם".
 export function nearMiss(ex: Exercise, value: unknown): boolean {
-  if (ex.type === 'decision') { const pair = new Set([value, ex.answer]); return pair.has('fold') && pair.has('call') && pair.size === 2 }
-  if (ex.type === 'bet-size' && typeof value === 'number') {
-    const { lo, hi } = ex.answer as { lo: number; hi: number }
-    const target = value < lo ? lo : value > hi ? hi : value
-    return target > 0 && Math.abs(value - target) <= 0.25 * target
-  }
-  if (ex.type === 'pot-odds' && typeof value === 'number') { const a = ex.answer as number; return a > 0 && Math.abs(value - a) <= 0.25 * a }
+  const nm = ex.nearMiss
+  if (!nm) return false
+  if (Array.isArray(nm)) return nm.includes(value)
+  if (typeof value === 'number' && typeof ex.answer === 'number') return Math.abs(value - ex.answer) <= nm.within
   return false
 }
 export function praiseFor(n: number): string { return PRAISE[((n % PRAISE.length) + PRAISE.length) % PRAISE.length] }

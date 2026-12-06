@@ -16,6 +16,7 @@ import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
 import { streakUnit, plusXp, xpAmount, N, unitOf } from './hebrew'
 import { StatTile } from './Stat'
+import { useDismiss } from './useDismiss'
 import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
 import { strengthLabel, showAsStrength } from './skills'
@@ -202,6 +203,7 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
 const MONTHS_HE = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
 const WEEKDAYS_HE = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
 export function StreakCalendar({ days, streak, onClose }: { days: string[]; streak: number; onClose: () => void }) {
+  const close = useDismiss(true, onClose) // round 6: X, Escape and Android back all close it
   const now = new Date()
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
   const active = new Set(days)
@@ -209,12 +211,8 @@ export function StreakCalendar({ days, streak, onClose }: { days: string[]; stre
   const shift = (k: number) => setYm(({ y, m }) => { const d = new Date(y, m + k, 1); return { y: d.getFullYear(), m: d.getMonth() } })
   const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth()
   const inMonth = monthGrid(ym.y, ym.m).flat().filter((k): k is string => !!k && active.has(k)).length
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc)
-  }, [onClose])
   return (
-    <div className="cal-backdrop" onClick={onClose} role="presentation">
+    <div className="cal-backdrop" onClick={close} role="presentation">
       <div className="cal-sheet" role="dialog" aria-modal="true" aria-label="לוח הרצף" onClick={e => e.stopPropagation()}>
         <div className="cal-head">
           <button className="cal-nav" onClick={() => shift(-1)} aria-label="החודש הקודם">›</button>
@@ -228,7 +226,7 @@ export function StreakCalendar({ days, streak, onClose }: { days: string[]; stre
             : <div key={`x${i}`} className="cal-day empty" aria-hidden="true" />)}
         </div>
         {' '}<p className="cal-sum"><IconFlame size={16} /> רצף נוכחי: {streak} {streak === 1 ? 'יום' : 'ימים'} · החודש: {inMonth} {inMonth === 1 ? 'יום' : 'ימים'} עם שיעור</p>
-        {' '}<button className="big-btn secondary" onClick={onClose}>סגירה</button>
+        {' '}<button className="big-btn secondary" onClick={close}>סגירה</button>
       </div>
     </div>
   )

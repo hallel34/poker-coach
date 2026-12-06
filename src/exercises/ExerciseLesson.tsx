@@ -18,6 +18,7 @@ import { haptic } from '../haptics'
 import { Bear } from '../Brand'
 import type { BearPose } from '../Brand'
 import { IconClose, IconFlame, IconHeart } from '../Icons'
+import { heartCost } from '../heartPolicy'
 import { N, plural } from '../hebrew'
 import type { Exercise, ExerciseType, Session, Verdict } from './model'
 import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, NEAR_LINE, nearMiss, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
@@ -76,7 +77,7 @@ const POSE: Record<Mood, BearPose> = { idle: 'wave', think: 'think', happy: 'thu
 
 export interface LessonResult { xp: number; correct: number; decisions: number; accuracy: number; perfect: boolean; seconds: number; missedTypes: string[]; bestCombo: number }
 
-export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, noHearts = false, finishable = false, isDrill = false, title, tapOnly = false, gentleSizing = false, exercises }: {
+export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, noHearts = false, finishable = false, isDrill = false, title, tapOnly = false, exercises }: {
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -97,7 +98,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   title?: string
   endInfo: () => EndInfo // read after the lesson is saved: streak, daily goal, quests
   tapOnly?: boolean
-  gentleSizing?: boolean // 'never played' + lessons 1–3: a bet-size miss costs no heart
+  gentleSizing?: boolean // round 6: no longer used — one heart rule (heartPolicy.ts)
   exercises?: Exercise[] // tests / special lessons
 }) {
   const plan = useMemo(() => exercises ?? buildLesson(node.idea!, node.types ?? [], Date.now()), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -169,13 +170,13 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     if (attempt.combo === COMBO_AT || attempt.combo === COMBO_GLOW || (attempt.combo > COMBO_GLOW && attempt.combo % 5 === 0)) {
       setComboMsg(`${attempt.combo} ברצף!`); play('combo'); if (attempt.combo >= COMBO_GLOW) react('party'); window.setTimeout(() => setComboMsg(null), 1600)
     }
-    if (!noHearts && attempt.heart && !(gentleSizing && ex.type === 'bet-size')) { onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1)) }
+    if (!noHearts && attempt.heart) { onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1)) } // round 6: one rule (heartPolicy.ts), no beginner exception
     setS(session)
   }
 
-  // round 5: in matching, the second wrong pair costs one heart at once (not at the end of the card)
+  // matching: the first wrong pair is free; every wrong pair after it costs one heart at once
   const matchMistake = (n: number) => {
-    if (n !== 2 || noHearts || practice) return
+    if (heartCost({ kind: 'wrong-pair', n }) === 0 || noHearts || practice) return
     onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1))
   }
 
