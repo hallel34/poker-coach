@@ -47,6 +47,10 @@ import { askPermission, scheduleReminder } from './reminders'
 import { GENTLE_LESSONS } from './scoring'
 import { useInLesson } from './lessonGate'
 const Trainer = lazy(() => import('./Trainer'))
+const Friday = lazy(() => import('./friday/Friday'))
+const FridayBanner = lazy(() => import('./friday/Friday').then(m => ({ default: m.FridayBanner })))
+// a Friday group link (#g=…) opens the Friday screen
+const groupLinkOpened = () => typeof location !== 'undefined' && /[#&]g=/.test(location.hash)
 const Placement = lazy(() => import('./Placement'))
 const DailyChallenge = lazy(() => import('./Trainer').then(m => ({ default: m.DailyChallenge })))
 const Tools = { Quiz: lazy(() => import('./Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => import('./Tools').then(m => ({ default: m.DayView }))),
@@ -581,7 +585,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'ruleLesson'; lessonId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' }
+type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'ruleLesson'; lessonId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' } | { kind: 'friday' }
 
 export default function App() {
   if (typeof location !== 'undefined' && location.hash === '#brand') return <BrandSheet />
@@ -591,7 +595,7 @@ export default function App() {
 function PokioApp() {
   useCloudSync()
   const [intro, setIntro] = useState(introWanted)
-  const [view, setView] = useState<View>({ kind: 'path' })
+  const [view, setView] = useState<View>(() => (groupLinkOpened() ? { kind: 'friday' } : { kind: 'path' }))
   const [challengeHands, setChallengeHands] = useState(0)
   useEffect(() => { if (view.kind === 'table') setChallengeHands(0) }, [view.kind]) // eslint-disable-line react-hooks/exhaustive-deps
   // Android / browser back: every inner screen adds one history entry; back
@@ -605,7 +609,7 @@ function PokioApp() {
     : v.kind === 'hands' ? { kind: 'handsList' }
     : v.kind === 'drillIdea' ? { kind: 'drill' }
       : v.kind === 'daily' ? { kind: 'today' }
-      : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' || v.kind === 'today' ? { kind: 'path' }
+      : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' || v.kind === 'today' || v.kind === 'friday' ? { kind: 'path' }
         : isRoot(v.kind) ? v : { kind: 'tools' }
   const viewKey = JSON.stringify(view)
   useEffect(() => {
@@ -924,11 +928,11 @@ function PokioApp() {
     )
   }
 
-  const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily' || view.kind === 'today' ? 'path'
+  const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily' || view.kind === 'today' || view.kind === 'friday' ? 'path'
     : view.kind === 'drill' || view.kind === 'drillIdea' ? 'drill'
       : view.kind === 'table' ? 'table' : 'tools'
   const atRoot = isRoot(view.kind)
-  const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily' || view.kind === 'today'
+  const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily' || view.kind === 'today' || view.kind === 'friday'
   const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : view.kind === 'daily' ? { kind: 'today' } : toPath ? { kind: 'path' } : { kind: 'tools' }
   const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : view.kind === 'daily' ? 'היום שלי' : toPath ? 'המסלול' : 'כלים'
 
@@ -975,6 +979,18 @@ function PokioApp() {
         />
      
       )}
+      {/* Friday (2026-12-06): the home-game ladder, the daily hand and the group — after the first lesson */}
+      {view.kind === 'path' && (game.doneNodes.length > 0 || game.xp > 0) && (
+        <Suspense fallback={null}>
+          <FridayBanner onOpen={() => setView({ kind: 'friday' })} />
+          <button className="tool-btn friday-entry" onClick={() => setView({ kind: 'friday' })}>
+            <span className="tool-ic"><IconCards /></span>
+            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<span className="tool-sub">שישה חבר'ה, יד יומית וקבוצה עם החברים</span></span>
+            {' '}<IconChevron size={18} className="node-chev" />
+          </button>
+        </Suspense>
+      )}
+      {' '}{view.kind === 'friday' && <Suspense fallback={<ScreenLoading />}><Friday /></Suspense>}
       {/* the smart rules open after the first lesson (not during the first-run questions) */}
       {view.kind === 'path' && (game.doneNodes.length > 0 || game.xp > 0) && (
         <Suspense fallback={null}>

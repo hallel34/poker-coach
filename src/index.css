@@ -2398,3 +2398,5 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .gt-dock .rebuy-count { align-self: center; color: var(--text-2); font-size: 12.5px; }
 /* round 5: every button answers the first tap (no double-tap-zoom wait on phones) */
 button, [role="button"] { touch-action: manipulation; }
+.friday-entry { margin: 12px 0; background: var(--surface); border: 1px solid var(--hair) !important; border-radius: var(--r-lg); color: var(--text); min-height: 56px; }
+.rules-unit-place { display: block; color: var(--gold-hi); opacity: .8; }

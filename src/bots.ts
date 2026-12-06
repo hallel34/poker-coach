@@ -4,6 +4,11 @@
 //   יוסי = נכנס בשקל, נשאר עם כל אס, כמעט לא מעלה.
 //   רון  = משלם על הכול, לא מקפל.
 //   אבי  = מהמר/מעלה בגדול רק כשהוא חזק.
+// Friday ladder (2026-12-06, owner's decision): three more profiles, used ONLY in the ladder
+// matches — the four above are untouched and the practice table still seats only them:
+//   שגיא  = "המטורף": מעלה ומהמר הרבה, גם בלי כלום.
+//   הדוד = "הדוד מהמילואים": משחק רגיל, אבל מבלף יותר מדי בריבר.
+//   האלוף = "האלוף של ערב שישי": סולידי ומעלה בזמן הנכון, משלם רק עם ידיים טובות.
 // Pure (randomness injected), unit-tested. Bots decide from their OWN cards
 // and the public table only.
 import type { CardT } from './poker'
@@ -34,13 +39,22 @@ interface Style {
   betWith: number // made-hand category (1 pair, 2 two pair, 3 trips…) needed to bet first
   betTopPair: boolean // bets top pair too
   shoveWith: number // category that goes all-in when the pot is big
+  // ladder profiles only (0 / absent for the four fixed ones, so their play is unchanged):
+  bluffBet?: number // chance to bet with nothing when checked to (flop/turn)
+  riverBluff?: number // chance to bet the river with nothing when checked to
+  raiseLight?: number // chance to raise a bet with any pair or a draw-less high card
 }
 const STYLE: Record<string, Style> = {
   'דני': { limpCall: 0.33, openRaise: 0.78, callRaise: 0.5, reraise: 0.9, callBig: 0.72, anyAce: false, payPair: 'top', payHighCard: 0, betWith: 3, betTopPair: false, shoveWith: 5 },
   'יוסי': { limpCall: 0.3, openRaise: 0.88, callRaise: 0.45, reraise: 0.95, callBig: 0.75, anyAce: true, payPair: 'any', payHighCard: 0, betWith: 2, betTopPair: true, shoveWith: 6 },
   'רון': { limpCall: 0.12, openRaise: 0.84, callRaise: 0.28, reraise: 0.93, callBig: 0.6, anyAce: true, payPair: 'any', payHighCard: 0.6, betWith: 2, betTopPair: false, shoveWith: 6 },
   'אבי': { limpCall: 0.36, openRaise: 0.66, callRaise: 0.52, reraise: 0.84, callBig: 0.7, anyAce: false, payPair: 'top', payHighCard: 0, betWith: 2, betTopPair: true, shoveWith: 4 },
+  'שגיא': { limpCall: 0.1, openRaise: 0.35, callRaise: 0.2, reraise: 0.55, callBig: 0.45, anyAce: true, payPair: 'any', payHighCard: 0.5, betWith: 1, betTopPair: true, shoveWith: 3, bluffBet: 0.6, riverBluff: 0.5, raiseLight: 0.35 },
+  'הדוד': { limpCall: 0.3, openRaise: 0.75, callRaise: 0.45, reraise: 0.9, callBig: 0.7, anyAce: false, payPair: 'top', payHighCard: 0, betWith: 2, betTopPair: true, shoveWith: 5, riverBluff: 0.75 },
+  'האלוף': { limpCall: 0.4, openRaise: 0.6, callRaise: 0.55, reraise: 0.82, callBig: 0.74, anyAce: false, payPair: 'top', payHighCard: 0, betWith: 1, betTopPair: true, shoveWith: 4, bluffBet: 0.25, riverBluff: 0.2 },
 }
+export const hasStyle = (name: string): boolean => name in STYLE
+export const LADDER_ONLY = ['שגיא', 'הדוד', 'האלוף'] as const
 const DEFAULT_STYLE = STYLE['יוסי']
 
 export function botDecide(v: BotView, rnd: () => number = Math.random): BotAction {
@@ -73,9 +87,13 @@ export function botDecide(v: BotView, rnd: () => number = Math.random): BotActio
   if (v.toCall === 0) {
     if (cat >= st.shoveWith && v.pot > 150) return 'shove'
     if (cat >= st.betWith || (st.betTopPair && topPair)) return 'bet'
+    // ladder profiles only: bluffs (the fixed four have no bluff fields, so no extra dice roll)
+    if (cat === 0 && v.street === 'river' && st.riverBluff && rnd() < st.riverBluff) return 'bet'
+    if (cat === 0 && v.street !== 'river' && st.bluffBet && rnd() < st.bluffBet) return 'bet'
     return 'check'
   }
   if (cat >= st.shoveWith && v.stack <= v.toCall * 3) return 'shove'
+  if (st.raiseLight && cat <= 1 && v.toCall <= v.pot / 2 && v.stack > v.toCall * 3 && rnd() < st.raiseLight) return 'raise'
   if (cat >= 2) return 'call'
   if (realPair && (st.payPair === 'any' || (st.payPair === 'top' && topPair))) return 'call'
   if (st.payHighCard > 0 && v.toCall <= v.pot * st.payHighCard) return 'call'
