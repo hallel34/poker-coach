@@ -12,7 +12,7 @@ import { IDEAS, ideaOf, spotTypesOfIdea } from './scenarios'
 import { typesProgress, progressLabel, backLabel } from './skills'
 import type { IdeaId } from './scenarios'
 import type { TrainerProgress } from './mastery'
-import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea, personalFocus } from './mastery'
+import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea, personalFocus, onTheWay } from './mastery'
 import type { GameState, PathNode } from './game'
 import {
   PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
@@ -1186,12 +1186,13 @@ function PokioApp() {
             })()}
             {IDEAS.map(idea => {
               const pct = masteryPct(trainerProgress, idea.id)
+              const way = onTheWay(trainerProgress, idea.id) // round 11: right today, they sit after one more day
               return (
                 <button key={idea.id} className="day-card" onClick={() => setView({ kind: 'drillIdea', idea: idea.id })}>
                   <div className="day-num">{idea.letter}</div>
                   {' '}<div>
                     <div className="t">{idea.title}</div>
-                    {' '}<div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות</div>
+                    {' '}<div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות{way > 0 ? ` · ${N.point(way)} בדרך: עוד תשובה נכונה ביום אחר` : ''}</div>
                   </div>
                 </button>
               )

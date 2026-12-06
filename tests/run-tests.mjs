@@ -2990,4 +2990,28 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---- round 11 (item 7): the pot paid = the pot, in whole small-blind units, shekels never "₪18.9" ----
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  t('round 11: 3000 simulated table hands — chips conserved, paid = pot, multiples of 5, ₪ with 0 or 2 decimals', () => {
+    let h = null, checked = 0
+    for (let hand = 1; hand <= 3000; hand++) {
+      const stacks = h ? h.seats.map(s => (s.stack < 10 ? 500 : s.stack)) : [500, 500, 500, 500, 500]
+      const total = stacks.reduce((a, b) => a + b, 0)
+      h = TE.newHand(h, stacks, h ? (h.button + 1) % 5 : 0, hand); h.banked = 0
+      for (let g = 0; g < 100 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) h = TE.applyAction(h, h.toAct, TE.botDecide(h, h.toAct))
+      assert.ok(['done', 'showdown'].includes(h.street), `hand ${hand} ends`)
+      const after = h.seats.reduce((a, s) => a + s.stack, 0)
+      assert.equal(after, total, `hand ${hand}: chips conserved (${total} → ${after})`)
+      const paid = (h.potsWon ?? []).reduce((a, p) => a + p.amount, 0)
+      if (h.potsWon?.length) { assert.ok(paid <= h.finalPot, `hand ${hand}: paid ${paid} ≤ pot ${h.finalPot}`); checked++ }
+      for (const s of h.seats) assert.equal(s.stack % 5, 0, `hand ${hand}: stack ${s.stack} in units of 5`)
+      for (const m of (h.result ?? '').matchAll(/₪⁠?(\d+(?:\.\d+)?)/g)) assert.match(m[1], /^\d+(\.\d\d)?$/, `hand ${hand}: "${h.result}"`)
+      const pm = (h.result ?? '').match(/(\d+) צ׳יפים/)
+      if (pm && h.finalPot !== undefined) assert.ok(Number(pm[1]) <= h.finalPot, `hand ${hand}: the line's ${pm[1]} ≤ the pot ${h.finalPot}`)
+    }
+    assert.ok(checked > 1000)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

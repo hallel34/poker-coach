@@ -1,3 +1,4 @@
+import { S } from './strings'
 import { Labeled } from './Stat'
 import { withCards } from './RichText'
 import RuleBox from './RuleBox'
@@ -173,8 +174,10 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
             </div>
           </div>
           {' '}{ok && spot.money && <p className="daily-money"><Labeled title="למה זה חשוב">{spot.money}</Labeled></p>}
-          {/* round 9 decision: no "X% מהשחקנים בחרו" line here — there is no server, so no real players'
-              data; a fixed line per challenge (its cost over an evening) replaces it. */}
+          {/* round 9 decision: no "X% מהשחקנים בחרו" with numbers — there is no server, so no real players'
+              data. Round 11 (item 3): instead, ONE fixed line after every answer (right or wrong) says so,
+              so the screen never looks like a promised line is missing. */}
+          {' '}<p className="daily-crowd">{S.daily.crowd}</p>
           {' '}{ok && <RuleBox type={spot.type} />}
           {ok
             ? <button className="big-btn" style={{ marginTop: 10 }} onClick={onExit}>חזרה להיום שלי</button>

@@ -24,7 +24,7 @@ import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
 import { todayKey } from './game'
-import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy, IconShare } from './Icons'
+import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy, IconShare, IconClose } from './Icons'
 
 const AVATAR_SYM: Record<Avatar, string> = { spade: '♠', heart: '♥', diamond: '♦', club: '♣' }
 const CARDBACK_HE: Record<CardBack, string> = { midnight: 'חצות', ruby: 'אודם', emerald: 'אזמרגד', gold: 'זהב' }
@@ -303,11 +303,20 @@ export function Celebrations({ items, onDone, toastOnly = false }: { items: Cele
     const t = window.setTimeout(() => onDone(cur.id), cur.kind === 'ach' ? 3000 : TOAST_MS)
     return () => window.clearTimeout(t)
   }, [cur?.id, modal]) // eslint-disable-line react-hooks/exhaustive-deps
+  // round 11 (item 5): the toast closes like every dialog — its X, or Escape (when no dialog is open
+  // above it; the dialog takes Escape first)
+  useEffect(() => {
+    if (!cur || modal) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) { e.preventDefault(); onDone(cur.id) } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [cur?.id, modal]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null
   if (modal) return <AchievementBurst key={cur.id} title={cur.title} sub={cur.sub} xp={cur.xp} onDone={() => onDone(cur.id)} />
   return (
     <div className="celebrate-wrap" aria-live="polite">
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
+        <button type="button" className="cel-x" aria-label="סגירה" onClick={() => onDone(cur.id)}><IconClose size={18} /></button>
         <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
         {' '}<span className="cel-text">
           <span className="cel-kicker">{cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
@@ -360,12 +369,14 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<h2 className="settings-h">הדרגה שלך</h2>
       {' '}<ol className="league" aria-label="דרגות המיומנות">
         {[...RANKS, { min: rank.total, title: 'מאסטר PokerBear' }].map((r, i, all) => {
-          const reached = i < all.length - 1 ? i <= rank.idx : rank.done === rank.total
-          const current = rank.title === r.title
+          const reached = i <= rank.idx
+          const current = i === rank.idx // round 11: the same step as the title above (rankOf)
+          const byLevel = i > rank.earned && i <= rank.idx && i < all.length - 1
+          const need = byLevel ? 'לפי הרמה שבחרת בהתחלה' : r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`
           return (
             <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}
-              aria-label={`${i + 1}. ${r.title}, ${r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}`}>
-              <span className="lg-num" aria-hidden="true">{i + 1}</span>{' '}<b aria-hidden="true">{r.title}</b>{' '}<span className="lg-min" aria-hidden="true">{r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}</span>{' '}
+              aria-label={`${i + 1}. ${r.title}, ${need}${current ? ', הדרגה שלך' : ''}`}>
+              <span className="lg-num" aria-hidden="true">{i + 1}</span>{' '}<b aria-hidden="true">{r.title}</b>{' '}<span className="lg-min" aria-hidden="true">{need}</span>{' '}
             </li>
           )
         })}

@@ -14,6 +14,10 @@ export const S = {
     back: 'חזרה',
     changeLevel: 'לשנות את התשובה הקודמת',
   },
+  daily: {
+    // round 11 (item 3): the fixed line after the daily challenge's answer — no made-up numbers
+    crowd: 'כמה שחקנים בחרו כמוך? את זה לא נדע: התשובות שלך נשארות במכשיר ולא נשלחות לשום מקום, אז אין כאן נתונים של שחקנים אחרים.',
+  },
   table: {
     // round 4: say WHO ended it — after a fold the hand may still run to the river without you
     notCounted: 'היד הסתיימה לפני הפלופ, ולכן היא לא נספרת למשימה ולהתקדמות. כדי שיד תיחשב, צריך להישאר בה עד ששלושת הקלפים הראשונים יורדים על השולחן.',
