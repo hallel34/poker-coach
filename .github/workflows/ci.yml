@@ -36,3 +36,5 @@ jobs:
       - run: node tests/smoke-r13.mjs
       - run: node tests/smoke-r13b.mjs
       - run: node tests/smoke-r14.mjs
+      - name: e2e suites (persona-new, persona-regular, persistence, invariants, text-scan, no-crash)
+        run: npm run e2e

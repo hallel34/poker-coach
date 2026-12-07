@@ -15,7 +15,7 @@ const S = suite('persistence')
 const base = process.env.PERSIST_BUILDS ?? mkdtempSync(join(tmpdir(), 'pb-builds-'))
 const A = join(base, 'a'), B = join(base, 'b')
 for (const [dir, id] of [[A, 'e2ebuilda'], [B, 'e2ebuildb']]) {
-  if (existsSync(join(dir, 'index.html')) && process.env.PERSIST_BUILDS) continue
+  if (existsSync(join(dir, 'index.html')) && process.env.PERSIST_BUILDS) continue // made once per run (tests/e2e/run.mjs)
   execFileSync('npx', ['vite', 'build', '--outDir', dir, '--emptyOutDir'], { cwd: ROOT, env: { ...process.env, BUILD_ID: id }, stdio: 'ignore' })
 }
 let dir = A
