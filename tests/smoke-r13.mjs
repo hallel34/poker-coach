@@ -307,7 +307,7 @@ try {
     await p.goto(BASE + '/', { waitUntil: 'networkidle' })
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
     await p.waitForTimeout(800)
-    const names = (await p.locator('.game-screen .nm').allTextContents()).map(t => t.replace(/ · .*$/, '').trim())
+    const names = (await p.locator('.game-screen .nm').allTextContents()).map(t => t.replace(/ · .*$/, '').replace(/[,\s\u00a0]+$/, '').trim()) // round 14: the hidden ", " separator sits inside the name
     assert.ok(names.length >= 4, names.join(','))
     assert.ok(!names.includes('יוסי') && names.includes('גדי'), `item 12: the bot named like the player was renamed: ${names.join(', ')}`)
     console.log(`✓ item 12: the player is "יוסי" (Friday nickname) → the bots are ${names.filter(n => n !== 'אתה').join(', ')}`)
