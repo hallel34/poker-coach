@@ -2558,3 +2558,5 @@ button, [role="button"] { touch-action: manipulation; }
 /* while the bet size is picked, the dock is the whole decision: the cards under the table step aside */
 .game-screen.sizing .gt-info { display: none; }
 .game-screen.sizing .gt-dock { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
+/* the won-pot line bumps to 106% when it lands: narrow enough that even then it stays inside 360px */
+.gt-center .gt-zone .pot-line.won { max-width: min(320px, 88vw); }
