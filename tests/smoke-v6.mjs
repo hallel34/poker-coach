@@ -243,7 +243,7 @@ try {
     assert.ok(!/28\/11|מוצ״ש|מוצאי שבת/.test(body), 'no hard-coded game night on the path')
     assert.equal(await page.locator('.chip-badge').count(), 0, 'no date badge before a date is set')
     await page.locator('.tab-btn', { hasText: 'כלים' }).click()
-    await page.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()
+    await page.locator('.tool-btn', { hasText: 'הגדרות' }).click()
     const d = new Date(); d.setDate(d.getDate() + 3)
     // never pick 28/11 itself: that is the old hard-coded date the test looks for
     if (d.getDate() === 28 && d.getMonth() === 10) d.setDate(d.getDate() + 1)

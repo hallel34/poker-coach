@@ -55,7 +55,7 @@ async function firstLesson(p) {
 }
 async function openSettings(p) {
   await p.locator('.tab-btn', { hasText: 'כלים' }).click()
-  await p.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()
+  await p.locator('.tool-btn', { hasText: 'הגדרות' }).click()
   await p.locator('.settings-h', { hasText: 'גיבוי התקדמות' }).waitFor({ timeout: 4000 })
 }
 async function sitAtTable(p) {

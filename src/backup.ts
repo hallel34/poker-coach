@@ -18,6 +18,10 @@ const STORE = 'kv'
 const KEYS = [GAME_LS_KEY, JOURNEY_KEY, 'poker-coach-trainer-v1', 'poker-coach-recent-v1', 'poker-coach-settings-v1', 'poker-coach-prefs-v1', 'poker-coach-bot-names-v1', 'poker-coach-intro-v1', 'pokerbear-nick', 'pokerbear-friday-ladder-v1', 'pokerbear-friday-daily-v1', 'pokerbear-friday-group-v1']
 export const BACKUP_KEYS: readonly string[] = KEYS
 const PERSIST_KEY = 'poker-coach-persist-asked'
+// final round (P0): the browser said no to keeping the storage → the backup code is offered ONCE
+export const OFFER_KEY = 'poker-coach-backup-offer'
+export const offerDue = (): boolean => { try { return localStorage.getItem(OFFER_KEY) === 'due' } catch { return false } }
+export const offerDone = (): void => { try { localStorage.setItem(OFFER_KEY, 'shown') } catch { /* ignore */ } }
 export const SAVED_AT_KEY = 'pokerbear-saved-at'
 
 function open(): Promise<IDBDatabase | null> {
@@ -49,6 +53,8 @@ export async function writeBackup(): Promise<boolean> {
     const data: Record<string, string> = {}
     for (const k of KEYS) { const v = localStorage.getItem(k); if (v !== null) data[k] = v }
     if (!data[GAME_LS_KEY]) return false
+    // final round (P0): a save with no progress never replaces a copy that has some
+    if (!hasProgress(data[GAME_LS_KEY])) { const old = await readBackupFrom(db); if (old && hasProgress(old.data[GAME_LS_KEY])) return false }
     return await new Promise<boolean>(resolve => {
       const tx = db.transaction(STORE, 'readwrite')
       tx.objectStore(STORE).put({ at: Date.now(), data }, 'progress')
@@ -58,16 +64,19 @@ export async function writeBackup(): Promise<boolean> {
     })
   } catch { return false } finally { db.close() }
 }
-async function readBackup(): Promise<{ at: number; data: Record<string, string> } | null> {
-  const db = await open()
-  if (!db) return null
-  try {
-    return await new Promise(resolve => {
+function readBackupFrom(db: IDBDatabase): Promise<{ at: number; data: Record<string, string> } | null> {
+  return new Promise(resolve => {
+    try {
       const r = db.transaction(STORE, 'readonly').objectStore(STORE).get('progress')
       r.onsuccess = () => resolve((r.result as { at: number; data: Record<string, string> } | undefined) ?? null)
       r.onerror = () => resolve(null)
-    })
-  } catch { return null } finally { db.close() }
+    } catch { resolve(null) }
+  })
+}
+async function readBackup(): Promise<{ at: number; data: Record<string, string> } | null> {
+  const db = await open()
+  if (!db) return null
+  try { return await readBackupFrom(db) } catch { return null } finally { db.close() }
 }
 const hasProgress = (raw: string | undefined): boolean => {
   try { const g = JSON.parse(raw ?? 'null') as { xp?: number; doneNodes?: unknown[] } | null; return !!g && ((g.xp ?? 0) > 0 || (g.doneNodes?.length ?? 0) > 0) } catch { return false }
@@ -92,7 +101,7 @@ export function askPersistOnce(): void {
     const st = (navigator as Navigator & { storage?: StorageManager }).storage
     if (!st?.persist) return
     localStorage.setItem(PERSIST_KEY, new Date().toISOString())
-    void st.persist().then(ok => { try { localStorage.setItem(PERSIST_KEY, ok ? 'granted' : 'denied') } catch { /* ignore */ } }).catch(() => {})
+    void st.persist().then(ok => { try { localStorage.setItem(PERSIST_KEY, ok ? 'granted' : 'denied'); if (!ok && !localStorage.getItem(OFFER_KEY)) { localStorage.setItem(OFFER_KEY, 'due'); window.dispatchEvent(new Event('pb-persist-offer')) } } catch { /* ignore */ } }).catch(() => {})
   } catch { /* ignore */ }
 }
 

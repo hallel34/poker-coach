@@ -46,7 +46,7 @@ export function toPosthog(e: TrackedEvent): { event: string; properties: Record<
 }
 
 // The id every event is sent under. It is ours (random, made on first consent),
-// shown in "המשחק שלי" so a tester can copy it into a deletion request. It
+// shown in "הגדרות" so a tester can copy it into a deletion request. It
 // survives withdrawing consent, so a past tester can still ask for deletion.
 export const ANON_ID_KEY = 'poker-coach-anon-id-v1'
 export function getAnonId(): string | null {

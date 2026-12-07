@@ -137,7 +137,8 @@ export function genOrderHands(rng: () => number, n = 4): Exercise<OrderPayload, 
     const hands: { id: string; cards: CardT[]; score: number[] }[] = []
     const cats = new Set<number>()
     for (let i = 0; i < 40 && hands.length < n; i++) {
-      const cards = deal(5, rng)
+      // final round (P0): the hands on screen come from ONE deck — no card shows in two hands
+      const cards = deal(5, rng, hands.flatMap(h => h.cards))
       const score = evaluate7(cards)
       if (cats.has(score[0])) continue
       if (score[0] === 0 && rng() < 0.5) continue

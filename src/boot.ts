@@ -4,6 +4,7 @@
 // '<key>.backup' (once; an existing backup is kept) and then repaired or dropped, and the app goes on.
 // Nothing is sent anywhere. Steps are written to the start-up log (index.html watchdog).
 import { bootStep, recordError } from './safeLoad'
+import { schemaVersion, stampSchema, SCHEMA_VERSION } from './safeStore'
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -42,7 +43,14 @@ export function migrateStorage(store: Pick<Storage, 'getItem' | 'setItem' | 'rem
       const fixed = ok ? fix(value) : null
       const same = fixed !== null && JSON.stringify(fixed) === JSON.stringify(value)
       if (same) continue
-      try { if (store.getItem(`${key}.backup`) === null) store.setItem(`${key}.backup`, raw) } catch { /* storage full: go on */ }
+      // final round (P0): nothing is ever lost — the original is kept before any change (a second copy
+      // gets its own name rather than replacing the first), and if it cannot be kept the key is left as is
+      let kept = false
+      try {
+        const b = store.getItem(`${key}.backup`)
+        if (b === null || b === raw) { store.setItem(`${key}.backup`, raw); kept = true } else { store.setItem(`${key}.backup-${Date.now()}`, raw); kept = true }
+      } catch { /* storage full */ }
+      if (!kept) continue
       if (fixed === null) { store.removeItem(key); out.dropped.push(key) } else { store.setItem(key, JSON.stringify(fixed)); out.repaired.push(key) }
     } catch { /* one key never stops the others, or the start */ }
   }
@@ -65,7 +73,10 @@ export function missingKeys(store: Pick<Storage, 'getItem' | 'setItem'> = localS
 
 bootStep('storage-migrate')
 try {
+  // final round (P0): a save written by a NEWER build (higher schema) is left exactly as it is
+  if (schemaVersion() > SCHEMA_VERSION) throw new Error(`schema ${schemaVersion()} is newer than ${SCHEMA_VERSION}: not migrated`)
   const r = migrateStorage()
+  stampSchema()
   if (r.repaired.length || r.dropped.length) bootStep('storage-migrate', `repaired ${r.repaired.join(',') || '-'}; dropped ${r.dropped.join(',') || '-'}`)
 } catch (e) { bootStep('storage-migrate', `failed: ${String(e).slice(0, 60)}`) }
 try {

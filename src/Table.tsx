@@ -8,7 +8,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CardT, Position } from './poker'
 import {
-  describeScore, describeHeroHand, boardWarning, evaluate7, handClass, handPlain,
+  describeHeroHand, playedHand, boardWarning, evaluate7, handClass, handPlain,
   inOpenRange, facingRaiseAction,
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
@@ -220,7 +220,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     if (h.seats[idx].isHero) { firstBot.current = true; return }
     // round 8: the wait after the player's move is capped at 1.2 s for the whole orbit — the first
     // bot "thinks" 450 ms, each next one 250 ms (4 bots = 1.2 s), with "X חושב…" on screen.
-    // round 9: each bot "thinks" 0.6–0.9 s (normal) or 0.2–0.3 s (fast, "מהירות בוטים" in המשחק שלי),
+    // round 9: each bot "thinks" 0.6–0.9 s (normal) or 0.2–0.3 s (fast, "מהירות בוטים" in הגדרות),
     // and the whole wait from the player's tap until the player can act again stays under 2.5 s
     const fast = loadPrefs().botSpeed === 'fast'
     const want = fast ? (firstBot.current ? 300 : 200) : (firstBot.current ? 900 : 600)
@@ -404,7 +404,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   // Round 11 (item 2): "צ׳ק" did not move the hand on the tester's phone. Whatever the cause, a tap must
   // always play the move: everything around it (the coach line, the leak tally, the profile, the smart
   // rules, a ladder match) runs inside try — if one of them throws on this device's data, the error is
-  // kept for "המשחק שלי" and the move is still applied. Before, one exception there swallowed the tap.
+  // kept for "הגדרות" and the move is still applied. Before, one exception there swallowed the tap.
   const act = (kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', amount?: number) => {
     setSizer(null)
     heroAt.current = Date.now() // round 9: the bots' wait is counted from this tap
@@ -609,7 +609,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
                       apart from the plate: the plate ends with ". " ("סמול בליינד. חושב…", not "סמול בליינדחושב…") */}
                   {' '}
                   {h.street === 'showdown' && s.hole && !s.folded
-                    ? <div className={`gt-badge ${isWinner(i) ? 'k-win' : 'k-hand'}`}>{isWinner(i) ? 'זוכה · ' : ''}{describeScore(evaluate7([...s.hole, ...h.board]), s.hole, h.board)}</div>
+                    ? <div className={`gt-badge ${isWinner(i) ? 'k-win' : 'k-hand'}`}>{isWinner(i) ? 'זוכה · ' : ''}{playedHand(s.hole, h.board)}</div>
                     : isWinner(i)
                     ? <div className="gt-badge k-win">זוכה</div>
                     : acting ? <div className="gt-badge k-think">חושב…</div>

@@ -3,7 +3,7 @@ import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, S
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDismiss, takeOrphans } from './useDismiss'
 import { lazyRetry, lastError, clearLastError, noteView, takeResumeView } from './safeLoad'
-import { clearBackup, storageStatus, statusLine, exportCode, readCode, importCode, type StorageStatus } from './backup'
+import { clearBackup, storageStatus, statusLine, exportCode, readCode, importCode, offerDue, offerDone, type StorageStatus } from './backup'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
@@ -260,7 +260,7 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
   const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true }) }
   return (
     <div>
-      <h1 className="page">המשחק שלי</h1>
+      <h1 className="page">הגדרות</h1>
       {' '}<AccountCard />
       {' '}<h3 className="settings-h">כמה אתה משחק?</h3>
       {' '}<LevelChoices value={prefs.level} onPick={l => { track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l }) }} />
@@ -308,6 +308,24 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
 // say when the progress was last saved, whether the browser keeps the storage, and which build runs —
 // so a wipe (saved long ago / not kept) can be told from a read that failed. And a backup code: the
 // whole progress as one line of text, to keep or to move to another phone. Nothing leaves the device.
+// Final round (P0): the browser would not promise to keep this site's storage — offer the backup code once
+function PersistOffer() {
+  const [due, setDue] = useState(offerDue)
+  const [code, setCode] = useState('')
+  useEffect(() => { const on = () => setDue(offerDue()); window.addEventListener('pb-persist-offer', on); return () => window.removeEventListener('pb-persist-offer', on) }, [])
+  if (!due) return null
+  const copy = async () => { const c = exportCode(); setCode(c); offerDone(); try { await navigator.clipboard.writeText(c) } catch { /* shown to copy by hand */ } }
+  return (
+    <section className="persist-offer card" role="region" aria-labelledby="persist-offer-h">
+      <h3 id="persist-offer-h" className="settings-h">שומרים את ההתקדמות בצד</h3>
+      {' '}<p className="sub">הדפדפן לא הבטיח לשמור את ההתקדמות במכשיר הזה. קוד גיבוי אחד, בהודעה לעצמך, מחזיר הכול גם אם משהו יימחק.</p>
+      {code
+        ? <>{' '}<textarea className="backup-code" readOnly value={code} rows={3} aria-label="קוד הגיבוי" onFocus={e => e.currentTarget.select()} />{' '}<button type="button" className="big-btn secondary persist-offer-close" onClick={() => setDue(false)}>סיימתי</button></>
+        : <>{' '}<button type="button" className="big-btn persist-offer-copy" onClick={() => { void copy() }}>העתק קוד גיבוי</button>{' '}<button type="button" className="big-btn secondary persist-offer-later" onClick={() => { offerDone(); setDue(false) }}>לא עכשיו</button></>}
+    </section>
+  )
+}
+
 function ProgressBackup() {
   const [st, setSt] = useState<StorageStatus | null>(null)
   const [code, setCode] = useState('')
@@ -669,7 +687,7 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
     { v: 'lessons', title: 'השיעורים המלאים', sub: 'ההסברים המלאים מאחורי כל רעיון', icon: <IconList /> },
     { v: 'handsList', title: 'ידיים מלאות', sub: 'משחקים יד שלמה, רחוב אחרי רחוב, עם ניתוח בסוף', icon: <IconCards /> },
     { v: 'shop', title: 'החנות', sub: 'מה אפשר לקנות בצ׳יפים של PokerBear', icon: <IconGift /> },
-    { v: 'settings', title: 'המשחק שלי', sub: `${STAKE_LINE()}${gameDateLabel() ? ` · ${gameDateLabel()}` : ''}`, icon: <IconSliders /> },
+    { v: 'settings', title: 'הגדרות', sub: `${STAKE_LINE()}${gameDateLabel() ? ` · ${gameDateLabel()}` : ''}`, icon: <IconSliders /> },
   ]
   return (
     <div>
@@ -1186,6 +1204,7 @@ function PokioApp() {
       )}
       {/* Friday (2026-12-06): the home-game ladder, the daily hand, head to head and the group.
           Round 9 (item 7): a new user sees the card too, locked, with when it opens */}
+      {view.kind === 'path' && <PersistOffer />}
       {view.kind === 'path' && ((game.doneNodes.length > 0 || game.xp > 0) ? (
         <Suspense fallback={null}>
           <FridayBanner onOpen={() => setView({ kind: 'friday' })} />

@@ -2,7 +2,7 @@
 // can be unit-tested with a seeded random source). Pure: no React, no DOM.
 import { shekel } from './stakes'
 import type { CardT } from './poker'
-import { describeScore, evaluate7, compareScores, newDeck, shuffle } from './poker'
+import { describeScore, playedHand, evaluate7, compareScores, newDeck, shuffle } from './poker'
 import type { BotAction, BotView } from './bots'
 import { botDecide as decideBot, hasStyle } from './bots'
 
@@ -94,7 +94,7 @@ export const potLabel = (k: number, n: number) => (k === 0 ? 'הקופה הרא�
 export function winLine(seats: { name: string; hole?: CardT[] | null; allin?: boolean; folded?: boolean }[], pots: { amount: number; winners: number[]; odd?: number }[], board: CardT[]): string {
   if (!pots.length) return 'היד נגמרה'
   const names = (p: { winners: number[] }) => p.winners.map(i => seats[i].name)
-  const handOf = (i: number) => describeScore(evaluate7([...seats[i].hole!, ...board]), seats[i].hole!, board)
+  const handOf = (i: number) => playedHand(seats[i].hole!, board)
   // round 13 (item 2): each pot names the hand of each of its winners
   const handsOf = (p: { winners: number[] }) => [...new Set(p.winners.map(handOf))].join(' / ')
   // round 13 (item 13): a split that does not divide evenly says who got the leftover

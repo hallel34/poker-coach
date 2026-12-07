@@ -5,7 +5,7 @@
 // and unmounted the WHOLE app: an empty green page, the same URL, no message, until a refresh.
 // Now: (1) a failed load is tried once more, then the page reloads itself once (fresh file names);
 // (2) error boundaries show "משהו השתבש" with a way back (ErrorBoundary.tsx);
-// (3) the last error is kept on the device and shown in "המשחק שלי" (for debugging, never sent anywhere).
+// (3) the last error is kept on the device and shown in "הגדרות" (for debugging, never sent anywhere).
 const LAST_ERROR_KEY = 'poker-coach-last-error-v1'
 
 export const isChunkError = (e: unknown): boolean =>
