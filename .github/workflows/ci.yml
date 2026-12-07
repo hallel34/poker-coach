@@ -7,7 +7,8 @@ on:
     branches: [main]
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Round 12 (item 0): ubuntu-latest moved to 26.04, which Playwright 1.57 cannot install a browser on
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,3 +28,8 @@ jobs:
       - run: node tests/smoke-glue.mjs
       - run: node tests/smoke-friday.mjs
       - run: node tests/smoke-r6.mjs
+      - run: node tests/smoke-r8.mjs
+      - run: node tests/smoke-r9.mjs
+      - run: node tests/smoke-r10.mjs
+      - run: node tests/smoke-r11.mjs
+      - run: node tests/smoke-r12.mjs

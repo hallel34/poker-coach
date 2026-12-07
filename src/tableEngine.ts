@@ -72,7 +72,20 @@ export function potLine(seats: { name: string }[], pots: { amount: number; winne
     return `${label} (${money(p.amount)}) ${names.length > 1 ? 'התחלקה' : 'עברה'} ${namesLe(names)}`
   }
   if (pots.length === 1) return one(pots[0], 'הקופה')
-  return pots.map((p, k) => one(p, k === 0 ? 'הקופה הראשית' : pots.length > 2 ? `קופת צד ${k}` : 'קופת הצד')).join(' · ')
+  return pots.map((p, k) => one(p, potLabel(k, pots.length))).join(' · ')
+}
+export const potLabel = (k: number, n: number) => (k === 0 ? 'הקופה הראשית' : n > 2 ? `קופת צד ${k}` : 'קופת הצד')
+// Round 12 (P0 item 1): the result line is built from the SAME pots as the pot line (h.potsWon:
+// contested pots only — a layer nobody called goes back to its owner and is not "won"). Before, an
+// all-in with an uncalled layer said "זכה בקופה: 1175" while the table said "הקופה (860) עברה ליוסי".
+export function winLine(seats: { name: string; hole?: CardT[] | null }[], pots: { amount: number; winners: number[] }[], board: CardT[]): string {
+  if (!pots.length) return 'היד נגמרה'
+  const names = (p: { winners: number[] }) => p.winners.map(i => seats[i].name)
+  const handOf = (i: number) => describeScore(evaluate7([...seats[i].hole!, ...board]), seats[i].hole!, board)
+  if (pots.length === 1) return resultLine(names(pots[0]), pots[0].amount, `, עם ${handOf(pots[0].winners[0])}.`)
+  const parts = pots.map((p, k) => `${k === 0 ? 'קופה ראשית' : pots.length > 2 ? `קופת צד ${k}` : 'קופת צד'}: ${p.amount} צ׳יפים (${shekel(p.amount / 10)}) ${namesLe(names(p))}`)
+  const w = pots[0].winners[0]
+  return `${parts.join(' · ')}. ${seats[w].name === 'אתה' ? 'היד שלך' : `היד של ${seats[w].name}`}: ${handOf(w)}.`
 }
 export const namesHe = (ns: string[]) => ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} ו${ns[ns.length - 1]}`
 // The result line: right person and number ("זכית" for you, "זכו" for two).
@@ -249,7 +262,6 @@ export function splitPots(seats: Seat[], board: CardT[]): PotShare[] {
   return out
 }
 export function showdown(h: HSB): HSB {
-  const pot = h.banked
   const pots = splitPots(h.seats, h.board)
   h.finalPot = pots.reduce((a, p) => a + p.amount, 0)
   for (const p of pots) {
@@ -263,14 +275,7 @@ export function showdown(h: HSB): HSB {
   // contested pots only in the line (a returned uncalled bet is not "won")
   const contested = pots.filter(p => !p.returned)
   h.potsWon = (contested.length ? contested : pots).map(p => ({ amount: p.amount, winners: [...p.winners] }))
-  const main = contested[0] ?? pots[0]
-  const mw = main.winners.map(i => h.seats[i])
-  const best = evaluate7([...mw[0].hole!, ...h.board])
-  const desc = describeScore(best, mw[0].hole!, h.board)
-  const side = contested.slice(1).filter(p => p.amount > 0)
-  h.result = side.length
-    ? `${resultLine(mw.map(s => s.name), main.amount, `, עם ${desc}.`)} ${side.map(p => `קופת צד של ${chipsILS(p.amount)}: ${namesHe(p.winners.map(i => h.seats[i].name))}.`).join(' ')}`
-    : resultLine(mw.map(s => s.name), pots.reduce((a, p) => a + p.amount, 0) || pot, `, עם ${desc}.`)
+  h.result = winLine(h.seats, h.potsWon, h.board)
   h.log = [...h.log, `חושפים קלפים. ${h.result}`]
   h.seats.forEach(s => { s.inv = 0 })
   return h

@@ -171,6 +171,53 @@ try {
     assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), [], 'no page errors')
     await ctx.close()
   }
+  // ---------- 5. round 12 (P0 item 2): a real round-10 save, every value carried over ----------
+  {
+    root = R10_DIR
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'allow' })
+    await ctx.addInitScript(() => { if (!localStorage.getItem('poker-coach-intro-v1')) localStorage.setItem('poker-coach-intro-v1', 'seen') })
+    const p = await ctx.newPage()
+    const errors = []; p.on('pageerror', e => errors.push(e.message))
+    assert.equal((await upIn(p, () => p.goto(BASE + '/', { waitUntil: 'networkidle' }))).what, 'app')
+    await p.locator('.level-opt').nth(1).click(); await p.waitForTimeout(300)
+    await p.locator('.setup-card button:visible').last().click(); await p.waitForTimeout(300)
+    for (let L = 0; L < 2; L++) {
+      await p.locator('button:visible', { hasText: /^התחל$|^המשך$/ }).first().click(); await p.waitForTimeout(300)
+      await playLesson(p); await finishEnd(p); await p.waitForTimeout(600)
+      for (let i = 0; i < 6 && await p.locator('.mo-ach').count(); i++) { await p.locator('.mo-ach').click().catch(() => {}); await p.waitForTimeout(400) }
+    }
+    const keys = ['poker-coach-game-v1', 'poker-coach-journey-v1', 'poker-coach-trainer-v1', 'poker-coach-prefs-v1', 'poker-coach-settings-v1']
+    const snap = () => p.evaluate(ks => Object.fromEntries(ks.map(k => [k, JSON.parse(localStorage.getItem(k) ?? 'null')])), keys)
+    const pills = () => p.evaluate(() => [...document.querySelectorAll('.hs-pill')].map(e => e.textContent.trim()).join(' | '))
+    const before = await snap(), pillsBefore = await pills()
+    const g0 = before['poker-coach-game-v1'], j0 = before['poker-coach-journey-v1']
+    assert.ok(g0.xp > 0 && g0.doneNodes.length === 2 && g0.lessonDays.length >= 1, `a real round-10 save: ${JSON.stringify(g0).slice(0, 160)}`)
+    assert.ok(j0 && j0.wallet, 'the round-10 save has a wallet')
+    root = NEW_DIR
+    for (const how of ['visit', 'reload']) {
+      const r = await upIn(p, how === 'reload' ? () => p.reload({ waitUntil: 'commit' }) : visit(p))
+      assert.equal(r.what, 'app', `this build, ${how}`); await p.waitForTimeout(1500)
+    }
+    const after = await snap()
+    const g1 = after['poker-coach-game-v1'], j1 = after['poker-coach-journey-v1']
+    for (const k of ['xp', 'doneNodes', 'lessonDays', 'hearts', 'frozenDays']) assert.deepEqual(g1[k], g0[k], `game.${k} kept`)
+    for (const k of ['wallet', 'counters', 'look']) assert.deepEqual(j1[k], j0[k], `journey.${k} kept`)
+    assert.deepEqual(after['poker-coach-trainer-v1'], before['poker-coach-trainer-v1'], 'trainer progress kept')
+    assert.equal(await pills(), pillsBefore, 'XP, streak and chips in the header are the same')
+    const extra = await p.evaluate(() => ({ backups: Object.keys(localStorage).filter(k => k.endsWith('.backup')), log: sessionStorage.getItem('poker-coach-boot') ?? '', seen: localStorage.getItem('poker-coach-keys-seen') }))
+    assert.deepEqual(extra.backups, [], 'nothing needed repair'); assert.doesNotMatch(extra.log, /storage-missing/)
+    assert.match(extra.seen, /poker-coach-game-v1/)
+    console.log(`✓ a real round-10 save → this build: xp ${g1.xp}, doneNodes, lessonDays, hearts, wallet ${JSON.stringify(j1.wallet).slice(0, 40)}…, counters, trainer — all the same; header "${pillsBefore}"`)
+    // a progress key removed behind the app's back is written to the start-up log and the error log
+    await p.evaluate(() => localStorage.removeItem('poker-coach-journey-v1'))
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(800)
+    const after2 = await p.evaluate(() => ({ log: sessionStorage.getItem('poker-coach-boot') ?? '', err: localStorage.getItem('poker-coach-last-error-v1') ?? '' }))
+    assert.match(after2.log, /storage-missing[^]*poker-coach-journey-v1/, 'the start-up log names the missing key')
+    assert.match(after2.err, /poker-coach-journey-v1/, 'the error log too')
+    console.log('✓ a progress key removed outside the app: the start-up log and the error log name it ("storage-missing")')
+    assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), [], 'no page errors')
+    await ctx.close()
+  }
   console.log('\nboot-r11: all passed')
 } finally {
   await browser.close(); server.close()

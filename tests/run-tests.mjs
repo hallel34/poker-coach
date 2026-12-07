@@ -3034,4 +3034,58 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  t('round 12 (P0 item 1): 2,000 all-in hands, uneven stacks — the win line and the pot line name the same amounts, and they are what the winners got', () => {
+    let seed = 12345
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+    let sides = 0, returnedSeen = 0, shown = 0
+    for (let hand = 1; hand <= 2000; hand++) {
+      const stacks = [0, 0, 0, 0, 0].map(() => 5 * Math.round((40 + rnd() * 1400) / 5))
+      let h = TE.newHand(null, stacks, hand % 5, hand); h.banked = 0
+      for (let g = 0; g < 120 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) {
+        const r = rnd(), a = r < 0.45 ? 'shove' : r < 0.6 ? 'fold' : TE.botDecide(h, h.toAct)
+        h = TE.applyAction(h, h.toAct, a)
+      }
+      assert.ok(['done', 'showdown'].includes(h.street), `hand ${hand} ends`)
+      if (h.street !== 'showdown' || !h.potsWon?.length) continue
+      shown++
+      const won = h.potsWon
+      if (won.length > 1) sides++
+      if (h.finalPot > won.reduce((a, p) => a + p.amount, 0)) returnedSeen++
+      const lineAmounts = [...h.result.matchAll(/(\d+) צ׳יפים/g)].map(m => Number(m[1]))
+      assert.deepEqual(lineAmounts, won.map(p => p.amount), `hand ${hand}: "${h.result}" vs pots ${JSON.stringify(won)}`)
+      const potText = TE.potLine(h.seats, won, c => `${c} צ׳יפים`)
+      assert.deepEqual([...potText.matchAll(/(\d+) צ׳יפים/g)].map(m => Number(m[1])), lineAmounts, `hand ${hand}: pot line "${potText}"`)
+      if (won.length > 1) assert.match(h.result, /^קופה ראשית: .* · קופת צד/, h.result)
+      // every winner's gain from contested pots = what the line gives them
+      const gotFromLine = new Map()
+      for (const p of won) { const share = p.amount / p.winners.length; for (const w of p.winners) gotFromLine.set(w, (gotFromLine.get(w) ?? 0) + share) }
+      const total = h.seats.reduce((a, st) => a + st.stack, 0)
+      assert.equal(total, stacks.reduce((a, b) => a + b, 0), `hand ${hand}: chips conserved`)
+      for (const [w, g] of gotFromLine) assert.ok(Math.abs(g) > 0 && h.seats[w].stack >= g - 5, `hand ${hand}: winner ${w} got ${g}`)
+    }
+    assert.ok(shown > 500 && sides > 100 && returnedSeen > 50, `showdowns ${shown}, with side pots ${sides}, with a returned uncalled layer ${returnedSeen}`)
+  })
+}
+
+{
+  const B = await import('/tmp/pokertest/boot.js')
+  t('round 12 (P0 item 2): a progress key gone since the last start is reported; present keys are remembered', () => {
+    const m = new Map(), st = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }
+    m.set('poker-coach-game-v1', '{"xp":5}'); m.set('poker-coach-journey-v1', '{}')
+    assert.deepEqual(B.missingKeys(st), [])
+    assert.deepEqual(JSON.parse(m.get(B.SEEN_KEY)).sort(), ['poker-coach-game-v1', 'poker-coach-journey-v1'])
+    assert.deepEqual(B.missingKeys(st), [])
+    m.delete('poker-coach-game-v1')
+    assert.deepEqual(B.missingKeys(st), ['poker-coach-game-v1'])
+    m.set(B.SEEN_KEY, 'not json'); assert.deepEqual(B.missingKeys(st), [])
+    // migrateStorage keeps a valid round-10 save byte for byte
+    const r10 = { 'poker-coach-game-v1': JSON.stringify({ xp: 470, hearts: 5, heartsDay: '2026-12-05', doneNodes: ['select-1', 'select-2'], lessonDays: ['2026-12-04', '2026-12-05'], frozenDays: [], reinforce: {} }), 'poker-coach-journey-v1': JSON.stringify({ wallet: { chips: 35, log: [] }, counters: { lessons: 2 } }) }
+    const m2 = new Map(Object.entries(r10)), st2 = { getItem: k => (m2.has(k) ? m2.get(k) : null), setItem: (k, v) => m2.set(k, v), removeItem: k => m2.delete(k) }
+    const res = B.migrateStorage(st2)
+    assert.deepEqual([res.repaired, res.dropped], [[], []]); for (const [k, v] of Object.entries(r10)) assert.equal(m2.get(k), v)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
