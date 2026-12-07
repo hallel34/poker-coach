@@ -408,7 +408,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 {' '}<span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
-              {' '}<span className="cb-val">{s.acc === null ? 'עוד אין נתונים' : `${s.acc}%`}</span>{' '}
+              {' '}<span className="cb-val">{s.acc === null ? 'עוד אין נתונים' : `${s.acc}%`}<Sep t=". " /></span>
             </div>
           )
         })}</div>
