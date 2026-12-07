@@ -8,6 +8,7 @@ import './applyStakes'
 import App from './App.tsx'
 import { ErrorBoundary } from './ErrorBoundary'
 import { installErrorLog, autoReload, bootStep, bootRendered } from './safeLoad'
+import { restoreIfEmpty } from './backup'
 
 installErrorLog()
 initAnalyticsFromEnv()
@@ -19,15 +20,20 @@ function FirstRender() {
   useEffect(() => { bootRendered() }, [])
   return null
 }
-bootStep('render')
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary full>
-      <App />
-    </ErrorBoundary>
-    <FirstRender />
-  </StrictMode>,
-)
+// Round 13 (item 4): if this browser lost the game save, put it back from the IndexedDB copy first
+// (≤ 1.5 s, only when localStorage has no progress), then render.
+function render() {
+  bootStep('render')
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ErrorBoundary full>
+        <App />
+      </ErrorBoundary>
+      <FirstRender />
+    </StrictMode>,
+  )
+}
+restoreIfEmpty().then(put => { if (put.length) bootStep('storage-restored', put.join(',')) }, () => {}).finally(render)
 
 // Phase 3: works offline after the first visit (public/sw.js). Production builds only.
 // Round 10: sw.js is never taken from the HTTP cache (updateViaCache 'none'), the browser checks it

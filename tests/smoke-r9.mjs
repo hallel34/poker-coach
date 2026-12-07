@@ -21,7 +21,11 @@ async function newUser({ block = false } = {}) {
   await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(600)
   await p.locator('button', { hasText: /^אף פעם לא שיחקתי/ }).click(); await p.waitForTimeout(400)
   await p.locator('button', { hasText: /^₪50/ }).click(); await p.waitForTimeout(400)
-  await p.locator('button', { hasText: /^אחר כך/ }).click(); await p.waitForTimeout(500)
+  // since round 13 (item 11) choosing the buy-in closes the card by itself; "אחר כך" stays only as a fallback
+  const later = p.locator('button', { hasText: /^אחר כך/ })
+  if (await later.count()) await later.first().click()
+  await p.waitForTimeout(500)
+  assert.equal(await later.count(), 0, 'the onboarding card closed after the buy-in')
   return { ctx, p }
 }
 try {

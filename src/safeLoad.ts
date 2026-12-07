@@ -9,7 +9,7 @@
 const LAST_ERROR_KEY = 'poker-coach-last-error-v1'
 
 export const isChunkError = (e: unknown): boolean =>
-  /dynamically imported module|Importing a module script failed|error loading dynamically|ChunkLoadError|Unable to preload|Failed to fetch|does not provide an export named|Failed to load module script|is not a valid JavaScript MIME type|Unexpected token '<'/i.test(String((e as Error)?.message ?? e))
+  /dynamically imported module|Importing a module script failed|error loading dynamically|ChunkLoadError|Unable to preload|Failed to fetch|does not provide an export named|Failed to load module script|is not a valid JavaScript MIME type|Unexpected token|Unexpected end of input|Invalid or unexpected token|missing \) after|expected expression/i.test(String((e as Error)?.message ?? e))
 
 // Round 11 (P0): ONE way to reload by itself, with ONE counter. Before, three mechanisms could
 // reload the page (a new service worker taking over, a failed screen load, "files of two builds
@@ -60,14 +60,58 @@ export const hardReload = (force = false): Promise<boolean> => autoReload('hard'
 // a reload is under way: give up after 10 s instead of waiting for ever (the error screen takes over)
 const reloading = <T,>(err: unknown): Promise<T> => new Promise<T>((_, reject) => setTimeout(() => reject(err), 10_000))
 
-export function lazyRetry<T>(load: () => Promise<T>): Promise<T> {
+// Round 13 (P0 1): a screen file that arrives cut in the middle (a truncated download kept by the
+// offline cache) fails with SyntaxError "Unexpected token ')'" — not a "load" error, so the old code
+// reloaded WITHOUT clearing the cache and got the same broken copy back: "משהו השתבש".
+// Now any failed screen load (SyntaxError, TypeError, ChunkLoadError…) is a load error:
+//  - the file's name is kept in "התקלה האחרונה" (the import URL, from the browser's resource list);
+//  - through the ONE automatic reload of round 11 (at most one per build per tab): every cache is
+//    deleted (pokerbear-* included) and the service worker dropped, the screen the player was opening
+//    is remembered, and the page reloads; the app opens that screen again by itself;
+//  - only if that did not help does the error screen show.
+const RESUME_KEY = 'pokerbear-resume-view'
+let currentView = ''
+export const noteView = (json: string): void => { currentView = json }
+// the screen to open again after a recovery reload (taken once, within 30 s)
+export function takeResumeView(): string | null {
+  try {
+    const r = JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? 'null') as { view?: string; at?: number } | null
+    sessionStorage.removeItem(RESUME_KEY)
+    return r?.view && Date.now() - (r.at ?? 0) < 30_000 ? r.view : null
+  } catch { return null }
+}
+function fileOf(name: string | undefined, err: unknown): string {
+  const m = String((err as Error)?.message ?? '').match(/https?:\/\/\S+?\.(?:m?js|css)/)
+  if (m) return m[0].replace(location.origin, '')
+  const f = (err as { fileName?: string; filename?: string })?.filename ?? (err as { fileName?: string })?.fileName
+  if (f) return f.replace(location.origin, '')
+  if (name) {
+    try {
+      const hits = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.includes(`/${name}-`) && /\.js(\?|$)/.test(u))
+      if (hits.length) return hits[hits.length - 1].replace(location.origin, '')
+    } catch { /* ignore */ }
+    return `${name} (chunk)`
+  }
+  return ''
+}
+export async function dropPokerbearCaches(): Promise<void> {
+  try {
+    if ('caches' in window) await Promise.race([caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pokerbear-')).map(k => caches.delete(k)))), new Promise<void>(r => setTimeout(r, 2500))])
+  } catch { /* ignore */ }
+}
+export function lazyRetry<T>(load: () => Promise<T>, name?: string): Promise<T> {
   return load()
     .catch(() => new Promise(r => setTimeout(r, 700)).then(load))
     .catch(async err => {
-      recordError(err, 'load')
-      bootStep('lazy-chunk', String((err as Error)?.message ?? err).slice(0, 80))
-      if (await autoReload('lazy-chunk', { clear: isChunkError(err) })) return reloading<T>(err)
-      throw err // already reloaded once in this tab for this build: the error screen takes over
+      const file = fileOf(name, err)
+      recordError(err, file ? `load ${file}` : 'load')
+      bootStep('lazy-chunk', `${file} ${String((err as Error)?.message ?? err)}`.slice(0, 120))
+      if (!autoReloadUsed()) {
+        try { if (currentView) sessionStorage.setItem(RESUME_KEY, JSON.stringify({ view: currentView, at: Date.now() })) } catch { /* private mode */ }
+        await dropPokerbearCaches()
+        if (await autoReload('lazy-chunk', { clear: true })) return reloading<T>(err)
+      }
+      throw err // the clean reload did not help: the error screen takes over
     })
 }
 
@@ -86,6 +130,6 @@ let installed = false
 export function installErrorLog(): void {
   if (installed || typeof window === 'undefined') return
   installed = true
-  window.addEventListener('error', e => { const x = e.error ?? e.message; recordError(x, 'window'); if (isChunkError(x)) void autoReload('chunk-error', { clear: true }) })
+  window.addEventListener('error', e => { const x = e.error ?? e.message; recordError(x, e.filename ? `window ${e.filename.replace(location.origin, '')}:${e.lineno}` : 'window'); if (isChunkError(x)) void autoReload('chunk-error', { clear: true }) })
   window.addEventListener('unhandledrejection', e => { recordError(e.reason, 'promise'); if (isChunkError(e.reason)) void autoReload('chunk-error', { clear: true }) })
 }

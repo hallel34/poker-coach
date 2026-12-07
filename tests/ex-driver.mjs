@@ -74,10 +74,18 @@ export async function answer(p, right = true) {
   } else if (t === 'spot-mistake') {
     const at = ex.payload.lines.findIndex(l => l.mistake)
     if (right) {
-      for (let g = 0; g < 60 && (await p.locator('.mk-lines li').count()) < at + 1; g++) await p.waitForTimeout(200)
+      // tap-only (reduced motion): the lines come with "השורה הבאה"
+      const more = p.locator('.mk-controls button', { hasText: 'השורה הבאה' })
+      for (let g = 0; g < 200 && (await p.locator('.mk-lines li').count()) < at + 1; g++) { if (await more.count()) await more.click(); else await p.waitForTimeout(200) }
       await p.locator('.mk-stop').click()
       await p.locator('.mk-options .chip-opt').filter({ hasText: new RegExp(`^${ex.answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first().click()
-    } else await p.locator('.mk-stop').click()
+    } else {
+      // a wrong answer: stop after the mistake (late), or let the replay end. Round 13 addendum (item 7):
+      // a tap before the mistake only says "עוד לא" and grades nothing.
+      const more = p.locator('.mk-controls button', { hasText: 'השורה הבאה' })
+      for (let g = 0; g < 250 && (await p.locator('.mk-stop').count()) && (await p.locator('.mk-lines li').count()) < at + 2; g++) { if (await more.count()) await more.click(); else await p.waitForTimeout(150) }
+      if (await p.locator('.mk-stop').count()) await p.locator('.mk-stop').click()
+    }
   } else if (t === 'seat-pick') {
     await p.locator('.seat-btn').nth(right ? ex.answer : (ex.answer + 1) % ex.payload.seats).click()
   }

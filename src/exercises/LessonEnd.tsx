@@ -72,9 +72,9 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
           {' '}{result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
           {' '}{!pass && <p className="end-nochips">מתחת ל־{PASS_ACCURACY}% דיוק אין צ׳יפים. עוד סבב, והנקודות יתחילו לשבת.</p>}
           {' '}<div className="end-cards">
-            <div className="end-card xp" role="group" aria-label={`XP: ${result.xp}`} style={{ ['--d' as string]: 0 }}><span>XP</span>{' '}<Sep t=": " /><b dir="ltr">+<CountUp to={result.xp} /></b></div>
-            {' '}<div className="end-card acc" role="group" aria-label={`דיוק: ${result.accuracy}%`} style={{ ['--d' as string]: 1 }}><span>דיוק</span>{' '}<Sep t=": " /><div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
-            {' '}<div className="end-card time" role="group" aria-label={`זמן: ${timeHe(result.seconds)}`} style={{ ['--d' as string]: 2 }}><span>זמן</span>{' '}<Sep t=": " /><b dir="ltr">{timeHe(result.seconds)}</b></div>
+            <div className="end-card xp" role="group" aria-label={`XP: ${result.xp}`} style={{ ['--d' as string]: 0 }}><span>XP</span><Sep t=": " />{' '}<b dir="ltr">+<CountUp to={result.xp} /></b></div>
+            {' '}<div className="end-card acc" role="group" aria-label={`דיוק: ${result.accuracy}%`} style={{ ['--d' as string]: 1 }}><span>דיוק</span><Sep t=": " />{' '}<div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
+            {' '}<div className="end-card time" role="group" aria-label={`זמן: ${timeHe(result.seconds)}`} style={{ ['--d' as string]: 2 }}><span>זמן</span><Sep t=": " />{' '}<b dir="ltr">{timeHe(result.seconds)}</b></div>
           </div>
           {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}.
             {/* round 11 (item 8): why "0% מהנקודות יושבות" after a perfect first session */}

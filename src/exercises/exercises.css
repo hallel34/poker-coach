@@ -14,6 +14,7 @@
 .ex-card-wrap { animation: ex-in var(--m-slow, 400ms) var(--e-out, ease) both; }
 .ex-kind { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: .02em; margin: 6px 0 2px; }
 .ex-prompt { font-size: 19px; font-weight: 800; line-height: 1.35; margin: 0 0 12px; }
+.ex-practice-note.ex-mode-bar { flex: 0 0 auto; margin: 0 14px 6px; padding: 8px 12px; text-align: center; }
 .ex-practice-note { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--loss-soft); border: 1px solid rgba(239, 95, 80, .35); font-size: 14px; }
 .ex-mascot { position: fixed; z-index: 1; inset-inline-end: 8px; bottom: 150px; pointer-events: none; opacity: .95; }
 .ex-mascot img { animation: ex-pop var(--m-base, 250ms) var(--e-spring, ease) both; }

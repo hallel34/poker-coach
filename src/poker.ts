@@ -1,4 +1,4 @@
-import { shekel, STAKE } from './stakes'
+import { shekel } from './stakes'
 // Core poker logic: cards, 7-card evaluator, 50BB ranges.
 // Calibrated to the home game: 500-chip stack, blinds 5/10 => 50BB.
 
@@ -114,9 +114,11 @@ export const POSITION_HE: Record<Position, string> = {
   mp: 'עמדה אמצעית — באמצע התור לדבר',
   co: 'השני מהסוף (קאט־אוף)',
   btn: 'האחרון שמדבר — העמדה הכי טובה (הכפתור)',
-  // round 4: the blinds from the chosen stakes (one source: STAKE), chips and shekels together
-  sb: `סמול בליינד — שם 5 צ׳יפים (${shekel(STAKE.sb, 1)}) לפני שחילקו קלפים`,
-  bb: `ביג בליינד — כבר שמת 10 צ׳יפים (${shekel(STAKE.bb, 1)}), אתה מדבר אחרון לפני הפלופ`,
+  // round 4: the blinds in chips and shekels together. Round 13 (item 7): through shekel() with the
+  // stake's FACTOR, from chips/10 — before, STAKE.sb was passed as already scaled but unmarked, and the
+  // table's money() scaled it again ("כבר שמת 10 צ׳יפים (₪4.00)" at the ₪100 buy-in; right: ₪2.00)
+  sb: `סמול בליינד — שם 5 צ׳יפים (${shekel(5 / 10)}) לפני שחילקו קלפים`,
+  bb: `ביג בליינד — כבר שמת 10 צ׳יפים (${shekel(10 / 10)}), אתה מדבר אחרון לפני הפלופ`,
 }
 export const POSITION_PCT: Record<Position, string> = {
   early: 'משחק כ־14% מהידיים', mp: 'משחק כ־20% מהידיים', co: 'משחק כ־28% מהידיים',

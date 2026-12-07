@@ -2,7 +2,8 @@ import { Sep } from './Stat'
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDismiss, takeOrphans } from './useDismiss'
-import { lazyRetry, lastError, clearLastError } from './safeLoad'
+import { lazyRetry, lastError, clearLastError, noteView, takeResumeView } from './safeLoad'
+import { clearBackup } from './backup'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
@@ -41,28 +42,28 @@ import { BrandSheet, BrandLogo, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
-const Table = lazy(() => lazyRetry(() => import('./Table')))
-const Lesson = lazy(() => lazyRetry(() => import('./Lesson')))
-const ExerciseLesson = lazy(() => lazyRetry(() => import('./exercises/ExerciseLesson')))
-const RuleLesson = lazy(() => lazyRetry(() => import('./content/RuleLesson')))
-const RulesPath = lazy(() => lazyRetry(() => import('./content/RulesPath')))
+const Table = lazy(() => lazyRetry(() => import('./Table'), 'Table'))
+const Lesson = lazy(() => lazyRetry(() => import('./Lesson'), 'Lesson'))
+const ExerciseLesson = lazy(() => lazyRetry(() => import('./exercises/ExerciseLesson'), 'ExerciseLesson'))
+const RuleLesson = lazy(() => lazyRetry(() => import('./content/RuleLesson'), 'RuleLesson'))
+const RulesPath = lazy(() => lazyRetry(() => import('./content/RulesPath'), 'RulesPath'))
 import { reducedMotion } from './motion'
 import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
 import { GENTLE_LESSONS } from './scoring'
 import { useInLesson } from './lessonGate'
-const Trainer = lazy(() => lazyRetry(() => import('./Trainer')))
-const Friday = lazy(() => lazyRetry(() => import('./friday/Friday')))
-const SpeedRound = lazy(() => lazyRetry(() => import('./exercises/SpeedRound')))
-const FridayBanner = lazy(() => lazyRetry(() => import('./friday/Friday')).then(m => ({ default: m.FridayBanner })))
+const Trainer = lazy(() => lazyRetry(() => import('./Trainer'), 'Trainer'))
+const Friday = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday'))
+const SpeedRound = lazy(() => lazyRetry(() => import('./exercises/SpeedRound'), 'SpeedRound'))
+const FridayBanner = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday').then(m => ({ default: m.FridayBanner })))
 // a Friday group link (#g=…) opens the Friday screen
 const groupLinkOpened = () => typeof location !== 'undefined' && /[#&]g=/.test(location.hash)
-const Placement = lazy(() => lazyRetry(() => import('./Placement')))
-const DailyChallenge = lazy(() => lazyRetry(() => import('./Trainer')).then(m => ({ default: m.DailyChallenge })))
-const Tools = { Quiz: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.Quiz }))), DayView: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.DayView }))),
-  RangesPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.ChecklistPage }))),
-  GlossaryPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.CheatSheetPage }))),
-  LessonsPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.LessonsPage }))) }
+const Placement = lazy(() => lazyRetry(() => import('./Placement'), 'Placement'))
+const DailyChallenge = lazy(() => lazyRetry(() => import('./Trainer'), 'Trainer').then(m => ({ default: m.DailyChallenge })))
+const Tools = { Quiz: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.DayView }))),
+  RangesPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.ChecklistPage }))),
+  GlossaryPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.CheatSheetPage }))),
+  LessonsPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.LessonsPage }))) }
 
 // round 6 (item 13): a skeleton of the screen instead of a "טוען…" line, and the heavy screens
 // (table, tools, lessons) are fetched in the background once the first screen is up
@@ -306,7 +307,8 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
 // not touched (the account card has its own controls).
 function ResetProgress() {
   const [step, setStep] = useState(0)
-  const reset = () => {
+  const reset = async () => {
+    await clearBackup() // round 13: the IndexedDB copy of the progress
     try { Object.keys(localStorage).filter(k => k.startsWith('poker-coach') || k.startsWith('passivo.') || k.startsWith('pokerbear')).forEach(k => localStorage.removeItem(k)) } catch { /* ignore */ }
     try { sessionStorage.clear() } catch { /* ignore */ }
     location.assign(location.pathname)
@@ -322,7 +324,7 @@ function ResetProgress() {
       </>}
       {step === 2 && <>
         <p className="sub">בטוח? זה הצעד האחרון.</p>
-        {' '}<button type="button" className="big-btn danger reset-3" onClick={reset}>למחוק הכול ולהתחיל מחדש</button>
+        {' '}<button type="button" className="big-btn danger reset-3" onClick={() => { void reset() }}>למחוק הכול ולהתחיל מחדש</button>
         {' '}<button type="button" className="link-btn" onClick={() => setStep(0)}>ביטול</button>
       </>}
     </section>
@@ -347,10 +349,13 @@ function SetupCard({ onMore, onBack, onDone, simple = false }: { onMore: () => v
   const [hidden, setHiddenState] = useState(SETTINGS.dismissedSetup)
   const setHidden = (v: boolean) => { setHiddenState(v); if (v) onDone() }
   if (hidden) return null
-  // Picking a stake does not close the card: the next step ("add a game date" / "later")
-  // waits for a tap (user test 2026-12-01: it vanished on its own). A different stake
-  // reloads (amounts are scaled once, at load) and the card comes back with it selected.
-  const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id }) }
+  // Round 13 (item 11): picking the buy-in IS the answer — the card closes. A different stake is
+  // saved with the card dismissed and reloads (amounts are scaled once, at load); the same one just
+  // closes. (2026-12-01 it waited for "later"; the owner's call now: one tap ends the step.)
+  const pick = (id: typeof STAKES[number]['id']) => {
+    if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true })
+    else { saveSettings({ dismissedSetup: true }, false); setHidden(true) }
+  }
   return (
     <div className="setup-card">
       <div className="ob-head">
@@ -620,14 +625,14 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
         {tools.map(x => (
           <button key={x.v} className="tool-btn" onClick={() => onTool(x.v)}>
             <span className="tool-ic">{x.icon}</span>
-            {' '}<span className="tool-text"><span className="tool-title">{x.title}</span>{' '}<Sep /><span className="tool-sub">{x.sub}</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">{x.title}</span><Sep />{' '}<span className="tool-sub">{x.sub}</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         ))}
         {/* brief task 6: the owner's companion app for running the home game (chip count + settle-up). Opens outside the app. */}
         <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
           <span className="tool-ic"><IconCards /></span>
-          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span>{' '}<Sep /><span className="tool-sub">{S.tools.nashSub}</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span><Sep />{' '}<span className="tool-sub">{S.tools.nashSub}</span></span>
           {' '}<span className="tool-ext-tag" aria-hidden="true"><IconExternal /></span>
           {' '}<span className="sr-only">{S.tools.opensOutside}</span>
         </a>
@@ -669,7 +674,12 @@ function PokioApp() {
   const [cloudNew, setCloudNew] = useState(false)
   useEffect(() => { const on = () => setCloudNew(true); window.addEventListener('pokerbear:cloud-progress', on); return () => window.removeEventListener('pokerbear:cloud-progress', on) }, [])
   const [intro, setIntro] = useState(introWanted)
-  const [view, setView] = useState<View>(() => (groupLinkOpened() ? { kind: 'friday' } : { kind: 'path' }))
+  // round 13: after a recovery reload (a screen file came back broken) the same screen opens again
+  const [view, setView] = useState<View>(() => {
+    const back = takeResumeView()
+    if (back) { try { const v = JSON.parse(back) as View; if (v && typeof v.kind === 'string') return v } catch { /* ignore */ } }
+    return groupLinkOpened() ? { kind: 'friday' } : { kind: 'path' }
+  })
   useEffect(() => { warmScreens() }, [])
   const [challengeHands, setChallengeHands] = useState(0)
   useEffect(() => { if (view.kind === 'table') setChallengeHands(0) }, [view.kind]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -688,6 +698,7 @@ function PokioApp() {
       : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' || v.kind === 'today' || v.kind === 'friday' ? { kind: 'path' }
         : isRoot(v.kind) ? v : { kind: 'tools' }
   const viewKey = JSON.stringify(view)
+  noteView(viewKey)
   useEffect(() => {
     if (fromPop.current) { fromPop.current = false; return }
     // a dialog that a button inside it just closed left its history entry: reuse it / step over it
@@ -763,6 +774,9 @@ function PokioApp() {
       if (weekNew) n = log({ ...n, week: { ...n.week, done: true } }, `אתגר השבוע הושלם: ${ideaOf(w.idea).title}`)
       return n
     })
+    for (const a of newAch) labelXp(a.xp, 'על הישג')
+    for (const q of qs) labelXp(q.quest.xp, 'על משימת היום')
+    if (weekNew) labelXp(WEEK_XP, 'על אתגר השבוע')
     updateGame(g => ({ ...g, xp: g.xp + xp }))
     setCelebs(c => [...c, ...gain])
     play(newAch.length ? 'unlock' : 'correct')
@@ -780,11 +794,16 @@ function PokioApp() {
   const xpSettled = useRef(0)
   // round 12 (item 14): every wallet addition is shown with its reason; additions within a moment share one note
   const chipBuf = useRef<ChipNote[]>([])
+  // round 13 (item 8): where the next XP comes from (an achievement, the table…), for the chips note
+  const xpWhy = useRef<{ xp: number; why: string; at: number }[]>([])
+  const labelXp = (xp: number, why: string) => { if (xp > 0) xpWhy.current.push({ xp, why, at: Date.now() }) }
   const chipTimer = useRef<number | null>(null)
-  const payChips = (n: number, why: string, shownElsewhere = false) => {
+  // quiet: paid without a note (round 13 addendum item 4: the table's +5 per hand is announced on the
+  // first hand of a visit only; after that the hand summary keeps a running total instead)
+  const payChips = (n: number, why: string, quiet = false) => {
     if (n <= 0) return
     updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
-    if (shownElsewhere) return // the table's own "פרס תרגול" toast says it
+    if (quiet) return
     chipBuf.current.push({ n, why })
     if (chipTimer.current) window.clearTimeout(chipTimer.current)
     chipTimer.current = window.setTimeout(() => {
@@ -833,7 +852,17 @@ function PokioApp() {
     // XP a finished session already paid its chips for (or withheld them, under 60%) is not paid twice
     const paid = Math.min(gain, xpSettled.current); xpSettled.current -= paid
     updateJourney(j => recordXp(j, gain))
-    earnCoins(COINS.perXp * (gain - paid))
+    // round 13 (item 8): each part of the gain is paid under its own reason ("30 על הישג"), so the
+    // note that collects them reads "+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג"
+    let left = gain - paid
+    const now = Date.now()
+    xpWhy.current = xpWhy.current.filter(x => now - x.at < 3000)
+    while (left > 0 && xpWhy.current.length) {
+      const x = xpWhy.current[0], take = Math.min(left, x.xp)
+      earnCoins(COINS.perXp * take, x.why); left -= take; x.xp -= take
+      if (x.xp <= 0) xpWhy.current.shift()
+    }
+    earnCoins(COINS.perXp * left)
   }, [game.xp]) // eslint-disable-line react-hooks/exhaustive-deps
   // every 7 days in a row earns a streak freeze (stage 6, 2026-12-02)
   useEffect(() => {
@@ -1099,14 +1128,14 @@ function PokioApp() {
           <FridayBanner onOpen={() => setView({ kind: 'friday' })} />
           <button className="tool-btn friday-entry" onClick={() => setView({ kind: 'friday' })}>
             <span className="tool-ic"><IconCards /></span>
-            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<Sep /><span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span><Sep />{' '}<span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         </Suspense>
       ) : (
         <button className="tool-btn friday-entry locked" disabled aria-disabled="true">
           <span className="tool-ic"><IconLock size={20} /></span>
-          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<Sep /><span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span><Sep />{' '}<span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
         </button>
       ))}
       {' '}{view.kind === 'friday' && <Suspense fallback={<ScreenLoading />}><Friday /></Suspense>}
@@ -1138,7 +1167,7 @@ function PokioApp() {
             {PATH.filter(n => n.kind === 'idea').map(n => (
               <button key={n.id} className="tool-btn hands-node" onClick={() => setView({ kind: 'hands', nodeId: n.id })}>
                 <span className="tool-ic"><IconCards /></span>
-                {' '}<span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span>{' '}<Sep /><span className="tool-sub">{n.title}</span></span>
+                {' '}<span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span><Sep />{' '}<span className="tool-sub">{n.title}</span></span>
                 {' '}<IconChevron size={18} className="node-chev" />
               </button>
             ))}
@@ -1156,8 +1185,8 @@ function PokioApp() {
             {' '}<span className="cs-dots" aria-hidden="true">{Array.from({ length: CHALLENGE_HANDS }, (_, i) => <i key={i} className={i < challengeHands ? 'on' : ''} />)}</span>
           </div>
         )}
-        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))} onHandDone={() => {
-          completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)); payChips(COINS.perHand, 'פרס תרגול', true)
+        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))} onHandDone={(nth = 1) => {
+          if (!game.doneNodes.includes('table')) labelXp(TABLE_XP, 'על היד המלאה הראשונה'); completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)); payChips(COINS.perHand, 'על תרגול', nth > 1)
           if (view.challenge) {
             const idea = view.challenge
             setChallengeHands(h => {
@@ -1208,7 +1237,7 @@ function PokioApp() {
                   <div className="day-num">{idea.letter}</div>
                   {' '}<div>
                     <div className="t">{idea.title}</div>
-                    {' '}<div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות{way > 0 ? ` · ${N.point(way)} בדרך: עוד תשובה נכונה ביום אחר` : ''}</div>
+                    {' '}<div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות · {N.point(way)} בדרך{way > 0 ? ': עוד תשובה נכונה ביום אחר' : ''}</div>
                   </div>
                 </button>
               )

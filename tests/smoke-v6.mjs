@@ -212,10 +212,8 @@ try {
     await page.locator('.setup-card .stake-opt', { hasText: '₪100' }).click()
     await page.waitForLoadState('load')
     await page.waitForSelector('.pnode')
-    // the card comes back with ₪100 chosen and waits for "later" / "add a date"
-    assert.ok(await page.locator('.setup-card .stake-opt.on', { hasText: '₪100' }).isVisible(), 'the chosen stake is shown')
-    await page.locator('.setup-card .setup-later').click()
-    assert.equal(await page.locator('.setup-card').count(), 0, 'setup card gone after "later"')
+    // round 13 (item 11): choosing the buy-in closes the card
+    assert.equal(await page.locator('.setup-card').count(), 0, 'setup card gone after the buy-in was chosen')
     assert.ok(clean(await page.locator('.logo-stake').innerText()).includes('כניסה ₪100 · הימורי חובה ₪1 ו־₪2'), 'header shows the ₪100 game')
     await enterCurrentNode(page)
     const labels = clean((await page.locator('.opt-btn').allInnerTexts()).join(' | '))

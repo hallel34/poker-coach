@@ -232,10 +232,12 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
         {' '}{finishable && s.attempts.length > 0 && <button className="ex-finish" onClick={() => { setChecked(null); setVerdict(null); end() }}>סיים</button>}
         {!noHearts && <>{' '}<span className="ex-hearts" role="img" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span></>}
       </header>
+      {/* round 13 addendum (item 8): with 0 hearts the lesson is in "get a heart back" mode — said as a bar
+          under the header that stays put, not a card that scrolls away */}
+      {practice && <>{' '}<div className="ex-practice-note ex-mode-bar" role="status"><div className="pn-title"><b>מצב החזרת לב · תשובה נכונה = לב</b></div>{' '}<div className="pn-desc">אחרי תשובה נכונה ממשיכים מאותה נקודה בשיעור.</div></div></>}
       {' '}{comboMsg && <div className="ex-combo" role="status">{comboMsg}</div>}
 
       {' '}<main className="ex-body" tabIndex={0} aria-label="התרגיל">
-        {practice && <div className="ex-practice-note" role="status"><div className="pn-title"><b>תרגול להחזרת לב</b></div>{' '}<div className="pn-desc">תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</div></div>}
         {ex && kind ? (
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>

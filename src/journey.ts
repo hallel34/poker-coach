@@ -12,6 +12,7 @@ import type { TrainerProgress } from './mastery'
 import { spotOf, isSettled } from './mastery'
 import type { GameState } from './game'
 import { PATH, todayKey, streakOf } from './game'
+import { backupProgress } from './backup'
 import type { DailyGoal } from './prefs'
 import type { Wallet } from './coins'
 import { emptyWallet, sanitizeWallet, SHOP } from './coins'
@@ -131,6 +132,7 @@ export function loadJourney(g: GameState, tp: TrainerProgress): Journey {
 }
 export function saveJourney(j: Journey): void {
   try { localStorage.setItem(JOURNEY_KEY, JSON.stringify(j)) } catch { /* private mode */ }
+  backupProgress()
 }
 
 // ---------------- calendar helpers ----------------

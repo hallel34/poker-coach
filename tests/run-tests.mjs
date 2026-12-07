@@ -1307,7 +1307,8 @@ t('progress: partial credit — a type right once is "on the way" (half), master
   p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.pct], [1, 1, 38])
   assert.equal(mastery.masteryPct(tp, 'select') >= 0, true, 'masteryPct still counts mastered types only')
-  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0 מתוך 4 נקודות יושבות')
+  // round 13 (item 9): the "בדרך" count always shows, also at 0
+  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0 מתוך 4 נקודות יושבות · 0 בדרך')
 })
 t('settings: a save without reload updates the in-memory settings (setup card stays dismissed)', () => {
   const before = stakesMod2.SETTINGS.dismissedSetup
@@ -3102,7 +3103,7 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.equal(TE.madeHandLine(P('Ah Kd'), P('7s 7c 2d 2h 9s')), null, 'the board plays')
     assert.equal(TE.madeHandLine(P('Ah Kd'), P('')), null, 'preflop')
   })
-  t('round 12 (item 3): the coach line stays while the next street is dealt, and is gone after one more street or the next decision', () => {
+  t('round 12 (item 3) + round 13 (item 6): the coach line goes with the next decision or the next street — a preflop line is gone at the flop', () => {
     let checked = 0
     for (let hand = 1; hand <= 400 && checked < 40; hand++) {
       let h = TE.newHand(null, [500, 500, 500, 500, 500], hand % 5, hand); h.banked = 0
@@ -3113,7 +3114,7 @@ t('a passed skip check settles every point of the idea (the banner counts them),
         h = TE.applyAction(h, i, i === 0 ? (h.currentBet > h.seats[0].cRound ? 'call' : 'check') : (h.currentBet > h.seats[i].cRound ? 'call' : 'check'))
         if (marked && i === 0) { assert.equal(h.coach, '', 'the next decision replaces the line'); marked = false; checked++ }
         else if (marked && h.street === 'turn') { assert.equal(h.coach, '', `hand ${hand}: gone on the turn`); marked = false; checked++ }
-        else if (marked && h.street === 'flop') assert.equal(h.coach, '✗ מאמן: בדיקה', 'still there right after the flop is dealt')
+        else if (marked && h.street === 'flop') { assert.equal(h.coach, '', `round 13 (item 6): a preflop line is gone once the flop is dealt (hand ${hand})`); marked = false; checked++ }
       }
       void streetAt
     }
@@ -3188,6 +3189,179 @@ t('a passed skip check settles every point of the idea (the banner counts them),
       }
     } finally { Math.random = realRandom }
   })
+}
+
+
+{
+  // ---------- round 13 ----------
+  const T13 = await import('/tmp/pokertest/tableEngine.js')
+  const EQ13 = await import('/tmp/pokertest/equity.js')
+  const FS13 = await import('node:fs')
+  const COINS13 = await import('/tmp/pokertest/coins.js')
+  const { parseCards: PC13 } = await import('/tmp/pokertest/scenarios.js')
+  const table13 = (stacks, holes, board, button = 0) => { const h = T13.newHand(null, stacks, button, 1); h.banked = 0; holes.forEach((c, i) => { if (c) h.seats[i].hole = PC13(c) }); h.deck = PC13(board); return h }
+  const play13 = (h, steps) => { for (const [i, k, amt] of steps) { assert.equal(h.toAct, i, `expected seat ${i}, got ${h.toAct} on ${h.street}`); h = T13.applyAction(h, i, k, undefined, undefined, amt) } return h }
+  t('round 13 (item 2): the reported hand — Ron completed to 470 after an earlier bet: one pot, and the badge says "השלים ל־470", not "שילם 395"', () => {
+    // hero 520 (button), SB, BB, Dani 600, Ron 600; everyone limps to 50, Ron bets 75 on the flop, hero shoves 470, Dani calls, Ron completes
+    let h = table13([520, 500, 500, 600, 600], ['A♠ J♠', null, null, 'K♠ Q♥', '3♠ 3♦'], '5♥ K♦ 3♣ 9♠ 2♦')
+    h = play13(h, [[3, 'raise', 50], [4, 'call'], [0, 'call'], [1, 'fold'], [2, 'fold']])
+    assert.equal(h.street, 'flop')
+    h = play13(h, [[3, 'check'], [4, 'bet', 75], [0, 'shove'], [3, 'call']])
+    assert.equal(h.toAct, 4)
+    h = T13.applyAction(h, 4, 'call')
+    assert.ok(h.log.some(l => /^רון: השלים ל־470/.test(l)), h.log.join(' | '))
+    for (let g = 0; g < 20 && h.street !== 'showdown'; g++) h = T13.applyAction(h, h.toAct, 'check')
+    assert.equal(h.street, 'showdown')
+    assert.equal(h.potsWon.length, 1, JSON.stringify(h.potsWon))
+    assert.match(h.result, /שלישיית שלישיות/, h.result)
+    assert.match(h.result, /הפסדת אול־אין עם/, `an all-in that lost gets a line: ${h.result}`)
+  })
+  t('round 13 (item 2): a call for less than the bet is all-in — the short stack wins the main pot only, the side pot goes to the best of the other two, each pot names its hand', () => {
+    let h = table13([500, 500, 500, 600, 425], ['A♠ J♠', null, null, 'K♠ Q♥', '3♠ 3♦'], '5♥ K♦ 3♣ 9♠ 2♦')
+    h = play13(h, [[3, 'call'], [4, 'call'], [0, 'call'], [1, 'fold'], [2, 'check'], [2, 'check'], [3, 'check'], [4, 'check'], [0, 'shove'], [2, 'fold'], [3, 'call'], [4, 'call']])
+    assert.equal(h.street, 'showdown')
+    assert.ok(h.log.some(l => /^רון: אול־אין 415/.test(l)), h.log.join(' | '))
+    assert.equal(h.potsWon.length, 2)
+    assert.deepEqual(h.potsWon[0].winners, [4]); assert.deepEqual(h.potsWon[1].winners, [3])
+    assert.equal(h.potsWon[1].amount, 150)
+    assert.match(h.result, /קופה ראשית: \d+ צ׳יפים .* לרון \(שלישיית שלישיות \(3-3-3\)\) · קופת צד: 150 צ׳יפים .* ליוסי \(זוג מלכים\)/, h.result)
+    assert.match(h.result, /הפסדת אול־אין עם/, h.result)
+    assert.equal(h.seats.reduce((a, x) => a + x.stack, 0), 500 + 500 + 500 + 600 + 425)
+  })
+  t('round 13 (item 13): an odd split — the leftover goes to the first winner left of the dealer, and the line says so', () => {
+    // button = seat 2; seats 3 and 0 split a board straight; 245 in the pot after SB folds
+    let h = table13([500, 500, 500, 500, 500], ['2♣ 3♦', '4♣ 4♦', '7♣ 7♦', '2♠ 3♠', null], 'T♥ J♦ Q♣ K♠ A♦', 2)
+    // first to act preflop is seat 0 (button 2 → SB 3, BB 4) — just play it out and look for a split
+    for (let g = 0; g < 40 && !['done', 'showdown'].includes(h.street); g++) h = T13.applyAction(h, h.toAct, 'call')
+    const split = h.potsWon.find(p => p.winners.length > 1)
+    assert.ok(split, JSON.stringify(h.potsWon))
+    const rem = split.amount % (5 * split.winners.length)
+    if (rem) {
+      const first = [...split.winners].sort((a, b) => ((a - 2 + 5) % 5) - ((b - 2 + 5) % 5))[0]
+      assert.equal(split.odd, first)
+      assert.match(h.result, /צ׳יפ(ים)? עודפ(ים)?( \(\d+\))? ל[א-ת]+ \(משמאל לדילר\)\./, h.result)
+    }
+    // a direct check of the line
+    const line = T13.winLine([{ name: 'אבי', hole: PC13('2♠ 3♠') }, { name: 'דני', hole: PC13('2♥ 3♥') }], [{ amount: 245, winners: [0, 1], odd: 0 }], PC13('T♥ J♦ Q♣ K♠ A♦'))
+    assert.match(line, /אבי ודני מתחלקים בקופה: 245 צ׳יפים .*\. צ׳יפ עודף לאבי \(משמאל לדילר\)\./, line)
+  })
+  t('round 13 (item 5): from one pair of your own up, the dock names the hand ("יש לך זוג עשיריות (10-10) · עד הסוף N%"), never "סיכוי לשפר"', () => {
+    const P = x => (x ? PC13(x) : [])
+    const TQ = EQ13
+    // the reported spot: a pair of tens on A♣ J♦ 10♠
+    const hole = P('T♥ 9♣'), board = P('A♣ J♦ T♠')
+    assert.equal(T13.madeHandLine(hole, board), null)
+    assert.equal(T13.ownPairLine(hole, board), 'יש לך זוג עשיריות (10-10)')
+    // 5 outs (two tens, three nines): 1 − 42/47 · 41/46 ≈ 20%; on the turn, 5/46 ≈ 11%
+    assert.equal(TQ.pairToEnd(hole, board), 20)
+    assert.equal(TQ.pairToEnd(hole, P('A♣ J♦ T♠ 2♥')), 11)
+    assert.equal(TQ.pairToEnd(hole, P('A♣ J♦ T♠ 2♥ 3♦')), null, 'the river: nothing more to come')
+    // a pocket pair, a pair on the turn, a board pair + your own pair (two pair on paper)
+    assert.equal(T13.ownPairLine(P('8♥ 8♣'), P('A♣ J♦ 3♠')), 'יש לך זוג שמיניות (8-8)')
+    assert.equal(T13.ownPairLine(P('K♥ 4♣'), P('K♣ 7♦ 7♠ 2♥')), 'יש לך זוג מלכים')
+    // not yours: a pair only on the board, a draw, nothing yet
+    assert.equal(T13.ownPairLine(P('A♥ K♣'), P('7♣ 7♦ 2♠')), null)
+    assert.equal(T13.ownPairLine(P('A♥ 9♥'), P('2♥ 7♥ K♣')), null)
+    assert.equal(T13.ownPairLine(P('A♥ 9♥'), P('')), null)
+    // stronger hands keep the round-12 line; a flush is never a draw ("do not break")
+    assert.match(T13.madeHandLine(P('A♥ 9♥'), P('2♥ 7♥ K♥')), /^יש לך צבע/)
+    assert.equal(T13.madeHandName(P('A♥ 9♥'), P('2♥ 7♥ K♥')).includes('בשביל ערך'), false, 'the lesson gets the name only')
+    assert.equal(T13.madeHandName(hole, board), 'יש לך זוג עשיריות (10-10)')
+  })
+  t('round 13 (item 7): one conversion — no shekel() call is given an already-scaled STAKE amount (it was scaled twice at ₪100)', () => {
+    const { readdirSync, readFileSync, statSync } = FS13
+    const walk = d => readdirSync(d).flatMap(f => { const x = `${d}/${f}`; return statSync(x).isDirectory() ? walk(x) : /\.tsx?$/.test(f) ? [x] : [] })
+    const src = new URL('../src', import.meta.url).pathname
+    const hits = walk(src).filter(f => !f.endsWith('/stakes.ts')).flatMap(f => readFileSync(f, 'utf8').split('\n').map((l, i) => [f.replace(src, 'src'), i + 1, l])).filter(([, , l]) => /(?:shekel|formatShekel)\(\s*STAKE\.|shekel\([^)]*,\s*1\)/.test(l))
+    assert.deepEqual(hits.map(([f, i]) => `${f}:${i}`), [])
+  })
+  t('round 13 (item 8): chips that land together are one note — "+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג"', () => {
+    const c = COINS13
+    const note = c.chipsNote([{ n: 5, why: 'על תרגול' }, { n: 20, why: 'על הישג' }, { n: 10, why: 'על הישג' }])
+    assert.deepEqual(note, { total: 35, title: '+35 צ׳יפים לחנות', sub: '5 על תרגול · 30 על הישג' })
+  })
+  t('round 13 (item 12): a bot never sits under the player\'s name — it is renamed (account or Friday nickname), also with the spare names on', () => {
+    const a = T13.botNamesAvoiding(['יוסי'])
+    assert.ok(!a.includes('יוסי') && a.length === 4 && a[2] === 'גדי', a.join(','))
+    const b = T13.botNamesAvoiding(['דנה', 'רון כהן'])
+    assert.ok(!b.includes('רון'), b.join(','))
+    const c = T13.botNamesFor(['גדי'], true)
+    assert.ok(!c.includes('גדי') && new Set(c).size === 4, c.join(','))
+    assert.deepEqual(T13.botNamesFor(null, false), ['דני', 'אבי', 'יוסי', 'רון'])
+  })
+  t('round 13 (item 3): a max raise on the slider — the reported spot (big blind, 490 chips) and 3,000 hands where the player raises to the top on every street', () => {
+    // the reported spot: hand 4, the player is the big blind with 490 behind, a bot opened to 30, the slider at its top
+    let h = T13.newHand(null, [500, 500, 500, 500, 500], 3, 4); h.banked = 0
+    h.seats[0].stack = 480; h.seats[0].cRound = 10 // 490 in all, 10 of it the big blind
+    for (let g = 0; g < 10 && h.toAct !== 0; g++) h = T13.applyAction(h, h.toAct, g === 0 ? 'raise' : 'fold', undefined, undefined, 30)
+    assert.equal(h.toAct, 0)
+    const maxTo = h.seats[0].cRound + h.seats[0].stack
+    assert.equal(maxTo, 490)
+    h = T13.applyAction(h, 0, 'shove')
+    assert.ok(h.seats[0].allin && h.currentBet === 490, JSON.stringify(h.seats[0]))
+    for (let g = 0; g < 20 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) h = T13.applyAction(h, h.toAct, T13.botDecide(h, h.toAct))
+    assert.ok(['done', 'showdown'].includes(h.street))
+    // 3,000 seeded hands: the player always takes the slider to the top (or 10 / 20 below it)
+    const realRandom = Math.random
+    let seed = 13013
+    Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+    try {
+      let hh = null, stacks = [490, 500, 500, 500, 500], btn = 0, maxed = 0
+      const streets = new Set()
+      for (let n = 1; n <= 3000; n++) {
+        stacks = stacks.map(x => (x < 10 ? 500 : x))
+        hh = T13.newHand(hh, stacks, btn, n); hh.banked = 0
+        const total = stacks.reduce((a, b) => a + b, 0)
+        for (let g = 0; g < 200 && hh.toAct !== null && !['done', 'showdown'].includes(hh.street); g++) {
+          const i = hh.toAct
+          if (i === 0) {
+            const me = hh.seats[0], top = me.cRound + me.stack, r = Math.random()
+            if (r < 0.5 && top > T13.minRaiseTo(hh)) {
+              const to = Math.max(T13.minRaiseTo(hh), top - 10 * Math.floor(Math.random() * 3)); maxed++; streets.add(hh.street)
+              hh = to >= top ? T13.applyAction(hh, 0, 'shove') : T13.applyAction(hh, 0, hh.currentBet > 0 || hh.street === 'preflop' ? 'raise' : 'bet', undefined, undefined, to)
+            } else hh = T13.applyAction(hh, 0, hh.currentBet > me.cRound ? 'call' : 'check')
+          } else hh = T13.applyAction(hh, i, T13.botDecide(hh, i))
+        }
+        assert.ok(['done', 'showdown'].includes(hh.street), `hand ${n} did not end`)
+        assert.equal(hh.seats.reduce((a, x) => a + x.stack, 0), total, `hand ${n}: chips`)
+        stacks = hh.seats.map(x => x.stack); btn = (btn + 1) % 5
+      }
+      assert.ok(maxed > 1000 && streets.size === 4, `${maxed} max raises on ${[...streets]}`)
+    } finally { Math.random = realRandom }
+  })
+  // ---------- round 13 addendum (Hallel's phone) ----------
+  t('round 13 addendum (item 1): the buy-in count never reads "N מתוך 3" with N over 3 — past the budget it says "כניסה N · מעבר לתקציב הערב (3)"', () => {
+    for (let n = 1; n <= 9; n++) {
+      const l = T13.entriesLine(n), m = l.match(/(\d+) מתוך (\d+)/)
+      if (m) assert.ok(Number(m[1]) <= Number(m[2]), l)
+      if (n > 3) assert.equal(l, `כניסה ${n} · מעבר לתקציב הערב (3)`)
+    }
+    assert.equal(T13.entriesLine(3), 'כמה כניסות קנית הערב: 3 מתוך 3 · בערב אמיתי זה סוף התקציב')
+  })
+  t('round 13 addendum (item 6): the limp lesson — "עם מלך ו־9 לא באותו צבע: או שמעלים ל־40 צ׳יפים (₪4), או שמקפלים. להשלים ל־10 … זה לוותר על ההובלה…"', () => {
+    const src = FS13.readFileSync(new URL('../src/Table.tsx', import.meta.url), 'utf8')
+    assert.ok(!/לא נכנסים ככה — עם \$\{plain\} או שמעלים/.test(src), 'the old run-on sentence is gone')
+    const line = src.match(/`✗ מאמן: עם \$\{plain\.replace\(', ', ' '\)\}: או שמעלים ל־\$\{chipsAt\(30 \+ 10 \* limpers\)\}, או שמקפלים\. להשלים ל־10 צ׳יפים \(₪1\) זה לוותר על ההובלה ולהזמין את כולם פנימה\.`/)
+    assert.ok(line, 'the new sentence: a colon after the hand, a comma between the two choices, a full stop before the completion')
+    const plain = 'מלך ו־9, לא באותו צבע'
+    assert.equal(`עם ${plain.replace(', ', ' ')}:`, 'עם מלך ו־9 לא באותו צבע:')
+  })
+  const GEN13 = await import('/tmp/pokertest/exercises/gen.js')
+  const EXM13 = await import('/tmp/pokertest/exercises/model.js')
+  t('round 13 addendum (item 7): the replay of "תפוס את הטעות" says no sentence twice, never starts with "עכשיו הוא…", and the reported hand starts "גדי העלה ל־₪3"', () => {
+    const rng = EXM13.rngFrom(1307); let gadi = 0
+    for (let k = 0; k < 600; k++) {
+      const m = GEN13.genSpotMistake(rng)
+      const lines = m.payload.lines.map(l => l.text)
+      const sentences = lines.flatMap(l => l.split(/(?<=[.!?])\s+/)).map(x => x.trim()).filter(Boolean)
+      assert.equal(new Set(sentences).size, sentences.length, `a sentence twice: ${lines.join(' / ')}`)
+      assert.ok(!/^עכשיו הוא/.test(lines[0]), lines[0])
+      assert.ok(m.payload.lines.findIndex(l => l.mistake) >= 1, 'at least one line comes before the mistake')
+      if (m.payload.title.startsWith('גדי מעלה כל הזמן')) { gadi++; assert.match(lines[0], /^גדי העלה ל־₪3 —/, lines[0]) }
+    }
+    assert.ok(gadi > 0, 'the reported hand came up')
+  })
+
 }
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
