@@ -69,8 +69,8 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
           {result.perfect && !reducedMotion() && <div className="end-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</div>}
           <Bear pose={pass ? 'celebrate' : 'thumbs'} size={150} eager className="end-bear" />
           {' '}<h1 className="end-title" id="end-h">{doneTitle}</h1>
-          {' '}<p className="end-sub">{lessonTitle ?? idea.title}</p>
-          {' '}{result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
+          {' '}<p className="end-sub">{lessonTitle ?? idea.title}<Sep t=". " /></p>
+          {' '}{result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}<Sep t=". " /></div>}
           {' '}{pass && info.chips && <p className="end-chips" data-testid="end-chips">{info.chips.line}</p>}
           {' '}{!pass && <p className="end-nochips">מתחת ל־{PASS_ACCURACY}% דיוק אין צ׳יפים. עוד סבב, והנקודות יתחילו לשבת.</p>}
           {' '}<div className="end-cards">
