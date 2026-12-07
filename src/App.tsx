@@ -698,16 +698,15 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
         {tools.map(x => (
           <button key={x.v} className="tool-btn" onClick={() => onTool(x.v)}>
             <span className="tool-ic">{x.icon}</span>
-            {' '}<span className="tool-text"><span className="tool-title">{x.title}<Sep /></span>{' '}<span className="tool-sub">{x.sub}</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">{x.title}<Sep after={x.title} /></span>{' '}<span className="tool-sub">{x.sub}</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         ))}
         {/* brief task 6: the owner's companion app for running the home game (chip count + settle-up). Opens outside the app. */}
         <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
           <span className="tool-ic"><IconCards /></span>
-          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}<Sep /></span>{' '}<span className="tool-sub">{S.tools.nashSub}</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}<Sep after={S.tools.nashTitle} /></span>{' '}<span className="tool-sub">{S.tools.nashSub}{' '}<span className="sr-only">{S.tools.opensOutside}</span></span></span>
           {' '}<span className="tool-ext-tag" aria-hidden="true"><IconExternal /></span>
-          {' '}<span className="sr-only">{S.tools.opensOutside}</span>
         </a>
       </div>
       {' '}<div className="foot">{money('האימון הוא על כסף דמיוני. במשחק האמיתי: תקציב מקסימום 3 כניסות (₪150), הוחלט מראש — ואין הבטחה לרווח, רק פחות טעויות.')}</div>

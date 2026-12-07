@@ -2,7 +2,7 @@
 // can be unit-tested with a seeded random source). Pure: no React, no DOM.
 import { shekel } from './stakes'
 import type { CardT } from './poker'
-import { describeScore, playedHand, evaluate7, compareScores, newDeck, shuffle } from './poker'
+import { describeScore, playedHand, showdownLabels, evaluate7, compareScores, newDeck, shuffle } from './poker'
 import type { BotAction, BotView } from './bots'
 import { botDecide as decideBot, hasStyle } from './bots'
 
@@ -60,6 +60,7 @@ export interface HS {
   ruleBubbleAct?: number // round 12: the hero action it came with; shown only while that action's coach line is
   heroActs?: number; sinceHeroAct?: number // hero actions this hand; streets dealt since the hero's last action
   handRules?: string[] // the smart rules this hand touched, at most 2 (the hand summary)
+  refunds?: { seat: number; amount: number }[] // table phone round: uncalled chips that went back (who, how many)
 }
 
 // round 13 addendum (item 1): the evening's budget is 3 entries. Practice may go on after it, but the
@@ -94,7 +95,9 @@ export const potLabel = (k: number, n: number) => (k === 0 ? 'הקופה הרא�
 export function winLine(seats: { name: string; hole?: CardT[] | null; allin?: boolean; folded?: boolean }[], pots: { amount: number; winners: number[]; odd?: number }[], board: CardT[]): string {
   if (!pots.length) return 'היד נגמרה'
   const names = (p: { winners: number[] }) => p.winners.map(i => seats[i].name)
-  const handOf = (i: number) => playedHand(seats[i].hole!, board)
+  // table phone round (item 7): two winners / losers with the same hand name get the kickers that decided it
+  const labels = showdownLabels(seats.map(st => (st.folded ? null : st.hole)), board)
+  const handOf = (i: number) => labels[i] ?? playedHand(seats[i].hole!, board)
   // round 13 (item 2): each pot names the hand of each of its winners
   const handsOf = (p: { winners: number[] }) => [...new Set(p.winners.map(handOf))].join(' / ')
   // round 13 (item 13): a split that does not divide evenly says who got the leftover
@@ -119,6 +122,11 @@ export function winLine(seats: { name: string; hole?: CardT[] | null; allin?: bo
   for (const { st, i } of lost) line += st.name === 'אתה' ? ` הפסדת אול־אין עם ${handOf(i)}.` : ` ${st.name} הפסיד אול־אין עם ${handOf(i)}.`
   return line
 }
+// table phone round (item 4): the coach says fold although the chance beats the price — one line on why
+export function foldDespite(eq: number, need: number, behind: number): string {
+  return `${eq}% מול טווח ההעלאה נראה מעל ה־${need}% שצריך, אבל ${behind > 0 ? 'אחריך עוד שחקנים שיכולים להעלות ולהוציא אותך מהיד, ו' : ''}כשתפגע בזוג, ברוב הפעמים תפסיד לקלף צד גבוה יותר של מי שהעלה.`
+}
+export const refundLine = (name: string, chips: number) => `${chips} צ׳יפים חזרו ${name === 'אתה' ? 'אליך' : `ל${name}`} (אף אחד לא השווה).`
 export const namesHe = (ns: string[]) => ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} ו${ns[ns.length - 1]}`
 // The result line: right person and number ("זכית" for you, "זכו" for two).
 export function resultLine(names: string[], pot: number, how: string): string {
@@ -294,6 +302,8 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
   if (s.isHero) { h.coach = coachLine ?? ''; h.heroActs = (h.heroActs ?? 0) + 1; h.sinceHeroAct = 0 } // a new decision replaces the old line
   if (coachLine) {
     h.coach = coachLine
+    // table phone round (item 3): the line goes into the hand's history; the screen shows it only until the next decision
+    h.log = [...h.log, coachLine]
     if (coachLine.startsWith('✗') && !h.mistake) h.mistake = coachLine
   }
   if (postLine && !h.postMistake) h.postMistake = postLine
@@ -409,6 +419,11 @@ export function showdown(h: HSB): HSB {
   const contested = pots.filter(p => !p.returned)
   h.potsWon = (contested.length ? contested : pots).map(p => ({ amount: p.amount, winners: [...p.winners], ...(p.odd !== undefined ? { odd: p.odd } : {}) }))
   h.result = winLine(h.seats, h.potsWon, h.board)
+  // table phone round (item 6): a layer nobody called goes back to its owner — said in words, and the
+  // seat is no longer "all-in" once chips came back to it
+  h.refunds = pots.filter(p => p.returned).map(p => ({ seat: p.winners[0], amount: p.amount }))
+  for (const r of h.refunds) h.result += ` ${refundLine(h.seats[r.seat].name, r.amount)}`
+  h.seats.forEach(s => { if (s.allin && s.stack > 0) s.allin = false })
   h.log = [...h.log, `חושפים קלפים. ${h.result}`]
   h.seats.forEach(s => { s.inv = 0 })
   return h

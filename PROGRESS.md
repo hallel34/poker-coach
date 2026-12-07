@@ -361,3 +361,36 @@ Pot math, side pot, slider, ₪ (10 chips = ₪1), chips breakdown at lesson end
 
 ### Not done
 - Nothing from the prompt is left open.
+
+## Table phone round (fix/table-phone, 2026-12-07)
+
+Build reported: `finala905f69`. Worked autonomously; the defaults from the prompt were taken as written.
+
+| # | Item | Fix | Test |
+|---|---|---|---|
+| 0.1 | Labels overlap on the felt at 360/390/412 | New e2e `layout.spec` (40 hands per width: all-ins, side pots, showdowns, preflop folds, decisions facing a raise). Every label's box is checked against the *text* of every other label (getBoundingClientRect + text rects), and nothing may leave the screen. A failure saves `layout-fail-*` | `tests/e2e/layout.spec.mjs` |
+| 0.2 | "!." after praise, ".." in order-hands, trailing commas ("כללי המשחק החכם", "מלכה ו־10,"), "מדויקת(נפתח…", intro "חכםלומדים", "דיוק 0%, עוד אין נקודות יושבות" | text-scan now reads the raw innerText, the accessibility tree (names + block-border glue in a name) and the DOM text inside one reading unit (`domGlue`), and visits the opening dialog (`#intro`). New rules: `[!?][.,]`, Hebrew glued to "(", 0% next to "עוד אין". On the main build it finds 1,534 problems; on this branch 0 | `tests/e2e/text-scan.spec.mjs`, `textscan.mjs` |
+| 0.3 | "SyntaxError: missing ) after argument list · promise" in the debug panel after a build switch | Reproduced exactly: with the SW active, the old tab asks for a screen file of the old build and gets it cut. The clean reload already fixed the app, but the error was written to "התקלה האחרונה". Now a chunk error that the one automatic clean reload is about to fix is kept as *recovered* (`poker-coach-recovered-error-v1`), never in the panel. Only an error the reload could not fix shows there | `no-crash`: "a build switch with an active service worker…" (fails on the main code, passes here) |
+| 1.1 | Overlaps on the table | The felt is a grid: top seats, the board with a fixed zone under it (pot banner, winner tags with the hand), then a side seat, you, a side seat. Showdown cards and badges sit inside the seat; edge seats sit inside a 3px gutter | layout.spec |
+| 1.1b | (addendum) Cards under the table stack on each other | Under the table is one flex column with a gap: no absolute positions and no negative margins. During a decision there are only two cards: the status line, and one coach card that holds the odds as a line ("30% לנצח · צריך 19%") plus "מה המאמן אומר?" and its answer. Rule cards ("העמדה קובעת…") show only at the end of the hand. The scroll area ends with padding for the safe area and never runs under the action row. While the bet size is being picked, the area under the table steps aside so the confirm button is always on screen | layout.spec `underTable()`: at every decision facing a raise, as is, after "מה המאמן אומר?" and after every "עוד": no two rectangles overlap (between cards and inside a card), every card can be read whole (or scrolled to its end), and nothing lies under the action row |
+| 1.2 | "(9-9, 2-2)" breaks in RTL | `HandLabel`: the code is wrapped in `<bdi dir="ltr" class="hand-code">` with nowrap | layout.spec + text-scan |
+| 1.3 | Stale coach line above the buttons | When a new decision opens, the previous coach line moves to the hand history (`h.log`) and isn't shown during your turn | existing smoke tests (r13) |
+| 1.4 | Odds vs. coach contradiction | Facing a preflop raise, the equity is computed against the raiser's opening range from his seat (a tight range after a re-raise) and labelled "מול טווח ההעלאה של X". When the coach says fold although the chance beats the price, one line explains why (`foldDespite`) | unit test "a fold against a good-looking price says why" |
+| 1.5 | "ראשון לדבר" when others already acted | The tag shows the position ("עמדה מוקדמת"); "ראשון לדבר" appears only when no one has acted yet | layout/text-scan screens |
+| 1.6 | All-in excess | "195 צ׳יפים חזרו אליך (אף אחד לא השווה)." is added to the result, and the "אול־אין" tag is dropped when chips came back | unit test "the uncalled excess comes back in words"; the 2,000-hand pot test checks the refund note against `h.refunds` |
+| 1.7 | Kicker between equal hands | `showdownLabels`: when two shown hands have the same name and different scores, the deciding kickers are named up to the first that differs ("זוג אסים, קיקר מלכה ונסיך" vs "…מלכה ו־9"), in the badge, the winner tag and the result line | unit test with the user's exact example |
+| 1.8 | "כללים מהיד הזאת" | Rule hits merge only within the same hand and street, so the summary lists only rules tied to decisions actually made in the hand | existing rule tests |
+| 2 | Progress across builds | persistence.spec: (a) a new context with the same storageState (localStorage + IndexedDB) on the new build, like a new tab after closing the browser; (b) an old file that throws a SyntaxError during the switch. In both: XP and chips are kept, no onboarding, and the debug panel is empty | `tests/e2e/persistence.spec.mjs` |
+| extra | Crash after "מה המאמן אומר?" | If the hand ended before the flop after the coach was opened, the advice was computed for an empty board and the screen crashed ("משהו השתבש"). The advice now exists only on your turn. Found by the new layout test | layout.spec (opens the coach at every decision facing a bet) |
+
+### Decisions
+- **Sep:** the separator's mark (`, . · :`) is drawn by CSS (`::before` + `data-sep`). The reader tree reads it; innerText and copy do not. The space after it stays real text, so no copy reads two words glued. `after` drops the mark when the text before it already ends in `. ! ? … :`.
+- **The felt is a grid**, not absolute points. Each seat carries its own bet, badge and dealer button.
+- **Range equity:** the raiser's opening range for his seat; after a re-raise, a tight range (big pairs, AK/AQ).
+- **Position tag:** "עמדה מוקדמת"; "ראשון לדבר" only when it is literally true.
+- **The coach line goes to the history** when the next decision opens.
+- **"קיקר" and "השווה"** are allowed in the lint only for the two strings the user wrote ("…, קיקר מלכה ונסיך" and "(אף אחד לא השווה)").
+- **Recovered errors:** an old-build file that the one clean reload fixes is not a fault the player met, so it doesn't go to the debug panel. It is kept on the device as "recovered", in its own key.
+
+### Not touched (as asked)
+Pot and side-pot math (1605 for גדי, 340 for איתי), the slider, ₪, the equity engine itself, strategy content, the previous round's defaults.

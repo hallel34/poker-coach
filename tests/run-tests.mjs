@@ -364,6 +364,10 @@ t('whole-app copy lint: banned jargon absent from lessons, glossary, quizzes, ex
     if (!/\.tsx?$/.test(f)) continue
     // final round (user's own wording for a board pair at showdown): "זוג X על הלוח, קיקר Y" — that line only
     const text = readFileSync(new URL(f, srcDir), 'utf8').replace(/על הלוח(?: \([^)]*\))?, קיקר \$\{kick\}/g, '')
+      // table phone round (user's own wording for a deciding kicker at showdown): "…, קיקר מלכה ונסיך" — that constant only
+      .replace(/const KICK_WORD = ', קיקר '/, '').replace(/"[^"\n]*, קיקר [^"\n]*"/, '')
+      // and the all-in refund note, user's wording: "195 צ׳יפים חזרו אליך (אף אחד לא השווה)"
+      .replace(/\(אף אחד לא השווה\)/g, '')
     for (const b of BANNED_ALL) assert.ok(!text.includes(b), `src/${f} contains banned phrase "${b}"`)
   }
 })
@@ -3055,7 +3059,11 @@ t('a passed skip check settles every point of the idea (the banner counts them),
       const won = h.potsWon
       if (won.length > 1) sides++
       if (h.finalPot > won.reduce((a, p) => a + p.amount, 0)) returnedSeen++
-      const lineAmounts = [...h.result.matchAll(/(\d+) צ׳יפים/g)].map(m => Number(m[1]))
+      // table phone round: the uncalled excess is its own sentence ("150 צ׳יפים חזרו אליך (…)"), not a pot
+      const refunds = [...h.result.matchAll(/(\d+) צ׳יפים חזרו /g)].map(m => Number(m[1]))
+      assert.deepEqual(refunds, (h.refunds ?? []).map(r => r.amount), `hand ${hand}: refund note vs h.refunds`)
+      if (refunds.length) returnedSeen++
+      const lineAmounts = [...h.result.replace(/ ?\d+ צ׳יפים חזרו [^.]*\./g, '').matchAll(/(\d+) צ׳יפים/g)].map(m => Number(m[1]))
       assert.deepEqual(lineAmounts, won.map(p => p.amount), `hand ${hand}: "${h.result}" vs pots ${JSON.stringify(won)}`)
       const potText = TE.potLine(h.seats, won, c => `${c} צ׳יפים`)
       assert.deepEqual([...potText.matchAll(/(\d+) צ׳יפים/g)].map(m => Number(m[1])), lineAmounts, `hand ${hand}: pot line "${potText}"`)
@@ -3488,6 +3496,56 @@ t('a passed skip check settles every point of the idea (the banner counts them),
       assert.equal(Object.values(PLAN.mixFor(idea, 2)).reduce((a, b) => a + b, 0), Object.values(PLAN.LESSON_MIX[idea]).reduce((a, b) => a + b, 0))
     }
     assert.ok(!PLAN.buildLesson('select', [], 77, 1).some(e => e.type === 'spot-mistake'), 'lesson 1 stays as it was')
+  })
+}
+
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  const PK = await import('/tmp/pokertest/poker.mjs')
+  const { parseCards } = await import('/tmp/pokertest/scenarios.js')
+  t('table phone round (item 7): equal hands at showdown name the kicker that decided it', () => {
+    const board = parseCards('A♠ 7♦ 4♣ 2♥ 3♠')
+    const [a, b] = PK.showdownLabels([parseCards('A♥ Q♣'), parseCards('A♦ 9♣')], board)
+    assert.ok(a !== b, `${a} vs ${b}`)
+    assert.match(a, /^זוג אסים, קיקר מלכה/, a); assert.match(b, /^זוג אסים, קיקר 9/, b)
+    const [c, d] = PK.showdownLabels([parseCards('A♥ Q♣'), parseCards('A♦ Q♦')], board)
+    assert.equal(c, d, 'a real split keeps one plain name')
+    assert.deepEqual(PK.showdownLabels([parseCards('K♥ K♣'), null], board).length, 2)
+    const [e, f] = PK.showdownLabels([parseCards('A♥ K♣'), parseCards('A♦ Q♦')], parseCards('A♠ J♦ 7♣ 4♥ 2♠'))
+    assert.equal(e, 'זוג אסים, קיקר מלך'); assert.equal(f, 'זוג אסים, קיקר מלכה')
+    // the user's own example: the first kicker ties, the second decides
+    const [g, k] = PK.showdownLabels([parseCards('A♥ J♣'), parseCards('A♦ 9♦')], parseCards('A♠ Q♦ 4♣ 3♥ 2♠'))
+    assert.equal(g, 'זוג אסים, קיקר מלכה ונסיך'); assert.equal(k, 'זוג אסים, קיקר מלכה ו־9')
+  })
+  t('table phone round (item 6): the uncalled excess comes back in words, and the all-in tag goes', () => {
+    assert.equal(TE.refundLine('אתה', 195), '195 צ׳יפים חזרו אליך (אף אחד לא השווה).')
+    assert.equal(TE.refundLine('גדי', 40), '40 צ׳יפים חזרו לגדי (אף אחד לא השווה).')
+    let seed = 777; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+    let seen = 0
+    for (let hand = 1; hand <= 600 && seen < 20; hand++) {
+      const stacks = [0, 0, 0, 0, 0].map(() => 5 * Math.round((40 + rnd() * 1400) / 5))
+      let h = TE.newHand(null, stacks, hand % 5, hand); h.banked = 0
+      for (let g = 0; g < 120 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) h = TE.applyAction(h, h.toAct, rnd() < 0.5 ? 'shove' : TE.botDecide(h, h.toAct))
+      for (const r of h.refunds ?? []) {
+        seen++
+        assert.ok(h.result.includes(TE.refundLine(h.seats[r.seat].name, r.amount)), h.result)
+        assert.ok(!h.seats[r.seat].allin, 'chips came back: not all-in')
+      }
+    }
+    assert.ok(seen > 0, 'some hands returned an uncalled excess')
+  })
+  t('table phone round (item 3): your coach line goes to the hand history when you act', () => {
+    let h = TE.newHand(null, [500, 500, 500, 500, 500], 1, 1)
+    for (let g = 0; g < 20 && h.toAct !== 0 && !['done', 'showdown'].includes(h.street); g++) h = TE.applyAction(h, h.toAct, TE.botDecide(h, h.toAct))
+    assert.equal(h.toAct, 0, 'your turn came')
+    const line = '✓ מאמן: בדיקה', n = h.log.length
+    h = TE.applyAction(h, 0, 'fold', line)
+    assert.ok(h.log.slice(n).includes(line), 'the line is in the history')
+  })
+  t('table phone round (item 4): a fold against a good-looking price says why, in one line', () => {
+    const one = TE.foldDespite(38, 30, 2), none = TE.foldDespite(38, 30, 0)
+    for (const x of [one, none]) { assert.match(x, /^38% מול טווח ההעלאה נראה מעל ה־30% שצריך, אבל /); assert.ok(!x.includes('\n') && x.endsWith('.')) }
+    assert.match(one, /אחריך עוד שחקנים/); assert.ok(!none.includes('אחריך'))
   })
 }
 

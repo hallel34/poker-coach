@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..', '..')
-const SUITES = ['invariants', 'persona-new', 'persona-regular', 'persistence', 'text-scan', 'no-crash']
+const SUITES = ['invariants', 'persona-new', 'persona-regular', 'persistence', 'text-scan', 'no-crash', 'layout']
 const only = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null
 const repeat = Number(process.env.REPEAT ?? 1)
 execFileSync('node', ['tests/compile-tests.mjs'], { cwd: ROOT, stdio: 'ignore' })

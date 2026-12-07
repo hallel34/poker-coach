@@ -221,6 +221,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   const glow = s.combo >= COMBO_GLOW
   const sheet = verdict && ex && kind
   const right = verdict === 'correct'
+  const headLine: string = sheet ? (right ? praiseOf(ex!, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : nearMiss(ex!, value) ? NEAR_LINE : MISS_LINE) : ''
   return (
     <div className="ex-screen" role="dialog" aria-label={title ?? `שיעור: ${idea.title} · ${node.title}`}>
       <header className="ex-top">
@@ -253,8 +254,8 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       {' '}<footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
         {sheet && (
           <div className="ex-sheet" role="status" aria-live="assertive" tabIndex={0}>
-            <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : nearMiss(ex, value) ? NEAR_LINE : MISS_LINE}<Sep t=". " /></div>
-            {' '}{!right && <>{' '}<div className="ex-sheet-answer"><Labeled title="התשובה הנכונה">{kind.answerText(ex as AnyEx)}</Labeled><Sep t=". " /></div></>}
+            <div className="ex-sheet-h">{headLine}<Sep t=". " after={headLine} /></div>
+            {' '}{!right && <>{' '}<div className="ex-sheet-answer"><Labeled title="התשובה הנכונה">{kind.answerText(ex as AnyEx)}</Labeled><Sep t=". " after={String(kind.answerText(ex as AnyEx))} /></div></>}
             {' '}<div className="ex-sheet-point"><Labeled title="הנקודה">{ex.explanation.point}</Labeled></div>
             {' '}{!right && ruleMistake(ex) && (
               <div className="ex-sheet-why ex-rule-miss">

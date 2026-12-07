@@ -1,7 +1,9 @@
 // text-scan: every screen, what is seen and what is read. 0 findings or the suite fails.
 import assert from 'node:assert/strict'
-import { serve, launch, closeBrowser, phone, suite, onboard, home, shot, noCrashScreen, DIST } from './lib.mjs'
-import { rulesOn, visibleText, axNames } from './textscan.mjs'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { serve, launch, closeBrowser, phone, suite, onboard, home, shot, noCrashScreen, DIST, SHOTS } from './lib.mjs'
+import { rulesOn, visibleText, rawText, axNames, axNameGlue, domGlue } from './textscan.mjs'
 const { flatGlue, axBorderGlue } = await import(new URL('../glue14.mjs', import.meta.url).href)
 const { step, finishEnd, answerPlacement } = await import(new URL('../ex-driver.mjs', import.meta.url).href)
 
@@ -13,8 +15,11 @@ let scans = 0
 async function scan(p, where) {
   scans++
   for (const f of rulesOn(await visibleText(p), where)) found.add(f)
+  for (const f of rulesOn(await rawText(p), `${where} (raw)`)) found.add(f)
+  for (const g of await axNameGlue(p)) found.add(`[${where}] name glue ${g}`)
   for (const n of await axNames(p)) for (const f of rulesOn(n, `${where} (name)`, { lines: false })) found.add(f)
   for (const g of await p.evaluate(flatGlue)) found.add(`[${where}] glue ${g}`)
+  for (const g of await p.evaluate(domGlue)) found.add(`[${where}] text glue «${g}»`)
   // inside a block the reader reads (a paragraph, a list item, a control…); the borders BETWEEN blocks are
   // flatGlue's (it knows each element's display) — a generic container's pieces are not one line
   for (const g of await axBorderGlue(p)) if (!/^\S+> /.test(g)) found.add(`[${where}] reader glue ${g}`)
@@ -24,6 +29,11 @@ const fast = () => p.evaluate(() => { const pr = JSON.parse(localStorage.getItem
 const tools = async () => { await home(p, srv.base); await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.waitForTimeout(400) }
 try {
   await S.step('onboarding, three lessons (every exercise, right and wrong), lesson end', async () => {
+    // the opening dialog (#intro shows it to a test run too): what it says, before it closes by itself
+    await p.goto(srv.base + '/#intro'); await p.locator('.mo-intro').waitFor()
+    for (const f of rulesOn(await rawText(p), 'intro (raw)')) found.add(f)
+    for (const g of await p.evaluate(domGlue)) found.add(`[intro] text glue «${g}»`)
+    for (const g of await p.evaluate(flatGlue)) found.add(`[intro] glue ${g}`)
     await home(p, srv.base)
     await scan(p, 'level-card')
     await p.locator('.level-opt').nth(1).click(); await p.waitForTimeout(300)
@@ -120,7 +130,7 @@ try {
   if (process.env.FINDINGS_OUT) (await import('node:fs')).writeFileSync(process.env.FINDINGS_OUT, [...found].join('\n'))
   await S.step('0 findings', async () => {
     assert.ok(scans > 80, `screens scanned: ${scans}`)
-    assert.deepEqual([...found], [], `${found.size} text problems:\n${[...found].slice(0, 80).join('\n')}`)
+    writeFileSync(join(SHOTS, "..", "text-scan-findings.txt"), [...found].join("\n")); assert.deepEqual([...found], [], `${found.size} text problems:\n${[...found].slice(0, 80).join("\n")}`)
   })
 } finally { await ctx.close(); await closeBrowser(); await srv.close() }
 process.exit(S.done())
