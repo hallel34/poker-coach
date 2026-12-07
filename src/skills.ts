@@ -105,7 +105,7 @@ export function typesProgress(tp: TrainerProgress, idea: IdeaId, types: string[]
   return { mastered, onTheWay, back, total, pct: total ? Math.round((100 * (mastered + onTheWay / 2)) / total) : 0 }
 }
 export function progressLabel(p: { mastered: number; onTheWay: number; total: number }): string {
-  return `${p.mastered} מתוך ${p.total} נקודות יושבות${p.onTheWay ? ` · ${p.onTheWay} בדרך` : ''}` // round 6: "מתוך", on its own line
+  return `${p.mastered} מתוך ${p.total} נקודות יושבות · ${p.onTheWay ?? 0} בדרך` // round 13 (item 9): the "בדרך" count always shows // round 6: "מתוך", on its own line
 }
 export function backLabel(back: number): string {
   return back === 1 ? 'נקודה אחת חזרה לחזרה' : `${back} נקודות חזרו לחזרה`

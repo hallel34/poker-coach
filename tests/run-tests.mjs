@@ -1307,7 +1307,8 @@ t('progress: partial credit — a type right once is "on the way" (half), master
   p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.pct], [1, 1, 38])
   assert.equal(mastery.masteryPct(tp, 'select') >= 0, true, 'masteryPct still counts mastered types only')
-  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0 מתוך 4 נקודות יושבות')
+  // round 13 (item 9): the "בדרך" count always shows, also at 0
+  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0 מתוך 4 נקודות יושבות · 0 בדרך')
 })
 t('settings: a save without reload updates the in-memory settings (setup card stays dismissed)', () => {
   const before = stakesMod2.SETTINGS.dismissedSetup

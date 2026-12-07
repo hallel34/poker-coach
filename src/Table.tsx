@@ -587,8 +587,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
                     <div className="gt-avatar" aria-hidden="true" data-initial={s.name.slice(0, 1)} style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }} />
                     {' '}<div className="gt-plate">
                       <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
-                      {' '}<Sep /><span className="st">{N.chip(s.stack)}</span>
-                      {' '}<Sep /><span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
+                      <Sep />{' '}<span className="st">{N.chip(s.stack)}</span>
+                      <Sep />{' '}<span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
                     </div>
                   </div>
                   {' '}
@@ -620,8 +620,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           {' '}<div className="gt-hero-row">
             <div className="gt-plate">
               <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
-              {' '}<Sep /><span className="st">{N.chip(hero.stack)}</span>
-              {' '}<Sep /><span className="gt-pos">{POS_SHORT[heroPos]}</span>
+              <Sep />{' '}<span className="st">{N.chip(hero.stack)}</span>
+              <Sep />{' '}<span className="gt-pos">{POS_SHORT[heroPos]}</span>
             </div>
             {' '}<HeroStacks chips={hero.stack} />
           </div>
@@ -667,7 +667,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
                 !made && pair ? <span key="pair" className="odds-made">{pair}{toEnd !== null && <> · עד הסוף <b>{toEnd}%</b></>}</span> : null,
                 odds.improveNext !== null && !made && !pair ? <span key="imp" className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span> : null,
                 (() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <span key="warn" className="odds-warn">{w}</span> : null })(),
-              ].filter(Boolean).map((el, i) => <Fragment key={i}>{i > 0 && <>{' '}<Sep t=". " /></>}{el}</Fragment>)}
+              ].filter(Boolean).map((el, i) => <Fragment key={i}>{i > 0 && <><Sep t=". " />{' '}</>}{el}</Fragment>)}
             </div>
           )
         })()}

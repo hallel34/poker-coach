@@ -255,6 +255,44 @@ try {
     console.log(`✓ item 8: one chips note per landing — «${first}»`)
     await ctx.close()
   }
+
+  if (want('9')) {
+    // ---------- item 9: text on Today, the profile, the Friday card (locked), tools, practice ----------
+    const { readerScan } = await import(new URL('./glue-scan.mjs', import.meta.url).href)
+    const { axReaderGlue } = await import(new URL('./ax-snap.mjs', import.meta.url).href)
+    const ctx = await newPlayer(false)
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message))
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.level-opt').nth(1).click(); await p.waitForTimeout(300)
+    await p.locator('.setup-card button:visible').last().click().catch(() => {}); await p.waitForTimeout(300)
+    const found = []
+    const check = async where => {
+      for (const g of [...await p.evaluate(readerScan), ...(await axReaderGlue(p)).map(x => `AX ${x}`)]) found.push(`[${where}] ${g}`)
+      // a space before a comma or a period ("ערב שישי , ראש בראש", "דיוק , נקודות")
+      const tc = await p.evaluate(() => { const c = document.querySelector('#root').cloneNode(true); c.querySelectorAll('.celebrate').forEach(x => x.remove()); return c.textContent.replace(/[⁦-⁩⁠]/g, '') })
+      for (const m of tc.matchAll(/[^\s] +[,.](?=\s|$)/g)) found.push(`[${where}] space before punctuation: «${tc.slice(Math.max(0, m.index - 20), m.index + 20)}»`)
+    }
+    // a new player: the Friday card is locked
+    if (await p.locator('.friday-entry.locked').count()) await check('path, Friday card locked'); else found.push('the locked Friday card was not on the path')
+    await p.locator('button:visible', { hasText: /^התחל$/ }).first().click()
+    await playLesson(p); await p.waitForTimeout(1500); await p.keyboard.press('Escape'); await p.waitForTimeout(1500)
+    await check('path')
+    await p.locator('.hs-pill.today-btn').first().click(); await p.waitForTimeout(800); await check('today')
+    const pc = await p.locator('.pc-id').first().textContent().catch(() => null)
+    if (pc !== null) assert.match(pc.replace(/[⁦-⁩⁠]/g, ''), /(לרמה הבאה|רמה אחרונה)\.\s+פרופיל/, `item 9: the level line and "פרופיל" are apart: «${pc}»`)
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.icon-btn[aria-label="הפרופיל שלי"]').click(); await p.waitForTimeout(800); await check('profile')
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.waitForTimeout(500); await check('tools + Friday card')
+    await p.locator('.tab-btn', { hasText: 'תרגול' }).click(); await p.waitForTimeout(500); await check('practice')
+    const lines = (await p.locator('.day-card .s').allTextContents()).filter(t => t.includes('מהנקודות יושבות'))
+    assert.ok(lines.length >= 4, `practice lines: ${lines.length}`)
+    for (const l of lines) assert.match(l, /מהנקודות יושבות · (\d+ נקודות|נקודה אחת) בדרך/, `item 9: the "בדרך" count always shows: «${l}»`)
+    assert.equal(found.length, 0, `item 9:\n${found.join('\n')}`)
+    assert.deepEqual(errs, [])
+    console.log(`✓ item 9: no glue and no space before , / . on path, Today, profile, tools (Friday card), practice; "בדרך" on every practice line (${lines[1]})`)
+    await ctx.close()
+  }
   console.log('\nsmoke-r13: all passed')
 } finally {
   await browser.close(); server.kill()

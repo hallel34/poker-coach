@@ -79,7 +79,8 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
           <span className="pc-rank">{rank.title}</span>
           {' '}<span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : 'רמה אחרונה'}</span>
         </span>
-        {' '}<span className="pc-profile"><IconUser size={18} />פרופיל</span>
+        {/* round 13 (item 9): "לרמה הבאהפרופיל" — a real ". " for anything that reads the text without the layout */}
+        <Sep t=". " />{' '}<span className="pc-profile"><IconUser size={18} />פרופיל</span>
       </button>
       {' '}<div className="stats-bar">
         <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" aria-label={joinText([`${streak} ${streakUnit(streak)}`, 'לוח החודש'])} onClick={() => setCal(true)}>
@@ -368,7 +369,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         {' '}<StatTile value={j.counters.lessons} label={unitOf(j.counters.lessons, 'שיעור', 'שיעורים')} />
         {' '}<StatTile value={j.counters.dec} label={unitOf(j.counters.dec, 'החלטה', 'החלטות')} />
         {' '}<StatTile value={acc === null ? '—' : `${acc}%`} label="דיוק באימון" />
-        {' '}<StatTile className="tile-frac" value={`${rank.done} מתוך ${rank.total}`} label={way > 0 ? `נקודות יושבות · ${N.point(way)} בדרך` : 'נקודות יושבות'} />
+        {' '}<StatTile className="tile-frac" value={`${rank.done} מתוך ${rank.total}`} label={`נקודות יושבות · ${N.point(way)} בדרך`} />
         {' '}<StatTile value={j.counters.hands} label={unitOf(j.counters.hands, 'יד שהגיעה לפלופ', 'ידיים שהגיעו לפלופ')} />
       </div>
       {' '}<h2 className="settings-h">הדרגה שלך</h2>
@@ -405,7 +406,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
             </div>
           )
         })}
-        <Sep t=" " /><div className="cb-legend"><span><i className="lg-acc" />דיוק</span>{' '}<Sep /><span><i className="lg-m" />נקודות יושבות</span></div>
+        <Sep t=" " /><div className="cb-legend"><span><i className="lg-acc" />דיוק</span><Sep />{' '}<span><i className="lg-m" />נקודות יושבות</span></div>
         <Sep t=" " /><p className="profile-note">{S.stats.explain}</p>
       </div>
 
@@ -420,7 +421,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           </div>
         ))}
       </div>
-      {' '}<Sep t=" " /><div className="cb-legend"><span><i className="lg-dec" />החלטות</span>{' '}<Sep /><span><i className="lg-acc" />מתוכן נכונות</span></div>
+      {' '}<Sep t=" " /><div className="cb-legend"><span><i className="lg-dec" />החלטות</span><Sep />{' '}<span><i className="lg-acc" />מתוכן נכונות</span></div>
       </>}
 
       {' '}<h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2>

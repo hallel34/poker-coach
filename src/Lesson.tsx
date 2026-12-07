@@ -298,7 +298,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     <div className="lesson-top">
       <button className="x-btn" onClick={onExit} aria-label="סגור"><IconClose size={22} /></button>
       {' '}<div className="pbar-track"><div className="pbar-fill" style={{ width: `${Math.min(100, Math.round(frac * 100))}%` }} /></div>
-      {' '}<Hearts n={heartsLeft} />{' '}<Sep t=". " />
+      {' '}<Hearts n={heartsLeft} /><Sep t=". " />{' '}
     </div>
   )
 
@@ -552,7 +552,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {' '}<div className="action-dock">
           <div className="dock-meta">
             <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-            {' '}<Sep />{madeNow
+            <Sep />{' '}{madeNow
               ? <span className="odds-made">{madeNow}{madeNowEnd !== null && <> · עד הסוף <b>{madeNowEnd}%</b></>}</span>
               : odds && odds.improveNext !== null
               ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>

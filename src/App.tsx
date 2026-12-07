@@ -622,14 +622,14 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
         {tools.map(x => (
           <button key={x.v} className="tool-btn" onClick={() => onTool(x.v)}>
             <span className="tool-ic">{x.icon}</span>
-            {' '}<span className="tool-text"><span className="tool-title">{x.title}</span>{' '}<Sep /><span className="tool-sub">{x.sub}</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">{x.title}</span><Sep />{' '}<span className="tool-sub">{x.sub}</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         ))}
         {/* brief task 6: the owner's companion app for running the home game (chip count + settle-up). Opens outside the app. */}
         <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
           <span className="tool-ic"><IconCards /></span>
-          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span>{' '}<Sep /><span className="tool-sub">{S.tools.nashSub}</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}</span><Sep />{' '}<span className="tool-sub">{S.tools.nashSub}</span></span>
           {' '}<span className="tool-ext-tag" aria-hidden="true"><IconExternal /></span>
           {' '}<span className="sr-only">{S.tools.opensOutside}</span>
         </a>
@@ -1122,14 +1122,14 @@ function PokioApp() {
           <FridayBanner onOpen={() => setView({ kind: 'friday' })} />
           <button className="tool-btn friday-entry" onClick={() => setView({ kind: 'friday' })}>
             <span className="tool-ic"><IconCards /></span>
-            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<Sep /><span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span><Sep />{' '}<span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         </Suspense>
       ) : (
         <button className="tool-btn friday-entry locked" disabled aria-disabled="true">
           <span className="tool-ic"><IconLock size={20} /></span>
-          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span>{' '}<Sep /><span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי</span><Sep />{' '}<span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
         </button>
       ))}
       {' '}{view.kind === 'friday' && <Suspense fallback={<ScreenLoading />}><Friday /></Suspense>}
@@ -1161,7 +1161,7 @@ function PokioApp() {
             {PATH.filter(n => n.kind === 'idea').map(n => (
               <button key={n.id} className="tool-btn hands-node" onClick={() => setView({ kind: 'hands', nodeId: n.id })}>
                 <span className="tool-ic"><IconCards /></span>
-                {' '}<span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span>{' '}<Sep /><span className="tool-sub">{n.title}</span></span>
+                {' '}<span className="tool-text"><span className="tool-title">{ideaOf(n.idea!).title}</span><Sep />{' '}<span className="tool-sub">{n.title}</span></span>
                 {' '}<IconChevron size={18} className="node-chev" />
               </button>
             ))}
@@ -1231,7 +1231,7 @@ function PokioApp() {
                   <div className="day-num">{idea.letter}</div>
                   {' '}<div>
                     <div className="t">{idea.title}</div>
-                    {' '}<div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות{way > 0 ? ` · ${N.point(way)} בדרך: עוד תשובה נכונה ביום אחר` : ''}</div>
+                    {' '}<div className="s">{idea.dayLabel} · {pct}% מהנקודות יושבות · {N.point(way)} בדרך{way > 0 ? ': עוד תשובה נכונה ביום אחר' : ''}</div>
                   </div>
                 </button>
               )
