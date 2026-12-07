@@ -359,13 +359,13 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         <PlayerAvatar avatar={j.look.avatar} pct={pct} size={84} />
         {' '}<div>
           <h1 className="page">{rank.title}</h1>
-          {' '}<div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}<Sep t=". " /></div>
+          {' '}<div className="sub" role="paragraph">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}</div>
           {/* round 13 (item 10): before any point sits, the rank is the opening one (from the onboarding answer) */}
           {rank.done === 0
-            ? <>{' '}<div className="rank-line">דרגת פתיחה: {rank.title}{rank.fromLevel ? ' (לפי מה שבחרת בהתחלה)' : ''}. נקודות יושבות מעלות אותה מכאן.</div></>
+            ? <>{' '}<div className="rank-line" role="paragraph">דרגת פתיחה: {rank.title}{rank.fromLevel ? ' (לפי מה שבחרת בהתחלה)' : ''}. נקודות יושבות מעלות אותה מכאן.</div></>
             : <>
-              {' '}<div className="rank-line">דרגת מיומנות: {rank.done} מתוך {rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
-              {rank.fromLevel && <>{' '}<div className="rank-line">הדרגה ההתחלתית לפי מה שבחרת בהתחלה. נקודות יושבות מעלות אותה מכאן.</div></>}
+              {' '}<div className="rank-line" role="paragraph">דרגת מיומנות: {rank.done} מתוך {rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
+              {rank.fromLevel && <>{' '}<div className="rank-line" role="paragraph">הדרגה ההתחלתית לפי מה שבחרת בהתחלה. נקודות יושבות מעלות אותה מכאן.</div></>}
             </>}
         </div>
       </section>
@@ -398,20 +398,20 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
 
       {' '}<h2 className="settings-h">דיוק לפי רעיון</h2>
       {' '}<div className="chart-bars">
-        {IDEAS.map(idea => {
+        <div role="list" className="cb-rows">{IDEAS.map(idea => {
           const s = stats.find(x => x.idea === idea.id)!
           const m = masteryPct(tp, idea.id)
           return (
-            <div key={idea.id} className="cb-row">
+            <div key={idea.id} className="cb-row" role="listitem">
               <span className="cb-label">{idea.title}{!ideaStarted(game.doneNodes, idea.id) && s.acc !== null && <>{' '}<small className="cg-from">· מהשולחן</small></>}</span>
               {' '}<span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m}% מהנקודות יושבות${onTheWay(tp, idea.id) > 0 ? `, ${N.point(onTheWay(tp, idea.id))} בדרך` : ''}`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 {' '}<span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
-              {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}<Sep t=". " /></span>{' '}
+              {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}</span>{' '}
             </div>
           )
-        })}
+        })}</div>
         <Sep t=" " /><div className="cb-legend"><span><i className="lg-acc" />דיוק<Sep /></span>{' '}<span><i className="lg-m" />נקודות יושבות</span></div>
         <Sep t=" " /><p className="profile-note">{S.stats.explain}</p>
       </div>

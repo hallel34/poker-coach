@@ -14,7 +14,7 @@ export function flatGlue(root) {
   // dialog / heading is read on its own. .sr-only text is read. aria-hidden and hidden things are not.
   const base = (root && document.querySelector(root)) || document.body
   const SKIP = 'script, style, svg, [aria-hidden="true"], textarea, input, select'
-  const UNIT = 'button, a[href], li, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [role="group"], [role="dialog"], [role="status"], [role="alert"], [role="note"], [role="img"], dialog, section, h1, h2, h3, h4, p, nav, header, footer, label'
+  const UNIT = 'button, a[href], li, [role="listitem"], [role="paragraph"], [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [role="group"], [role="dialog"], [role="status"], [role="alert"], [role="note"], [role="img"], dialog, section, h1, h2, h3, h4, p, nav, header, footer, label'
   let text = ''
   const borders = []
   const lone = []

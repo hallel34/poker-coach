@@ -1487,6 +1487,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .profile-stats span { font-size: 12px; color: var(--text-2); }
 .profile-note { margin: 10px 2px 0; font-size: 12.5px; color: var(--text-3); line-height: 1.55; }
 .chart-bars { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--hair); }
+.cb-rows { display: flex; flex-direction: column; gap: 10px; }
 .cb-row { display: grid; grid-template-columns: minmax(0, 7.5em) 1fr 3em; align-items: center; gap: 10px; }
 .cb-label { font-size: 13px; font-weight: 600; line-height: 1.25; }
 .cb-track { position: relative; height: 12px; border-radius: 999px; background: rgba(255, 255, 255, .06); overflow: visible; }
