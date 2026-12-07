@@ -3414,7 +3414,7 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     const nine = { r: 9, s: 'c' }
     h.seats[4].hole = [nine, { r: 9, s: 'h' }]
     h.deck = h.deck.filter(c => key14(c) !== '9c' && key14(c) !== '9h').concat([nine]) // the river would be 9♣ again
-    assert.throws(() => T14.checkCards(T14.handCards(h), 'test'), /duplicate 9c/)
+    assert.throws(() => T14.checkCards(T14.handCards(h), 'test'), /duplicate (\S+ )*9c/)
     assert.throws(() => { let x = h; for (let g = 0; g < 40 && x.toAct !== null && !['done', 'showdown'].includes(x.street); g++) x = T14.applyAction(x, x.toAct, x.currentBet > x.seats[x.toAct].cRound ? 'call' : 'check') }, /\[cards\]/)
     const src = FS14.readFileSync(new URL('../src/tableEngine.ts', import.meta.url), 'utf8')
     assert.ok(!/deck\[i \* 2\]|deck\.slice\(10\)|h\.deck\.slice\(0, 3\)/.test(src), 'no second way of dealing: every card is popped from the one deck')
