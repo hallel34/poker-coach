@@ -281,7 +281,9 @@ try {
     await playLesson(p); await p.waitForTimeout(1500); await p.keyboard.press('Escape'); await p.waitForTimeout(1500)
     await check('path')
     await p.locator('.hs-pill.today-btn').first().click(); await p.waitForTimeout(800); await check('today')
-    const pc = await p.locator('.pc-id').first().textContent().catch(() => null)
+    // table phone round: a separator's mark is CSS (::before, data-sep) — the reader gets it, textContent doesn't;
+    // read it the way the reader does
+    const pc = await p.locator('.pc-id').first().evaluate(el => { const c = el.cloneNode(true); for (const s of c.querySelectorAll('.sep-i')) s.textContent = (s.getAttribute('data-sep') ?? '') + s.textContent; return c.textContent }).catch(() => null)
     if (pc !== null) assert.match(pc.replace(/[⁦-⁩⁠]/g, ''), /(לרמה הבאה|רמה אחרונה)\.\s+פרופיל/, `item 9: the level line and "פרופיל" are apart: «${pc}»`)
     await p.goto(BASE + '/', { waitUntil: 'networkidle' })
     await p.locator('.icon-btn[aria-label="הפרופיל שלי"]').click(); await p.waitForTimeout(800); await check('profile')
