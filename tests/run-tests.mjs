@@ -3196,6 +3196,7 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   const T13 = await import('/tmp/pokertest/tableEngine.js')
   const EQ13 = await import('/tmp/pokertest/equity.js')
   const FS13 = await import('node:fs')
+  const COINS13 = await import('/tmp/pokertest/coins.js')
   const { parseCards: PC13 } = await import('/tmp/pokertest/scenarios.js')
   const table13 = (stacks, holes, board, button = 0) => { const h = T13.newHand(null, stacks, button, 1); h.banked = 0; holes.forEach((c, i) => { if (c) h.seats[i].hole = PC13(c) }); h.deck = PC13(board); return h }
   const play13 = (h, steps) => { for (const [i, k, amt] of steps) { assert.equal(h.toAct, i, `expected seat ${i}, got ${h.toAct} on ${h.street}`); h = T13.applyAction(h, i, k, undefined, undefined, amt) } return h }
@@ -3272,6 +3273,11 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     const src = new URL('../src', import.meta.url).pathname
     const hits = walk(src).filter(f => !f.endsWith('/stakes.ts')).flatMap(f => readFileSync(f, 'utf8').split('\n').map((l, i) => [f.replace(src, 'src'), i + 1, l])).filter(([, , l]) => /(?:shekel|formatShekel)\(\s*STAKE\.|shekel\([^)]*,\s*1\)/.test(l))
     assert.deepEqual(hits.map(([f, i]) => `${f}:${i}`), [])
+  })
+  t('round 13 (item 8): chips that land together are one note — "+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג"', () => {
+    const c = COINS13
+    const note = c.chipsNote([{ n: 5, why: 'על תרגול' }, { n: 20, why: 'על הישג' }, { n: 10, why: 'על הישג' }])
+    assert.deepEqual(note, { total: 35, title: '+35 צ׳יפים לחנות', sub: '5 על תרגול · 30 על הישג' })
   })
   t('round 13 (item 3): a max raise on the slider — the reported spot (big blind, 490 chips) and 3,000 hands where the player raises to the top on every street', () => {
     // the reported spot: hand 4, the player is the big blind with 490 behind, a bot opened to 30, the slider at its top

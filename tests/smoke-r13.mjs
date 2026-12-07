@@ -225,6 +225,36 @@ try {
     console.log(`✓ items 5, 6, 7 (₪100 table): ${amounts} amounts all chips/10 × 2 (incl. the blinds line); ${pairs} pair docks without "סיכוי לשפר"; no preflop coach line on the flop`)
     await ctx.close()
   }
+
+  if (want('8')) {
+    // ---------- item 8: at the table, the per-hand chips and the XP chips that land with them are ONE note ----------
+    const ctx = await newPlayer(false)
+    await ctx.addInitScript(() => { const pr = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') ?? '{}'); if (pr.botSpeed !== 'fast') localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ ...pr, botSpeed: 'fast' })) })
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message))
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
+    const clean = t => t.replace(/[⁦-⁩⁠‎‏]/g, '')
+    const notes = [], separate = []
+    for (let k = 0; k < 400 && notes.length < 2; k++) {
+      await p.waitForTimeout(150)
+      for (const t of await p.locator('.celebrate .cel-text .sr-only').allTextContents()) if (/צ׳יפ(ים)? לחנות/.test(t) && !notes.includes(clean(t))) notes.push(clean(t))
+      for (const t of await p.locator('.gt-toast').allTextContents()) if (/צ׳יפ/.test(t)) separate.push(clean(t))
+      const nxt = p.locator('.game-screen button', { hasText: /יד הבאה|חוזרים לשולחן/ })
+      if (await nxt.count()) { await nxt.first().click().catch(() => {}); continue }
+      const c = p.locator('.game-screen .actions button.call, .game-screen .actions button.check').first()
+      if (await c.count()) await c.click().catch(() => {})
+    }
+    assert.equal(separate.length, 0, `no separate chips toast at the table: ${separate}`)
+    const first = notes.find(t => /על תרגול/.test(t))
+    assert.ok(first, `a chips note with "על תרגול": ${notes.join(' | ')}`)
+    // the first full hand: 5 on practice + the XP of the first full hand, in one note, the total = the sum
+    assert.match(first, /\+(\d+) צ׳יפים לחנות · .*\d+ על תרגול/, first)
+    const total = Number(first.match(/\+(\d+) צ׳יפים/)[1]); const parts = [...first.matchAll(/(\d+) על [א-ת]/g)].map(m => Number(m[1]))
+    assert.ok(parts.length >= 2 && parts.reduce((a, b) => a + b, 0) === total, `the parts add up and there is more than one reason: ${first}`)
+    assert.deepEqual(errs, [])
+    console.log(`✓ item 8: one chips note per landing — «${first}»`)
+    await ctx.close()
+  }
   console.log('\nsmoke-r13: all passed')
 } finally {
   await browser.close(); server.kill()

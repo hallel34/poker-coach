@@ -72,23 +72,9 @@ function HeroStacks({ chips }: { chips: number }) {
   )
 }
 
-// round 4: the +5 chips for a hand played to the flop, in its own toast with the reason, so it
-// never reads as a prize for losing the hand
-// round 5: it comes 1.5s after the hand's result, titled "פרס תרגול"
-function RewardToast({ onDone }: { onDone: () => void }) {
-  const [shown, setShown] = useState(false)
-  useEffect(() => {
-    const a = window.setTimeout(() => setShown(true), 1500)
-    const t = window.setTimeout(onDone, 1500 + 4500)
-    return () => { window.clearTimeout(a); window.clearTimeout(t) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!shown) return null
-  return (
-    <div className="gt-toast" role="status" onClick={onDone}>
-      <b>{S.table.rewardTitle}</b>{' '}<Sep t=". " /><span>{S.table.reward}</span>
-    </div>
-  )
-}
+// round 4–12: the +5 chips for a hand played to the flop had their own toast here ("פרס תרגול").
+// Round 13 (item 8): they are paid in the app's one chips note, together with whatever lands with
+// them ("+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג") — App.tsx, payChips.
 
 setBotNames(botNamesFor(localNickname(), altNamesOn()))
 // "חזור לשולחן" only for someone who really sat down before (user test 2026-12-01)
@@ -133,7 +119,6 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const [showLog, setShowLog] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [coachOpen, setCoachOpen] = useState(false)
-  const [toastHand, setToastHand] = useState<number | null>(null) // the +5 chips toast was shown for this hand
   const [sizer, setSizer] = useState<{ sig: string; to: number } | null>(null) // round 3: the bet/raise slider after the flop
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const firstBot = useRef(true)
@@ -658,7 +643,6 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && h.ruleBubbleAct === h.heroActs && (h.sinceHeroAct ?? 0) === 0 && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
-        {handOver && countsAsFullHand(h as HSB) && toastHand !== h.handNo && <RewardToast key={h.handNo} onDone={() => setToastHand(h.handNo)} />}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
         {handOver && (h.handRules?.length ?? 0) > 0 && (

@@ -771,6 +771,9 @@ function PokioApp() {
       if (weekNew) n = log({ ...n, week: { ...n.week, done: true } }, `אתגר השבוע הושלם: ${ideaOf(w.idea).title}`)
       return n
     })
+    for (const a of newAch) labelXp(a.xp, 'על הישג')
+    for (const q of qs) labelXp(q.quest.xp, 'על משימת היום')
+    if (weekNew) labelXp(WEEK_XP, 'על אתגר השבוע')
     updateGame(g => ({ ...g, xp: g.xp + xp }))
     setCelebs(c => [...c, ...gain])
     play(newAch.length ? 'unlock' : 'correct')
@@ -788,11 +791,13 @@ function PokioApp() {
   const xpSettled = useRef(0)
   // round 12 (item 14): every wallet addition is shown with its reason; additions within a moment share one note
   const chipBuf = useRef<ChipNote[]>([])
+  // round 13 (item 8): where the next XP comes from (an achievement, the table…), for the chips note
+  const xpWhy = useRef<{ xp: number; why: string; at: number }[]>([])
+  const labelXp = (xp: number, why: string) => { if (xp > 0) xpWhy.current.push({ xp, why, at: Date.now() }) }
   const chipTimer = useRef<number | null>(null)
-  const payChips = (n: number, why: string, shownElsewhere = false) => {
+  const payChips = (n: number, why: string) => {
     if (n <= 0) return
     updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
-    if (shownElsewhere) return // the table's own "פרס תרגול" toast says it
     chipBuf.current.push({ n, why })
     if (chipTimer.current) window.clearTimeout(chipTimer.current)
     chipTimer.current = window.setTimeout(() => {
@@ -841,7 +846,17 @@ function PokioApp() {
     // XP a finished session already paid its chips for (or withheld them, under 60%) is not paid twice
     const paid = Math.min(gain, xpSettled.current); xpSettled.current -= paid
     updateJourney(j => recordXp(j, gain))
-    earnCoins(COINS.perXp * (gain - paid))
+    // round 13 (item 8): each part of the gain is paid under its own reason ("30 על הישג"), so the
+    // note that collects them reads "+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג"
+    let left = gain - paid
+    const now = Date.now()
+    xpWhy.current = xpWhy.current.filter(x => now - x.at < 3000)
+    while (left > 0 && xpWhy.current.length) {
+      const x = xpWhy.current[0], take = Math.min(left, x.xp)
+      earnCoins(COINS.perXp * take, x.why); left -= take; x.xp -= take
+      if (x.xp <= 0) xpWhy.current.shift()
+    }
+    earnCoins(COINS.perXp * left)
   }, [game.xp]) // eslint-disable-line react-hooks/exhaustive-deps
   // every 7 days in a row earns a streak freeze (stage 6, 2026-12-02)
   useEffect(() => {
@@ -1165,7 +1180,7 @@ function PokioApp() {
           </div>
         )}
         {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))} onHandDone={() => {
-          completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)); payChips(COINS.perHand, 'פרס תרגול', true)
+          if (!game.doneNodes.includes('table')) labelXp(TABLE_XP, 'על היד המלאה הראשונה'); completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)); payChips(COINS.perHand, 'על תרגול')
           if (view.challenge) {
             const idea = view.challenge
             setChallengeHands(h => {
