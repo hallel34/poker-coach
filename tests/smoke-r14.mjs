@@ -100,6 +100,8 @@ try {
     const persist = await p.evaluate(() => localStorage.getItem('poker-coach-persist-asked'))
     assert.match(persist ?? '', /granted|denied/, `after the first lesson the app asked for persistent storage (${persist})`)
     await openSettings(p)
+    // the line fills in once the browser answers about storage (slower on CI): wait for it, up to 8 s
+    await p.waitForFunction(() => !document.querySelector('[data-testid="storage-diag"]')?.textContent?.includes('…'), null, { timeout: 8000 }).catch(() => {})
     const diag = (await p.locator('[data-testid="storage-diag"]').innerText({ timeout: 3000 })).trim()
     assert.match(diag, /^נשמר לאחרונה: \d{1,2}:\d{2} · אחסון קבוע: (כן|לא|לא ידוע) · BUILD \S+$/, `diagnostics line: "${diag}"`)
     // the player's localStorage alone is wiped (the browser kept IndexedDB): the XP comes back
