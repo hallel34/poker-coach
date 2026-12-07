@@ -78,6 +78,25 @@ export function tableOdds(hero: CardT[], board: CardT[], cost: number | undefine
   return { price, improveNext: next, improveRiver: river, outs: o.outs }
 }
 
+// Round 13 (item 5): one pair of your own — the chance it gets better by the end (the odds chart, as
+// in tableOdds). Outs: a card of one of your ranks (trips / two pair of yours), or one that makes a
+// straight or better. A board card that only pairs the board is not counted.
+export function pairToEnd(hole: CardT[], board: CardT[]): number | null {
+  if (board.length < 3 || board.length >= 5) return null
+  const known = [...hole, ...board]
+  const used = new Set(known.map(c => `${c.r}${c.s}`))
+  let outs = 0
+  for (const s of ['s', 'h', 'd', 'c'] as CardT['s'][]) for (let r = 2; r <= 14; r++) {
+    if (used.has(`${r}${s}`)) continue
+    const cat = evaluate7([...known, { r, s }])[0]
+    if ((hole.some(c => c.r === r) && cat >= 2) || cat >= 4) outs++
+  }
+  if (!outs) return null
+  const chart = (x: number) => Math.round(Math.round(x * 1000) / 10)
+  const unseen = 52 - 2 - board.length
+  return board.length === 3 ? chart(1 - ((unseen - outs) / unseen) * ((unseen - 1 - outs) / (unseen - 1))) : chart(outs / unseen)
+}
+
 // Display only: how often your hand wins against RANDOM hands of everyone
 // still in (ties count half, like the lessons' win bars). Never looks at the
 // bots' real cards. A seeded sampler keeps the number steady between renders.

@@ -251,8 +251,10 @@ export function progress(h: HSB, lastIdx: number): HSB {
   // round 12 (item 3): the coach's line belongs to the decision it is about. It stays while the next
   // street is dealt (the action that closed a street is commented on after the cards come), and is
   // gone once one more street is dealt — before, a preflop line stayed on the flop, turn and river.
+  // Round 13 (item 6): …and now it is gone as soon as the next street is dealt — a preflop line
+  // ("אפשרי, אבל… מהסמול זה רק חצי הימור") read as advice about the flop. The rule bubble goes with it.
   h.sinceHeroAct = (h.sinceHeroAct ?? 0) + 1
-  if (h.sinceHeroAct >= 2) h.coach = ''
+  h.coach = ''
   if (h.street === 'preflop') { h.board = h.deck.slice(0, 3); h.deck = h.deck.slice(3); h.street = 'flop' }
   else if (h.street === 'flop') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'turn' }
   else if (h.street === 'turn') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'river' }
@@ -352,6 +354,20 @@ export function countsAsFullHand(h: HS): boolean {
 
 // Round 12 (item 3): with two pair or better (made with the player's own cards) the dock says what the
 // hand is and why to bet, instead of "סיכוי לשפר" — that framing is for draws.
+// Round 13 (item 5): from one pair of your own up, the dock names the hand you HAVE instead of
+// "סיכוי לשפר" (a draw's line): "יש לך זוג עשיריות (10-10) · עד הסוף 17%". A pair that sits on the
+// board only is everyone's — then this is null and a draw's line may show.
+export function ownPairLine(hole: CardT[], board: CardT[]): string | null {
+  if (board.length < 3) return null
+  const sc = evaluate7([...hole, ...board])
+  const mine = (r: number) => hole.some(c => c.r === r)
+  if (sc[0] === 1 && mine(sc[1])) return `יש לך ${describeScore(sc, hole, board)}`
+  if (sc[0] === 2) {
+    const own = [sc[1], sc[2]].filter(r => mine(r) && (hole[0].r === hole[1].r || board.some(c => c.r === r)))
+    if (own.length === 1 && new Set(board.map(c => c.r)).size < board.length) return `יש לך ${describeScore([1, own[0]], hole, board)}`
+  }
+  return null
+}
 export function madeHandLine(hole: CardT[], board: CardT[]): string | null {
   if (board.length < 3) return null
   const sc = evaluate7([...hole, ...board])
@@ -361,4 +377,9 @@ export function madeHandLine(hole: CardT[], board: CardT[]): string | null {
   if (board.length === 5 && evaluate7(board)[0] >= sc[0]) return null // the board plays
   const desc = describeScore(sc, hole, board)
   return sc[0] >= 3 ? `יש לך ${desc}, יד חזקה מאוד. כאן מהמרים בשביל ערך.` : `יש לך ${desc}, יד חזקה. כאן מהמרים בשביל ערך.`
+}
+// the lessons: only the name of the hand you have (no advice — the decision is the exercise)
+export function madeHandName(hole: CardT[], board: CardT[]): string | null {
+  const strong = madeHandLine(hole, board)
+  return strong ? strong.replace(/, יד חזקה.*$/, '') : ownPairLine(hole, board)
 }

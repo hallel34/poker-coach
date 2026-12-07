@@ -15,7 +15,7 @@ import {
 import type { DecisionInput, LeakType } from './coach'
 import { hitLine, coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
 import type { MatchSpot } from './friday/ladder'
-import { tableOdds, winVsRandom, bbDefence } from './equity'
+import { tableOdds, winVsRandom, bbDefence, pairToEnd } from './equity'
 import { play } from './sound'
 import { S } from './strings'
 import { handsEnded, N, kv } from './hebrew'
@@ -27,7 +27,7 @@ import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
+import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
 import { Sep } from './Stat'
 import { recordError } from './safeLoad'
 
@@ -655,7 +655,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
         )}
         {' '}{h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
-        {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && h.ruleBubbleAct === h.heroActs && (h.sinceHeroAct ?? 0) <= 1 && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
+        {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && h.ruleBubbleAct === h.heroActs && (h.sinceHeroAct ?? 0) === 0 && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
         {handOver && countsAsFullHand(h as HSB) && toastHand !== h.handNo && <RewardToast key={h.handNo} onDone={() => setToastHand(h.handNo)} />}
@@ -671,13 +671,17 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         {heroTurn && hero.hole && (() => {
           const odds = tableOdds(hero.hole, h.board, toCall > 0 ? toCall : undefined, pot)
           const made = madeHandLine(hero.hole, h.board) // round 12 (item 3): a made hand is not a draw
+          const pair = made ? null : ownPairLine(hero.hole, h.board)
+          const toEnd = pair ? pairToEnd(hero.hole, h.board) : null
           return (
             <div className="dock-meta gt-odds">
               {/* round 12 (items 5, 6): the pieces are joined by a real ". " for the reader, and none ends on a dangling comma */}
               {[
                 <span key="price">{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>,
                 made ? <span key="made" className="odds-made">{made}</span> : null,
-                odds.improveNext !== null && !made ? <span key="imp" className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span> : null,
+                // round 13 (item 5): one pair of your own — the hand you have, then its chance to get better by the end
+                !made && pair ? <span key="pair" className="odds-made">{pair}{toEnd !== null && <> · עד הסוף <b>{toEnd}%</b></>}</span> : null,
+                odds.improveNext !== null && !made && !pair ? <span key="imp" className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span> : null,
                 (() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <span key="warn" className="odds-warn">{w}</span> : null })(),
               ].filter(Boolean).map((el, i) => <Fragment key={i}>{i > 0 && <>{' '}<Sep t=". " /></>}{el}</Fragment>)}
             </div>

@@ -179,6 +179,52 @@ try {
     await p.evaluate(async () => { await new Promise(r => { const q = indexedDB.deleteDatabase('pokerbear-backup'); q.onsuccess = q.onerror = q.onblocked = r }) })
     await ctx.close()
   }
+
+  if (want('567')) {
+    // ---------- items 5, 6, 7 at the ₪100 table (500 chips = ₪100, factor 2) ----------
+    const { readFileSync } = await import('node:fs')
+    const KEY = readFileSync(new URL('../src/stakes.ts', import.meta.url), 'utf8').match(/SETTINGS_KEY = '([^']+)'/)[1]
+    const ctx = await newPlayer(false)
+    await ctx.addInitScript(k => {
+      const cur = JSON.parse(localStorage.getItem(k) ?? '{}'); if (cur.stakes !== 's100') localStorage.setItem(k, JSON.stringify({ ...cur, stakes: 's100', dismissedSetup: true }))
+      const pr = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') ?? '{}'); if (pr.botSpeed !== 'fast') localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ ...pr, botSpeed: 'fast' }))
+    }, KEY)
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message))
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
+    const clean = t => t.replace(/[⁦-⁩⁠‎‏]/g, '')
+    const bad = new Set(); let pairs = 0, amounts = 0, coachOnFlop = 0, sawPos = 0
+    let lastPreCoach = null
+    for (let k = 0; k < 500 && (pairs < 3 || amounts < 40 || sawPos < 2); k++) {
+      await p.waitForTimeout(150)
+      const st = await p.evaluate(() => {
+        const n = document.querySelectorAll('.game-screen .board > :not(.card-slot)').length
+        const hero = [...document.querySelectorAll('.game-screen .hero-cards .pcard, .game-screen .gt-hero .pcard')].map(e => e.getAttribute('aria-label'))
+        return { n, text: document.querySelector('.game-screen')?.innerText ?? '', dock: document.querySelector('.gt-odds')?.textContent ?? '', coach: document.querySelector('.gt-coach .gt-status-text')?.textContent ?? '', hero }
+      })
+      const text = clean(st.text)
+      // item 7: every "N צ׳יפים (₪X)" / "N (₪X)" on the table is N/10 × 2
+      for (const m of text.matchAll(/(\d+) (?:צ׳יפים |צ׳יפ )?\(₪([\d.]+)\)/g)) { amounts++; if (Math.abs(Number(m[2]) - Number(m[1]) / 5) > 0.001) bad.add(text.slice(Math.max(0, m.index - 30), m.index + m[0].length).replace(/\n/g, '⏎')) }
+      if (/סמול בליינד — שם 5 צ׳יפים|ביג בליינד — כבר שמת 10 צ׳יפים/.test(text)) sawPos++
+      // item 5: with a pair of your own or better, never "סיכוי לשפר"
+      const dock = clean(st.dock)
+      if (/יש לך זוג/.test(dock)) { pairs++; assert.ok(!/סיכוי לשפר/.test(dock), `item 5: «${dock}»`); assert.match(dock, /יש לך זוג [^·.]+( · עד הסוף \d+%)?/, dock) }
+      // item 6: a preflop coach line never stays on the flop
+      if (st.n === 0 && st.coach) lastPreCoach = st.coach
+      if (st.n >= 3 && lastPreCoach && st.coach === lastPreCoach) coachOnFlop++
+      if (st.n >= 3) lastPreCoach = null
+      const nxt = p.locator('.game-screen button', { hasText: /יד הבאה|חוזרים לשולחן/ })
+      if (await nxt.count()) { await nxt.first().click().catch(() => {}); continue }
+      const c = p.locator('.game-screen .actions button.call, .game-screen .actions button.check').first()
+      if (await c.count()) await c.click().catch(() => {})
+    }
+    assert.equal(bad.size, 0, `item 7: ₪ not chips/10 × 2:\n${[...bad].join('\n')}`)
+    assert.ok(amounts > 20 && sawPos > 0, `item 7: ${amounts} amounts checked, position line seen ${sawPos}×`)
+    assert.equal(coachOnFlop, 0, 'item 6: a preflop coach line stayed after the flop')
+    assert.deepEqual(errs, [])
+    console.log(`✓ items 5, 6, 7 (₪100 table): ${amounts} amounts all chips/10 × 2 (incl. the blinds line); ${pairs} pair docks without "סיכוי לשפר"; no preflop coach line on the flop`)
+    await ctx.close()
+  }
   console.log('\nsmoke-r13: all passed')
 } finally {
   await browser.close(); server.kill()

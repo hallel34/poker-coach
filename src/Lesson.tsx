@@ -24,7 +24,8 @@ import SpeakButton from './Speak'
 import RuleBox from './RuleBox'
 import HandDemo from './HandDemo'
 import { demoForIdea, villainOf } from './demo'
-import { equity, tableOdds } from './equity'
+import { equity, tableOdds, pairToEnd } from './equity'
+import { madeHandName, ownPairLine } from './tableEngine'
 import { EquityBar } from './Odds'
 import { play, soundEnabled } from './sound'
 import { CountUp, ShareButton } from './Journey'
@@ -490,6 +491,9 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   const boardCards = decision.board ? parseCards(decision.board) : []
   const frac = queue.length ? (handIdx + stepIdx / Math.max(1, hand.decisions.length)) / queue.length : 0
   const odds = showOdds ? tableOdds(heroCards, boardCards, decision.cost, decision.potBefore) : null
+  // round 13 (item 5): a pair of your own or better is a made hand, not a draw ("סיכוי לשפר")
+  const madeNow = showOdds ? madeHandName(heroCards, boardCards) : null
+  const madeNowEnd = madeNow && ownPairLine(heroCards, boardCards) === madeNow ? pairToEnd(heroCards, boardCards) : null
   const kindOf = (label: string) => (label.startsWith('קיפול') ? 'act-fold' : /העלאה|הימור|אול/.test(label) ? 'act-raise' : 'act-call')
   const heroBlock = (
     <div className="felt-hero">
@@ -548,7 +552,9 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {' '}<div className="action-dock">
           <div className="dock-meta">
             <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-            {' '}<Sep />{odds && odds.improveNext !== null
+            {' '}<Sep />{madeNow
+              ? <span className="odds-made">{madeNow}{madeNowEnd !== null && <> · עד הסוף <b>{madeNowEnd}%</b></>}</span>
+              : odds && odds.improveNext !== null
               ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>
               : <span className="muted">ההסבר בסוף היד</span>}
           </div>
