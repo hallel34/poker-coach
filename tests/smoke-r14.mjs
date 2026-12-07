@@ -205,8 +205,9 @@ try {
 
   await section('kicker', async () => {
     const { ctx, p } = await newPlayer()
+    // about 1 deal in 5 has the same hand type on both sides: keep going until one is checked (80 tries ≈ never misses)
     let checked = 0, seen = 0
-    for (let round = 0; round < 25 && checked < 2; round++) {
+    for (let round = 0; round < 80 && checked < 1; round++) {
       await home(p)
       await p.locator('.tab-btn', { hasText: 'תרגול' }).click(); await p.waitForTimeout(300)
       await p.locator('.day-card:not(.personal-drill)', { hasText: /יום 1 ·/ }).first().click()
