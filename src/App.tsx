@@ -349,10 +349,13 @@ function SetupCard({ onMore, onBack, onDone, simple = false }: { onMore: () => v
   const [hidden, setHiddenState] = useState(SETTINGS.dismissedSetup)
   const setHidden = (v: boolean) => { setHiddenState(v); if (v) onDone() }
   if (hidden) return null
-  // Picking a stake does not close the card: the next step ("add a game date" / "later")
-  // waits for a tap (user test 2026-12-01: it vanished on its own). A different stake
-  // reloads (amounts are scaled once, at load) and the card comes back with it selected.
-  const pick = (id: typeof STAKES[number]['id']) => { if (id !== STAKE.id) saveSettings({ stakes: id }) }
+  // Round 13 (item 11): picking the buy-in IS the answer — the card closes. A different stake is
+  // saved with the card dismissed and reloads (amounts are scaled once, at load); the same one just
+  // closes. (2026-12-01 it waited for "later"; the owner's call now: one tap ends the step.)
+  const pick = (id: typeof STAKES[number]['id']) => {
+    if (id !== STAKE.id) saveSettings({ stakes: id, dismissedSetup: true })
+    else { saveSettings({ dismissedSetup: true }, false); setHidden(true) }
+  }
   return (
     <div className="setup-card">
       <div className="ob-head">

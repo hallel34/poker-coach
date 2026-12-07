@@ -10,17 +10,21 @@ export const BOT_NAMES = ['דני', 'אבי', 'יוסי', 'רון']
 // Spare names for a bot whose name is the player's own (user test 2026-12-01: never give a bot
 // the name the player entered). The spare keeps the replaced bot's playing style (bots.ts).
 export const SPARE_NAMES = ['גדי', 'עומר', 'נועם', 'איתי', 'שחר']
-export function botNamesAvoiding(userName: string | null | undefined): string[] {
-  const words = new Set((userName ?? '').split(/[\s,.\-־]+/).filter(Boolean))
+export function botNamesAvoiding(userName: string | string[] | null | undefined): string[] {
+  const words = new Set((Array.isArray(userName) ? userName : [userName ?? '']).flatMap(x => (x ?? '').split(/[\s,.\-־]+/)).filter(Boolean))
   const spares = SPARE_NAMES.filter(n => !words.has(n))
   return BOT_NAMES.map(n => (words.has(n) ? spares.shift() ?? n : n))
 }
-export { localNickname } from './nick'
+export { localNickname, playerNames } from './nick'
 // Round 5: "יוסי" (and the others) are common names. The player can switch every bot to a spare
 // name; each seat keeps its fixed playing style (bots.ts profiles do not change, only the label).
 export const ALT_NAMES_KEY = 'poker-coach-bot-names-v1'
-export function botNamesFor(userName: string | null | undefined, alt: boolean): string[] {
-  return alt ? BOT_NAMES.map((_, i) => SPARE_NAMES[i]) : botNamesAvoiding(userName)
+export function botNamesFor(userName: string | string[] | null | undefined, alt: boolean): string[] {
+  if (!alt) return botNamesAvoiding(userName)
+  // the spare names, also never the player's own
+  const words = new Set((Array.isArray(userName) ? userName : [userName ?? '']).flatMap(x => (x ?? '').split(/[\s,.\-־]+/)).filter(Boolean))
+  const pool = [...SPARE_NAMES, ...BOT_NAMES].filter(n => !words.has(n))
+  return BOT_NAMES.map((_, i) => pool[i])
 }
 export function altNamesOn(): boolean { try { return localStorage.getItem(ALT_NAMES_KEY) === 'alt' } catch { return false } }
 let botNames = BOT_NAMES
@@ -92,7 +96,9 @@ export function winLine(seats: { name: string; hole?: CardT[] | null; allin?: bo
     const rem = p.amount - Math.floor(p.amount / p.winners.length / CHIP_UNIT) * CHIP_UNIT * p.winners.length
     if (!rem) return ''
     const who = seats[p.odd].name
-    return ` ${rem} הצ׳יפים העודפים ${who === 'אתה' ? 'לך' : `ל${who}`}, הראשון משמאל לדילר.`
+    // round 13 (item 13): "צ׳יפ עודף לאבי (משמאל לדילר)" — the smallest chip (5) that cannot be split
+    const what = rem === CHIP_UNIT ? 'צ׳יפ עודף' : `צ׳יפים עודפים (${rem})`
+    return ` ${what} ${who === 'אתה' ? 'לך' : `ל${who}`} (משמאל לדילר).`
   }
   let line: string
   if (pots.length === 1) line = resultLine(names(pots[0]), pots[0].amount, `, עם ${handsOf(pots[0])}.`) + oddLine(pots[0])

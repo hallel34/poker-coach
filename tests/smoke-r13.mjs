@@ -293,6 +293,51 @@ try {
     console.log(`✓ item 9: no glue and no space before , / . on path, Today, profile, tools (Friday card), practice; "בדרך" on every practice line (${lines[1]})`)
     await ctx.close()
   }
+
+  if (want('12')) {
+    // ---------- item 12: the player's Friday nickname is "יוסי" → the bot יוסי is renamed at the table ----------
+    const ctx = await newPlayer(false)
+    await ctx.addInitScript(() => { localStorage.setItem('pokerbear-friday-group-v1', JSON.stringify({ code: 'ABCD', day: 5, results: [], me: 'יוסי' })) })
+    const p = await ctx.newPage()
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
+    await p.waitForTimeout(800)
+    const names = (await p.locator('.game-screen .nm').allTextContents()).map(t => t.replace(/ · .*$/, '').trim())
+    assert.ok(names.length >= 4, names.join(','))
+    assert.ok(!names.includes('יוסי') && names.includes('גדי'), `item 12: the bot named like the player was renamed: ${names.join(', ')}`)
+    console.log(`✓ item 12: the player is "יוסי" (Friday nickname) → the bots are ${names.filter(n => n !== 'אתה').join(', ')}`)
+    await ctx.close()
+  }
+
+  if (want('10')) {
+    // ---------- items 11 + 10: a regular player picks ₪100 → the card closes; the profile opens at "דרגת פתיחה: שחקן מחושב" ----------
+    const ctx = await newPlayer(false)
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message))
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.level-opt').nth(2).click(); await p.waitForTimeout(300)
+    assert.ok(await p.locator('.setup-card').isVisible(), 'the buy-in card is shown')
+    await p.locator('.setup-card .stake-opt', { hasText: '₪100' }).click()
+    await p.waitForLoadState('load'); await p.locator('.pnode').first().waitFor()
+    await p.waitForTimeout(500)
+    assert.equal(await p.locator('.setup-card').count(), 0, 'item 11: choosing the buy-in closed the card')
+    const st = await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-settings-v1')))
+    assert.ok(st.stakes === 's100' && st.dismissedSetup === true, JSON.stringify(st))
+    // the same stake again (₪50 is the default): one tap closes too
+    const ctx2 = await newPlayer(false); const p2 = await ctx2.newPage()
+    await p2.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p2.locator('.level-opt').nth(1).click(); await p2.waitForTimeout(300)
+    await p2.locator('.setup-card .stake-opt.on').click(); await p2.waitForTimeout(400)
+    assert.equal(await p2.locator('.setup-card').count(), 0, 'item 11: the already-chosen buy-in closes the card too')
+    await ctx2.close()
+    console.log('✓ item 11: choosing the buy-in closes the onboarding card (a new stake, and the default one)')
+    await p.locator('.icon-btn[aria-label="הפרופיל שלי"]').click(); await p.waitForTimeout(800)
+    const prof = (await p.locator('.profile-hero').innerText()).replace(/[⁦-⁩⁠]/g, '')
+    assert.match(prof, /דרגת פתיחה: שחקן מחושב/, `item 10: ${prof}`)
+    assert.ok(!/דרגת מיומנות: 0 מתוך/.test(prof), prof)
+    assert.deepEqual(errs, [])
+    console.log('✓ item 10: no settled points yet → "דרגת פתיחה: שחקן מחושב" (from the onboarding answer)')
+    await ctx.close()
+  }
   console.log('\nsmoke-r13: all passed')
 } finally {
   await browser.close(); server.kill()

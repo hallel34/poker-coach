@@ -3239,11 +3239,11 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     if (rem) {
       const first = [...split.winners].sort((a, b) => ((a - 2 + 5) % 5) - ((b - 2 + 5) % 5))[0]
       assert.equal(split.odd, first)
-      assert.match(h.result, /הצ׳יפים העודפים .*, הראשון משמאל לדילר\./, h.result)
+      assert.match(h.result, /צ׳יפ(ים)? עודפ(ים)?( \(\d+\))? ל[א-ת]+ \(משמאל לדילר\)\./, h.result)
     }
     // a direct check of the line
     const line = T13.winLine([{ name: 'אבי', hole: PC13('2♠ 3♠') }, { name: 'דני', hole: PC13('2♥ 3♥') }], [{ amount: 245, winners: [0, 1], odd: 0 }], PC13('T♥ J♦ Q♣ K♠ A♦'))
-    assert.match(line, /אבי ודני מתחלקים בקופה: 245 צ׳יפים .*\. 5 הצ׳יפים העודפים לאבי, הראשון משמאל לדילר\./, line)
+    assert.match(line, /אבי ודני מתחלקים בקופה: 245 צ׳יפים .*\. צ׳יפ עודף לאבי \(משמאל לדילר\)\./, line)
   })
   t('round 13 (item 5): from one pair of your own up, the dock names the hand ("יש לך זוג עשיריות (10-10) · עד הסוף N%"), never "סיכוי לשפר"', () => {
     const P = x => (x ? PC13(x) : [])
@@ -3279,6 +3279,15 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     const c = COINS13
     const note = c.chipsNote([{ n: 5, why: 'על תרגול' }, { n: 20, why: 'על הישג' }, { n: 10, why: 'על הישג' }])
     assert.deepEqual(note, { total: 35, title: '+35 צ׳יפים לחנות', sub: '5 על תרגול · 30 על הישג' })
+  })
+  t('round 13 (item 12): a bot never sits under the player\'s name — it is renamed (account or Friday nickname), also with the spare names on', () => {
+    const a = T13.botNamesAvoiding(['יוסי'])
+    assert.ok(!a.includes('יוסי') && a.length === 4 && a[2] === 'גדי', a.join(','))
+    const b = T13.botNamesAvoiding(['דנה', 'רון כהן'])
+    assert.ok(!b.includes('רון'), b.join(','))
+    const c = T13.botNamesFor(['גדי'], true)
+    assert.ok(!c.includes('גדי') && new Set(c).size === 4, c.join(','))
+    assert.deepEqual(T13.botNamesFor(null, false), ['דני', 'אבי', 'יוסי', 'רון'])
   })
   t('round 13 (item 3): a max raise on the slider — the reported spot (big blind, 490 chips) and 3,000 hands where the player raises to the top on every street', () => {
     // the reported spot: hand 4, the player is the big blind with 490 behind, a bot opened to 30, the slider at its top

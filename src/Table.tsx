@@ -27,7 +27,7 @@ import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
+import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut } from './tableEngine'
 import { Sep } from './Stat'
 import { recordError } from './safeLoad'
 
@@ -76,7 +76,7 @@ function HeroStacks({ chips }: { chips: number }) {
 // Round 13 (item 8): they are paid in the app's one chips note, together with whatever lands with
 // them ("+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג") — App.tsx, payChips.
 
-setBotNames(botNamesFor(localNickname(), altNamesOn()))
+setBotNames(botNamesFor(playerNames(), altNamesOn()))
 // "חזור לשולחן" only for someone who really sat down before (user test 2026-12-01)
 const SAT_KEY = 'poker-coach-table-sat-v1'
 const satBefore = () => { try { return !!localStorage.getItem(SAT_KEY) } catch { return false } }
@@ -100,8 +100,9 @@ export interface TableMatch {
 }
 
 export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match }: { onHandDone?: () => void; onDecision?: (ok: boolean, idea: IdeaId) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
-  useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } return 0 })
-  useEffect(() => () => { if (match) { setSittingOut([]); setBotNames(botNamesFor(localNickname(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // round 13 (item 12): names are fixed again at every sit-down — a name given since (an account, a Friday group) counts
+  useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } else setBotNames(botNamesFor(playerNames(), altNamesOn())); return 0 })
+  useEffect(() => () => { if (match) { setSittingOut([]); setBotNames(botNamesFor(playerNames(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [h, setH] = useState<HSB | null>(null)
   const handDoneFired = useRef(0)
   const [rebuys, setRebuys] = useState(0)
@@ -261,7 +262,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           {!h && <>{' '}<button type="button" className="link-btn rename-bots" onClick={() => {
             const alt = !altNamesOn()
             try { if (alt) localStorage.setItem(ALT_NAMES_KEY, 'alt'); else localStorage.removeItem(ALT_NAMES_KEY) } catch { /* private mode */ }
-            setBotNames(botNamesFor(localNickname(), alt)); setNamesTick(n => n + 1)
+            setBotNames(botNamesFor(playerNames(), alt)); setNamesTick(n => n + 1)
           }}>{altNamesOn() ? 'חזרה לשמות הרגילים של השחקנים' : 'קוראים לך כמו אחד השחקנים? החלפת שמות'}</button></>}
         </div>
         {' '}{h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}

@@ -6,3 +6,12 @@ export function rememberNickname(n: string | null | undefined): void {
 export function localNickname(): string | null {
   try { return typeof localStorage === 'undefined' ? null : localStorage.getItem(NICK_KEY) } catch { return null }
 }
+
+// Round 13 (item 12): every name the player gave on this device — the account nickname and the
+// Friday group nickname. A bot never sits at the table under one of them.
+export function playerNames(): string[] {
+  const out: string[] = []
+  const n = localNickname(); if (n) out.push(n)
+  try { const g = JSON.parse(localStorage.getItem('pokerbear-friday-group-v1') ?? 'null') as { me?: string } | null; if (g?.me) out.push(g.me) } catch { /* ignore */ }
+  return out
+}

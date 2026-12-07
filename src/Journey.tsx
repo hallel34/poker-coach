@@ -359,8 +359,13 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         {' '}<div>
           <h1 className="page">{rank.title}</h1>
           {' '}<div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}</div>
-          {' '}<div className="rank-line">דרגת מיומנות: {rank.done} מתוך {rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
-          {rank.fromLevel && <>{' '}<div className="rank-line">הדרגה ההתחלתית לפי מה שבחרת בהתחלה. נקודות יושבות מעלות אותה מכאן.</div></>}
+          {/* round 13 (item 10): before any point sits, the rank is the opening one (from the onboarding answer) */}
+          {rank.done === 0
+            ? <>{' '}<div className="rank-line">דרגת פתיחה: {rank.title}{rank.fromLevel ? ' (לפי מה שבחרת בהתחלה)' : ''}. נקודות יושבות מעלות אותה מכאן.</div></>
+            : <>
+              {' '}<div className="rank-line">דרגת מיומנות: {rank.done} מתוך {rank.total} נקודות יושבות{rank.next ? ` · הדרגה הבאה "${rank.next.title}" ב־${rank.next.min}` : ''}</div>
+              {rank.fromLevel && <>{' '}<div className="rank-line">הדרגה ההתחלתית לפי מה שבחרת בהתחלה. נקודות יושבות מעלות אותה מכאן.</div></>}
+            </>}
         </div>
       </section>
 
