@@ -77,7 +77,12 @@ export async function answer(p, right = true) {
       for (let g = 0; g < 60 && (await p.locator('.mk-lines li').count()) < at + 1; g++) await p.waitForTimeout(200)
       await p.locator('.mk-stop').click()
       await p.locator('.mk-options .chip-opt').filter({ hasText: new RegExp(`^${ex.answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first().click()
-    } else await p.locator('.mk-stop').click()
+    } else {
+      // a wrong answer: stop after the mistake (late), or let the replay end. Round 13 addendum (item 7):
+      // a tap before the mistake only says "עוד לא" and grades nothing.
+      for (let g = 0; g < 80 && (await p.locator('.mk-stop').count()) && (await p.locator('.mk-lines li').count()) < at + 2; g++) await p.waitForTimeout(150)
+      if (await p.locator('.mk-stop').count()) await p.locator('.mk-stop').click()
+    }
   } else if (t === 'seat-pick') {
     await p.locator('.seat-btn').nth(right ? ex.answer : (ex.answer + 1) % ex.payload.seats).click()
   }
