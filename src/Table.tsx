@@ -1,4 +1,6 @@
-import { money, shekel } from './stakes'
+import type { IdeaId } from './scenarios'
+import { loadPrefs } from './prefs'
+import { money, shekel, fmtNum } from './stakes'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CardT, Position } from './poker'
@@ -8,21 +10,23 @@ import {
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
-import { coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
+import { hitLine, coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
 import type { MatchSpot } from './friday/ladder'
-import { tableOdds, winVsRandom } from './equity'
+import { tableOdds, winVsRandom, bbDefence } from './equity'
 import { play } from './sound'
 import { S } from './strings'
 import { handsEnded, N, kv } from './hebrew'
 import { BrandMark } from './Brand'
 import { track } from './analytics'
-import { ruleHits, addHandRule } from './coachEngine'
+import { ruleHits, addHandRule, limpCallWhy, isStrongCaller } from './coachEngine'
 import { whyFacts, whyLines } from './why'
 import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
+import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
+import { Sep } from './Stat'
+import { recordError } from './safeLoad'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -106,7 +110,7 @@ export interface TableMatch {
   onExit: () => void
 }
 
-export default function Table({ onHandDone, sound, returning = false, goal, match }: { onHandDone?: () => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
+export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match }: { onHandDone?: () => void; onDecision?: (ok: boolean, idea: IdeaId) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
   useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } return 0 })
   useEffect(() => () => { if (match) { setSittingOut([]); setBotNames(botNamesFor(localNickname(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [h, setH] = useState<HSB | null>(null)
@@ -129,6 +133,9 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const [toastHand, setToastHand] = useState<number | null>(null) // the +5 chips toast was shown for this hand
   const [sizer, setSizer] = useState<{ sig: string; to: number } | null>(null) // round 3: the bet/raise slider after the flop
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const firstBot = useRef(true)
+  const heroAt = useRef(Date.now())
+  const defCache = useRef<{ key: string; ok: boolean }>({ key: '', ok: false })
 
   const start = () => {
     track('table_sit', { returning })
@@ -138,11 +145,33 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     const stacks = h ? h.seats.map(s => s.stack) : [500, 500, 500, 500, 500]
     const button = h ? (h.button + 1) % 5 : 0
     const handNo = h ? h.handNo + 1 : 1
-    const base = newHand(h, stacks, button, handNo) as HSB
+    let base: HSB
+    try { base = newHand(h, stacks, button, handNo) as HSB }
+    catch (e) {
+      // round 7: "יד הבאה" must always deal — log the state and start clean rather than freeze
+      console.error('[table] next hand failed', e, h && JSON.stringify({ handNo: h.handNo, street: h.street, toAct: h.toAct, seats: h.seats.map(x => [x.stack, x.folded, x.allin]) }))
+      base = newHand(null, stacks.map(x => (x < 10 ? 500 : x)), button, handNo) as HSB
+    }
     base.banked = 0
-    // if action settles immediately (rare), progress
     setH(base)
   }
+
+  // round 7 watchdog: a hand that is not over must always have someone able to act. If nothing moves
+  // for 3 s while it is not the player's turn (bots act after ≤ 0.45 s), log the state and deal again.
+  useEffect(() => {
+    if (!h || !seated) return
+    if (h.street === 'done' || h.street === 'showdown') return
+    const who = h.toAct === null ? null : h.seats[h.toAct]
+    if (who && who.isHero && !who.folded && !who.allin) return // waiting for the player is fine
+    const t = window.setTimeout(() => {
+      console.error('[table watchdog] no progress for 3s — dealing again', JSON.stringify({ handNo: h.handNo, street: h.street, toAct: h.toAct, currentBet: h.currentBet, seats: h.seats.map(x => ({ n: x.name, st: x.stack, c: x.cRound, f: x.folded, a: x.allin, acted: x.acted })) }))
+      const stacks = h.seats.map(x => x.stack + (x.inv ?? x.cRound)) // everyone gets back what they put in this hand
+      const base = newHand(h, stacks.map((x, i) => (i > 0 && x < 10 ? 500 : x)), (h.button + 1) % 5, h.handNo + 1) as HSB
+      base.banked = 0
+      setH(base)
+    }, 3000)
+    return () => window.clearTimeout(t)
+  }, [h, seated])
 
   // the game screen covers the page: lock the page behind it
   useEffect(() => {
@@ -195,13 +224,24 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   useEffect(() => {
     if (!h || h.toAct === null) return
     const idx = h.toAct
-    if (h.seats[idx].isHero) return
+    if (h.seats[idx].isHero) { firstBot.current = true; return }
+    // round 8: the wait after the player's move is capped at 1.2 s for the whole orbit — the first
+    // bot "thinks" 450 ms, each next one 250 ms (4 bots = 1.2 s), with "X חושב…" on screen.
+    // round 9: each bot "thinks" 0.6–0.9 s (normal) or 0.2–0.3 s (fast, "מהירות בוטים" in המשחק שלי),
+    // and the whole wait from the player's tap until the player can act again stays under 2.5 s
+    const fast = loadPrefs().botSpeed === 'fast'
+    const want = fast ? (firstBot.current ? 300 : 200) : (firstBot.current ? 900 : 600)
+    const left = BOT_BUDGET_MS - (Date.now() - heroAt.current)
+    // a street that ends mid-orbit brings more bots before the player: once the budget is spent each
+    // one only shows its move (60 ms), so the whole wait stays inside it
+    const ms = left <= 0 ? 60 : Math.max(60, Math.min(want, left / Math.max(1, botsBeforeHero(h, idx))))
+    firstBot.current = false
     timer.current = setTimeout(() => {
       setH(prev => {
         if (!prev || prev.toAct !== idx) return prev
         return applyAction(prev, idx, botDecide(prev, idx))
       })
-    }, 620)
+    }, ms)
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [h])
 
@@ -223,7 +263,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
         <div className="drill">
           <h3>שולחן אימון — 5 שחקנים</h3>
           {/* 2–3 short lines (user test 2026-12-01: the intro was a wall of text) */}
-          <p className="q-text table-intro">{S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
+          <p className="q-text table-intro">{/* round 6: the starting stacks are true only before hand 1 */}{h && h.handNo > 1 ? S.table.introLater(namesHe(currentBotNames())) : S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
           {' '}<button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>
           {/* round 5: a bot with the player's own name — one tap gives every bot another name (same styles) */}
           {!h && <>{' '}<button type="button" className="link-btn rename-bots" onClick={() => {
@@ -243,12 +283,15 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const heroPos = posOf(0, h.button)
   const oppsIn = h.seats.filter(x => !x.isHero && !x.folded).length
   const winKey = `${h.handNo}|${h.board.length}|${oppsIn}|${hero.folded}`
-  if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn) : null }
+  if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn, h.board.length === 0 ? 5000 : 2000) : null }
   const winPct = winCache.current.pct
   if (handStart.current.hand !== h.handNo) handStart.current = { hand: h.handNo, stacks: h.seats.map(x => x.stack + x.cRound) }
 
-  const coachFor = (kind: string): string => {
+  // round 6: the coach quotes the amount the hero actually chose, not a default 30
+  const coachFor = (kind: string, amount?: number): string => {
     if (h.street !== 'preflop') return ''
+    const chipsAt = (c: number) => `${c} צ׳יפים (₪${fmtNum(c / 10)})` // base ₪: money() scales it
+    const to = chipsAt(amount ?? 30)
     const cls = handClass(hero.hole![0], hero.hole![1])
     const plain = handPlain(hero.hole![0], hero.hole![1])
     // --- Big blind, nobody raised: checking is free and often correct ---
@@ -256,7 +299,9 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
       const strong = inOpenRange(cls, 'bb')
       if (kind === 'check') return strong
         ? `✓ מאמן: צ׳ק בסדר גמור — כבר שמת 10 צ׳יפים (₪1) ואתה רואה פלופ בחינם; עם ${plain} אפשר גם להעלות, אבל לא חייבים.`
-        : `✓ מאמן: צ׳ק נכון — כבר שמת 10 צ׳יפים (₪1), אז עם ${plain} פשוט רואים פלופ בחינם ולא שמים עוד כסף על יד בינונית.`
+        : inOpenRange(cls, 'btn')
+          ? `✓ מאמן: צ׳ק נכון — כבר שמת 10 צ׳יפים (₪1), אז עם ${plain} פשוט רואים פלופ בחינם ולא שמים עוד כסף על יד בינונית.`
+          : `✓ מאמן: צ׳ק נכון — ${plain} היא יד חלשה, אבל הצ׳ק בחינם: כבר שמת 10 צ׳יפים (₪1) ורואים פלופ בלי לשים עוד.`
       if (kind === 'raise') return strong
         ? `✓ מאמן: העלאה טובה — ${plain} חזקה מספיק כדי לקחת את ההובלה גם ממקום ההימור החובה הגדול.`
         : `✗ מאמן: חבל על הכסף — עם ${plain} ממקום ההימור החובה הגדול לא מעלים; צ׳ק היה נותן לך פלופ בחינם.`
@@ -266,9 +311,18 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     if (h.currentBet <= 10) {
       const inR = inOpenRange(cls, heroPos)
       if (kind === 'raise') return inR
-        ? `✓ מאמן: העלאה נכונה — ${plain} היא יד שמשחקים מהמקום הזה, והעלאה ל־30 צ׳יפים (₪3) לוקחת את ההובלה.`
+        ? `✓ מאמן: העלאה נכונה — ${plain} היא יד שמשחקים מהמקום הזה, והעלאה ל־${to} לוקחת את ההובלה.`
         : `✗ מאמן: זו העלאה רופפת — ${plain} חלשה מדי למקום הזה, וקיפול היה חוסך לך כסף.`
-      if (kind === 'call') return `✗ מאמן: לא נכנסים ככה — עם ${plain} או שמעלים ל־30 צ׳יפים (₪3) או שמקפלים; רק להשלים ל־10 צ׳יפים (₪1) מוותר על ההובלה ומזמין את כולם פנימה.`
+      if (kind === 'call') {
+        // rounds 7–8: three levels — ok ("אפשרי, אבל…") costs no heart and is not a session mistake
+        const why = limpCallWhy(cls, heroPos, limpers)
+        const many = limpers === 1 ? 'שחקן אחד כבר בקופה' : `${limpers} שחקנים כבר בקופה`
+        if (why === 'sb') return `• מאמן: אפשרי, אבל… מהסמול זה רק חצי הימור ויש ${limpers} שחקנים בקופה, אז ${plain} שווה את המחיר. רק אל תתאהב ביד אם הפלופ לא עוזר.`
+        if (why === 'strong') return `• מאמן: אפשרי, אבל להעלות עדיף. ${plain} היא יד כזאת שרוצה קופה גדולה: העלאה ל־${chipsAt(30 + 10 * limpers)} בונה אותה ומורידה את מספר היריבים.`
+        if (why === 'late') return `• מאמן: אפשרי, אבל… ${many} ואתה מדבר מאוחר, אז השלמה עם ${plain} זולה ומחכה לפגיעה גדולה.${inOpenRange(cls, heroPos) ? ` מהמקום הזה אפשר גם להעלות ל־${chipsAt(30 + 10 * limpers)} ולקחת את ההובלה.` : ''}`
+        if (why === 'pairs') return `• מאמן: אפשרי, אבל… ${many}, אז זוג קטן נכנס במחיר נמוך ומחכה לשלישייה. אם היא לא מגיעה בפלופ, משחררים.`
+        return `✗ מאמן: לא נכנסים ככה — עם ${plain} או שמעלים ל־${chipsAt(30 + 10 * limpers)} או שמקפלים; רק להשלים ל־10 צ׳יפים (₪1) מוותר על ההובלה ומזמין את כולם פנימה.`
+      }
       if (kind === 'check') return inR
         ? `✗ מאמן: פספסת הזדמנות — ${plain} שווה העלאה ל־30 צ׳יפים (₪3) מהמקום הזה, וצ׳ק מוותר על ההובלה בחינם.`
         : `✓ מאמן: צ׳ק סביר — ${plain} לא מספיק טובה להעלאה מהמקום הזה.`
@@ -286,7 +340,14 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
       if (rec === 'call') return `✓ מאמן: קריאה נכונה — ${plain} מספיק טובה כדי לראות פלופ מול ההעלאה שלו, במיוחד אם תפגע חזק.`
       return `✓ מאמן: העלאה נכונה — ${plain} היא מהידיים הכי חזקות שיש, ואיתן לוקחים את ההובלה ולא רק משלמים.`
     }
-    if (rec === 'fold') return `✗ מאמן: המהלך הנכון הוא לקפל — ${plain} חלשה מדי מול העלאה, ורוב הפעמים שתפגע באס או במלך, למישהו יהיה אותו זוג עם קלף שני חזק משלך.`
+    // round 7 (b): the big blind closes the action — judged against the OPENER'S range, not random hands
+    if (mine === 'call' && rec === 'fold' && heroPos === 'bb' && h.raises === 1) {
+      const d = bbDefence(hero.hole!, toCall, pot, raiserPos)
+      if (d.ok) return `✓ מאמן: הגנה נכונה מהביג בליינד — כבר שמת 10 צ׳יפים, וצריך לנצח רק ${d.need}% מהפעמים. ${plain} מנצחת בערך ${d.eq}% מול הידיים שפותחים איתן מהמקום שלו.`
+    }
+    // round 7 (c): a strong hand that calls where the re-raise was best — playable, not a mistake
+    if (mine === 'call' && rec === '3bet' && isStrongCaller(cls)) return `• מאמן: אפשרי, אבל להעלות עדיף. ${plain} חזקה מספיק להעלאה חוזרת, שבונה קופה ליד חזקה. גם לשלם זה לא טעות.`
+    if (rec === 'fold') return `✗ מאמן: המהלך הנכון הוא לקפל — ${plain} חלשה מדי מול העלאה, ${hitLine(hero.hole!)}`
     if (rec === 'call') return `✗ מאמן: המהלך הנכון הוא לשלם ולהישאר — ${plain} מספיק טובה לראות פלופ מול ההעלאה שלו, במיוחד אם תפגע חזק.`
     return `✗ מאמן: המהלך הנכון הוא להעלות מעליו — ${plain} היא מהידיים הכי חזקות שיש, ורק לשלם איתה מבזבז את הכוח שלה.`
   }
@@ -302,7 +363,17 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
     heroIn: hero.cRound,
     pos: heroPos,
     raiserPos: h.raises > 0 && h.currentBet >= 90 ? 'early' : 'co',
+    limpers: h.street === 'preflop' && h.currentBet <= 10 ? h.seats.filter(x => !x.isHero && !x.folded && x.acted && x.cRound === 10).length : 0,
+    defendOk: defendOk(),
   })
+  // round 7: the big blind facing exactly one raise, judged against the opener's range
+  const defendOk = () => {
+    if (!(h.street === 'preflop' && heroPos === 'bb' && h.raises === 1 && toCall > 0)) return false
+    const rp = h.currentBet >= 90 ? 'early' : 'co'
+    const k = `${h.handNo}|${toCall}|${pot}|${rp}` // round 8: once per spot, not on every render
+    if (defCache.current.key !== k) defCache.current = { key: k, ok: bbDefence(hero.hole!, toCall, pot, rp).ok }
+    return defCache.current.ok
+  }
 
   // the same decision in coachEngine terms (who is still in, who bet, how many limped)
   const ruleSpot = (kind: CoachSpot['kind'], amount?: number): CoachSpot => {
@@ -317,29 +388,50 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
       opponents: h.seats.filter(x => !x.isHero && !x.folded).map(x => botBaseName(x.name)),
       bettor: bettor ? botBaseName(bettor.name) : undefined,
       allIn: kind === 'shove' || (kind === 'call' && toCall >= hero.stack),
+      defendOk: kind === 'call' && defendOk(),
     }
   }
 
+  // round 9: which of the five ideas this table decision trains ("דיוק לפי רעיון" in the profile)
+  const decisionIdea = (kind: string): IdeaId => {
+    const [a, b] = hero.hole!
+    const weakAce = (a.r === 14 || b.r === 14) && Math.min(a.r, b.r) <= 9 && a.r !== b.r
+    if (h.street === 'preflop') {
+      if (h.raises > 0 && h.currentBet > 10 && !(heroPos === 'bb' && h.currentBet <= 10)) return weakAce ? 'weakace' : 'reads'
+      if (weakAce) return 'weakace'
+      return kind === 'raise' ? 'raise' : 'select'
+    }
+    return estimateOuts([a, b], h.board).outs > 0 && h.board.length < 5 ? 'draws' : weakAce ? 'weakace' : 'reads'
+  }
+  // Round 11 (item 2): "צ׳ק" did not move the hand on the tester's phone. Whatever the cause, a tap must
+  // always play the move: everything around it (the coach line, the leak tally, the profile, the smart
+  // rules, a ladder match) runs inside try — if one of them throws on this device's data, the error is
+  // kept for "המשחק שלי" and the move is still applied. Before, one exception there swallowed the tap.
   const act = (kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', amount?: number) => {
     setSizer(null)
-    const line = coachFor(kind)
+    heroAt.current = Date.now() // round 9: the bots' wait is counted from this tap
+    const guard = <T,>(what: string, f: () => T, fallback: T): T => { try { return f() } catch (e) { recordError(e, `table ${kind}: ${what}`); console.error('[table]', what, e); return fallback } }
+    const line = guard('coach', () => coachFor(kind, kind === 'raise' ? amount : undefined), '')
     // Session leak tally: classify the decision BEFORE it is applied.
-    const leak = classifyLeak(decisionInput(), kind)
+    const leak = guard('leak', () => classifyLeak(decisionInput(), kind), null)
     if (leak) setLeaks(prev => ({ ...prev, [leak]: (prev[leak] ?? 0) + 1 }))
+    // round 8: every table decision counts in the profile. Preflop: the coach's mark (✗ = mistake;
+    // ✓ and "אפשרי, אבל…" are not). After the flop: the same leak tally the session summary uses.
+    guard('profile', () => onDecision?.(line ? !line.startsWith('✗') : !leak, decisionIdea(kind)), undefined)
     const postLine = leak && h.street !== 'preflop' && !h.postMistake ? LEAK_TAKEAWAY[leak] : undefined
     // the smart rules this decision touches (coachEngine.ts): one bubble a hand, ≤ 2 rules in the summary
-    const hits = h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river' ? ruleHits(ruleSpot(kind, amount)) : []
-    if (match && hero.hole) {
-      const made = h.board.length ? madeHandInfo(hero.hole, h.board) : { cat: 0, topPair: false }
+    const hits = guard('rules', () => (h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river' ? ruleHits(ruleSpot(kind, amount)) : []), [] as ReturnType<typeof ruleHits>)
+    if (match && hero.hole) guard('match', () => {
+      const made = h.board.length ? madeHandInfo(hero.hole!, h.board) : { cat: 0, topPair: false }
       const vi = h.seats.findIndex(x => x.name === match.villain)
       const bettor = h.seats.find(x => !x.isHero && !x.folded && h.currentBet > 0 && x.cRound === h.currentBet)
       match.onDecision({
         street: h.street as MatchSpot['street'], kind, cat: made.cat, topPair: !!made.topPair,
-        outs: h.board.length >= 3 && h.board.length < 5 ? estimateOuts(hero.hole, h.board).outs : 0,
+        outs: h.board.length >= 3 && h.board.length < 5 ? estimateOuts(hero.hole!, h.board).outs : 0,
         facing: toCall > 0, vsChar: !!bettor && bettor.name === match.villain, charIn: vi > 0 && !h.seats[vi].folded,
         leak: !!leak, mistake: hits.some(x => x.kind === 'mistake') || line.startsWith('✗'),
       })
-    }
+    }, undefined)
     setH(prev => {
       if (!prev) return prev
       const next = applyAction(prev, 0, kind, line || undefined, postLine, amount)
@@ -356,6 +448,8 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const sizeSig = `${h.handNo}|${h.street}|${h.currentBet}`
   const maxTo = hero.cRound + hero.stack
   const minTo = Math.min(maxTo, minRaiseTo(h))
+  // round 6: the last step of the slider is always "all your chips" (235 is reachable, not just 230)
+  const rangeTop = minTo + Math.ceil((maxTo - minTo) / 10) * 10
   const r10 = (x: number) => Math.min(maxTo, Math.max(minTo, Math.round(x / 10) * 10))
   const facingBet = toCall > 0
   // before the flop (the owner's call, 2026-12-05): the raise is picked too. Nobody raised: 3 big
@@ -442,14 +536,16 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
   const seatPos = (p: { x: number; y: number }) => ({ left: `clamp(72px, ${p.x}%, calc(100% - 72px))`, top: `${p.y}%` })
   const POS_SHORT: Record<Position, string> = { early: 'ראשון לדבר', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
   const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : t.includes('שילם') ? 'call' : 'check'
-  const isWinner = (i: number) => handOver && h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity)
+  // round 8: a winner is someone who won a contested pot — not anyone whose stack grew (an uncalled
+  // bet that came back is not a win)
+  const isWinner = (i: number) => handOver && (h.potsWon ? h.potsWon.some(p => p.winners.includes(i)) : h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity))
   const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null
 
   return (
     <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
         <button className="x-btn" onClick={() => (match ? match.onExit() : setSeated(false))} aria-label="יציאה מהשולחן"><IconClose size={20} /></button>
-        {' '}<div className="gt-title">{match ? <>{match.title} <span>· יד {Math.min(match.handNo, match.of)}/{match.of} · {STREET_TITLE[h.street]}</span></> : goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
+        {' '}<div className="gt-title" role="group" aria-label={match ? `${match.title}, יד ${Math.min(match.handNo, match.of)} מתוך ${match.of}, ${STREET_TITLE[h.street]}` : goal ? `אתגר היחידה, ${Math.min(goal.done, goal.of)} מתוך ${goal.of} ידיים מלאות` : `שולחן אימון, יד ${h.handNo}, ${STREET_TITLE[h.street]}`}>{match ? <>{match.title} <span>· יד {Math.min(match.handNo, match.of)}/{match.of} · {STREET_TITLE[h.street]}</span></> : goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
         {' '}{sound && <button className="icon-btn gt-sound" onClick={sound.toggle} aria-pressed={sound.on} aria-label={sound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}>{sound.on ? <IconSpeaker size={19} /> : <IconMute size={19} />}</button>}
         <button className="gt-chipbtn" onClick={() => setShowLog(true)}>היסטוריה</button>
       </div>
@@ -460,7 +556,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
 
         <div className="gt-center" key={`c-${h.handNo}`}>
           {handOver && pot === 0
-            ? <div className="pot-line won">{(() => { const w = h.seats.map((x, i) => (isWinner(i) ? x.name : '')).filter(Boolean); const amt = h.finalPot ? ` (${h.finalPot} צ׳יפים, ${shekel(h.finalPot / 10)})` : ''; return w.length === 1 && w[0] === 'אתה' ? `הקופה שלך${amt}` : w.length ? `הקופה${amt} עברה ל${namesHe(w.map(n => (n === 'אתה' ? 'ך' : n)))}` : 'היד נגמרה' })()}</div>
+            ? <div className="pot-line won">{potLine(h.seats, h.potsWon ?? [], c => `${c} צ׳יפים, ${shekel(c / 10)}`)}</div>
             : <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>}
           {' '}<div className="board" dir="ltr">
             {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}
@@ -490,8 +586,8 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
                     <div className="gt-avatar" aria-hidden="true" data-initial={s.name.slice(0, 1)} style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }} />
                     {' '}<div className="gt-plate">
                       <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
-                      {' '}<span className="st">{N.chip(s.stack)}</span>
-                      {' '}<span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
+                      {' '}<Sep /><span className="st">{N.chip(s.stack)}</span>
+                      {' '}<Sep /><span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
                     </div>
                   </div>
                   {' '}
@@ -508,7 +604,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
         })}
 
         {/* you: cards above, your plate below (never overlapping), chips beside it */}
-        <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
+        <Sep /><div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
           {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
@@ -516,15 +612,15 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
               <>{' '}<span className="gt-odds-tag" dir="rtl">
                 <span className="ot-hand">{h.board.length ? describeHeroHand(hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
                 {' '}{!handOver && winPct !== null && <>{' '}</>}
-                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות`}</small></span>}
+                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות · ממוצע לשחקן ${Math.round(100 / (oppsIn + 1))}%`}</small></span>}
               </span></>
             )}
           </div>
           {' '}<div className="gt-hero-row">
             <div className="gt-plate">
               <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
-              {' '}<span className="st">{N.chip(hero.stack)}</span>
-              {' '}<span className="gt-pos">{POS_SHORT[heroPos]}</span>
+              {' '}<Sep /><span className="st">{N.chip(hero.stack)}</span>
+              {' '}<Sep /><span className="gt-pos">{POS_SHORT[heroPos]}</span>
             </div>
             {' '}<HeroStacks chips={hero.stack} />
           </div>
@@ -561,7 +657,7 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
           return (
             <div className="dock-meta gt-odds">
               <span>{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{' '}{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-              {' '}{odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
+              {' '}<Sep />{odds.improveNext !== null && <>{' '}<span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span></>}
               {(() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <>{' '}<span className="odds-warn">{w}</span></> : null })()}
             </div>
           )
@@ -573,12 +669,12 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
             {' '}<div className="sizer-chips" dir="ltr">
               {sizeShortcuts.map(c => <button key={c.label} type="button" className={`chip-opt${sizing === c.to ? ' on' : ''}`} aria-pressed={sizing === c.to} onClick={() => { setSizer({ sig: sizeSig, to: c.to }); play('chip') }}>{c.label}</button>)}
             </div>
-            {' '}<input className="gt-bet-range" type="range" dir="ltr" min={minTo} max={maxTo} step={10} value={sizing}
+            {' '}<input className="gt-bet-range" type="range" dir="ltr" min={minTo} max={rangeTop} step={10} value={Math.min(sizing, rangeTop)}
               aria-label={facingBet || pre ? 'להעלות ל־' : 'להמר'} aria-valuetext={`${sizing} צ׳יפים`}
-              onChange={e => setSizer({ sig: sizeSig, to: Number(e.target.value) })} />
+              onChange={e => setSizer({ sig: sizeSig, to: Math.min(maxTo, Number(e.target.value)) })} />
             {' '}<div className="sizer-btns">
               <button type="button" className="check" onClick={() => setSizer(null)}>ביטול</button>
-              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= maxTo ? `אול־אין (${maxTo})` : facingBet || pre ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
+              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= maxTo ? `אול־אין ${maxTo}` : facingBet || pre ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
             </div>
           </div>
         )}
@@ -644,6 +740,17 @@ export default function Table({ onHandDone, sound, returning = false, goal, matc
 }
 
 // One smart-rule bubble (coachEngine.ts): the rule's title and sentence, and its reason behind "למה?".
+// round 9: how many bots act, from this one, before it is the player's turn again (or the street ends)
+const BOT_BUDGET_MS = 2000 // + dealing / render: the player waits ≤ 2.5 s from a tap to the next button
+function botsBeforeHero(h: { seats: { isHero?: boolean; folded: boolean; allin?: boolean }[] }, from: number): number {
+  let n = 0
+  for (let k = 0; k < h.seats.length; k++) {
+    const s = h.seats[(from + k) % h.seats.length]
+    if (s.isHero) break
+    if (!s.folded && !s.allin) n++
+  }
+  return n
+}
 // No coach name or picture (the owner's notes).
 function RuleBubble({ id }: { id: string }) {
   const r = RULE_BY_ID[id]

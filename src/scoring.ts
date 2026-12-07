@@ -1,3 +1,4 @@
+import { heartCost } from './heartPolicy'
 // One place for how a lesson hand is scored (user test 2026-12-01, stage 1). Pure, unit-tested.
 // - A decision is right or wrong; that never depends on how the cards fell.
 // - Hearts are about trust, not luck: a wrong decision in a hand the player WON costs no heart
@@ -32,13 +33,14 @@ export function scoreHand(recs: ScoredRecord[], opts: { gentleSizing?: boolean }
   const correct = recs.filter(r => r.action.correct).length
   const wrong = recs.length - correct
   const won = handWon(recs)
-  const forgivenSizing = opts.gentleSizing ? recs.filter(isSizingMiss).length : 0
-  const hearts = won ? 0 : Math.max(0, wrong - forgivenSizing)
+  void opts // round 6: no beginner exception any more — one heart rule for the whole app
+  const hearts = recs.reduce((n, r) => n + heartCost({ kind: 'hand-decision', correct: r.action.correct }), 0)
+  const forgivenSizing = 0
   const un = recs.filter(r => !r.decision.type)
   return {
     decisions: recs.length, correct, wrong, hearts,
     luckyWin: won && wrong > 0,
-    forgivenSizing: won ? 0 : Math.min(wrong, forgivenSizing),
+    forgivenSizing,
     untyped: { decisions: un.length, correct: un.filter(r => r.action.correct).length },
   }
 }

@@ -6,7 +6,7 @@
 import type { Exercise, ExerciseType, Explanation } from '../exercises/model'
 import { interleave, hasAdjacentRepeat, rngFrom, shuffled, pick } from '../exercises/model'
 import type { ActKind, DecisionPayload, BetSizePayload, BetSizeAnswer, FillPayload, MatchPayload, MistakePayload, PotOddsPayload, SeatPayload } from '../exercises/gen'
-import { seatAnswer } from '../exercises/gen'
+import { seatAnswer, genWhoWins } from '../exercises/gen'
 import { parseCards } from '../scenarios'
 import { STAKE } from '../stakes'
 import type { SmartRule } from './smartRules'
@@ -52,14 +52,14 @@ export const SECOND: Record<string, SecondSpec> = {
   'CBET-07': { kind: 'story', title: 'כמה היד הזאת שווה?', lines: ['יש לך זוג עליון עם קיקר בינוני.', 'הימרת {bb*10} בפלופ, בלי לחשוב כמה היד שווה.', 'הבחירה: בטרן עוד {bb*25}.', 'בריבר נשארת עם כל הערימה בפנים, ויד בינונית.'], mistake: 2, options: ['לבחור גודל שמכניס בערך את השווי של היד עד הסוף', 'בט של {bb*25}', 'אול־אין'], point: 'קודם שואלים כמה היד שווה, ומכוונים את הגדלים לשם.' },
 
   'VALUE-01': { kind: 'swipe', situation: 'בפלופ שניכם עשיתם צ׳ק. בטרן שחקן הפנאי שוב עושה צ׳ק.', hero: '8♥ 7♥', board: '8♠ 8♦ 3♣ K♦', pot: 7, call: 'צ׳ק', raise: 'בט {bb*5}', answer: 'raise', point: 'מול שחקן פנאי עם יד חזקה מאוד אתה שם את הכסף בעצמך.' },
-  'VALUE-02': { kind: 'swipe', situation: 'היריב עשה קול בפלופ ובטרן, ועכשיו בריבר עשה צ׳ק.', hero: 'A♠ K♣', board: 'K♣ 9♦ 4♠ 2♥ 6♣', pot: 20, call: 'צ׳ק', raise: 'בט {bb*8}', answer: 'raise', point: 'היד שלך מפסידה רק למפלצות שהוא היה מעלה איתן קודם, אז מהמרים לערך.' },
+  'VALUE-02': { kind: 'swipe', situation: 'היריב עשה קול בפלופ ובטרן, ועכשיו בריבר עשה צ׳ק.', hero: 'A♠ K♥', board: 'K♣ 9♦ 4♠ 2♥ 6♣', pot: 20, call: 'צ׳ק', raise: 'בט {bb*8}', answer: 'raise', point: 'היד שלך מפסידה רק למפלצות שהוא היה מעלה איתן קודם, אז מהמרים לערך.' },
   'VALUE-03': { kind: 'size', situation: 'הריבר מפחיד, ובקופה {bb*20}. יש לך זוג עליון, והיריב עשה צ׳ק.', hero: 'A♦ K♣', board: 'K♠ 10♥ 6♥ 2♣ 9♥', pot: 20, band: [0.33, 0.5], point: 'בריבר מפחיד, שליש עד חצי קופה: גודל שזוגות חלשים יכולים לשלם.' },
   'VALUE-04': { kind: 'swipe', situation: 'הריבר, והיריב עשה צ׳ק אליך.', hero: '7♠ 7♣', board: 'A♠ K♦ Q♣ J♥ 2♦', pot: 12, call: 'צ׳ק', raise: 'בט {bb*6}', answer: 'call', point: 'אף יד גרועה מזוג 7 לא תשלם על הלוח הזה, ולכן עושים צ׳ק.' },
   'VALUE-05': { kind: 'swipe', situation: 'בטרן יריב אגרסיבי מהמר {bb*6} לקופה של {bb*10}.', hero: 'J♠ 10♠', board: '9♠ 8♦ 7♣ 2♥', pot: potBB([10, 6]), cost: 6, fold: 'קיפול', call: 'קול ({bb*6})', raise: 'ריראייז ל־{bb*18}', answer: 'call', point: 'עם הנאטס מול יריב אגרסיבי אפשר פשוט לעשות קול ולתת לו להמשיך להמר.' },
   'VALUE-06': { kind: 'story', title: 'יד בינונית בכל רחוב', lines: ['יש לך A-10 על 10♠ 7♦ 4♣.', 'הבחירה: בט של {bb*5} בפלופ, ועוד {bb*12} בטרן.', 'בריבר הקופה ענקית, ואתה לא יודע אם להמשיך.'], mistake: 1, options: ['צ׳ק בפלופ ובט אחד בטרן', 'בט בכל רחוב', 'אול־אין בפלופ'], point: 'עם יד בינונית לא ממהרים: מכניסים בט אחד, לא שלושה.' },
 
   'BLUFF-01': { kind: 'swipe', situation: 'הריבר, והיריב עשה צ׳ק אליך.', hero: '4♠ 4♦', board: 'K♣ J♦ 8♠ 6♥ 2♣', pot: 12, call: 'צ׳ק', raise: 'בלאף {bb*8}', answer: 'call', point: 'לזוג 4 יש ערך בשואודאון. בלאף רק יקפל ידיים שאתה ממילא מנצח.' },
-  'BLUFF-02': { kind: 'swipe', situation: 'השחקן שמשלם על הכול עשה קול בכל רחוב. בריבר הוא עשה צ׳ק, והדרואו שלך לצבע החמיץ.', hero: '7♠ 6♠', board: 'A♠ 9♠ 3♦ J♣ 2♦', pot: 18, call: 'צ׳ק', raise: 'בלאף {bb*10}', answer: 'call', point: 'מול מי שמשלם על הכול לא מבלפים. מנצחים אותו בערך בלבד.' },
+  'BLUFF-02': { kind: 'swipe', situation: 'השחקן שמשלם על הכול עשה קול בכל רחוב. בריבר הוא עשה צ׳ק, והדרואו שלך לצבע החמיץ.', hero: '7♠ 6♠', board: 'A♠ 9♠ 3♦ J♣ 2♦', pot: 18, call: 'צ׳ק', raise: 'בלאף {bb*10}', answer: 'call', point: 'מול מי שמשלם על הכול לא מבלפים. מנצחים אותו רק בהימורי ערך: מהמרים עם יד טובה, והוא משלם.' },
   'BLUFF-03': { kind: 'swipe', situation: 'שחקן פנאי עשה צ׳ק בפלופ, וגם בטרן הוא עושה צ׳ק.', hero: '9♣ 9♥', board: 'Q♠ 7♦ 3♣ 2♥', pot: 7, call: 'צ׳ק', raise: 'בט {bb*4}', answer: 'raise', point: 'שחקן פנאי שעשה צ׳ק פעמיים בדרך כלל חלש, ו־9-9 כנראה מובילה.' },
   'BLUFF-04': { kind: 'choice', situation: 'היריב עשה צ׳ק בפלופ. האם היד הזאת היא בלאף טוב כאן?', hero: 'Q♦ J♦', board: 'K♠ 8♦ 3♣', pot: 7, options: ['כן: יש לה דרואו אחורי לצבע ולרצף', 'לא: לבלף עדיף עם יד בלי שום סיכוי'], point: 'בלאף טוב בא מיד שיכולה להשתפר. ל־Q-J באותו צבע יש דרואו אחורי.' },
   'BLUFF-05': { kind: 'story', title: 'מול השחקן הפרוע', lines: ['השחקן הפרוע מהמר {bb*5} בכל פלופ.', 'הפלופ J♣ 6♦ 2♠, ואתה עם 7♥ 6♥.', 'הבחירה: ריראייז בלאף ל־{bb*15}.', 'הוא עשה קול מיד, כרגיל.'], mistake: 2, options: ['קול או קיפול, בלי בלאף', 'ריראייז בלאף', 'אול־אין'], point: 'מול משתולל מפסיקים לבלף ומחכים ליד טובה.' },
@@ -226,7 +226,7 @@ export function genSecond(r: SmartRule, rng: () => number): Exercise {
       return {
         ...base, id: nextId('seat-pick'), type: 'seat-pick', difficulty: 1,
         prompt: 'איפה הכי טוב לשבת עם יד בינונית? הקש על הכיסא.', payload, answer: seatAnswer(payload),
-        explanation: ruleExplanation(r, 'הבאטון (D) מדבר אחרון אחרי הפלופ, ורואה מה כולם עשו.'),
+        explanation: ruleExplanation(r, 'הכפתור מדבר אחרון אחרי הפלופ, ורואה מה כולם עשו.'),
       }
     }
     case 'ev': {
@@ -264,6 +264,8 @@ export function buildRuleLesson(lessonId: string, seed: number = Date.now()): Ex
   const out: Exercise[] = []
   for (const r of rules) { out.push(genRuleFill(r, rng)); out.push(genSecond(r, rng)) }
   out.push(genRuleMatch(rules, rng))
+  // round 8: every unit also reads hands — one "מי מנצח?" dealt from one deck, answered by the evaluator
+  out.push(genWhoWins(rng))
   // fill up to 10: "which rule fits?" while text stays ≤ 30%, else a "why" sentence to complete
   const whyWords = rules.map(r => r.whyKey)
   let k = 0

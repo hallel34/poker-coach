@@ -36,17 +36,19 @@ export default function SpotMistake({ ex, locked, verdict, onChange, tapOnly }: 
   return (
     <div className={`ex-mistake${verdict ? ` v-${verdict}` : ''}`}>
       <div className="mk-title">{ex.payload.title}</div>
+      {' '}{/* round 8: the button sits ABOVE the growing list, so a new line never moves it under the
+          finger, and it fires on pointerdown — the story freezes the moment you touch it. Stable key. */}
+      {stoppedAt === null && !ended && (
+        <div className="mk-controls" key="mk-controls">
+          <button type="button" className="big-btn mk-stop" onPointerDown={e => { if (e.button === 0) stop() }} onClick={stop} disabled={locked}>עצור!</button>
+          {' '}{tapOnly && <button type="button" className="big-btn secondary" onClick={() => setShown(n => Math.min(lines.length, n + 1))}>השורה הבאה</button>}
+        </div>
+      )}
       {' '}<ol className="mk-lines" aria-live="polite">
         {lines.slice(0, shown).map((l, i) => (
           <li key={i} className={`${stoppedAt === i ? 'stopped' : ''}${locked && l.mistake ? ' mistake' : ''}`}>{withCards(l.text)}</li>
         ))}
       </ol>
-      {' '}{stoppedAt === null && !ended && (
-        <div className="mk-controls">
-          <button type="button" className="big-btn mk-stop" onClick={stop} disabled={locked}>עצור!</button>
-          {' '}{tapOnly && <button type="button" className="big-btn secondary" onClick={() => setShown(n => Math.min(lines.length, n + 1))}>השורה הבאה</button>}
-        </div>
-      )}
       {' '}{ended && <p className="mk-note">היד נגמרה בלי שעצרת.</p>}
       {stoppedAt !== null && !stoppedRight && <p className="mk-note">עצרת בשורה הזאת. בוא נבדוק.</p>}
       {stoppedRight && (

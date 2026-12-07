@@ -14,7 +14,7 @@ const { chromium } = await import(PW_CORE)
 const BASE = 'http://localhost:8965'
 const server = spawn('python3', ['-m', 'http.server', '8965', '-d', new URL('../dist', import.meta.url).pathname], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1000))
-const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: CHROME || undefined, args: ['--no-sandbox'] })
 const { innerTextScan } = await import(new URL('./glue-scan.mjs', import.meta.url))
 const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
 const errors = []
@@ -35,6 +35,7 @@ const newUser = async (extra = {}) => {
 const scan = async (p, tag) => { for (const x of await p.evaluate(innerTextScan)) glue.add(`[${tag}] ${x}`) }
 const noHScroll = async (p, tag) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `no horizontal scroll: ${tag}`)
 const openFriday = async p => {
+  await p.waitForTimeout(400) // round 9: a closed result dialog gives back its history step first
   await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(400)
   await p.locator('.friday-entry').click(); await p.locator('.fr-home').waitFor()
 }

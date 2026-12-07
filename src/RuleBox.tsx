@@ -1,3 +1,4 @@
+import { Labeled } from './Stat'
 import { useMemo, useState } from 'react'
 import { SPOT_RULES, ONE_OPPONENT_NOTE } from './rules'
 import { equity, winShare } from './equity'
@@ -16,13 +17,13 @@ export default function RuleBox({ type, folded = false }: { type: string | null 
   if (!r) return null
   return (
     <div className="rule-box">
-      <div className="rule-line"><b>הכלל:</b> {withCards(r.rule)}</div>
+      <div className="rule-line"><Labeled title="הכלל">{withCards(r.rule)}</Labeled></div>
       {' '}{open ? (
         <>
-          {r.unless && <div className="rule-line"><b>מתי זה אחרת:</b> {withCards(r.unless)}</div>}
+          {r.unless && <div className="rule-line"><Labeled title="מתי זה אחרת">{withCards(r.unless)}</Labeled></div>}
           {(lines.length > 0 || r.numbers) && (
             <div className="rule-numbers">
-              <b>המספרים:</b>
+              <b>{'המספרים: '}</b>
               {' '}<ul>
                 {lines.map((l, i) => <li key={i}>{withCards(l)}</li>)}
                 {' '}{r.numbers && <li>{withCards(r.numbers)}</li>}

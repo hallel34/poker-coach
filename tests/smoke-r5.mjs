@@ -100,6 +100,7 @@ try {
       await p.locator(`.speed .dc-btn.${k}`).click(); await p.waitForTimeout(330)
     }
     const mult = async () => (await p.locator('.speed-mult').innerText()).trim()
+    // the header shows the multiplier the NEXT answer gets: ×2 once 3 are right (paid from the 4th, round 10)
     for (let n = 1; n <= 6; n++) { await tapRight(); if (n === 3) assert.equal(await mult(), '×2', '×2 after 3 in a row') }
     assert.equal(await mult(), '×3', '×3 after 6 in a row')
     await tapRight(); assert.equal(await mult(), '×3', '×3 is the top')
@@ -108,8 +109,8 @@ try {
     assert.equal(await mult(), '×1')
     await p.locator('.speed-end').waitFor({ timeout: 20000 })
     const bonus = Number((await p.locator('.speed-end .speed-bonus b').innerText()).replace(/\D/g, ''))
-    // 7 right: 2,2,4,4,4,6,6 → base 14, multiplier extra 14
-    assert.equal(bonus, 14, `the summary shows the multiplier's extra XP (+${bonus})`)
+    // 7 right: 2,2,2,4,4,4,6 → base 14, multiplier extra 10 (round 10: ×2 from the 4th, ×3 from the 7th, as the label says)
+    assert.equal(bonus, 10, `the summary shows the multiplier's extra XP (+${bonus})`)
     console.log(`✓ speed round: ×2 at 3, ×3 at 6, reset message, +${bonus} XP from the multiplier`)
     await ctx.close()
   }

@@ -21,7 +21,13 @@
 
 /* bottom: one button; after the check it becomes the sheet */
 .ex-foot { position: fixed; z-index: 4; inset-inline: 0; bottom: 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--bg) 28%); }
-.ex-foot.sheet { background: var(--surface); border-top: 2px solid var(--line-2); border-radius: 22px 22px 0 0; box-shadow: var(--shadow-2); animation: ex-sheet var(--m-base, 250ms) var(--e-out, ease) both; }
+.ex-foot.sheet { background: var(--surface); border-top: 2px solid var(--line-2); border-radius: 22px 22px 0 0; box-shadow: var(--shadow-2); }
+/* round 6 (item 12): only the explanation slides in; the button never moves, so one tap is enough */
+.ex-foot.sheet .ex-sheet { animation: ex-sheet-in var(--m-base, 250ms) var(--e-out, ease) both; }
+@keyframes ex-sheet-in { from { transform: translateY(14px); } to { transform: none; } } /* no opacity: the text keeps full contrast from the first frame */
+@media (prefers-reduced-motion: reduce) { .ex-foot.sheet .ex-sheet { animation: none; } }
+/* decorative motion never takes a tap */
+.ex-combo, .ex-flame, .decision-flash, .end-bear, .mo-glow, .mo-particles, .mo-rays, .confetti, .speed-reset { pointer-events: none; }
 .ex-foot.sheet.good { background: #0f2a1f; border-top-color: var(--win); }
 .ex-foot.sheet.bad { background: #2c1512; border-top-color: var(--loss); }
 .ex-foot.sheet.close { background: #2b2311; border-top-color: var(--accent); }
@@ -278,3 +284,5 @@ button.xcard { min-width: 48px; min-height: 48px; cursor: pointer; }
 /* round 5: the first time a poker word shows up in a lesson, one short line explains it */
 .ex-jargon { margin: 2px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.4; }
 .ex-jargon b { color: var(--gold-hi, var(--text)); }
+.ex-screen.speed .speed-top { padding-inline-start: 64px; }
+.end-settle { display: block; margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; opacity: .85; text-align: center; }

@@ -5,6 +5,8 @@
 //  3. the daily goal ring and the quests finished, each with an animated check.
 // Then "המשך" (and "סבב מהיר" when offered).
 import { useEffect, useState } from 'react'
+import { Sep } from '../Stat'
+import { Dialog } from '../Dialog'
 import type { Idea } from '../scenarios'
 import { Bear } from '../Brand'
 import { IconFlame, IconCheck } from '../Icons'
@@ -43,10 +45,10 @@ function Ring({ pct, size = 64 }: { pct: number; size?: number }) {
     </svg>
   )
 }
-const timeHe = (s: number) => (s < 60 ? `${s} שניות` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} דקות`)
+const timeHe = (s: number) => (s < 60 ? `${s} שניות` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
 
-export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onSpeed, onShare, idea, practice = false, onAgain }: {
-  result: LessonResult; info: EndInfo; onNext?: () => void; nextTitle?: string | null; onExit: () => void; onSpeed?: () => void; onShare?: () => ShareInput; idea: Idea
+export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onSpeed, onShare, idea, lessonTitle, practice = false, onAgain }: {
+  result: LessonResult; info: EndInfo; onNext?: () => void; nextTitle?: string | null; onExit: () => void; onSpeed?: () => void; onShare?: () => ShareInput; idea: Idea; lessonTitle?: string
   practice?: boolean // the quick drill: "התרגול", not "השיעור"
   onAgain?: () => void // the quick drill: "עוד סבב" as a secondary button next to "חזרה"
 }) {
@@ -59,35 +61,38 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
   useEffect(() => { if (step === 'streak') { play('combo'); haptic('success') } }, [step])
   const advance = () => { if (!last) setI(x => x + 1) }
   return (
-    <div className="ex-screen end" role="dialog" aria-label={doneTitle} onClick={advance}>
+    <Dialog className="ex-screen end" labelledBy="end-h" onClose={onExit} onClick={advance}>
       <div className="end-dots" aria-hidden="true">{steps.map((_, k) => <i key={k} className={k <= i ? 'on' : ''} />)}</div>
       {' '}{step === 'score' && (
         <section className="end-step" key="score">
           {result.perfect && !reducedMotion() && <div className="end-confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</div>}
           <Bear pose={pass ? 'celebrate' : 'thumbs'} size={150} eager className="end-bear" />
-          {' '}<h1 className="end-title">{doneTitle}</h1>
-          {' '}<p className="end-sub">{idea.title}</p>
+          {' '}<h1 className="end-title" id="end-h">{doneTitle}</h1>
+          {' '}<p className="end-sub">{lessonTitle ?? idea.title}</p>
           {' '}{result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
           {!pass && <p className="end-nochips">מתחת ל־{PASS_ACCURACY}% דיוק אין צ׳יפים. עוד סבב, והנקודות יתחילו לשבת.</p>}
           <div className="end-cards">
-            <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP</span>{' '}<b dir="ltr">+<CountUp to={result.xp} /></b></div>
-            {' '}<div className="end-card acc" style={{ ['--d' as string]: 1 }}><span>דיוק</span>{' '}<div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
-            {' '}<div className="end-card time" style={{ ['--d' as string]: 2 }}><span>זמן</span>{' '}<b>{timeHe(result.seconds)}</b></div>
+            <div className="end-card xp" role="group" aria-label={`XP: ${result.xp}`} style={{ ['--d' as string]: 0 }}><span>XP</span>{' '}<Sep t=": " /><b dir="ltr">+<CountUp to={result.xp} /></b></div>
+            {' '}<div className="end-card acc" role="group" aria-label={`דיוק: ${result.accuracy}%`} style={{ ['--d' as string]: 1 }}><span>דיוק</span>{' '}<Sep t=": " /><div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
+            {' '}<div className="end-card time" role="group" aria-label={`זמן: ${timeHe(result.seconds)}`} style={{ ['--d' as string]: 2 }}><span>זמן</span>{' '}<Sep t=": " /><b dir="ltr">{timeHe(result.seconds)}</b></div>
           </div>
-          {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}</p>
+          {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}.
+            {/* round 11 (item 8): why "0% מהנקודות יושבות" after a perfect first session */}
+            {pass && <>{' '}<span className="end-settle">נקודה &quot;יושבת&quot; אחרי תשובות נכונות בשני ימים שונים. מה שענית נכון היום יושב אחרי עוד תשובה נכונה ביום אחר.</span></>}</p>
+
         </section>
       )}
       {' '}{step === 'streak' && (
         <section className="end-step" key="streak">
           <div className="end-flame"><IconFlame size={96} /><span className="end-plus">+1</span></div>
-          {' '}<h1 className="end-title" dir="rtl">{N.day(info.streak)} ברצף</h1>
+          {' '}<h1 className="end-title" id="end-h" dir="rtl">{N.day(info.streak)} ברצף</h1>
           {' '}<p className="end-sub">שיעור אחד ביום שומר על הרצף. נתראה מחר!</p>
         </section>
       )}
       {' '}{step === 'goal' && (
         <section className="end-step" key="goal">
           <div className="end-goal"><Ring pct={Math.min(100, Math.round((100 * info.goal.value) / Math.max(1, info.goal.target)))} size={120} /><b dir="ltr">{info.goal.value}/{info.goal.target}</b></div>
-          {' '}<h1 className="end-title sm">היעד היומי: {info.goal.label}</h1>
+          {' '}<h1 className="end-title sm" id="end-h">היעד היומי: {info.goal.label}</h1>
           {' '}<ul className="end-quests">
             {info.quests.map((q, k) => (
               <li key={k} className={q.done ? 'done' : ''} style={{ ['--d' as string]: k }}>
@@ -108,6 +113,6 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
               {onSpeed && <button className="big-btn secondary" onClick={onSpeed}>סבב מהיר בונוס · 60 שניות</button>}
             </>}
       </div>
-    </div>
+    </Dialog>
   )
 }

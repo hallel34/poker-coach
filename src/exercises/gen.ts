@@ -342,7 +342,7 @@ export function genSeat(rng: () => number): Exercise<SeatPayload, number> {
     id: nextId('seat-pick'), type: 'seat-pick', conceptId: 'position', difficulty: 1,
     prompt: SEAT_Q[payload.ask], payload, answer: seatAnswer(payload),
     explanation: {
-      point: payload.ask === 'big-blind' ? 'הימור החובה הגדול הוא שני כיסאות אחרי הכפתור (D).' : payload.ask === 'first-before-flop' ? 'לפני הפלופ, הראשון לדבר יושב מיד אחרי הימור החובה הגדול.' : 'הכפתור (D) מדבר אחרון אחרי הפלופ — רואה מה כולם עשו.',
+      point: payload.ask === 'big-blind' ? 'הימור החובה הגדול הוא שני כיסאות אחרי הכפתור.' : payload.ask === 'first-before-flop' ? 'לפני הפלופ, הראשון לדבר יושב מיד אחרי הימור החובה הגדול.' : 'הכפתור מדבר אחרון אחרי הפלופ — רואה מה כולם עשו.',
       rule: 'התור זז עם כיוון השעון. הכפתור עובר כיסא אחד בכל יד.',
       whenDifferent: 'לפני הפלופ, שני הימורי החובה מדברים אחרונים.',
     },
@@ -377,10 +377,19 @@ export const cardText = (c: CardT) => cardDisplay(c)
 export const SPEED_SECONDS = 60
 export function speedDeck(rng: () => number): Exercise<DecisionPayload, ActKind>[] {
   const pre = SCENARIOS.filter(s => !s.board && swipeable(s))
-  return shuffled(pre, rng).map(decisionFromSpot)
+  // round 10: a long run never shows the same spot twice in a row (a repeat looked like a lost tap)
+  const out: typeof pre = []
+  while (out.length < 60) {
+    const next = shuffled(pre, rng)
+    if (out.length && next.length > 1 && next[0] === out[out.length - 1]) next.push(next.shift()!)
+    out.push(...next)
+  }
+  return out.map(decisionFromSpot)
 }
 // round 4: ×2 after 3 in a row, ×3 after 6, ×4 after 10 (a wrong answer resets it, with a visible "המכפיל אופס")
-// ×2 after 3 right in a row, ×3 after 6 (round 5: the top is ×3)
+// ×2 after 3 right in a row, ×3 after 6 (round 5: the top is ×3). Round 10: `streak` is the run
+// BEFORE the answer — the 4th right answer in a row is the first one paid ×2, the 7th the first ×3,
+// as the label says ("3 נכונות ברצף נותנות ×2, ו־6 נותנות ×3").
 export function speedMultiplier(streak: number): number { return streak >= 6 ? 3 : streak >= 3 ? 2 : 1 }
 export const SPEED_XP = 2 // per right answer, times the multiplier
 

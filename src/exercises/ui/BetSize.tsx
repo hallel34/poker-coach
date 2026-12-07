@@ -15,9 +15,13 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
   // round 5: the slider starts at its lowest amount and that value counts, so "בדיקה" works right
   // away (at 0 hearts the retry card showed a slider with "בדיקה" still disabled). Not the middle:
   // that would often already be the right answer.
-  const [amt, setAmt] = useState<number | null>(p.min)
+  // round 8: the starting amount does NOT count until you touch the slider — a stray second tap on
+  // "המשך" used to land on "בדיקה" and grade ₪0.50 before you saw the card. Touching the slider
+  // (pointer or keyboard) makes its current amount count, so the lowest amount is still choosable.
+  const [amt, setAmt] = useState<number | null>(null)
   useEffect(() => { onChange(amt) }, [amt]) // eslint-disable-line react-hooks/exhaustive-deps
-  const v = amt ?? 0
+  const touch = () => { if (!locked && amt === null) setAmt(p.min) }
+  const v = amt ?? p.min
   const pctOfPot = p.pot ? Math.round((100 * v) / p.pot) : 0
   const frac = (x: number) => (x - p.min) / (p.max - p.min)
   const chips = Math.max(1, Math.min(12, Math.round(1 + frac(v) * 11)))
@@ -31,7 +35,7 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
     <div className={`ex-bet${verdict ? ` v-${verdict}` : ''}`}>
       <div className="ex-situation">{withCards(p.situation)}</div>
       {' '}<div className="bet-felt">
-        <div className="bet-pot" aria-label={`בקופה ${p.pot} שקלים`}><span className="bet-pot-chips" aria-hidden="true" />בקופה {ils(p.pot)}</div>
+        <div className="bet-pot" role="group" aria-label={`בקופה: ${ils(p.pot)}`}><span className="bet-pot-chips" aria-hidden="true" /><span aria-hidden="true">{`בקופה ${ils(p.pot)}`}</span></div>
         {' '}<div className="bet-cards">
           {p.board.length > 0 && <CardRow label="הלוח">{p.board.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>}
           <CardRow label="הקלפים שלך">{p.hero.map((c, i) => <PCard key={i} c={c} size="sm" />)}</CardRow>
@@ -40,9 +44,9 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
           {Array.from({ length: chips }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}
         </div>
       </div>
-      {' '}<div className="bet-readout" aria-live="polite">
-        <b>{amt === null ? 'גרור את הצ׳יפים' : ils(v)}</b>
-        {' '}{amt !== null && <>{' '}<span>{pctOfPot}% מהקופה</span></>}
+      {' '}<div className="bet-readout" aria-live="polite" role="group" aria-label={amt === null ? 'גרור את הצ׳יפים' : `${ils(v)}, ${pctOfPot}% מהקופה`}>
+        <b aria-hidden="true">{amt === null ? 'גרור את הצ׳יפים' : ils(v)}</b>
+        {' '}{amt !== null && <>{' '}<span aria-hidden="true">{pctOfPot}% מהקופה</span></>}
       </div>
       {' '}<div className="bet-track-wrap">
         {locked && (
@@ -50,7 +54,7 @@ export default function BetSize({ ex, locked, verdict, onChange }: ExProps<BetSi
         )}
         {' '}<input className="bet-track" type="range" dir="rtl" min={p.min} max={p.max} step={p.step} value={v}
           disabled={locked} aria-label="סכום ההימור בשקלים" aria-valuetext={`${v} שקלים, ${pctOfPot} אחוז מהקופה`}
-          onChange={e => set(Number(e.target.value))} />
+          onPointerDown={touch} onKeyDown={touch} onChange={e => set(Number(e.target.value))} />
       </div>
       {' '}{p.board.length > 0 && <div className="bet-quick" role="group" aria-label="סכומים מהירים">
         {[1 / 3, 1 / 2, 2 / 3, 1].map(f => (

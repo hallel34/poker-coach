@@ -10,6 +10,7 @@ export interface Prefs {
   dailyGoal: DailyGoal | null // "היעד שלי להיום" (added 2026-11-29; older saves: null)
   reminder?: string | null // daily reminder time 'hh:mm' (2026-12-02); null/absent = off
   tapOnly?: boolean // exercises by tap only: no drag or swipe (accessibility setting, 2026-12-02)
+  botSpeed?: 'normal' | 'fast' // round 9: how long the bots "think" at the training table
 }
 // 2026-12-02: the goal is chosen in onboarding by time — easy 5 min / regular 10 / serious 20
 // (a lesson is about 5 minutes). The older goals stay valid for existing saves.

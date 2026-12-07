@@ -1,4 +1,4 @@
-import { streakDays, N } from './hebrew'
+import { streakDays, N, tpl } from './hebrew'
 // One place for UI strings added from 2026-11-29 on (preparing an English
 // version). Existing approved copy moves here gradually, word for word.
 // Content (lessons, hands, spots, rules) stays in its data modules.
@@ -14,12 +14,17 @@ export const S = {
     back: 'חזרה',
     changeLevel: 'לשנות את התשובה הקודמת',
   },
+  daily: {
+    // round 11 (item 3): the fixed line after the daily challenge's answer — no made-up numbers
+    crowd: 'כמה שחקנים בחרו כמוך? את זה לא נדע: התשובות שלך נשארות במכשיר ולא נשלחות לשום מקום, אז אין כאן נתונים של שחקנים אחרים.',
+  },
   table: {
     // round 4: say WHO ended it — after a fold the hand may still run to the river without you
     notCounted: 'היד הסתיימה לפני הפלופ, ולכן היא לא נספרת למשימה ולהתקדמות. כדי שיד תיחשב, צריך להישאר בה עד ששלושת הקלפים הראשונים יורדים על השולחן.',
     notCountedFolded: 'קיפלת לפני הפלופ, ולכן היד לא נספרת למשימה. כדי שיד תיחשב, צריך להישאר בה עד הפלופ.',
     // round 4: one unit, both shown — "500 צ׳יפים (₪100)" — like the stacks on the table
-    intro: (names: string, chips: number, buyIn: string) => `מולך ${names}, כל אחד בסגנון שלו. לכל אחד ${chips} צ׳יפים (${buyIn}).\nנתקעת? "מה המאמן אומר?" עוזר בכל החלטה.`,
+    intro: (names: string, chips: number, buyIn: string) => tpl('מולך {names}, כל אחד בסגנון שלו. לכל אחד {chips} צ׳יפים ({buyIn}).\nנתקעת? "מה המאמן אומר?" עוזר בכל החלטה.', { names, chips, buyIn }),
+    introLater: (names: string) => tpl('מולך {names}. נתקעת? "מה המאמן אומר?" עוזר בכל החלטה.', { names }),
     // round 4: shown as its own explained toast, so it never reads as a prize for a lost hand
     rewardTitle: 'פרס תרגול',
     reward: '+5 צ׳יפים לחנות, על שנשארת ביד עד הפלופ. הפרס הוא על התרגול, לא על התוצאה של היד.',
@@ -64,7 +69,7 @@ export const S = {
     lost: (n: number) => (n === 1 ? 'ירד לב אחד' : `ירדו ${N.heart(n)}`),
   },
   stats: {
-    explain: 'דיוק: כמה מההחלטות שלך היו נכונות. נקודה יושבת: ענית עליה נכון פעמיים ברצף, בשני ימים שונים. טעות מחזירה אותה לתרגול.',
+    explain: 'דיוק: כמה מההחלטות שלך היו נכונות. נספרות החלטות מהשיעורים, מהתרגול, מהסבב המהיר ומהשולחן. נקודה יושבת: ענית עליה נכון פעמיים ברצף, בשני ימים שונים. טעות מחזירה אותה לתרגול.',
   },
   result: {
     luckyTitle: 'הפעם הצלחת, אבל בטווח הארוך זה עולה כסף',
@@ -72,7 +77,7 @@ export const S = {
     forgivenSizing: 'בחרת נכון להמר. רק הסכום לא היה מדויק, ובשיעורים הראשונים זה לא עולה לב.',
   },
   seats: {
-    button: 'כפתור (D) — האחרון לדבר אחרי הפלופ',
+    button: 'כפתור — האחרון לדבר אחרי הפלופ',
     sb: 'סמול בליינד',
     bb: 'ביג בליינד',
   },

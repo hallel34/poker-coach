@@ -1,0 +1,56 @@
+// Round 11 (P0): the first thing main.tsx runs, before any screen module reads the device's save.
+// A save written by an older version (or cut short) must never stop the app from starting:
+// every PokerBear key is checked here, inside try. A value that cannot be read is copied to
+// '<key>.backup' (once; an existing backup is kept) and then repaired or dropped, and the app goes on.
+// Nothing is sent anywhere. Steps are written to the start-up log (index.html watchdog).
+import { bootStep } from './safeLoad'
+
+type Obj = Record<string, unknown>
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
+const arrOfStr = (v: unknown) => Array.isArray(v) && v.every(x => typeof x === 'string')
+const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+// per key: return the value to keep (repaired), or null to drop the key
+const FIX: Record<string, (v: unknown) => unknown> = {
+  'poker-coach-game-v1': v => {
+    if (!isObj(v)) return null
+    const g = { ...v }
+    for (const k of ['doneNodes', 'lessonDays', 'frozenDays']) if (k in g && !arrOfStr(g[k])) delete g[k]
+    for (const k of ['xp', 'hearts']) if (k in g && !num(g[k])) delete g[k]
+    if ('reinforce' in g && !isObj(g.reinforce)) delete g.reinforce
+    return g
+  },
+  'poker-coach-journey-v1': v => (isObj(v) ? v : null), // sanitizeJourney (journey.ts) repairs the fields
+  'poker-coach-prefs-v1': v => {
+    if (!isObj(v)) return null
+    const p = { ...v }
+    if ('termsSeen' in p && !isObj(p.termsSeen)) delete p.termsSeen
+    return p
+  },
+  'poker-coach-trainer-v1': v => (isObj(v) ? v : null),
+  'poker-coach-settings-v1': v => (isObj(v) ? v : null),
+}
+export interface MigrateResult { checked: number; repaired: string[]; dropped: string[] }
+export function migrateStorage(store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage): MigrateResult {
+  const out: MigrateResult = { checked: 0, repaired: [], dropped: [] }
+  for (const [key, fix] of Object.entries(FIX)) {
+    try {
+      const raw = store.getItem(key)
+      if (raw === null) continue
+      out.checked++
+      let value: unknown, ok = true
+      try { value = JSON.parse(raw) } catch { ok = false }
+      const fixed = ok ? fix(value) : null
+      const same = fixed !== null && JSON.stringify(fixed) === JSON.stringify(value)
+      if (same) continue
+      try { if (store.getItem(`${key}.backup`) === null) store.setItem(`${key}.backup`, raw) } catch { /* storage full: go on */ }
+      if (fixed === null) { store.removeItem(key); out.dropped.push(key) } else { store.setItem(key, JSON.stringify(fixed)); out.repaired.push(key) }
+    } catch { /* one key never stops the others, or the start */ }
+  }
+  return out
+}
+
+bootStep('storage-migrate')
+try {
+  const r = migrateStorage()
+  if (r.repaired.length || r.dropped.length) bootStep('storage-migrate', `repaired ${r.repaired.join(',') || '-'}; dropped ${r.dropped.join(',') || '-'}`)
+} catch (e) { bootStep('storage-migrate', `failed: ${String(e).slice(0, 60)}`) }

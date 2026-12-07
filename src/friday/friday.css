@@ -55,6 +55,7 @@
 .fr-score { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
 .fr-score b { font-size: 48px; font-weight: 800; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
 .fr-stat { background: var(--accent-soft); border-radius: var(--r-md); padding: 10px 12px; font-weight: 600; }
+.fr-crowd { background: var(--surface-2, var(--accent-soft)); border-radius: var(--r-md); padding: 10px 12px; font-size: 14px; }
 .fr-review { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .fr-review li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .fr-review li.ok, .fr-review .ok { border-inline-start: 3px solid var(--win); }
@@ -81,3 +82,5 @@
 .fr-share { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 a.fr-wa { text-align: center; text-decoration: none; background: #1f9d55; color: #fff; }
 .fr-h2h-score { display: flex; justify-content: space-around; font-weight: 800; font-size: 18px; }
+.fr-h2h-bar { display: flex; justify-content: flex-end; } .fr-note { color: var(--text-2); font-size: 14px; }
+.ex-confirm-back.fr-confirm-back { z-index: 40; } /* round 8: above the tab bar (the lesson's own sits inside its full-screen layer) */

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Dialog } from './Dialog'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { shuffleArr } from './shuffle'
 import type { ReactNode } from 'react'
 import type { Idea } from './scenarios'
@@ -29,8 +30,9 @@ import { play, soundEnabled } from './sound'
 import { CountUp, ShareButton } from './Journey'
 import type { ShareInput } from './share'
 import { S } from './strings'
-import { plusXp, xpAmount, leadSentence, restAfterLead, N } from './hebrew'
+import { plusXp, xpAmount, leadSentence, restAfterLead, N, joinText } from './hebrew'
 import { scoreHand } from './scoring'
+import { Sep, Said } from './Stat'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -295,7 +297,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     <div className="lesson-top">
       <button className="x-btn" onClick={onExit} aria-label="סגור"><IconClose size={22} /></button>
       {' '}<div className="pbar-track"><div className="pbar-fill" style={{ width: `${Math.min(100, Math.round(frac * 100))}%` }} /></div>
-      {' '}<Hearts n={heartsLeft} />
+      {' '}<Hearts n={heartsLeft} />{' '}<Sep t=". " />
     </div>
   )
 
@@ -349,10 +351,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
     rows.sort((x, y) => order[x.status] - order[y.status])
     const toStrengthen = rows.filter(r => r.status === 'missed')
     return shell(
-      <div className="pause-screen complete-screen">
+      <Dialog className="pause-screen complete-screen" labelledBy="complete-h" onClose={onExit}>
         {!reinforce && <Confetti />}
         <Mascot mood="cheer" size={44} />
-        {' '}<h2>השיעור הושלם</h2>
+        {' '}<h2 id="complete-h">השיעור הושלם</h2>
         {' '}{streakMilestone && (
           <div className="streak-milestone" role="status">
             <span className="sm-flame" aria-hidden="true">{streakMilestone}</span>
@@ -397,7 +399,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             ? <button className="big-btn secondary" onClick={nextTitle ? onNext : onExit}>{nextTitle ? S.complete.next(nextTitle) : S.complete.home}</button>
             : nextTitle && <button className="big-btn secondary" onClick={onExit}>{S.complete.home}</button>}
         </div>
-      </div>,
+      </Dialog>,
     )
   }
 
@@ -432,23 +434,23 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {' '}{lastHand?.lucky && (
             <div className="lucky-card" role="note">
               <b>{S.result.luckyTitle}</b>
-              {' '}<span>{S.result.luckyBody}</span>
+              <Sep t=". " /><span>{S.result.luckyBody}</span>
             </div>
           )}
           {' '}{lastHand && !lastHand.lucky && lastHand.forgiven > 0 && <p className="forgiven-note">{S.result.forgivenSizing}</p>}
           <ol className="review-list">
             {records.map((r, i) => (
               <li key={i} className={`review-item ${r.action.correct ? 'ok' : 'bad'}`}>
-                <div className="review-head">
+                <Said as="div" className="review-head" text={joinText([r.action.correct ? 'נכון' : 'לא נכון', r.action.label, STREET_HE[r.decision.street]])}>
                   <span className={`review-mark ${r.action.correct ? 'ok' : 'bad'}`}>{r.action.correct ? <IconCheck size={14} /> : <IconX size={14} />}</span>
                   {' '}<span className="review-pick">{r.action.label}</span>
                   {' '}<span className="street-chip">{STREET_HE[r.decision.street]}</span>
-                </div>
+                </Said>
                 {' '}{reviewEq[i] && <EquityBar eq={reviewEq[i]!} name={reviewVillain!.name} label="הסיכוי לנצח באותו רגע" />}
                 <div className="review-why">{firstSentence(r.action.why)}</div>
                 {' '}{r.decision.type && <div className={`review-skill ${r.action.correct ? 'ok' : 'bad'}`}>
                   <span>הנקודה: {spotLabel(r.decision.type)}</span>
-                  {' '}{!r.action.correct && reviewNote?.(r.decision.type) && <span className="review-next">{reviewNote(r.decision.type)}</span>}
+                  {' '}{!r.action.correct && reviewNote?.(r.decision.type) && <><Sep t=". " /><span className="review-next">{reviewNote(r.decision.type)}</span></>}
                 </div>}
                 <RuleBox type={r.decision.type} folded />
                 {' '}{openWhy.has(i) ? (
@@ -463,11 +465,12 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
             ))}
           </ol>
           {' '}{handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
-          <div className="hand-score">
-            <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת</span>
-            {' '}{lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(lastHand.hearts)}</span>}
-            {lastHand && lastHand.wrong === 0 && <span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}</span>}
-          </div>
+          {/* round 11 (item 13): one sentence — "+5 XP מהיד הזאת. ירד לב אחד." (it was "מהיד הזאתירדו 1 לב") */}
+          <Said as="div" className="hand-score" text={joinText([`${plusXp(lastHand?.xp ?? 0)} מהיד הזאת.`, lastHand && lastHand.hearts > 0 && `${S.hearts.lost(Number(lastHand.hearts))}.`, lastHand && lastHand.wrong === 0 && `כל ההחלטות נכונות — בונוס ${xpAmount(PERFECT_BONUS)}.`])}>
+            <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת.</span>
+            {' '}{lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(Number(lastHand.hearts))}.</span>}
+            {lastHand && lastHand.wrong === 0 && <>{' '}<span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}.</span></>}
+          </Said>
         </div>
 
         <div className="play-fixed">
@@ -499,10 +502,10 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
       {topBar(frac)}
       {flash > 0 && <div key={flash} className="decision-flash" aria-live="polite"><IconCheck size={18} />החלטה נכונה · {plusXp(XP_PER_CORRECT)}</div>}
       <div className="play-scroll" ref={playScrollRef}>
-        <div className="hand-meta">
+        <Said as="div" className="hand-meta" text={joinText([STREET_HE[decision.street], `יד ${handIdx + 1} מתוך ${queue.length}`])}>
           <span className="street-pill">{STREET_HE[decision.street]}</span>
           {' '}<span className="hand-count">יד {handIdx + 1} מתוך {queue.length}</span>
-        </div>
+        </Said>
         {' '}<h1 className="hand-title">{hand.title}</h1>
         {' '}{history.length > 0 && (
           <button type="button" className="hh-toggle" aria-expanded={histOpen} onClick={() => setHistOpen(o => !o)}>
@@ -545,14 +548,14 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         {' '}<div className="action-dock">
           <div className="dock-meta">
             <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-            {' '}{odds && odds.improveNext !== null
+            {' '}<Sep />{odds && odds.improveNext !== null
               ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>
               : <span className="muted">ההסבר בסוף היד</span>}
           </div>
-          {' '}{shownActions.map(a => (
+          {' '}{shownActions.map(a => (<Fragment key={`${handIdx}-${stepIdx}-${a.label}`}>{' '}
             <button key={`${handIdx}-${stepIdx}-${a.label}`} className={`opt-btn ${kindOf(a.label)}`} onClick={() => choose(a)}>
               <span className="act-dot" aria-hidden="true" />{a.label}
-            </button>
+            </button></Fragment>
           ))}
         </div>
       </div>

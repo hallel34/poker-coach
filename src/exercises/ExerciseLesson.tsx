@@ -6,6 +6,7 @@ import './exercises.css'
 // before leaving, the bear in the corner reacting, and hearts that only fall on a wrong
 // decision. Out of hearts → "תרגל כדי להחזיר לב": one review card = one heart back.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Dialog } from '../Dialog'
 import type { ComponentType } from 'react'
 import type { PathNode } from '../game'
 import type { Idea } from '../scenarios'
@@ -18,6 +19,7 @@ import { haptic } from '../haptics'
 import { Bear } from '../Brand'
 import type { BearPose } from '../Brand'
 import { IconClose, IconFlame, IconHeart } from '../Icons'
+import { heartCost } from '../heartPolicy'
 import { N, plural } from '../hebrew'
 import type { Exercise, ExerciseType, Session, Verdict } from './model'
 import { startSession, current, applyVerdict, finished, progress01, praiseOf, CLOSE_LINE, MISS_LINE, NEAR_LINE, nearMiss, COMBO_AT, COMBO_GLOW, totalXp, accuracy, isPerfect, rngFrom } from './model'
@@ -76,7 +78,7 @@ const POSE: Record<Mood, BearPose> = { idle: 'wave', think: 'think', happy: 'thu
 
 export interface LessonResult { xp: number; correct: number; decisions: number; accuracy: number; perfect: boolean; seconds: number; missedTypes: string[]; bestCombo: number }
 
-export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, noHearts = false, finishable = false, isDrill = false, title, tapOnly = false, gentleSizing = false, exercises }: {
+export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerSave, onUntypedDecisions, hearts, onLoseHeart, onRefillHearts, onComplete, onExit, onNext, nextTitle, endInfo, onShare, onBonusXp, onSpeedDecisions, noHearts = false, finishable = false, isDrill = false, title, tapOnly = false, exercises }: {
   node: PathNode
   idea: Idea
   trainerProgress: TrainerProgress
@@ -91,13 +93,14 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   nextTitle?: string | null
   onShare?: () => ShareInput
   onBonusXp?: (xp: number) => void // the speed round after the lesson
+  onSpeedDecisions?: (list: { idea?: string; ok: boolean }[]) => void // round 10: its answers count in the profile
   noHearts?: boolean // the quick drill: practice, no hearts
   finishable?: boolean // a "סיים" button that ends early with a summary (the quick drill)
   isDrill?: boolean // round 4: the quick drill says "התרגול", ends with "חזרה למסלול" + "עוד סבב"
   title?: string
   endInfo: () => EndInfo // read after the lesson is saved: streak, daily goal, quests
   tapOnly?: boolean
-  gentleSizing?: boolean // 'never played' + lessons 1–3: a bet-size miss costs no heart
+  gentleSizing?: boolean // round 6: no longer used — one heart rule (heartPolicy.ts)
   exercises?: Exercise[] // tests / special lessons
 }) {
   const plan = useMemo(() => exercises ?? buildLesson(node.idea!, node.types ?? [], Date.now()), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,6 +123,10 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   useEffect(() => { setInLesson(!done || (speed && !speedOver)) }, [done, speed, speedOver])
   useEffect(() => () => setInLesson(false), [])
   const [cardKey, setCardKey] = useN()
+  // round 8: a stray second tap on "המשך" never grades the next card — the main button ignores taps
+  // in the first 400ms after a card (or its sheet) appears
+  const shownAt = useRef(Date.now())
+  useEffect(() => { shownAt.current = Date.now() }, [cardKey, verdict])
   const tp = useRef(trainerProgress)
   const seed = useRef(1 + Math.floor(Math.random() * 1e6))
   const t0 = useRef(Date.now())
@@ -169,13 +176,13 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     if (attempt.combo === COMBO_AT || attempt.combo === COMBO_GLOW || (attempt.combo > COMBO_GLOW && attempt.combo % 5 === 0)) {
       setComboMsg(`${attempt.combo} ברצף!`); play('combo'); if (attempt.combo >= COMBO_GLOW) react('party'); window.setTimeout(() => setComboMsg(null), 1600)
     }
-    if (!noHearts && attempt.heart && !(gentleSizing && ex.type === 'bet-size')) { onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1)) }
+    if (!noHearts && attempt.heart) { onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1)) } // round 6: one rule (heartPolicy.ts), no beginner exception
     setS(session)
   }
 
-  // round 5: in matching, the second wrong pair costs one heart at once (not at the end of the card)
+  // matching: the first wrong pair is free; every wrong pair after it costs one heart at once
   const matchMistake = (n: number) => {
-    if (n !== 2 || noHearts || practice) return
+    if (heartCost({ kind: 'wrong-pair', n }) === 0 || noHearts || practice) return
     onLoseHeart(); setHeartsLeft(h => Math.max(0, h - 1))
   }
 
@@ -207,8 +214,8 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   })
 
-  if (speed) return <SpeedRound tapOnly={tapOnly} onOver={() => setSpeedOver(true)} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
-  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
+  if (speed) return <SpeedRound tapOnly={tapOnly} onOver={() => setSpeedOver(true)} onDecisions={onSpeedDecisions} onDone={xp => { if (xp > 0) onBonusXp?.(xp); (onNext ?? onExit)() }} />
+  if (done) return <LessonEnd result={done} info={endInfo()} onShare={onShare} onSpeed={onBonusXp ? () => setSpeed(true) : undefined} onNext={onNext} nextTitle={nextTitle} onExit={onExit} idea={idea} lessonTitle={isDrill ? undefined : `${node.title} · ${idea.title}`} practice={isDrill} onAgain={isDrill ? onNext : undefined} />
 
   const p = progress01(s)
   const glow = s.combo >= COMBO_GLOW
@@ -223,12 +230,12 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
           {' '}{s.combo >= COMBO_AT && <span className="ex-flame" style={{ insetInlineStart: `calc(${Math.max(2, p * 100)}% - 12px)` }} aria-hidden="true"><IconFlame size={20} /></span>}
         </div>
         {' '}{finishable && s.attempts.length > 0 && <button className="ex-finish" onClick={() => { setChecked(null); setVerdict(null); end() }}>סיים</button>}
-        {!noHearts && <>{' '}<span className="ex-hearts" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span></>}
+        {!noHearts && <>{' '}<span className="ex-hearts" role="img" aria-label={N.heart(heartsLeft)}><IconHeart size={20} className="ic-heart" /><b>{heartsLeft}</b></span></>}
       </header>
       {' '}{comboMsg && <div className="ex-combo" role="status">{comboMsg}</div>}
 
       {' '}<main className="ex-body" tabIndex={0} aria-label="התרגיל">
-        {practice && <div className="ex-practice-note" role="status"><b>תרגל כדי להחזיר לב</b>{' '}<span>תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</span></div>}
+        {practice && <div className="ex-practice-note" role="status"><div className="pn-title"><b>תרגול להחזרת לב</b></div>{' '}<div className="pn-desc">תשובה נכונה אחת מחזירה לב, ואז ממשיכים מאותה נקודה.</div></div>}
         {ex && kind ? (
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>
@@ -262,20 +269,20 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
             ) : <button type="button" className="ex-why-btn" onClick={() => setWhy(true)}>למה?</button>}
           </div>
         )}
-        {' '}<button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={verdict ? next : check}>
+        {' '}<button className={`big-btn ex-main${verdict ? (right ? ' good' : ' bad') : ''}`} disabled={!verdict && value === null} onClick={() => { if (verdict) { if (Date.now() - shownAt.current >= 400) next() } else check() }}>
           {verdict ? 'המשך' : 'בדיקה'}
         </button>
       </footer>
 
       {confirmExit && (
-        <div className="ex-confirm-back" role="dialog" aria-modal="true" aria-label={isDrill ? 'לצאת מהתרגול?' : 'לצאת מהשיעור?'}>
-          <div className="ex-confirm">
+        <div className="ex-confirm-back">
+          <Dialog className="ex-confirm" labelledBy="exit-h" onClose={() => setConfirmExit(false)}>
             <Bear pose="rest" size={70} />
-            {' '}<h3>בטוח שאתה רוצה לצאת?</h3>
+            {' '}<h3 id="exit-h">{isDrill ? 'לצאת מהתרגול?' : 'לצאת מהשיעור?'}</h3>
             {' '}<p>{isDrill ? 'תאבד את ההתקדמות בתרגול הזה.' : 'תאבד את ההתקדמות בשיעור הזה.'}</p>
             {' '}<button className="big-btn" onClick={() => setConfirmExit(false)}>להמשיך ללמוד</button>
             {' '}<button className="big-btn secondary ex-leave" onClick={onExit}>לצאת</button>
-          </div>
+          </Dialog>
         </div>
       )}
     </div>

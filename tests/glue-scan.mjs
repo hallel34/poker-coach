@@ -55,3 +55,61 @@ export function innerTextScan() {
   for (const rx of RX) for (const m of text.matchAll(rx)) out.push(`${rx.source}: «${text.slice(Math.max(0, m.index - 16), m.index + 16).replace(/\n/g, '⏎')}»`)
   return [...new Set(out)]
 }
+
+// Round 6 (item 6): what TalkBack says — every visible aria-label (and alt/title on images) — under
+// the same rules, plus word pairs that are known to glue ("בשימושבשימוש", "לנצחמול") and empty
+// template slots ("undefined", "NaN", a double space before a period).
+export function ariaScan() {
+  const out = []
+  const RX = [/\d[א-ת]/g, /[א-ת]\d/g, /[א-ת]:[א-תA-Z0-9]/g, /%[א-ת]|[א-ת]%/g, /₪\d+%/g, /undefined|NaN|null/g, /\s{2,}[.,]/g]
+  for (const el of document.querySelectorAll('[aria-label], img[alt]')) {
+    if (!el.checkVisibility() && !el.closest('dialog')) continue
+    const t = (el.getAttribute('aria-label') ?? el.getAttribute('alt') ?? '').replace(/[⁦-⁩⁠‎‏]/g, '')
+    for (const rx of RX) for (const m of t.matchAll(rx)) out.push(`aria ${rx.source}: «${t.slice(Math.max(0, m.index - 16), m.index + 16)}»`)
+  }
+  return [...new Set(out)]
+}
+export const GLUED_WORDS = ['בשימושבשימוש', 'לנצחמול', 'יותרבבאטון', 'המשךקטן', 'הושלמה5', 'לבתשובה', '(בלוקרים)נפתח', 'כחולבשימוש']
+export function wordScan(words) {
+  const text = document.body.innerText.replace(/[⁦-⁩⁠‎‏]/g, '')
+  const parts = []
+  const walk = n => {
+    if (n.nodeType === 3) { parts.push(n.textContent); return }
+    if (n.nodeType !== 1 || n.matches('script, style, .sr-only') || !n.checkVisibility()) return
+    if (n.matches('svg, .xcard, .pcard, .card-run')) { parts.push(' '); return }
+    for (const c of n.childNodes) walk(c)
+  }
+  walk(document.body)
+  const flat = parts.join('').replace(/[⁦-⁩⁠‎‏]/g, '')
+  return words.filter(w => text.includes(w) || flat.includes(w)).map(w => `word: ${w}`)
+}
+
+// Round 9 (item 11): what a reader / copy gets. Chrome drops a whitespace-only text node that sits
+// between flex or grid items, so <span>לפני הפלופ</span> <span>יד 1</span> in a flex row reads
+// "לפני הפלופיד 1". This walk joins the text the same way (hidden .sr-only separators count, since
+// readers hear them) and reports Hebrew/number glue and the words the owner listed.
+export const FLEX_WORDS = ['הפלופיד', 'מולךההסבר', 'אתה₪', 'צ׳יפיםסמול', 'צ׳יפיםביג', 'צ׳יפיםהכפתור', 'צ׳יפיםאמצע', 'צ׳יפיםראשון', 'צ׳יפיםלפני', 'הזאתכל', 'הזאתאיבדת', '%רון', '%דני', '%יוסי', '%אבי', '%מיכל']
+export function flexScan(words) {
+  const parts = []
+  const walk = n => {
+    if (n.nodeType === 3) {
+      const pd = getComputedStyle(n.parentElement).display
+      if (!n.textContent.trim() && /flex|grid/.test(pd)) { parts.push(globalThis.__flexWhere ? `\u0001[${n.parentElement.className}]` : '\u0001'); return } // the dropped space
+      parts.push(n.textContent); return
+    }
+    if (n.nodeType !== 1 || n.matches('script, style') || n.getAttribute('aria-hidden') === 'true') return
+    if (!n.matches('.sr-only') && !n.checkVisibility()) return
+    const lbl = n.getAttribute('aria-label')
+    if (lbl && (n.getAttribute('role') || /^(BUTTON|A|svg)$/.test(n.tagName))) { parts.push(' ' + lbl + ' '); return } // read by its name
+    // a button / link / list item is its own stop for a reader (and Chrome spaces block children
+    // inside a name-from-content), so its edges and its inside are not a glue point
+    if (/^(BUTTON|A|LI)$/.test(n.tagName)) { parts.push(' ' + n.innerText.replace(/\s+/g, ' ') + ' '); return }
+    for (const c of n.childNodes) walk(c)
+  }
+  walk(document.body)
+  const raw = parts.join('').replace(/[⁦-⁩⁠‎‏]/g, '').replace(/\u0001(\s)/g, '$1').replace(/(\s)\u0001/g, '$1')
+  const flat = raw.replace(/\u0001(\[[^\]]*\])?/g, '')
+  const out = words.filter(w => flat.includes(w)).map(w => `flex word: ${w}`)
+  for (const m of raw.matchAll(/[0-9%₪א-ת)](?:\u0001(?:\[[^\]]*\])?)+[0-9₪א-ת+(]/g)) out.push(`flex glue: «${raw.slice(Math.max(0, m.index - 20), m.index + 20).replace(/\u0001/g, '|')}»`)
+  return out
+}

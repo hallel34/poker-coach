@@ -29,6 +29,7 @@ export interface CoachSpot {
   opponents: string[] // base names (bots.ts) of the players still in the hand
   bettor?: string // base name of the player whose bet the hero is facing
   allIn?: boolean // this action puts all the hero's chips in
+  defendOk?: boolean // round 7: a big-blind call that beats the opener's range by the price + 5%
 }
 
 export interface RuleHit { ruleId: string; kind: 'mistake' | 'tip' }
@@ -64,9 +65,9 @@ export function ruleHits(s: CoachSpot): RuleHit[] {
     // PRE-01: entering with a weak hand from an early seat
     if (unraised && (s.pos === 'early' || s.pos === 'mp') && (s.kind === 'call' || s.kind === 'raise') && !inOpenRange(cls, s.pos)) add('PRE-01')
     // PRE-03: calling a big raise (4 big blinds or more) from the blinds
-    if (!unraised && (s.pos === 'sb' || s.pos === 'bb') && s.kind === 'call' && s.currentBet >= 4 * BB && facingRaiseAction(cls, 'co') !== 'call') add('PRE-03')
+    if (!unraised && (s.pos === 'sb' || s.pos === 'bb') && s.kind === 'call' && s.currentBet >= 4 * BB && facingRaiseAction(cls, 'co') !== 'call' && !s.defendOk) add('PRE-03')
     // PRE-02: calling a raise with weak offsuit cards
-    if (!unraised && s.kind === 'call' && weakOffsuit(s.hole)) add('PRE-02')
+    if (!unraised && s.kind === 'call' && weakOffsuit(s.hole) && !s.defendOk) add('PRE-02')
     // PRE-05: raising over limpers too small (3 big blinds + 1 per limper)
     if (unraised && s.kind === 'raise' && s.limpers > 0 && (s.raiseTo ?? 0) < raiseWithLimpersBB(s.limpers) * BB) add('PRE-05')
     return out
@@ -104,3 +105,8 @@ export function addHandRule(list: string[], ruleId: string): string[] {
 
 // the rules that have a trigger at the table (for the report and the tests)
 export const TRIGGERED_RULES = ['PRE-01', 'PRE-02', 'PRE-03', 'PRE-05', 'CBET-01', 'VALUE-01', 'VALUE-02', 'BLUFF-01', 'BLUFF-02', 'CALL-01', 'CALL-02', 'MIND-02'] as const
+
+
+// round 6: the limp-call verdict lives in poker.ts (coach.ts uses it too)
+export { limpCallVerdict, limpCallWhy, isSpeculative, isStrongCaller } from './poker'
+export type { LimpCallVerdict, LimpCallWhy } from './poker'

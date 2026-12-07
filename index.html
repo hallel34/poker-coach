@@ -38,6 +38,60 @@
       @keyframes pk-load { from { transform: translateX(-110%); } to { transform: translateX(230%); } }
       @media (prefers-reduced-motion: reduce) { .pk-splash * { animation: none !important; } }
     </style>
+    <script>
+      /* Round 11 (P0): the start-up watchdog. It runs before the app, and needs nothing from it.
+         The app marks each start-up step (window.__pbBoot). If the first screen is not drawn within
+         8 seconds, the splash gives way to a screen that says which step was last, the last error,
+         and two buttons: "לנסות שוב" (a plain reload) and "לנקות ולרענן" (drops the offline copy:
+         service workers + caches; the progress in localStorage stays). Nothing is sent anywhere. */
+      (function () {
+        var W = window, t0 = Date.now(), steps = [], lastErr = '', shown = false;
+        function save() { try { sessionStorage.setItem('poker-coach-boot', JSON.stringify({ steps: steps.slice(-14), err: lastErr })) } catch (e) {} }
+        W.__pbBoot = function (step, detail) { steps.push(step + (detail ? ' (' + String(detail).slice(0, 80) + ')' : '') + ' +' + (Date.now() - t0) + 'ms'); save() };
+        W.__pbBootErr = function (e) { lastErr = String((e && (e.message || e.reason)) || e).slice(0, 300); save() };
+        W.__pbBoot('index');
+        addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t !== W && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) W.__pbBootErr('לא נטען: ' + (t.src || t.href || t.tagName));
+          else W.__pbBootErr(e.error || e.message);
+        }, true);
+        addEventListener('unhandledrejection', function (e) { W.__pbBootErr(e.reason) });
+        W.__pbRendered = function () {
+          if (W.__pbOk) return; W.__pbOk = true; W.__pbBoot('first-render');
+          var o = document.getElementById('boot-fail'); if (o) o.parentNode.removeChild(o);
+        };
+        function clearAndReload() {
+          var jobs = [];
+          try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister() })) })) } catch (e) {}
+          try { if (W.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k) })) })) } catch (e) {}
+          try { sessionStorage.removeItem('poker-coach-auto-reload') } catch (e) {}
+          var go = function () { location.reload() };
+          Promise.all(jobs).then(go, go); setTimeout(go, 3000);
+        }
+        W.__pbBootFail = function (why) {
+          if (W.__pbOk || shown) return; shown = true;
+          var last = steps[steps.length - 1] || '?';
+          W.__pbBoot('watchdog', why || '8s');
+          var d = document.createElement('div'); d.id = 'boot-fail'; d.setAttribute('role', 'alert');
+          d.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px 16px;background:#073B2E;color:#F2EFE7;font:16px/1.5 system-ui,sans-serif;direction:rtl;text-align:right;overflow:auto';
+          var h = document.createElement('h1'); h.textContent = 'האפליקציה לא עלתה'; h.style.cssText = 'margin:0;font-size:24px';
+          var p = document.createElement('p'); p.style.margin = '0';
+          p.textContent = 'משהו עצר את הטעינה. ההתקדמות שלך שמורה במכשיר. אפשר לנסות שוב, או לנקות את העותק השמור של האפליקציה ולרענן. ההתקדמות לא נמחקת.';
+          var info = document.createElement('pre'); info.className = 'boot-log';
+          info.style.cssText = 'margin:0;padding:10px;border-radius:10px;background:rgba(0,0,0,.28);font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;direction:ltr;text-align:left;max-height:40vh;overflow:auto';
+          info.textContent = 'last step: ' + last + '\nerror: ' + (lastErr || '(none)') + '\nsteps: ' + steps.join(' → ');
+          var b1 = document.createElement('button'), b2 = document.createElement('button');
+          b1.textContent = 'לנסות שוב'; b2.textContent = 'לנקות ולרענן';
+          var bs = 'min-height:48px;border-radius:14px;border:0;font:600 17px system-ui,sans-serif;cursor:pointer';
+          b1.style.cssText = bs + ';background:#F2B53A;color:#1B1405'; b2.style.cssText = bs + ';background:transparent;color:#F2EFE7;border:2px solid rgba(242,239,231,.6)';
+          b1.onclick = function () { try { sessionStorage.removeItem('poker-coach-auto-reload') } catch (e) {} location.reload() };
+          b2.onclick = clearAndReload;
+          d.appendChild(h); d.appendChild(p); d.appendChild(b1); d.appendChild(b2); d.appendChild(info);
+          document.body.appendChild(d); b1.focus();
+        };
+        setTimeout(function () { W.__pbBootFail('8s') }, 8000);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"><!--splash--><div class="pk-splash" role="status" aria-label="PokerBear נטען"><img class="pk-emblem" src="/brand/emblem.webp" width="128" height="134" alt=""><div class="pk-word"><svg height="24" width="214" viewBox="63 -13 6553 735" aria-hidden="true"><path d="M205 455V322H345Q371 322 392.5 311.5Q414 301 427.0 280.0Q440 259 440 228Q440 197 427.0 175.5Q414 154 392.5 143.5Q371 133 345 133H205V0H376Q444 0 499.0 27.5Q554 55 586.0 105.5Q618 156 618 228Q618 298 586.0 349.5Q554 401 499.0 428.0Q444 455 376 455ZM63 709V0H242V709Z M1108.0 722Q1026.0 722 957.0 694.0Q888.0 666 836.5 616.0Q785.0 566 756.0 498.5Q727.0 431 727.0 353Q727.0 275 755.5 208.5Q784.0 142 835.0 92.0Q886.0 42 955.0 14.5Q1024.0 -13 1106.0 -13Q1188.0 -13 1257.0 14.5Q1326.0 42 1377.0 92.0Q1428.0 142 1456.5 209.0Q1485.0 276 1485.0 354Q1485.0 432 1456.5 499.0Q1428.0 566 1377.0 616.5Q1326.0 667 1257.5 694.5Q1189.0 722 1108.0 722ZM1106.0 562Q1166.0 562 1210.0 536.0Q1254.0 510 1278.0 463.0Q1302.0 416 1302.0 353Q1302.0 307 1288.5 269.0Q1275.0 231 1249.0 203.5Q1223.0 176 1187.0 161.0Q1151.0 146 1106.0 146Q1046.0 146 1002.0 171.5Q958.0 197 934.0 244.0Q910.0 291 910.0 353Q910.0 401 923.5 439.5Q937.0 478 963.0 505.5Q989.0 533 1025.0 547.5Q1061.0 562 1106.0 562Z M2065.0 709 1797.0 339 2054.0 0H2272.0L1979.0 368V305L2283.0 709ZM1635.0 709V0H1814.0V709Z M2416.0 709V0H2595.0V709ZM2558.0 709V558H2942.0V709ZM2558.0 421V274H2906.0V421ZM2558.0 151V0H2936.0V151Z M3245.0 422V294H3380.0Q3424.0 294 3447.5 272.5Q3471.0 251 3471.0 214Q3471.0 178 3447.5 155.5Q3424.0 133 3380.0 133H3245.0V0H3405.0Q3477.0 0 3531.5 27.0Q3586.0 54 3617.0 101.0Q3648.0 148 3648.0 211Q3648.0 274 3616.5 321.5Q3585.0 369 3529.0 395.5Q3473.0 422 3398.0 422ZM3103.0 709V0H3282.0V709ZM3487.0 709 3281.0 405 3442.0 366 3694.0 709Z" fill="#F2EFE7"/><path d="M3968.0 709V576H4116.0Q4158.0 576 4182.5 552.5Q4207.0 529 4207.0 491Q4207.0 466 4196.0 446.5Q4185.0 427 4164.5 416.5Q4144.0 406 4116.0 406H3968.0V277H4105.0Q4140.0 277 4162.5 259.5Q4185.0 242 4185.0 205Q4185.0 168 4162.5 150.5Q4140.0 133 4105.0 133H3968.0V0H4148.0Q4214.0 0 4262.5 25.0Q4311.0 50 4337.0 92.0Q4363.0 134 4363.0 187Q4363.0 258 4314.5 304.5Q4266.0 351 4174.0 362V302Q4276.0 314 4330.0 367.5Q4384.0 421 4384.0 502Q4384.0 562 4354.0 608.5Q4324.0 655 4269.5 682.0Q4215.0 709 4141.0 709ZM3826.0 709V0H4002.0V709Z M4536.0 709V0H4715.0V709ZM4678.0 709V558H5062.0V709ZM4678.0 421V274H5026.0V421ZM4678.0 151V0H5056.0V151Z M5171.0 709 5446.0 0H5619.0L5891.0 709H5704.0L5499.0 113H5564.0L5354.0 709ZM5338.0 585V443H5729.0V585Z M6167.0 422V294H6302.0Q6346.0 294 6369.5 272.5Q6393.0 251 6393.0 214Q6393.0 178 6369.5 155.5Q6346.0 133 6302.0 133H6167.0V0H6327.0Q6399.0 0 6453.5 27.0Q6508.0 54 6539.0 101.0Q6570.0 148 6570.0 211Q6570.0 274 6538.5 321.5Q6507.0 369 6451.0 395.5Q6395.0 422 6320.0 422ZM6025.0 709V0H6204.0V709ZM6409.0 709 6203.0 405 6364.0 366 6616.0 709Z" fill="#F2EFE7"/></svg></div><div class="pk-tag">PokerBear · משחקים חכם</div><div class="pk-bar"><i></i></div></div><!--/splash--></div>

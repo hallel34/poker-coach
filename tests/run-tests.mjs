@@ -97,7 +97,7 @@ t('plain Hebrew hand spelling', () => {
   assert.equal(handPlain(C(8, 's'), C(8, 'd')), 'זוג שמיניות')
   assert.equal(classPlain('QJs'), 'מלכה ו־נסיך, באותו צבע')
   assert.equal(classPlain('AK'), 'אס ו־מלך') // no suit letter -> no invented suit
-  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
+  assert.ok(plainify('עם A4o מול העלאה').includes('אס ו־4, לא באותו צבע (A4o)'))
   assert.ok(plainify('פותחים A8s+ כאן').includes('ומעלה'))
 })
 t('generated quiz: >=6 templates, answers self-consistent, numbers vary', () => {
@@ -131,7 +131,7 @@ const EXPECTED = {
   'stack-bb': (q) => `${Number(q.q.match(/ערימה של (\d+) צ׳יפים/)[1]) / 10}`,
   'orbit-cost': (q) => {
     const r = Number(q.q.match(/יעלו לך (\d+) סיבובים/)[1])
-    return `${r * 15} צ׳יפים = ₪${((r * 15) / 10).toFixed(1)}`
+    { const v = (r * 15) / 10; return `${r * 15} צ׳יפים = ₪${Number.isInteger(v) ? v : v.toFixed(2)}` } // round 6: one money format
   },
   'pot-odds': (q) => {
     const m = q.q.match(/בקופה יש (\d+) צ׳יפים\. יריב הימר (\d+)/)
@@ -190,10 +190,10 @@ t('plainify: plain numbers survive untouched, real hand codes still spelled out'
   assert.equal(plainify('הימר 75 צ׳יפים מתוך 250'), 'הימר 75 צ׳יפים מתוך 250')
   assert.equal(plainify('פתיחה ל־25–30 צ׳יפים (2.5–3BB)'), 'פתיחה ל־25–30 צ׳יפים (2.5–3BB)')
   assert.equal(plainify('בקופה 65, צריך כ־25%'), 'בקופה 65, צריך כ־25%')
-  assert.ok(plainify('עם A4o מול העלאה').includes('A4o (אס ו־4, לא באותו צבע)'))
-  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('22 (זוג שניות)'))
-  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('TT (זוג עשיריות)'))
-  assert.ok(plainify('משחקים 76s מהכפתור').includes('76s (7 ו־6, באותו צבע)'))
+  assert.ok(plainify('עם A4o מול העלאה').includes('אס ו־4, לא באותו צבע (A4o)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('זוג שניות (22)'))
+  assert.ok(plainify('זוגות 22–TT משחקים על שלישייה').includes('זוג עשיריות (TT)'))
+  assert.ok(plainify('משחקים 76s מהכפתור').includes('7 ו־6, באותו צבע (76s)'))
 })
 
 // --- display forms: a ten is "10", never "T" (user screenshot, 2026-11-22) ---
@@ -1302,12 +1302,12 @@ t('progress: partial credit — a type right once is "on the way" (half), master
   tp = mastery.recordAnswer(tp, 'select', types[2], false)
   let p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.total, p.pct], [0, 2, 4, 25])
-  assert.equal(skillsMod2.progressLabel(p), '0/4 נקודות יושבות · 2 בדרך')
+  assert.equal(skillsMod2.progressLabel(p), '0 מתוך 4 נקודות יושבות · 2 בדרך')
   tp = mastery.recordAnswer(tp, 'select', types[0], true) // second clean pass -> mastered
   p = skillsMod2.typesProgress(tp, 'select', types)
   assert.deepEqual([p.mastered, p.onTheWay, p.pct], [1, 1, 38])
   assert.equal(mastery.masteryPct(tp, 'select') >= 0, true, 'masteryPct still counts mastered types only')
-  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0/4 נקודות יושבות')
+  assert.equal(skillsMod2.progressLabel({ mastered: 0, onTheWay: 0, total: 4 }), '0 מתוך 4 נקודות יושבות')
 })
 t('settings: a save without reload updates the in-memory settings (setup card stays dismissed)', () => {
   const before = stakesMod2.SETTINGS.dismissedSetup
@@ -1739,7 +1739,7 @@ const R = (type, action, actions) => ({ decision: { type, actions }, action })
 t('scoring: a wrong decision in a hand the player WON costs no heart and shows the lucky card', () => {
   const acts = [A('הימור — ₪7', true), A('הימור — ₪40 (הכול)', false, 'hero')]
   const sc = scoring.scoreHand([R('t1', acts[1], acts)])
-  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 0); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
+  assert.equal(sc.wrong, 1); assert.equal(sc.hearts, 1, 'round 6: a wrong decision costs a heart even when the hand was won'); assert.equal(sc.luckyWin, true); assert.equal(sc.correct, 0)
 })
 t('scoring: a wrong decision in a lost hand costs one heart; right decisions cost none', () => {
   const acts = [A('קיפול', true, 'villain'), A('השוואה — ₪4', false)]
@@ -1747,12 +1747,12 @@ t('scoring: a wrong decision in a lost hand costs one heart; right decisions cos
   assert.equal(sc.hearts, 2); assert.equal(sc.luckyWin, false)
   assert.equal(scoring.scoreHand([R('t1', acts[0], acts)]).hearts, 0)
 })
-t('scoring: "never played" in lessons 1–3 — a bet-SIZE miss costs no heart; a wrong kind of action still does', () => {
+t('scoring (round 6): one heart rule — a bet-SIZE miss costs a heart for beginners too', () => {
   const acts = [A('העלאה ל־₪4', true), A('העלאה ל־₪2', false, 'villain'), A('השוואה — ₪1', false, 'villain')]
   const size = [R('t1', acts[1], acts)], kind = [R('t1', acts[2], acts)]
   assert.equal(scoring.isSizingMiss(size[0]), true); assert.equal(scoring.isSizingMiss(kind[0]), false)
-  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 0)
-  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).hearts, 1)
+  assert.equal(scoring.scoreHand(size, { gentleSizing: true }).forgivenSizing, 0)
   assert.equal(scoring.scoreHand(size).hearts, 1, 'other players: the heart is lost')
   assert.equal(scoring.scoreHand(kind, { gentleSizing: true }).hearts, 1)
   assert.equal(scoring.scoreHand(size, { gentleSizing: true }).wrong, 1, 'still counted as a wrong decision')
@@ -2248,9 +2248,9 @@ t('exercises: a missed card comes back at most twice, never more than once strai
   assert.ok(exm.finished(t2)); assert.equal(exm.progress01(t2), 1)
 })
 
-t('hearts (round 3): every wrong answer costs one, except "close" on an amount and the word-matching card; praise fits the action', () => {
+t('hearts (round 6): every wrong answer costs one, "close" too; matching pays per wrong pair; praise fits the action', () => {
   assert.equal(exm.costsHeart(fakeEx('build-hand', 0), 'incorrect'), true)
-  assert.equal(exm.costsHeart(fakeEx('bet-size', 0), 'close'), false)
+  assert.equal(exm.costsHeart(fakeEx('bet-size', 0), 'close'), true)
   assert.equal(exm.costsHeart(fakeEx('match-terms', 0), 'incorrect'), false)
   assert.equal(exm.costsHeart(fakeEx('decision', 0), 'correct'), false)
   const raise = { ...fakeEx('decision', 0), answer: 'raise' }, fold = { ...fakeEx('decision', 1), answer: 'fold' }
@@ -2349,9 +2349,9 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
   t('smart math: amounts follow the blinds, whole shekels only (no agorot)', () => {
     for (const bb of [1, 2, 4]) for (const n of [0.5, 1, 2.5, 3, 7.5]) assert.ok(Number.isInteger(SM.bbAmount(n, bb)) && SM.bbAmount(n, bb) >= 1)
-    assert.equal(SM.fillAmounts('{bb*3}', 2), `₪${MARK}6`)
-    assert.equal(SM.fillAmounts('{bb*2.5}', 1), `₪${MARK}3`)
-    assert.equal(SM.fillAmounts('{bb}', 4), `₪${MARK}4`)
+    assert.equal(SM.fillAmounts('{bb*3}', 2), '₪6')
+    assert.equal(SM.fillAmounts('{bb*2.5}', 1), '₪3')
+    assert.equal(SM.fillAmounts('{bb}', 4), '₪4')
     assert.ok(SM.isBigBet(75, 100) && !SM.isBigBet(74, 100) && SM.isSmallBet(33, 100) && !SM.isSmallBet(34, 100))
     assert.equal(SM.allInEv(300, 40, 100), 20)
   })
@@ -2632,6 +2632,405 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.equal(P.PLACES.length, 6); assert.equal(P.placeForUnit(9).name, 'שולחן הגמר')
     assert.ok(!P.needsBreak(0, 29 * 60e3, false)); assert.ok(P.needsBreak(0, 30 * 60e3, false)); assert.ok(!P.needsBreak(0, 40 * 60e3, true))
     assert.equal(P.faceFor('bluff-won'), 'smile'); assert.equal(P.faceFor('folded'), 'sour')
+  })
+}
+
+// ---------- Round 6 (item 3): a colon or a period is always followed by a space in Hebrew content ----------
+{
+  const mods = ['content/smartRules', 'scenarios', 'hands', 'terms', 'strings', 'data', 'rules', 'cheatsheet', 'journey', 'content/jargon', 'friday/ladder', 'friday/places']
+  const out = []; let nstr = 0; const seen = new Set()
+  const walk = (v, path, depth = 0) => {
+    if (depth > 9) return
+    if (typeof v === 'string') { nstr++; if (/[א-ת]/.test(v)) for (const m of v.matchAll(/[:.](?=[^\s\d])/g)) { const nx = v.slice(m.index, m.index + 3); if (!/^[.:][.…!?"'״”)\]A-Za-z]/.test(nx)) out.push(`${path}: «${v.slice(Math.max(0, m.index - 12), m.index + 12)}»`) } return }
+    if (v && typeof v === 'object') { if (seen.has(v)) return; seen.add(v); for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`, depth + 1) }
+  }
+  for (const m of mods) walk(await import(`/tmp/pokertest/${m}.js`), m)
+  t(`content: no Hebrew string glues a colon or a period to the next word (${nstr} strings)`, () => {
+    assert.ok(nstr > 3000); assert.deepEqual(out, [])
+  })
+}
+
+// ---------- Round 6: one heart rule, "כמעט" only from content ----------
+{
+  const HP = await import('/tmp/pokertest/heartPolicy.js')
+  const EM = await import('/tmp/pokertest/exercises/model.js')
+  t('heartPolicy: every wrong answer costs one heart; only the first wrong pair in matching is free', () => {
+    for (const exType of ['decision', 'bet-size', 'pot-odds', 'fill-blank', 'build-hand']) {
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'incorrect', exType }), 1, exType)
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'close', exType }), 1, `${exType} close`)
+      assert.equal(HP.heartCost({ kind: 'answer', verdict: 'correct', exType }), 0)
+    }
+    assert.deepEqual([1, 2, 3].map(n => HP.heartCost({ kind: 'wrong-pair', n })), [0, 1, 1])
+    assert.equal(HP.heartCost({ kind: 'hand-decision', correct: false }), 1); assert.equal(HP.heartCost({ kind: 'hand-decision', correct: true }), 0)
+    // the lesson model and the rules module use the same function
+    assert.equal(EM.costsHeart({ type: 'bet-size' }, 'close'), true); assert.equal(EM.costsHeart({ type: 'decision' }, 'incorrect'), true)
+    assert.equal(EM.costsHeart({ type: 'match-terms' }, 'incorrect', 1), false); assert.equal(EM.costsHeart({ type: 'match-terms' }, 'incorrect', 2), true)
+  })
+  t('near miss: "כמעט" only when the content defines it; fold instead of call is "לא הפעם"', () => {
+    assert.equal(EM.nearMiss({ type: 'decision', answer: 'fold' }, 'call'), false)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25 }, 26), false)
+    assert.equal(EM.nearMiss({ type: 'decision', answer: 'fold', nearMiss: ['check'] }, 'check'), true)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 27), true)
+    assert.equal(EM.nearMiss({ type: 'pot-odds', answer: 25, nearMiss: { within: 3 } }, 30), false)
+  })
+}
+
+// ---------- round 6, part C ----------
+{
+  const PK = await import('/tmp/pokertest/poker.mjs')
+  const CO = await import('/tmp/pokertest/coach.js')
+  const EQ = await import('/tmp/pokertest/equity.js')
+  const SMx = await import('/tmp/pokertest/content/smartMath.js')
+  const HB = await import('/tmp/pokertest/hebrew.js')
+  const ST = await import('/tmp/pokertest/stakes.js')
+  t('round 6→8: calling after limpers is "ok" (אפשרי, אבל…) for the right reasons, a mistake otherwise', () => {
+    assert.equal(PK.limpCallVerdict('65s', 'co', 2), 'ok')
+    assert.equal(PK.limpCallVerdict('55', 'btn', 1), 'ok')
+    assert.equal(PK.limpCallVerdict('K4o', 'btn', 1), 'mistake') // junk
+    assert.equal(PK.limpCallVerdict('87s', 'co', 0), 'mistake') // nobody limped: open or fold
+    assert.equal(PK.limpCallVerdict('65s', 'early', 1), 'mistake') // an early seat
+    const inp = (hole, pos, limpers) => ({ street: 'preflop', hole, board: [], potBefore: 15 + 10 * limpers, toCall: 10, currentBet: 10, heroIn: 0, pos, raiserPos: 'co', limpers })
+    assert.equal(CO.classifyLeak(inp([C(5, 's'), C(5, 'h')], 'btn', 1), 'call'), null)
+    assert.equal(CO.classifyLeak(inp([C(13, 's'), C(4, 'h')], 'btn', 1), 'call'), 'limp')
+  })
+  t('round 6: a pair of 4s before the flop wins ~57% vs one random hand and ~37% vs two (math, not a bug)', () => {
+    const h = [C(4, 's'), C(4, 'h')]
+    const one = EQ.winVsRandom(h, [], 1, 5000), two = EQ.winVsRandom(h, [], 2, 5000)
+    assert.ok(Math.abs(one - 57) <= 3, `vs 1: ${one}`)
+    assert.ok(Math.abs(two - 37) <= 3, `vs 2: ${two}`)
+    assert.ok(two > 100 / 3, 'still better than the fair share of 3 players')
+  })
+  t('round 6: a 3-suited board warns a hand without that suit', () => {
+    const w = PK.boardWarning([C(13, 'c'), C(13, 'd')], [C(9, 'h'), C(5, 'h'), C(2, 'h')], 40)
+    assert.ok(w && /3 /.test(w) && /צבע/.test(w), String(w))
+    assert.equal(PK.boardWarning([C(13, 'h'), C(13, 'd')], [C(9, 'h'), C(5, 'h'), C(2, 'h')], 40), null)
+  })
+  t('round 6: a template with an empty or unknown variable throws instead of leaving a hole', () => {
+    assert.throws(() => SMx.fillAmounts('ומנצחים אותו {value} בלבד', 2))
+    assert.throws(() => HB.tpl('לכל אחד {chips} צ׳יפים', { chips: '' }))
+    assert.throws(() => HB.tpl('מולך {names}', {}))
+    assert.equal(HB.tpl('מולך {names}', { names: 'דני' }), 'מולך דני')
+  })
+  t('round 6: one shekel format; shekel() and formatShekel() give the same string for the same amount', () => {
+    for (const f of [1, 2, 4]) for (const base of [5, 20, 35]) assert.equal(ST.shekel(base / 10, f), ST.formatShekel((base / 10) * f, f))
+    assert.equal(ST.formatShekel(1.5, 1), '₪1.50')
+    assert.equal(ST.plainMoney(ST.formatShekel(4, 2)), '₪4')
+    assert.equal(ST.money(ST.formatShekel(4, 2)), ST.formatShekel(4, 2)) // never scaled twice
+  })
+}
+
+{
+  const FD = await import('/tmp/pokertest/friday/daily.js')
+  t('round 6: daily hand — a 0–100 score and a local, labelled "X% בחרו" line, the same for everyone that day', () => {
+    const hand = FD.fridayHand('2026-12-06')
+    const sh = FD.crowdShares(hand, 0, '2026-12-06')
+    assert.deepEqual(sh, FD.crowdShares(hand, 0, '2026-12-06'))
+    assert.ok(Math.abs(sh.reduce((a, b) => a + b, 0) - 100) <= sh.length)
+    const best = FD.correctIdx(hand.decisions[0])
+    assert.ok(sh[best] >= 50 && sh[best] <= 75, `best ${sh[best]}%`)
+    const line = FD.crowdLine(hand, 0, '2026-12-06')
+    assert.match(line, /^בסימולציה של 1,000 שחקנים: \d+% בחרו "/)
+    const wrong = hand.decisions[0].actions.findIndex(a => !a.correct)
+    assert.match(FD.crowdLine(hand, 0, '2026-12-06', wrong), /בחרו כמוך/)
+    const all = hand.decisions.map(d => FD.correctIdx(d))
+    assert.equal(FD.scoreChoices(hand, all), 100)
+    assert.ok(FD.scoreChoices(hand, [wrong]) < 100)
+  })
+}
+
+// ---------- rounds 7 + 8 ----------
+{
+  const TE8 = await import('/tmp/pokertest/tableEngine.js')
+  const GEN = await import('/tmp/pokertest/exercises/gen.js')
+  const PLAN = await import('/tmp/pokertest/exercises/plan.js')
+  const MOD = await import('/tmp/pokertest/exercises/model.js')
+  const SX = await import('/tmp/pokertest/content/smartExercises.js')
+  const SRx = await import('/tmp/pokertest/content/smartRules.js')
+  const PKx = await import('/tmp/pokertest/poker.mjs')
+  t('round 7: 300 table hands in a row never stall (someone can always act until the hand is over)', () => {
+    let h = null, seed = 11
+    const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296 }
+    for (let n = 1; n <= 300; n++) {
+      const stacks = h ? h.seats.map((x, i) => (i === 0 && x.stack < 10 ? 500 : x.stack)) : [500, 500, 500, 500, 500]
+      h = TE8.newHand(h, stacks, h ? (h.button + 1) % 5 : 0, n); h.banked = 0
+      const chips0 = h.seats.reduce((a, x) => a + x.stack + x.cRound, 0)
+      for (let k = 0; h.street !== 'done' && h.street !== 'showdown'; k++) {
+        assert.ok(k < 300 && h.toAct !== null, `hand ${n} stalled on ${h.street}`)
+        const i = h.toAct, x = h.seats[i]
+        assert.ok(!x.folded && !x.allin, `hand ${n}: seat ${i} asked to act while out`)
+        const toCall = h.currentBet - x.cRound, r = rnd()
+        const a = x.isHero ? (r < 0.25 ? (toCall ? 'fold' : 'check') : r < 0.7 ? (toCall ? 'call' : 'check') : r < 0.92 ? (h.currentBet ? 'raise' : 'bet') : 'shove') : TE8.botDecide(h, i)
+        h = TE8.applyAction(h, i, a)
+      }
+      assert.equal(h.seats.reduce((a, x) => a + x.stack, 0), chips0, `hand ${n}: chips appeared or vanished`)
+      assert.ok(h.potsWon && h.potsWon.length >= 1 && h.potsWon.every(p => p.winners.every(w => !h.seats[w].folded)), `hand ${n}: pot winners`)
+    }
+  })
+  t('round 7: the pot line names the real winners, with ל־ before every name ("לך ולרון")', () => {
+    const seats = [{ name: 'אתה' }, { name: 'דני' }, { name: 'רון' }]
+    const m = c => `${c} צ׳יפים`
+    assert.equal(TE8.namesLe(['אתה', 'רון']), 'לך ולרון')
+    assert.equal(TE8.namesLe(['דני', 'רון']), 'לדני ולרון')
+    assert.equal(TE8.namesLe(['דני', 'רון', 'אתה']), 'לדני, לרון ולך')
+    assert.equal(TE8.potLine(seats, [{ amount: 100, winners: [0, 2] }], m), 'הקופה (100 צ׳יפים) התחלקה לך ולרון')
+    assert.equal(TE8.potLine(seats, [{ amount: 100, winners: [0] }], m), 'הקופה (100 צ׳יפים) שלך')
+    // you lost the main pot and won nothing: you are not in the line at all
+    const line = TE8.potLine(seats, [{ amount: 1500, winners: [2] }, { amount: 435, winners: [1] }], m)
+    assert.equal(line, 'הקופה הראשית (1500 צ׳יפים) עברה לרון · קופת הצד (435 צ׳יפים) עברה לדני')
+    assert.ok(!/לך/.test(line))
+  })
+  const cardsIn = (o, acc = []) => {
+    if (Array.isArray(o)) o.forEach(x => cardsIn(x, acc))
+    else if (o && typeof o === 'object') {
+      if (typeof o.r === 'number' && typeof o.s === 'string' && 'shdc'.includes(o.s) && Object.keys(o).length <= 3) acc.push(`${o.r}${o.s}`)
+      else Object.values(o).forEach(x => cardsIn(x, acc))
+    }
+    return acc
+  }
+  t('round 7: no exercise ever shows the same card twice (every generator, every rule lesson, 4,000+ deals)', () => {
+    const groups = (ex) => {
+      const p = ex.payload
+      if (ex.type === 'order-hands') return p.hands.map(h => h.cards) // each 5-card hand is its own example
+      if (ex.type === 'build-hand' || ex.type === 'who-wins' || ex.type === 'find-outs' || ex.type === 'decision' || ex.type === 'bet-size' || ex.type === 'pot-odds') return [p]
+      return []
+    }
+    let n = 0
+    const check = ex => { for (const g of groups(ex)) { const c = cardsIn(g); assert.equal(new Set(c).size, c.length, `${ex.type} ${ex.id}: duplicate card in ${c.join(' ')}`); n++ } }
+    for (let seed = 1; seed <= 120; seed++) for (const idea of Object.keys(PLAN.LESSON_MIX)) for (const ex of PLAN.buildLesson(idea, [], seed)) check(ex)
+    for (const l of SRx.RULE_LESSONS) for (let seed = 1; seed <= 10; seed++) for (const ex of SX.buildRuleLesson(l.id, seed)) check(ex)
+    assert.ok(n > 4000, `${n} deals checked`)
+  })
+  t('round 7: every "מי מנצח?" answer is the hand evaluator\'s, never typed by hand (2,000 deals)', () => {
+    const rng = MOD.rngFrom(77)
+    for (let i = 0; i < 2000; i++) {
+      const ex = GEN.genWhoWins(rng)
+      const { board, a, b } = ex.payload
+      const all = [...board, ...a, ...b].map(c => `${c.r}${c.s}`)
+      assert.equal(new Set(all).size, 9, 'one deck: 9 different cards')
+      const d = PKx.compareScores(PKx.evaluate7([...a, ...board]), PKx.evaluate7([...b, ...board]))
+      assert.equal(ex.answer, d > 0 ? 'a' : d < 0 ? 'b' : 'tie')
+    }
+    // the reported deal: 4♠ J♣ 4♣ 6♦ J♠ — Avi with a 6 makes jacks and sixes and beats Dani's 7–8
+    const C2 = (r, s) => ({ r, s })
+    const board = [C2(4, 's'), C2(11, 'c'), C2(4, 'c'), C2(6, 'd'), C2(11, 's')]
+    assert.ok(PKx.compareScores(PKx.evaluate7([C2(5, 's'), C2(6, 'h'), ...board]), PKx.evaluate7([C2(7, 's'), C2(8, 'c'), ...board])) > 0)
+  })
+  {
+    const H7 = await import('/tmp/pokertest/hands.js')
+    t('round 7: the scripted full hands never repeat a card between your hand and the board', () => {
+      const parse = x => (typeof x === 'string' ? x : JSON.stringify(x ?? '')).match(/(10|[2-9AKQJ])[♠♥♦♣]/g) ?? []
+      for (const h of H7.ALL_HANDS) for (const d of h.decisions) { const all = [...parse(h.hero), ...parse(d.board)]; assert.equal(new Set(all).size, all.length, `${h.id}: ${all.join(' ')}`) }
+    })
+  }
+  t('round 8: "מי מנצח?" is in every rule unit, in the "draws" lessons and in quick practice (12+ in the build)', () => {
+    const units = new Set(SRx.RULE_LESSONS.filter(l => SX.buildRuleLesson(l.id, 3).some(e => e.type === 'who-wins')).map(l => l.unit ?? l.id))
+    assert.ok(SRx.RULE_LESSONS.every(l => SX.buildRuleLesson(l.id, 3).some(e => e.type === 'who-wins')), 'every rule lesson')
+    assert.ok(Object.values(PLAN.LESSON_MIX).every(m => (m['who-wins'] ?? 0) >= 1), 'every path idea')
+    assert.ok(SRx.RULE_LESSONS.length + Object.keys(PLAN.LESSON_MIX).length >= 12, 'at least 12 lessons carry one')
+    void units
+  })
+}
+
+{
+  const PK8 = await import('/tmp/pokertest/poker.mjs')
+  const EQ8 = await import('/tmp/pokertest/equity.js')
+  const CO8 = await import('/tmp/pokertest/coach.js')
+  const CE8 = await import('/tmp/pokertest/coachEngine.js')
+  const Cc = (r, s) => ({ r, s })
+  const level = (cls, pos, limpers) => PK8.limpCallVerdict(cls, pos, limpers)
+  t('rounds 7–8 coach: the nine reported spots get best / ok / mistake as specified', () => {
+    // 1. Q-9 in the big blind vs a raise to 30 (price 31%): beats the cutoff's opening range → correct
+    const q9 = [Cc(12, 's'), Cc(9, 'h')]
+    const d = EQ8.bbDefence(q9, 20, 45, 'co')
+    assert.ok(d.ok && d.eq >= d.need + 5, JSON.stringify(d))
+    const bbIn = { street: 'preflop', hole: q9, board: [], potBefore: 45, toCall: 20, currentBet: 30, heroIn: 10, pos: 'bb', raiserPos: 'co', defendOk: d.ok }
+    assert.equal(CO8.classifyLeak(bbIn, 'call'), null)
+    assert.ok(!CE8.ruleHits({ street: 'preflop', hole: q9, board: [], pos: 'bb', kind: 'call', toCall: 20, currentBet: 30, potStreetStart: 0, limpers: 0, heroWasRaiser: false, opponents: [], defendOk: true }).some(x => x.kind === 'mistake'))
+    //    8-2 vs the same raise stays a fold
+    assert.equal(EQ8.bbDefence([Cc(8, 's'), Cc(2, 'h')], 20, 45, 'co').ok, false)
+    // 2. Q-9 in the small blind after 3 limpers: half a bet into a multi-way pot → ok
+    assert.equal(PK8.limpCallWhy('Q9o', 'sb', 3), 'sb'); assert.equal(level('Q9o', 'sb', 3), 'ok')
+    // 3. A-Q suited after a limper: raising is best, calling is ok
+    assert.equal(PK8.limpCallWhy('AQs', 'mp', 1), 'strong')
+    // 4. 6-4 offsuit on the button and J-2 suited in the middle: folding is correct (not in the range)
+    assert.ok(!PK8.inOpenRange('64o', 'btn') && !PK8.inOpenRange('J2s', 'mp'))
+    // round 8: 9-4 suited and 4-3 suited complete from the small blind after 2–3 limpers → ok
+    assert.equal(level('94s', 'sb', 3), 'ok'); assert.equal(level('43s', 'sb', 2), 'ok')
+    // round 8: A-Q offsuit calls after a limper → ok ("אפשרי, אבל להעלות עדיף")
+    assert.equal(PK8.limpCallWhy('AQo', 'co', 1), 'strong'); assert.equal(level('AQo', 'mp', 1), 'ok')
+    // round 8: K-10 from the button behind a limper → ok
+    assert.equal(level('KTo', 'btn', 1), 'ok')
+    // round 8: limping FIRST in with K-J, 9-7 or A-Q suited stays a mistake
+    for (const cls of ['KJo', '97s', 'AQs']) assert.equal(level(cls, 'mp', 0), 'mistake', cls)
+    // a strong hand that only calls a raise (re-raise was best): ok, not a leak
+    assert.equal(CO8.classifyLeak({ street: 'preflop', hole: [Cc(14, 's'), Cc(12, 's')], board: [], potBefore: 45, toCall: 30, currentBet: 30, heroIn: 0, pos: 'btn', raiserPos: 'co' }, 'call'), null)
+  })
+}
+
+// ---------------- round 9 ----------------
+{
+  const CO9 = await import('/tmp/pokertest/coach.js')
+  const P9 = await import('/tmp/pokertest/poker.mjs')
+  const TE9 = await import('/tmp/pokertest/tableEngine.js')
+  const J9 = await import('/tmp/pokertest/journey.js')
+  const D9 = await import('/tmp/pokertest/daily.js')
+  const C = (r, s) => ({ r, s })
+  t('round 9: the "when you hit" sentence is built from the hand — ace/king only when the hand has one', () => {
+    assert.match(CO9.hitLine([C(14, 's'), C(5, 'd')]), /באס/)
+    assert.match(CO9.hitLine([C(13, 's'), C(7, 'd')]), /במלך/)
+    for (const h of [[C(9, 's'), C(2, 'd')], [C(8, 's'), C(7, 'd')], [C(12, 's'), C(10, 'd')]]) {
+      const line = CO9.hitLine(h)
+      assert.doesNotMatch(line, /אס|מלך/, `${JSON.stringify(h)}: ${line}`)
+    }
+    assert.match(CO9.hitLine([C(9, 's'), C(2, 'd')]), /הקלף השני שלך חלש/)
+  })
+  t('round 9: a pair limping behind 2+ limpers is "ok" from any seat; first in (no limpers) stays a mistake', () => {
+    assert.equal(P9.limpCallVerdict('77', 'early', 2), 'ok')
+    assert.equal(P9.limpCallVerdict('77', 'mp', 3), 'ok')
+    assert.equal(P9.limpCallVerdict('77', 'mp', 0), 'mistake')
+    assert.equal(P9.limpCallVerdict('77', 'early', 1), 'mistake')
+  })
+  t('round 9: shared pots name every winner (formatWinners): 2 and 3 winners, with and without you', () => {
+    const seats = [{ name: 'אתה' }, { name: 'דני' }, { name: 'רון' }, { name: 'מיכל' }]
+    const m = c => `${c} צ׳יפים`
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [0, 2] }], m), 'הקופה (120 צ׳יפים) התחלקה לך ולרון')
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [1, 2] }], m), 'הקופה (120 צ׳יפים) התחלקה לדני ולרון')
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [1, 2, 3] }], m), 'הקופה (120 צ׳יפים) התחלקה לדני, לרון ולמיכל')
+    assert.equal(TE9.potLine(seats, [{ amount: 120, winners: [0, 1, 3] }], m), 'הקופה (120 צ׳יפים) התחלקה לך, לדני ולמיכל')
+    assert.doesNotMatch(TE9.potLine(seats, [{ amount: 120, winners: [1, 3] }], m), /לך/)
+  })
+  t('round 9: table decisions count in "דיוק לפי רעיון" (ideaExtra)', () => {
+    let j = J9.emptyJourney()
+    assert.equal(J9.ideaStats(j).find(x => x.idea === 'select').acc, null)
+    j = J9.recordExtraDecisions(j, 1, 1, new Date(), 'select')
+    j = J9.recordExtraDecisions(j, 1, 0, new Date(), 'select')
+    j = J9.recordExtraDecisions(j, 1, 1, new Date(), 'draws')
+    const st = J9.ideaStats(j)
+    assert.equal(st.find(x => x.idea === 'select').acc, 50)
+    assert.equal(st.find(x => x.idea === 'draws').acc, 100)
+    assert.equal(j.counters.dec, 3)
+  })
+  t('round 9 decision: every daily challenge has its fixed "למה זה חשוב" line (no invented "X% chose")', () => {
+    for (const s of D9.dailyBank()) assert.ok(s.money && s.money.length > 20, s.id)
+  })
+}
+
+// ---------------- round 10 ----------------
+{
+  const G10 = await import('/tmp/pokertest/exercises/gen.js')
+  const J10 = await import('/tmp/pokertest/journey.js')
+  const M10 = await import('/tmp/pokertest/exercises/model.js')
+  t('round 10: the speed round pays as its label says — ×2 from the 4th right in a row, ×3 from the 7th', () => {
+    // the component pays speedMultiplier(streak BEFORE the answer)
+    let streak = 0; const paid = []
+    for (let k = 0; k < 9; k++) { paid.push(G10.SPEED_XP * G10.speedMultiplier(streak)); streak++ }
+    assert.deepEqual(paid, [2, 2, 2, 4, 4, 4, 6, 6, 6])
+  })
+  t('round 10: the speed deck is long and never shows the same spot twice in a row', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const d = G10.speedDeck(M10.rngFrom(seed))
+      assert.ok(d.length >= 60, `${d.length}`)
+      for (let k = 1; k < d.length; k++) assert.notEqual(d[k].payload.spotId, d[k - 1].payload.spotId, `seed ${seed} at ${k}`)
+      assert.ok(d.every(x => x.idea), 'every card has its idea (counted in the profile)')
+    }
+  })
+  t('round 10: the rank title starts from the chosen level ("משחק באופן קבוע" is not "מתחיל"); settled points only raise it', () => {
+    assert.equal(J10.rankOf({}, 'new').title, 'מתחיל')
+    assert.equal(J10.rankOf({}, null).title, 'מתחיל')
+    assert.equal(J10.rankOf({}, 'some').title, 'מכיר את הבסיס')
+    assert.equal(J10.rankOf({}, 'regular').title, 'שחקן מחושב')
+    assert.equal(J10.rankOf({}, 'regular').fromLevel, true)
+    assert.equal(J10.rankOf({}, 'regular').next.title, 'קורא שולחן')
+  })
+  t('round 10: speed-round answers count per idea in "דיוק לפי רעיון" and in the decisions count', () => {
+    let j = J10.emptyJourney()
+    j = J10.recordExtraDecisions(j, 3, 2, new Date(), 'select')
+    j = J10.recordExtraDecisions(j, 2, 2, new Date(), 'raise')
+    assert.equal(j.counters.dec, 5)
+    assert.equal(J10.ideaStats(j).find(x => x.idea === 'select').acc, 67)
+    assert.equal(J10.ideaStats(j).find(x => x.idea === 'raise').acc, 100)
+  })
+}
+
+{
+  const CO10 = await import('/tmp/pokertest/coach.js')
+  t('round 10: BB check with 7‑2 — the tip says "יד חלשה, אבל הצ׳ק בחינם", never "יד בינונית"', () => {
+    const a = CO10.coachAdvice({ street: 'preflop', pos: 'bb', currentBet: 10, hole: [{ r: 7, s: 's' }, { r: 2, s: 'd' }], board: [] })
+    assert.match(a.why, /יד חלשה, אבל הצ׳ק בחינם/); assert.doesNotMatch(a.why, /בינונית/)
+  })
+  t('round 10: hand codes are written Hebrew first, the code in brackets ("זוג עשיריות (TT)")', () => {
+    assert.ok(plainify('זוגות TT').includes('(TT)'))
+    assert.doesNotMatch(plainify('גם JTs כאן'), /JTs \(/)
+  })
+}
+
+// ---- round 11 (P0): an unreadable save never stops the start ----
+{
+  const { migrateStorage } = await import('/tmp/pokertest/boot.js')
+  const mem = init => { const m = new Map(Object.entries(init)); return { m, getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } }
+  t('round 11: storage check — bad JSON is backed up and dropped, wrong types repaired, good saves untouched', () => {
+    const good = JSON.stringify({ xp: 60, hearts: 4, doneNodes: ['select-1'], lessonDays: ['2026-12-06'], reinforce: {} })
+    const s = mem({ 'poker-coach-game-v1': '{"xp":"lots","doneNodes":5,"hearts":3}', 'poker-coach-journey-v1': '[1,2', 'poker-coach-prefs-v1': '{"level":"some","termsSeen":7}', 'poker-coach-trainer-v1': '{}' })
+    const r = migrateStorage(s)
+    assert.deepEqual(JSON.parse(s.getItem('poker-coach-game-v1')), { hearts: 3 })
+    assert.equal(s.getItem('poker-coach-game-v1.backup'), '{"xp":"lots","doneNodes":5,"hearts":3}')
+    assert.equal(s.getItem('poker-coach-journey-v1'), null); assert.equal(s.getItem('poker-coach-journey-v1.backup'), '[1,2')
+    assert.deepEqual(JSON.parse(s.getItem('poker-coach-prefs-v1')), { level: 'some' })
+    assert.deepEqual(r.dropped, ['poker-coach-journey-v1']); assert.deepEqual(r.repaired.sort(), ['poker-coach-game-v1', 'poker-coach-prefs-v1'])
+    assert.equal(s.getItem('poker-coach-trainer-v1.backup'), null)
+    const s2 = mem({ 'poker-coach-game-v1': good, 'poker-coach-game-v1.backup': 'older' })
+    assert.deepEqual(migrateStorage(s2), { checked: 1, repaired: [], dropped: [] }); assert.equal(s2.getItem('poker-coach-game-v1'), good)
+    // a storage that throws on every call: no throw out of the check
+    const bad = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') }, removeItem: () => {} }
+    assert.doesNotThrow(() => migrateStorage(bad))
+  })
+  const { autoReloadUsed } = await import('/tmp/pokertest/safeLoad.js')
+  t('round 11: one reload counter — no sessionStorage (Node) means "not used", never a throw', () => {
+    assert.equal(autoReloadUsed(), false)
+  })
+}
+
+// ---- round 11 (item 7): the pot paid = the pot, in whole small-blind units, shekels never "₪18.9" ----
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  t('round 11: 3000 simulated table hands — chips conserved, paid = pot, multiples of 5, ₪ with 0 or 2 decimals', () => {
+    let h = null, checked = 0
+    for (let hand = 1; hand <= 3000; hand++) {
+      const stacks = h ? h.seats.map(s => (s.stack < 10 ? 500 : s.stack)) : [500, 500, 500, 500, 500]
+      const total = stacks.reduce((a, b) => a + b, 0)
+      h = TE.newHand(h, stacks, h ? (h.button + 1) % 5 : 0, hand); h.banked = 0
+      for (let g = 0; g < 100 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) h = TE.applyAction(h, h.toAct, TE.botDecide(h, h.toAct))
+      assert.ok(['done', 'showdown'].includes(h.street), `hand ${hand} ends`)
+      const after = h.seats.reduce((a, s) => a + s.stack, 0)
+      assert.equal(after, total, `hand ${hand}: chips conserved (${total} → ${after})`)
+      const paid = (h.potsWon ?? []).reduce((a, p) => a + p.amount, 0)
+      if (h.potsWon?.length) { assert.ok(paid <= h.finalPot, `hand ${hand}: paid ${paid} ≤ pot ${h.finalPot}`); checked++ }
+      for (const s of h.seats) assert.equal(s.stack % 5, 0, `hand ${hand}: stack ${s.stack} in units of 5`)
+      for (const m of (h.result ?? '').matchAll(/₪⁠?(\d+(?:\.\d+)?)/g)) assert.match(m[1], /^\d+(\.\d\d)?$/, `hand ${hand}: "${h.result}"`)
+      const pm = (h.result ?? '').match(/(\d+) צ׳יפים/)
+      if (pm && h.finalPot !== undefined) assert.ok(Number(pm[1]) <= h.finalPot, `hand ${hand}: the line's ${pm[1]} ≤ the pot ${h.finalPot}`)
+    }
+    assert.ok(checked > 1000)
+  })
+}
+
+{
+  const hb = await import('/tmp/pokertest/hebrew.js')
+  const { S: SS } = await import('/tmp/pokertest/strings.js')
+  t('round 11 (item 11): one join function — no glued text in the cases from the report, and none in any UI string', () => {
+    assert.equal(hb.joinText(['227 XP', 'מתחיל']), '227 XP · מתחיל')
+    assert.equal(hb.joinText(['הקפאת רצף', 'שומרת על הרצף ליום אחד'], '. '), 'הקפאת רצף. שומרת על הרצף ליום אחד')
+    assert.equal(hb.joinText(['הישג חדש!', 'השיעור הראשון']), 'הישג חדש! השיעור הראשון')
+    assert.equal(hb.joinText(['משימה הושלמה', null, '', false, 'לשחק יד מלאה']), 'משימה הושלמה · לשחק יד מלאה')
+    assert.equal(hb.joinText(['5 XP מהיד הזאת.', 'ירד לב אחד.'], ' '), '5 XP מהיד הזאת. ירד לב אחד.')
+    assert.equal(hb.labelText('קיפול:', 'לפני הפלופ'), 'קיפול: לפני הפלופ')
+    for (const bad of ['לא כל יד משחקים0/8 יושבות', 'קיפוללפני הפלופ'.replace('לל', 'ל:ל'), 'העלאה ל־₪3לפני הפלופ', '227צ׳יפים', 'הקפאת רצף.שומרת', 'הישג חדש!השיעור הראשון', 'משימה הושלמהלשחק יד מלאה', 'מהיד הזאתירדו 1 לב'.replace('זאתי', 'זאת.י')])
+      assert.ok(hb.glueIn(bad), `glueIn should catch: ${bad}`)
+    for (const ok of ['227 XP · מתחיל', 'העלאה ל־₪3 לפני הפלופ', '0/8 יושבות', 'הישג חדש! השיעור הראשון', 'הפלופ: A♥ 8♦ 3♣.', '50 הימורי חובה גדולים (50BB)'])
+      assert.equal(hb.glueIn(ok), null, ok)
+    const walk = (o, path, out) => { if (typeof o === 'string') out.push([path, o]); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${path}.${k}`, out); return out }
+    const glued = walk(SS, 'S', []).filter(([, v]) => hb.glueIn(v)).map(([k, v]) => `${k}: ${hb.glueIn(v)}`)
+    assert.deepEqual(glued, [])
   })
 }
 

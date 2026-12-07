@@ -34,7 +34,7 @@ async function newPage(label, viewport = { width: 390, height: 844 }) {
 async function axe(page, label) {
   await page.addScriptTag({ content: AXE })
   const v = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-    .filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => `${x.id}×${x.nodes.length}`))
+    .filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => `${x.id}×${x.nodes.length} [${x.nodes.slice(0, 4).map(n => `${n.target.join(' ')}: ${(n.any[0]?.message ?? '').slice(0, 90)}`).join(' | ')}]`))
   assert.deepEqual(v, [], `${label}: axe serious/critical violations: ${v.join(', ')}`)
 }
 async function playToEnd(page) {
@@ -73,7 +73,7 @@ try {
     await (await import(new URL('./ex-driver.mjs', import.meta.url))).answer(page, true)
     await page.locator('.ex-main').click(); await page.locator('.ex-sheet').waitFor()
     await axe(page, 'review')
-    await page.locator('.ex-main').click()
+    await page.waitForTimeout(420); await page.locator('.ex-main').click() // round 8: double-tap guard
     await playLesson(page)
     const cta = page.locator('.end-actions .big-btn').first()
     for (let k = 0; k < 3 && !(await page.locator('.next-lesson-cta').count()); k++) { await cta.click(); await page.waitForTimeout(300) }
