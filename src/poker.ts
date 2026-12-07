@@ -340,6 +340,16 @@ export function describeHeroHand(hole: CardT[], board: CardT[]): string {
   if (sc[0] === 2 && !mine(sc[1]) && !mine(sc[2])) return `שני הזוגות על הלוח, היד שלך: ${high}`
   return describeScore(sc, hole, board)
 }
+// Final round (P0): the hand name in the showdown log / badges for ANY player. A pair that sits on the board
+// belongs to everyone, so it is named "on the board" plus the player's own high card, never "עם זוג X".
+export function playedHand(hole: CardT[], board: CardT[]): string {
+  const sc = evaluate7([...hole, ...board])
+  const mine = (r: number) => hole.some(c => c.r === r)
+  const kick = RANK_HE[Math.max(...hole.map(c => c.r))]
+  if (sc[0] === 1 && !mine(sc[1])) return `${PAIR_HE[sc[1]]} על הלוח, קיקר ${kick}`
+  if (sc[0] === 2 && !mine(sc[1]) && !mine(sc[2])) return `שני זוגות על הלוח (${PLURAL_HE[sc[1]]} ו${PLURAL_HE[sc[2]]}), קיקר ${kick}`
+  return describeScore(sc, hole, board)
+}
 const SUIT_PLURAL_HE: Record<string, string> = { s: 'עלים', h: 'לבבות', d: 'יהלומים', c: 'תלתנים' }
 // Round 5: why a strong-looking hand has a low win %, from the board alone (or null).
 export function boardWarning(hole: CardT[], board: CardT[], winPct: number | null): string | null {

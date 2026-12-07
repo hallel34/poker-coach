@@ -71,7 +71,7 @@ async function ctxWith(fake, init) {
   await ctx.addInitScript(init.fn, init.arg)
   return ctx
 }
-const openSettings = async p => { await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.locator('button.tool-btn', { hasText: 'המשחק שלי' }).click() }
+const openSettings = async p => { await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.locator('button.tool-btn', { hasText: 'הגדרות' }).click() }
 try {
   // ---- the normal build: nothing ----
   {

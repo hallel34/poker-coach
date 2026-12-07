@@ -46,7 +46,12 @@ export function innerTextScan() {
     if (n.matches('script, style, .sr-only') || !n.checkVisibility()) return
     // a playing card / icon is its own visual unit: it separates the text around it
     if (n.matches('svg, .xcard, .pcard, .card-run')) { parts.push(' '); return }
+    // final round: a block / flex item / button is its own unit — the border between two blocks is
+    // checked by flatGlue (the DOM, with the gap that is drawn), not by joining them with no space
+    const block = !/^inline$/.test(getComputedStyle(n).display)
+    if (block) parts.push(' ')
     for (const c of n.childNodes) walk(c)
+    if (block) parts.push(' ')
   }
   walk(document.body)
   const text = (document.body.innerText + '\n' + parts.join('')).replace(/[⁦-⁩⁠‎‏]/g, '')

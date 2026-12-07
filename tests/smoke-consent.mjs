@@ -86,7 +86,7 @@ try {
   // the reload's app_open (consent still on) goes out in PostHog's next batch; let it land first
   for (let i = 0; i < 30 && sent.length === before; i++) await page.waitForTimeout(500)
   await page.locator('.tab-btn', { hasText: 'כלים' }).click()
-  await page.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()
+  await page.locator('.tool-btn', { hasText: 'הגדרות' }).click()
   assert.equal(await page.locator('#anon-id').innerText(), shownId, 'settings show the same id')
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.locator('.aid-copy').click()

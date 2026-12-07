@@ -19,6 +19,7 @@ import type { CharId, Character, MatchState, LadderProgress } from './ladder'
 import { LADDER, MATCH_HANDS, WIN_PCT, charById, newMatch, addDecision, addHand, matchOver, matchPct, matchWon, judge, shareLine, loadLadder, saveLadder, recordMatch, charState, revengeDue, revengeAt, ladderDone } from './ladder'
 import type { DailyResult } from './daily'
 import { Dialog } from '../Dialog'
+import { Sep } from '../Stat'
 import { dateKey, fridayHand, scoreChoices, reviewChoices, handRule, loadDaily, recordDaily, FRIDAY_DAILY_KEY, h2hHand, h2hCompare, crowdLine } from './daily'
 import type { Group } from './group'
 import { GROUP_KEY, FRIDAY, INVITE_LINE, newCode, cleanNick, groupLink, readGroupHash, mergeGroups, addMyResult, weeklyTable, myPlace, groupStat, gameDayLine, shareText, whatsappUrl, MAX_NICK } from './group'
@@ -119,7 +120,7 @@ function DailyHand({ group, onGroup, onBack }: { group: Group | null; onGroup: (
   return (
     <div className="fr-page">
       <h1 className="page">יד אחת ביום</h1>
-      {' '}<div className="fr-score" role="status"><b>{mine.score}</b>{' '}<span>מתוך 100</span></div>
+      {' '}<div className="fr-score" role="status"><b>{mine.score}</b><Sep t=" " /><span>מתוך 100</span></div>
       {' '}<p className="sub">{mine.score === 100 ? 'כל ההחלטות נכונות. ככה משחקים בערב שישי.' : 'היד של מחר מחכה. בינתיים, זה מה שכדאי לזכור:'}</p>
       {' '}<div className="fr-crowd">{crowd}</div>
       {' '}{stat && <div className="fr-stat">{stat}</div>}
@@ -130,7 +131,7 @@ function DailyHand({ group, onGroup, onBack }: { group: Group | null; onGroup: (
       </div>
       {' '}<div className="fr-rule"><div className="fr-k">הכלל מהמודול</div>{' '}<p><b>{rule.title}</b></p>{' '}<p>{rule.line}</p></div>
       {' '}<ol className="fr-review">
-        {rev.map((r, i) => <li key={i} className={r.good ? 'ok' : 'bad'}><b>{r.street}</b>{' '}<span>{r.mine ? `בחרת: ${r.mine}` : 'לא הגעת לכאן'}</span>{!r.good && <>{' '}<span>הטוב ביותר: {r.best}</span></>}{' '}</li>)}
+        {rev.map((r, i) => <li key={i} className={r.good ? 'ok' : 'bad'}><b>{r.street}</b><Sep t=": " /><span>{r.mine ? `בחרת: ${r.mine}` : 'לא הגעת לכאן'}</span>{!r.good && <><Sep t=". " /><span>הטוב ביותר: {r.best}</span></>}{' '}</li>)}
       </ol>
       {' '}{group && <GroupShare group={group} label="שולחים את התוצאה לקבוצה" />}
       <button className="big-btn ghost" onClick={onBack}>חזרה לערב שישי</button>
@@ -400,13 +401,13 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
 
       <div className="fr-grid">
         <button className="tool-btn fr-tile" onClick={() => setSub({ k: 'daily' })}>
-          <span className="tool-text"><span className="tool-title">יד אחת ביום</span>{' '}<span className="tool-sub">{playedToday ? 'שיחקת היום. התוצאה והכלל מחכים.' : 'אותה יד לכולם, ניסיון אחד'}</span></span>
+          <span className="tool-text"><span className="tool-title">יד אחת ביום<Sep /></span>{' '}<span className="tool-sub">{playedToday ? 'שיחקת היום. התוצאה והכלל מחכים.' : 'אותה יד לכולם, ניסיון אחד'}</span></span>
         </button>
         {' '}<button className="tool-btn fr-tile" onClick={() => setSub({ k: 'group' })}>
-          <span className="tool-text"><span className="tool-title">{group ? `קבוצה ${group.code}` : 'קבוצת ערב שישי'}</span>{' '}<span className="tool-sub">{place ? `מקום ${place.place} מתוך ${place.of} השבוע` : group ? 'הטבלה השבועית' : 'קוד, קישור לוואטסאפ וטבלה שבועית'}</span></span>
+          <span className="tool-text"><span className="tool-title">{group ? `קבוצה ${group.code}` : 'קבוצת ערב שישי'}<Sep /></span>{' '}<span className="tool-sub">{place ? `מקום ${place.place} מתוך ${place.of} השבוע` : group ? 'הטבלה השבועית' : 'קוד, קישור לוואטסאפ וטבלה שבועית'}</span></span>
         </button>
         {' '}<button className="tool-btn fr-tile" onClick={() => setSub({ k: 'h2h' })}>
-          <span className="tool-text"><span className="tool-title">ראש בראש</span>{' '}<span className="tool-sub">שניים על טלפון אחד, אותה יד</span></span>
+          <span className="tool-text"><span className="tool-title">ראש בראש<Sep /></span>{' '}<span className="tool-sub">שניים על טלפון אחד, אותה יד</span></span>
         </button>
       </div>
       {' '}<p className="muted fr-foot">בלי הרשמה, בלי פרסומות, בלי רכישות. הצ׳יפים לאימון בלבד.</p>

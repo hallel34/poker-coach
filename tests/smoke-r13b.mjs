@@ -67,8 +67,9 @@ try {
         if (st.run) runLines++
       }
       if (st.cel && /צ׳יפ(ים)? לחנות/.test(st.celText)) {
-        // the note never sits over the seats or the pot line
-        if (st.potBox && st.cel.t < st.potBox.b && st.cel.b > st.seatsTop) toastOver.push(clean(st.celText).slice(0, 60))
+        // final round: the note sits in the top corner — never over the pot line or the action dock
+        const over = (a, b) => a && b && a.t < b.b && a.b > b.t && a.l < b.r && a.r > b.l
+        if (over(st.cel, st.potBox) || over(st.cel, st.dock)) toastOver.push(clean(st.celText).slice(0, 60))
       }
       if (st.rebuyBtn) {
         const c = clean(st.count)
@@ -105,7 +106,7 @@ try {
     assert.deepEqual(panelBad, [], 'item 2: the rebuy button is full width under the count')
     assert.deepEqual(hidden, [], 'item 2: no note hidden under the panel')
     assert.deepEqual(potOut, [], 'item 3: the won-pot line is inside the screen, one line per pot')
-    assert.deepEqual(toastOver, [], 'item 4: the chips note is never over the seats and the pot line')
+    assert.deepEqual(toastOver, [], 'item 4: the chips note is never over the pot line or the action dock')
     assert.deepEqual(staleTags, [], 'item 5: no action tags after the hand')
     assert.deepEqual(errs, [])
     console.log(`✓ items 1, 2: ${busts} busts — ${counts.join(' | ')}; the button is full width under the count, nothing hidden`)

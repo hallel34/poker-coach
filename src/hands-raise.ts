@@ -14,7 +14,7 @@ export const HANDS_RAISE: ScriptedHand[] = [
     decisions: [
       {
         type: 'raise-over-limpers', street: 'preflop',
-        situation: 'יוסי ורון הראו חולשה — נכנסו רק בשקל.\nיש לך אס ומלכה, יד חזקה.',
+        situation: 'יוסי ורון הראו חולשה — נכנסו רק בשקל.\nהיד שלך חזקה, ואתה מדבר אחרון.',
         potBefore: 3.5,
         seats: { hero: 4 },
         actions: [

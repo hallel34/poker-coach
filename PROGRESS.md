@@ -290,3 +290,74 @@ They moved to Tools → "ידיים מלאות" (practice; they do not complete 
   - 135 unit tests (3 known bugs reported).
   - 20 browser tests, including the new `smoke-exercises` and the updated older ones.
   - The size budget is 223/250 KB.
+
+---
+
+## Final round (fix/final, 2026-12-07)
+
+**Run it:** `npm run build && npm run e2e` (`REPEAT=3` for three runs in a row, `ONLY=text-scan` for one suite). Screenshots go to `tests/e2e/screenshots`.
+
+### Stage 0: e2e suites (`tests/e2e`, Playwright Chromium, 390×844, he-IL)
+
+| Suite | What it checks |
+|---|---|
+| `persona-new` | onboarding, lesson 1 to the end, "עצור!", one-tap exit, 0 hearts, today, profile |
+| `persona-regular` | skip option, 30 table hands with 4 rebuys, side pot, slider max, toast, speed round, daily challenge, daily hand |
+| `persistence` | build A → build B with a service worker, IDB restore, empty save, backup, persist denied |
+| `invariants` | 20,000 deals and 20,000 table hands (chips conserved), side pot, showdown log, order-hands and who-wins 1,000 each |
+| `text-scan` | every screen, innerText plus accessible names (CDP), all the rules in the prompt; **0 findings** |
+| `no-crash` | a new player, a seasoned player, broken data; any page or console error = fail |
+
+The suites run in CI after the smoke tests (`npm run e2e`).
+
+### P0
+
+| Item | Fix | Test |
+|---|---|---|
+| Progress lost between builds | `safeStore.ts`: a stable key plus `pokerbear-schema` v1; `guardedSet` refuses an empty write over progress, including old keys and `.backup`; migrate keeps the original (a `.backup-<time>` copy, never deletes); the SW doesn't touch storage on activate; `persist()` after the first lesson; if it's denied, the backup code is offered once | `persistence` (6/6), unit "final round" |
+| order-hands: the answer key doesn't match the cards | the five hands are dealt from one deck (a card could appear in two hands before) | `invariants`: order-hands 1,000 runs |
+| Showdown log: a board pair credited to the losers | `playedHand()`: "זוג X על הלוח, קיקר Y" / "שני זוגות על הלוח…", in the log and the badge | `invariants`: winLine plus 3,000 showdowns |
+
+### P1
+
+| Item | Fix | Test |
+|---|---|---|
+| "המשחק שלי" → "הגדרות" | title, tab and the onboarding line "אפשר לשנות אחר כך בהגדרות" | `text-scan` (a reference to a screen that doesn't exist), smoke tests updated |
+| Lesson exit | one tap, no question | `persona-new`: "leaving a lesson takes one tap", smoke-r8 |
+| Text at the source | "!." "..", a lone dot, "4פעמים", "+15 XP", "♠ ♥ ♣ ♦" (CSS alt ''), " ,", trailing commas on labels, "א . " (Sep inline font-size 0, aria-label on the day cards, list roles) | `text-scan`: 0 findings |
+| "עצור!" | a hand replay in every lesson from part 2; an early tap = "עוד לא…", nothing revealed | `persona-new` lesson 2 |
+| "פרס תרגול" toast | top corner at the table, 2.5 s, not over the actions | `persona-regular`: toast |
+| 0 hearts | opens in "מצב החזרת לב" | `persona-new`: 0 hearts |
+| Wording | "עם מלך ו־9: …" and the duplicate "יש לך אס ומלכה" removed; the ace-queen vs "יוסי" test still passes | unit "final round (wording)" |
+
+### Defaults (as given)
+- "כניסה 4 · מעבר לתקציב הערב (3)"
+- speed round: 60 s, ×2 at 3 in a row, ×3 at 6
+- "ביד אחת ביום" stays
+- "בדיקה קצרה ודילוג" in onboarding for anyone who isn't a beginner
+
+### Decisions
+- **text-scan, borders between blocks:** the DOM (flatGlue) decides whether two blocks are glued together. Container names in the accessibility tree ("main>", "region>") are filtered out as noise. Controls are read by their computed name.
+- **Allowed English:** poker terms, hand codes (AKs, TT, 50BB) and source names (PokerNash, PokerTheory, Substack, WhatsApp).
+- **"קיקר":** allowed in the lint only for the showdown line the user asked for.
+- **`<title>`** is now Hebrew: "PokerBear — לשחק חכם, לחשוב עמוק".
+- **Speed-round multiplier:** the separator inside it is hidden from the eye, so the test strips it.
+
+### Not touched (as asked)
+Pot math, side pot, slider, ₪ (10 chips = ₪1), chips breakdown at lesson end, backup code, shop counter, profile title, preflop bubble, "ראשון לדבר", the equity engine, 3-bet to ₪18, the daily challenge (K♠9♠3♦7♣ with A♠4♠ = fold), accounts/Supabase, analytics.
+
+### Old smoke tests updated to the new behaviour
+- **smoke-r8, smoke-r9, smoke-exercises:** leaving a lesson takes one tap (no "לצאת מהשיעור?" question).
+- **smoke-r13b:** the table toast is at the top; the test now checks that it isn't over the pot line or the action dock. That replaces "not over the seats", per the prompt's requirement.
+- **glue-scan (smoke-glue):** the flat reading puts a space at the border of every element that isn't inline. Borders between blocks are checked by flatGlue against what's drawn on screen.
+- **smoke-r11:** failed once while two suites ran side by side on the same CPU (2 folds in 900 rounds). It passes 3 times out of 3 when run alone; nothing in the code changed.
+
+- **smoke-r12:** failed in CI because the dock was checked only 5 times. The table loop calls every hand, so the stack runs out, and the loop had no rebuy step, so it waited on the rebuy screen until it timed out. It now taps "חוזרים לשולחן", like smoke-r8.
+
+### Results
+- **`REPEAT=3 npm run e2e`:** all 6 suites green in all three runs (31/31 steps each run). text-scan: 0 findings.
+- **Smoke tests:** all green.
+- **Unit tests:** 252 tests (1 known bug).
+
+### Not done
+- Nothing from the prompt is left open.

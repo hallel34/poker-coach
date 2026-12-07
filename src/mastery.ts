@@ -6,6 +6,7 @@
 // exists) and again next session, until it is mastered.
 import type { IdeaId, Scenario } from './scenarios'
 import { scenariosOfIdea, spotTypesOfIdea } from './scenarios'
+import { guardedSet } from './safeStore'
 
 export interface SpotProgress {
   streak: number // consecutive correct answers right now
@@ -162,7 +163,7 @@ export function loadTrainerProgress(): TrainerProgress {
   } catch { return {} }
 }
 export function saveTrainerProgress(p: TrainerProgress): void {
-  try { localStorage.setItem(TRAINER_LS_KEY, JSON.stringify(p)) } catch { /* private mode */ }
+  try { guardedSet(TRAINER_LS_KEY, JSON.stringify(p)) } catch { /* private mode */ }
 }
 
 // Quick-drill counter: "נקודה n מתוך N" counts only the round's fixed points

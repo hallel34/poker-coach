@@ -285,9 +285,14 @@ try {
     await p.goto(BASE + '/', { waitUntil: 'networkidle' })
     await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.waitForTimeout(500); await check('tools + Friday card')
     await p.locator('.tab-btn', { hasText: 'תרגול' }).click(); await p.waitForTimeout(500); await check('practice')
-    const lines = (await p.locator('.day-card .s').allTextContents()).filter(t => t.includes('מהנקודות יושבות'))
+    // round 14 (item 6): with no settled point the line is "עוד אין נקודות יושבות" (and "· נקודה אחת בדרך" when one is)
+    const lines = (await p.locator('.day-card .s').allTextContents()).filter(t => t.includes('נקודות יושבות'))
     assert.ok(lines.length >= 4, `practice lines: ${lines.length}`)
-    for (const l of lines) assert.match(l, /מהנקודות יושבות · (\d+ נקודות|נקודה אחת) בדרך/, `item 9: the "בדרך" count always shows: «${l}»`)
+    for (const l of lines) {
+      assert.ok(!/(^|\s)0%/.test(l), `round 14: no "0%": «${l}»`)
+      if (l.includes('מהנקודות יושבות')) assert.match(l, /מהנקודות יושבות · (\d+ נקודות|נקודה אחת) בדרך/, `item 9: the "בדרך" count always shows: «${l}»`)
+      else assert.match(l, /עוד אין נקודות יושבות($| · (\d+ נקודות|נקודה אחת) בדרך)/, l)
+    }
     assert.equal(found.length, 0, `item 9:\n${found.join('\n')}`)
     assert.deepEqual(errs, [])
     console.log(`✓ item 9: no glue and no space before , / . on path, Today, profile, tools (Friday card), practice; "בדרך" on every practice line (${lines[1]})`)
@@ -302,7 +307,7 @@ try {
     await p.goto(BASE + '/', { waitUntil: 'networkidle' })
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
     await p.waitForTimeout(800)
-    const names = (await p.locator('.game-screen .nm').allTextContents()).map(t => t.replace(/ · .*$/, '').trim())
+    const names = (await p.locator('.game-screen .nm').allTextContents()).map(t => t.replace(/ · .*$/, '').replace(/[,\s\u00a0]+$/, '').trim()) // round 14: the hidden ", " separator sits inside the name
     assert.ok(names.length >= 4, names.join(','))
     assert.ok(!names.includes('יוסי') && names.includes('גדי'), `item 12: the bot named like the player was renamed: ${names.join(', ')}`)
     console.log(`✓ item 12: the player is "יוסי" (Friday nickname) → the bots are ${names.filter(n => n !== 'אתה').join(', ')}`)

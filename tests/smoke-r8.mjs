@@ -42,14 +42,10 @@ try {
     const { ctx, p } = await fresh()
     await p.locator('.continue-btn').click(); await p.locator('.ex-screen').waitFor()
     await step(p, true)
-    const confirm = p.locator('.ex-confirm')
-    await p.locator('.ex-x').click(); await confirm.waitFor(); await ax(p, 'exit dialog')
-    await p.locator('.ex-confirm .pb-dialog-x').click(); await confirm.waitFor({ state: 'detached' })
-    await p.locator('.ex-x').click(); await confirm.waitFor(); await p.keyboard.press('Escape'); await confirm.waitFor({ state: 'detached' })
-    await p.locator('.ex-x').click(); await confirm.waitFor(); await p.goBack(); await confirm.waitFor({ state: 'detached' })
-    assert.ok(await p.locator('.ex-card-wrap').isVisible(), 'back closed the exit dialog, not the lesson')
-    console.log('✓ "לצאת מהשיעור?": X, Escape and back each close it and keep the lesson')
-    await p.locator('.ex-x').click(); await p.locator('.ex-leave').click(); await p.locator('.continue-btn').waitFor()
+    // final round: leaving a lesson is one tap (no "לצאת מהשיעור?" question any more)
+    await p.locator('.ex-x').click(); await p.locator('.continue-btn').waitFor()
+    assert.equal(await p.locator('.ex-confirm').count(), 0, 'no exit question')
+    console.log('✓ leaving a lesson takes one tap')
     await p.locator('.continue-btn').click(); await p.locator('.ex-screen').waitFor()
     assert.ok(await until(p, 'bet-size', 20), 'a bet-size card comes up in the lesson')
     await p.waitForTimeout(500)
@@ -164,6 +160,9 @@ try {
     while (hands < 25 && Date.now() - t0 < 240000) {
       const next = p.locator('.actions button.raise', { hasText: 'יד הבאה' })
       if (await next.count() && await next.isVisible()) { await next.click().catch(() => {}); hands++; await p.waitForTimeout(300); continue }
+      // round 14: a random fold/call run can lose the stack — "חוזרים לשולחן" ends that hand (it was a stall before)
+      const rebuy = p.locator('.game-screen button:visible', { hasText: 'חוזרים לשולחן' })
+      if (await rebuy.count()) { await rebuy.first().click().catch(() => {}); hands++; await p.waitForTimeout(300); continue }
       const btns = p.locator('.gt-dock .actions button.check:not([disabled]), .gt-dock .actions button.fold:not([disabled]), .gt-dock .actions button.call:not([disabled])')
       if (await btns.count()) {
         const label = await p.locator('.gt-title').innerText().catch(() => '')

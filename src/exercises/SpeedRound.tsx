@@ -68,17 +68,17 @@ export default function SpeedRound({ onDone, onOver, onDecisions, tapOnly = fals
         <Bear pose="crown" size={130} eager className="end-bear" />
         {' '}<h1 className="end-title" id="speed-end-h">הסבב נגמר!</h1>
         {' '}<div className="end-cards three">
-          <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס</span><Sep t=": " />{' '}<b dir="ltr">+{xp}</b></div>
-          {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות</span><Sep t=": " />{' '}<b>{right} מתוך {i}</b></div>
-          {' '}<div className="end-card speed-bonus" style={{ ['--d' as string]: 2 }}><span>מתוכם מהמכפיל</span><Sep t=": " />{' '}<b dir="ltr">+{bonus}</b></div>
+          <div className="end-card xp" style={{ ['--d' as string]: 0 }}><span>XP בונוס<Sep t=": " /></span>{' '}<b dir="ltr">+{xp}</b></div>
+          {' '}<div className="end-card" style={{ ['--d' as string]: 1 }}><span>נכונות<Sep t=": " /></span>{' '}<b>{right} מתוך {i}</b></div>
+          {' '}<div className="end-card speed-bonus" style={{ ['--d' as string]: 2 }}><span>מתוכם מהמכפיל<Sep t=": " /></span>{' '}<b dir="ltr">+{bonus}</b></div>
         </div>
         {' '}<div className="end-actions"><GoOn /></div>
       </> : <>
       <header className="ex-top speed-top">
-        <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות</span>
-        {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}</span>
-        {' '}{reset && <span className="speed-reset" role="status">המכפיל אופס</span>}
-        {' '}<span className="speed-xp" dir="ltr">+{xp} XP</span>
+        <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות<Sep t=" · " /></span>
+        {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}<Sep t=" · " /></span>
+        {' '}{reset && <span className="speed-reset" role="status">המכפיל אופס<Sep t=" · " /></span>}
+        {' '}<span className="speed-xp" dir="ltr">{`+${xp} XP`}</span>
       </header>
       {' '}<div className="speed-bar" aria-hidden="true"><span style={{ transform: `scaleX(${left / total})` }} /></div>
       {' '}<main className="ex-body speed-body">

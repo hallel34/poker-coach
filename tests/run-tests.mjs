@@ -362,7 +362,8 @@ t('whole-app copy lint: banned jargon absent from lessons, glossary, quizzes, ex
   const srcDir = new URL('../src/', import.meta.url)
   for (const f of readdirSync(srcDir)) {
     if (!/\.tsx?$/.test(f)) continue
-    const text = readFileSync(new URL(f, srcDir), 'utf8')
+    // final round (user's own wording for a board pair at showdown): "זוג X על הלוח, קיקר Y" — that line only
+    const text = readFileSync(new URL(f, srcDir), 'utf8').replace(/על הלוח(?: \([^)]*\))?, קיקר \$\{kick\}/g, '')
     for (const b of BANNED_ALL) assert.ok(!text.includes(b), `src/${f} contains banned phrase "${b}"`)
   }
 })
@@ -1505,9 +1506,7 @@ const known = (name, fn) => {
 }
 function scriptedTable(stacks, holes, board) {
   const h = te.newHand(null, stacks, 0, 1); h.banked = 0 // button = seat 0 (hero), SB = 1, BB = 2, first to act = 3
-  holes.forEach((c, i) => { if (c) h.seats[i].hole = parseCards(c) })
-  h.deck = parseCards(board)
-  return h
+  return te.setCards(h, holes.map(c => (c ? parseCards(c) : null)), parseCards(board)) // round 14: one deck
 }
 const stacksOf = h => h.seats.map(x => x.stack)
 const run = (h, steps) => { for (const [i, kind] of steps) { assert.equal(h.toAct, i, `expected seat ${i} to act, got ${h.toAct}`); h = te.applyAction(h, i, kind) } return h }
@@ -1712,7 +1711,7 @@ t('cloud: nicknames — default "דוב <colour> <number>", 2–24 chars, no lin
 })
 
 t('"+15 XP" keeps its order inside Hebrew (LTR isolate)', () => {
-  assert.equal(heb.plusXp(15), '⁦+15 XP⁩')
+  assert.equal(heb.plusXp(15), '+15 XP') // round 14: no bidi characters in the text; <PlusXp> isolates on screen
 })
 
 // ---- user test 2026-12-01 ----
@@ -3199,7 +3198,7 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   const FS13 = await import('node:fs')
   const COINS13 = await import('/tmp/pokertest/coins.js')
   const { parseCards: PC13 } = await import('/tmp/pokertest/scenarios.js')
-  const table13 = (stacks, holes, board, button = 0) => { const h = T13.newHand(null, stacks, button, 1); h.banked = 0; holes.forEach((c, i) => { if (c) h.seats[i].hole = PC13(c) }); h.deck = PC13(board); return h }
+  const table13 = (stacks, holes, board, button = 0) => { const h = T13.newHand(null, stacks, button, 1); h.banked = 0; return T13.setCards(h, holes.map(c => (c ? PC13(c) : null)), PC13(board)) }
   const play13 = (h, steps) => { for (const [i, k, amt] of steps) { assert.equal(h.toAct, i, `expected seat ${i}, got ${h.toAct} on ${h.street}`); h = T13.applyAction(h, i, k, undefined, undefined, amt) } return h }
   t('round 13 (item 2): the reported hand — Ron completed to 470 after an earlier bet: one pot, and the badge says "השלים ל־470", not "שילם 395"', () => {
     // hero 520 (button), SB, BB, Dani 600, Ron 600; everyone limps to 50, Ron bets 75 on the flop, hero shoves 470, Dani calls, Ron completes
@@ -3338,13 +3337,14 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     }
     assert.equal(T13.entriesLine(3), 'כמה כניסות קנית הערב: 3 מתוך 3 · בערב אמיתי זה סוף התקציב')
   })
-  t('round 13 addendum (item 6): the limp lesson — "עם מלך ו־9 לא באותו צבע: או שמעלים ל־40 צ׳יפים (₪4), או שמקפלים. להשלים ל־10 … זה לוותר על ההובלה…"', () => {
+  t('final round (wording): the limp lesson — one colon (after "מאמן"), "עם מלך ו־9 לא באותו צבע יש שתי אפשרויות טובות. להעלות ל־40 צ׳יפים (₪4), או לקפל."', () => {
     const src = FS13.readFileSync(new URL('../src/Table.tsx', import.meta.url), 'utf8')
     assert.ok(!/לא נכנסים ככה — עם \$\{plain\} או שמעלים/.test(src), 'the old run-on sentence is gone')
-    const line = src.match(/`✗ מאמן: עם \$\{plain\.replace\(', ', ' '\)\}: או שמעלים ל־\$\{chipsAt\(30 \+ 10 \* limpers\)\}, או שמקפלים\. להשלים ל־10 צ׳יפים \(₪1\) זה לוותר על ההובלה ולהזמין את כולם פנימה\.`/)
-    assert.ok(line, 'the new sentence: a colon after the hand, a comma between the two choices, a full stop before the completion')
-    const plain = 'מלך ו־9, לא באותו צבע'
-    assert.equal(`עם ${plain.replace(', ', ' ')}:`, 'עם מלך ו־9 לא באותו צבע:')
+    assert.ok(!/\$\{plain\.replace\(', ', ' '\)\}: או שמעלים/.test(src), 'no second colon after the hand')
+    const line = src.match(/`✗ מאמן: עם \$\{plain\.replace\(', ', ' '\)\} יש שתי אפשרויות טובות\. להעלות ל־\$\{chipsAt\(30 \+ 10 \* limpers\)\}, או לקפל\. להשלים ל־10 צ׳יפים \(₪1\) זה לוותר על ההובלה ולהזמין את כולם פנימה\.`/)
+    assert.ok(line, 'the new sentence')
+    const hs = FS13.readFileSync(new URL('../src/hands-raise.ts', import.meta.url), 'utf8')
+    assert.equal((hs.match(/יש לך אס ומלכה/g) ?? []).length, 1, '"יש לך אס ומלכה" is said once in the hand')
   })
   const GEN13 = await import('/tmp/pokertest/exercises/gen.js')
   const EXM13 = await import('/tmp/pokertest/exercises/model.js')
@@ -3362,6 +3362,133 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.ok(gadi > 0, 'the reported hand came up')
   })
 
+}
+
+{
+  // ---------- round 14 ----------
+  const FS14 = await import('node:fs')
+  const T14 = await import('/tmp/pokertest/tableEngine.js')
+  const GEN14 = await import('/tmp/pokertest/exercises/gen.js')
+  const MOD14 = await import('/tmp/pokertest/exercises/model.js')
+  const PK14 = await import('/tmp/pokertest/poker.mjs')
+  const key14 = c => `${c.r}${c.s}`
+  t('round 14 (P0 item 1): one deck per hand — 10,000 deals of 2 to 6 players with flop, turn and river: no card twice', () => {
+    let seed = 1401; const rng = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+    for (let k = 0; k < 10000; k++) {
+      const players = 2 + (k % 5)
+      const { holes, deck } = T14.dealHand(players, rng)
+      const board = [...T14.drawCards(deck, 3), ...T14.drawCards(deck, 1), ...T14.drawCards(deck, 1)]
+      const all = [...holes.flat(), ...board]
+      assert.equal(all.length, players * 2 + 5)
+      assert.equal(new Set(all.map(key14)).size, all.length, `deal ${k} (${players} players): ${all.map(key14).join(' ')}`)
+      assert.equal(new Set([...all, ...deck].map(key14)).size, 52, 'with the rest of the deck: all 52, each once')
+    }
+  })
+  t('round 14 (P0 item 1): 10,000 practice-table hands, 2 to 5 players in (the others sit out) — every hand, at every step: no card twice', () => {
+    const realRandom = Math.random
+    let seed = 140114
+    Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+    try {
+      let h = null, stacks = [500, 500, 500, 500, 500], button = 0, showdowns = 0, steps = 0
+      const names = T14.currentBotNames()
+      for (let hand = 1; hand <= 10000; hand++) {
+        T14.setSittingOut(names.slice(0, hand % 4)) // 0–3 bots fold every hand: 5, 4, 3 or 2 players
+        if (stacks[0] < 10) stacks[0] = 500
+        h = T14.newHand(h, stacks, button, hand); h.banked = 0
+        const check = () => { const all = T14.handCards(h).map(key14); assert.equal(new Set(all).size, 52, `hand ${hand} ${h.street}: a card twice — ${all.join(' ')}`); assert.equal(all.length, 52) }
+        check()
+        for (let g = 0; g < 200 && h.toAct !== null && h.street !== 'done' && h.street !== 'showdown'; g++) {
+          const i = h.toAct, me = h.seats[i]
+          let kind
+          if (me.isHero) { const toCall = h.currentBet - me.cRound; const legal = toCall > 0 ? ['fold', 'call', 'raise', 'shove'] : ['check', h.street === 'preflop' ? 'raise' : 'bet', 'shove']; kind = legal[Math.floor(Math.random() * legal.length)] } else kind = T14.botDecide(h, i)
+          h = T14.applyAction(h, i, kind); steps++
+          check()
+        }
+        if (h.street === 'showdown') showdowns++
+        stacks = h.seats.map(x => x.stack); button = (button + 1) % 5
+      }
+      assert.equal(T14.cardErrors, 0)
+      assert.ok(showdowns > 1000, `${showdowns} showdowns`)
+    } finally { Math.random = realRandom; T14.setSittingOut([]) }
+  })
+  t('round 14 (P0 item 1): a card seen twice in a hand throws (development and tests) — the reported 9♣ on the board and in רון\'s hand', () => {
+    const h = T14.newHand(null, [500, 500, 500, 500, 500], 0, 11); h.banked = 0
+    const nine = { r: 9, s: 'c' }
+    h.seats[4].hole = [nine, { r: 9, s: 'h' }]
+    h.deck = h.deck.filter(c => key14(c) !== '9c' && key14(c) !== '9h').concat([nine]) // the river would be 9♣ again
+    assert.throws(() => T14.checkCards(T14.handCards(h), 'test'), /duplicate (\S+ )*9c/)
+    assert.throws(() => { let x = h; for (let g = 0; g < 40 && x.toAct !== null && !['done', 'showdown'].includes(x.street); g++) x = T14.applyAction(x, x.toAct, x.currentBet > x.seats[x.toAct].cRound ? 'call' : 'check') }, /\[cards\]/)
+    const src = FS14.readFileSync(new URL('../src/tableEngine.ts', import.meta.url), 'utf8')
+    assert.ok(!/deck\[i \* 2\]|deck\.slice\(10\)|h\.deck\.slice\(0, 3\)/.test(src), 'no second way of dealing: every card is popped from the one deck')
+  })
+  t('round 14 (P0 item 1): "מי מנצח?" — 10,000 deals, nine different cards each time', () => {
+    const rng = MOD14.rngFrom(1414)
+    for (let k = 0; k < 10000; k++) {
+      const { board, a, b } = GEN14.genWhoWins(rng).payload
+      const all = [...board, ...a, ...b].map(key14)
+      assert.equal(new Set(all).size, 9, all.join(' '))
+    }
+  })
+  t('round 14 (P2 item 7): a tie in the hand type names the card that decides (the kicker)', () => {
+    const N = ['דני', 'אבי']
+    // the brief's example: both a pair of tens, Avi's king beats Dani's queen
+    assert.equal(GEN14.kickerLine([1, 10, 12, 7, 5], [1, 10, 13, 7, 5], N), 'לשניהם זוג עשיריות, הקלף הבא של אבי (מלך) גבוה מזה של דני (מלכה)')
+    assert.match(GEN14.kickerLine([1, 10, 13, 8, 5], [1, 10, 13, 7, 5], N), /^לשניהם זוג עשיריות, גם הקלף הבא זהה, אבל הקלף שאחריו של דני \(8\) גבוה מזה של אבי \(7\)$/)
+    assert.equal(GEN14.kickerLine([1, 11, 13, 7, 5], [1, 10, 13, 7, 5], N), null, 'a higher pair decides by itself')
+    assert.equal(GEN14.kickerLine([2, 9, 4, 14], [2, 9, 4, 12], N), 'לשניהם שני זוגות, תשיעיות ורביעיות, הקלף הבא של דני (אס) גבוה מזה של אבי (מלכה)')
+    assert.equal(GEN14.kickerLine([4, 9], [4, 8], N), null, 'a straight has no kicker')
+    // in the generator: every decided same-type deal past the type's own rank says it
+    const rng = MOD14.rngFrom(714); let seen = 0
+    for (let k = 0; k < 3000; k++) {
+      const ex = GEN14.genWhoWins(rng)
+      if (ex.answer === 'tie') continue
+      const { board, a, b } = ex.payload
+      const sa = PK14.evaluate7([...a, ...board]), sb = PK14.evaluate7([...b, ...board])
+      if (GEN14.kickerLine(sa, sb, N)) { seen++; assert.ok(ex.explanation.point.includes('גבוה מזה של'), ex.explanation.point) }
+    }
+    assert.ok(seen > 50, `kicker deals seen: ${seen}`)
+  })
+}
+
+// ---------- final round ----------
+{
+  const SS = await import('/tmp/pokertest/safeStore.js')
+  const BOOT = await import('/tmp/pokertest/boot.js').catch(() => null)
+  const PLAN = await import('/tmp/pokertest/exercises/plan.js')
+  const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m } }
+  t('final round (P0): an empty save never replaces progress — the key or its .backup copy; a real save does', () => {
+    const st = mem({ 'poker-coach-game-v1': JSON.stringify({ xp: 120, doneNodes: ['select-1'] }) })
+    assert.equal(SS.guardedSet('poker-coach-game-v1', JSON.stringify({ xp: 0, doneNodes: [] }), st), false)
+    assert.equal(JSON.parse(st.getItem('poker-coach-game-v1')).xp, 120)
+    assert.equal(SS.guardedSet('poker-coach-game-v1', JSON.stringify({ xp: 130, doneNodes: ['select-1'] }), st), true)
+    const st2 = mem({ 'poker-coach-journey-v1.backup': JSON.stringify({ counters: { lessons: 2 }, days: { a: 1 } }) })
+    assert.equal(SS.guardedSet('poker-coach-journey-v1', JSON.stringify({ counters: { lessons: 0 }, days: {} }), st2), false, 'the old (backup) key counts too')
+    const st3 = mem()
+    assert.equal(SS.guardedSet('poker-coach-game-v1', JSON.stringify({ xp: 0 }), st3), true, 'a first save on a new device is written')
+    assert.equal(SS.guardedSet('poker-coach-prefs-v1', '{}', st), true, 'other keys are not guarded')
+  })
+  t('final round (P0): the schema version is stamped once and never lowered', () => {
+    const st = mem()
+    SS.stampSchema(st); assert.equal(st.getItem(SS.SCHEMA_KEY), String(SS.SCHEMA_VERSION))
+    st.setItem(SS.SCHEMA_KEY, '9'); SS.stampSchema(st); assert.equal(st.getItem(SS.SCHEMA_KEY), '9')
+  })
+  t('final round (P0): migrate never loses a value — the original is kept before any change, a second copy gets its own name', () => {
+    if (!BOOT?.migrateStorage) return
+    const st = mem({ 'poker-coach-game-v1': '{broken', 'poker-coach-game-v1.backup': '{"xp":5}' })
+    BOOT.migrateStorage(st)
+    const kept = [...st.m.keys()].filter(k => k.startsWith('poker-coach-game-v1.backup'))
+    assert.ok(kept.length >= 2, `copies: ${kept}`)
+    assert.ok(kept.some(k => st.getItem(k) === '{broken'), 'the broken original is kept')
+    assert.equal(st.getItem('poker-coach-game-v1.backup'), '{"xp":5}', 'the first copy is not replaced')
+  })
+  t('final round (P1): "עצור!" (the hand replay) is in every second lesson of an idea, still 12 exercises', () => {
+    for (const idea of Object.keys(PLAN.LESSON_MIX)) {
+      const l = PLAN.buildLesson(idea, [], 77, 2)
+      assert.ok(l.some(e => e.type === 'spot-mistake'), `${idea} part 2`)
+      assert.equal(Object.values(PLAN.mixFor(idea, 2)).reduce((a, b) => a + b, 0), Object.values(PLAN.LESSON_MIX[idea]).reduce((a, b) => a + b, 0))
+    }
+    assert.ok(!PLAN.buildLesson('select', [], 77, 1).some(e => e.type === 'spot-mistake'), 'lesson 1 stays as it was')
+  })
 }
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

@@ -85,7 +85,7 @@ try {
     await page.getByRole('button', { name: 'חזור לשולחן' }).waitFor({ timeout: 5000 }) // returning player CTA
     console.log('✓ #9 table tab: one intro, CTA by new/returning')
     await page.locator('.tab-btn', { hasText: 'כלים' }).click()
-    await page.locator('.tool-btn', { hasText: 'המשחק שלי' }).click()
+    await page.locator('.tool-btn', { hasText: 'הגדרות' }).click()
     const input = page.locator('.date-input')
     assert.equal(await input.evaluate(el => getComputedStyle(el).textAlign), 'right')
     const d = new Date(Date.now() + 5 * 864e5), p2 = x => String(x).padStart(2, '0')

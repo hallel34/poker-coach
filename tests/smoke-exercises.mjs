@@ -130,13 +130,9 @@ try {
     await p.locator('.continue-btn').click(); await p.locator('.ex-screen').waitFor()
     await step(p, true)
     await p.locator('.ex-x').click()
-    await p.locator('.ex-confirm').waitFor(); await p.waitForTimeout(300)
-    await p.screenshot({ path: `${SHOTS}/exit-dialog.png` })
-    await p.getByRole('button', { name: 'להמשיך ללמוד' }).click()
-    assert.ok(await p.locator('.ex-card-wrap').isVisible(), 'staying keeps the lesson')
-    await p.locator('.ex-x').click(); await p.locator('.ex-leave').click()
     await p.locator('.continue-btn').waitFor()
-    console.log('✓ ✕ asks "בטוח?" first; staying keeps the lesson, leaving goes home')
+    assert.equal(await p.locator('.ex-confirm').count(), 0, 'final round: no exit question')
+    console.log('✓ ✕ leaves the lesson in one tap')
     await ctx.close()
   }
   // ---- out of hearts: practise to win one back, then carry on ----

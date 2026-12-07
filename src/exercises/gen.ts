@@ -2,7 +2,7 @@
 // the hand evaluator (poker.ts), the pot math and the approved spot bank (scenarios.ts) —
 // never typed by hand. Each generator takes a seeded rng, so a retry is a fresh variant.
 import type { CardT } from '../poker'
-import { evaluate7, compareScores, newDeck, CATEGORY_HE, describeScore, cardDisplay } from '../poker'
+import { evaluate7, compareScores, newDeck, CATEGORY_HE, describeScore, cardDisplay, RANK_HE, PAIR_HE, PLURAL_HE } from '../poker'
 import type { IdeaId, Scenario } from '../scenarios'
 import { SCENARIOS, parseCards } from '../scenarios'
 import { TERMS } from '../terms'
@@ -74,10 +74,34 @@ export function genBuildHand(rng: () => number, want: number[] = [1, 2, 3, 4, 5,
 // ---------- 2. who wins ----------
 export interface WhoWinsPayload { board: CardT[]; a: CardT[]; b: CardT[]; names: [string, string] }
 export type WhoWinsAnswer = 'a' | 'b' | 'tie'
+// Round 14 (item 7): the same hand type on both sides — say which card decides. "לשניהם זוג עשיריות,
+// הקלף הבא של אבי (מלך) גבוה מזה של דני (מלכה)". Null when the hand type or its own rank already decides.
+const KICKER_FROM: Record<number, number> = { 0: 2, 1: 2, 2: 3, 3: 2, 5: 1, 7: 2 }
+function sameName(s: number[]): string {
+  switch (s[0]) {
+    case 0: return `קלף גבוה ${RANK_HE[s[1]]}`
+    case 1: return PAIR_HE[s[1]]
+    case 2: return `שני זוגות, ${PLURAL_HE[s[1]]} ו${PLURAL_HE[s[2]]}`
+    case 3: return `שלישיית ${PLURAL_HE[s[1]]}`
+    case 7: return `רביעיית ${PLURAL_HE[s[1]]}`
+    default: return CATEGORY_HE[s[0]]
+  }
+}
+export function kickerLine(sa: number[], sb: number[], names: [string, string]): string | null {
+  if (sa[0] !== sb[0] || !(sa[0] in KICKER_FROM)) return null
+  let i = 1
+  while (i < Math.max(sa.length, sb.length) && sa[i] === sb[i]) i++
+  if (i >= sa.length || i < KICKER_FROM[sa[0]]) return null
+  const [w, l, wn, ln] = sa[i] > sb[i] ? [sa, sb, names[0], names[1]] : [sb, sa, names[1], names[0]]
+  const which = i === 1 ? 'הקלף הגבוה' : i === KICKER_FROM[sa[0]] ? 'הקלף הבא' : 'גם הקלף הבא זהה, אבל הקלף שאחריו'
+  return `לשניהם ${sameName(sa)}, ${which} של ${wn} (${RANK_HE[w[i]]}) גבוה מזה של ${ln} (${RANK_HE[l[i]]})`
+}
 export function genWhoWins(rng: () => number): Exercise<WhoWinsPayload, WhoWinsAnswer> {
   for (let tries = 0; tries < 400; tries++) {
     const cards = deal(9, rng)
     const board = cards.slice(0, 5), a = cards.slice(5, 7), b = cards.slice(7, 9)
+    // round 14: one deck — nine different cards, or this is a bug (it throws; the tests deal 10,000)
+    if (new Set(cards.map(c => `${c.r}${c.s}`)).size !== 9) throw new Error(`[cards] who-wins: duplicate in ${cards.map(c => `${c.r}${c.s}`).join(' ')}`)
     const sa = evaluate7([...a, ...board]), sb = evaluate7([...b, ...board])
     const d = compareScores(sa, sb)
     // interesting: both have at least a pair, or a tie
@@ -85,7 +109,8 @@ export function genWhoWins(rng: () => number): Exercise<WhoWinsPayload, WhoWinsA
     if (d !== 0 && rng() < 0.15) continue
     const answer: WhoWinsAnswer = d > 0 ? 'a' : d < 0 ? 'b' : 'tie'
     const names: [string, string] = ['דני', 'אבי']
-    const desc = `${names[0]}: ${describeScore(sa, a, board)}. ${names[1]}: ${describeScore(sb, b, board)}.`
+    const kick = d !== 0 ? kickerLine(sa, sb, names) : null
+    const desc = `${names[0]}: ${describeScore(sa, a, board)}. ${names[1]}: ${describeScore(sb, b, board)}.${kick ? ` ${kick}.` : ''}`
     return {
       id: nextId('who-wins'), type: 'who-wins', conceptId: 'hand-compare', difficulty: sa[0] === sb[0] ? 2 : 1,
       prompt: 'מי מנצח ביד הזאת? החלק את היד המנצחת למרכז, או הקש "תיקו".',
@@ -112,7 +137,8 @@ export function genOrderHands(rng: () => number, n = 4): Exercise<OrderPayload, 
     const hands: { id: string; cards: CardT[]; score: number[] }[] = []
     const cats = new Set<number>()
     for (let i = 0; i < 40 && hands.length < n; i++) {
-      const cards = deal(5, rng)
+      // final round (P0): the hands on screen come from ONE deck — no card shows in two hands
+      const cards = deal(5, rng, hands.flatMap(h => h.cards))
       const score = evaluate7(cards)
       if (cats.has(score[0])) continue
       if (score[0] === 0 && rng() < 0.5) continue

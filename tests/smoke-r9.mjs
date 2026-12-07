@@ -70,7 +70,7 @@ try {
     await p.locator('button', { hasText: /^התחל$/ }).first().waitFor()
     // the error is kept for debugging in "המשחק שלי"
     await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.waitForTimeout(300)
-    await p.locator('button', { hasText: 'המשחק שלי' }).first().click().catch(() => {})
+    await p.locator('button', { hasText: 'הגדרות' }).first().click().catch(() => {})
     await p.waitForTimeout(800)
     console.log(`✓ a file that cannot load: "משהו השתבש" + "חזרה למסלול"; last error kept (${await p.locator('.last-error').count() ? 'shown' : 'not shown: tools themselves are blocked'})`)
     await ctx.close()
@@ -79,11 +79,11 @@ try {
   {
     const { ctx, p } = await newUser()
     await p.locator('button', { hasText: /^התחל$/ }).first().click(); await p.locator('.ex-screen').waitFor()
-    await p.locator('.ex-x').click(); await p.locator('.ex-leave').click(); await p.waitForTimeout(500)
+    await p.locator('.ex-x').click(); await p.waitForTimeout(500)
     await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('poker-coach-game-v1')); g.xp = 123; g.doneNodes = ['select-1']; localStorage.setItem('poker-coach-game-v1', JSON.stringify(g)) })
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(500)
     await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.waitForTimeout(300)
-    await p.locator('button', { hasText: 'המשחק שלי' }).first().click(); await p.waitForTimeout(500)
+    await p.locator('button', { hasText: 'הגדרות' }).first().click(); await p.waitForTimeout(500)
     await p.locator('.reset-1').click(); await p.locator('.reset-2').click(); await p.locator('.reset-3').click()
     await p.waitForLoadState('networkidle'); await p.waitForTimeout(800)
     const g = await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1') ?? '{}'))
