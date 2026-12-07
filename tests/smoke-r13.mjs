@@ -50,8 +50,11 @@ try {
     await p.locator('.ex-screen').waitFor({ timeout: 15000 })
     assert.equal(await errText(p), 0, 'no "משהו השתבש"')
     assert.ok(hits.cut === 1 && hits.all >= 2, `the cut file was served once, then whole (${JSON.stringify(hits)})`)
-    const last = await p.evaluate(() => localStorage.getItem('poker-coach-last-error-v1'))
-    assert.match(last ?? '', /ExerciseLesson-[^"]*\.js/, `"התקלה האחרונה" names the file: ${last}`)
+    // table phone round: the clean reload fixed it, so the debug panel ("התקלה האחרונה") stays empty —
+    // the file is still named on the device, in the "recovered" record
+    const last = await p.evaluate(() => localStorage.getItem('poker-coach-recovered-error-v1'))
+    assert.match(last ?? '', /ExerciseLesson-[^"]*\.js/, `the recovered record names the file: ${last}`)
+    assert.equal(await p.evaluate(() => localStorage.getItem('poker-coach-last-error-v1')), null, 'the debug panel stays empty')
     const boot = await p.evaluate(() => sessionStorage.getItem('poker-coach-boot'))
     console.log(`✓ item 1a: lesson file cut at 50% → caches cleared, one reload, the lesson opened by itself; last error: ${JSON.parse(last).where}`)
     void boot
