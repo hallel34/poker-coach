@@ -538,7 +538,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   // a seat (its plate is ~140 px wide) never leaves the table area, whatever the screen width
   const seatPos = (p: { x: number; y: number }) => ({ left: `clamp(72px, ${p.x}%, calc(100% - 72px))`, top: `${p.y}%` })
   const POS_SHORT: Record<Position, string> = { early: 'ראשון לדבר', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
-  const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : t.includes('שילם') ? 'call' : 'check'
+  const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : (t.includes('שילם') || t.includes('השלים')) ? 'call' : 'check'
   // round 8: a winner is someone who won a contested pot — not anyone whose stack grew (an uncalled
   // bet that came back is not a win)
   const isWinner = (i: number) => handOver && (h.potsWon ? h.potsWon.some(p => p.winners.includes(i)) : h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity))

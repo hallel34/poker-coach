@@ -44,7 +44,7 @@ export interface Seat {
 export type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown' | 'done'
 export interface HS {
   finalPot?: number // the whole pot awarded when the hand ended (shown with the winner)
-  potsWon?: { amount: number; winners: number[] }[] // round 8: who won each contested pot (main first)
+  potsWon?: { amount: number; winners: number[]; odd?: number }[] // round 8: who won each contested pot (main first); round 13: odd = who got the leftover of a split
   seats: Seat[]; button: number; board: CardT[]; deck: CardT[]
   currentBet: number; raises: number; toAct: number | null; street: Street
   log: string[]; coach: string; result: string; handNo: number
@@ -80,14 +80,31 @@ export const potLabel = (k: number, n: number) => (k === 0 ? 'הקופה הרא�
 // Round 12 (P0 item 1): the result line is built from the SAME pots as the pot line (h.potsWon:
 // contested pots only — a layer nobody called goes back to its owner and is not "won"). Before, an
 // all-in with an uncalled layer said "זכה בקופה: 1175" while the table said "הקופה (860) עברה ליוסי".
-export function winLine(seats: { name: string; hole?: CardT[] | null }[], pots: { amount: number; winners: number[] }[], board: CardT[]): string {
+export function winLine(seats: { name: string; hole?: CardT[] | null; allin?: boolean; folded?: boolean }[], pots: { amount: number; winners: number[]; odd?: number }[], board: CardT[]): string {
   if (!pots.length) return 'היד נגמרה'
   const names = (p: { winners: number[] }) => p.winners.map(i => seats[i].name)
   const handOf = (i: number) => describeScore(evaluate7([...seats[i].hole!, ...board]), seats[i].hole!, board)
-  if (pots.length === 1) return resultLine(names(pots[0]), pots[0].amount, `, עם ${handOf(pots[0].winners[0])}.`)
-  const parts = pots.map((p, k) => `${k === 0 ? 'קופה ראשית' : pots.length > 2 ? `קופת צד ${k}` : 'קופת צד'}: ${p.amount} צ׳יפים (${shekel(p.amount / 10)}) ${namesLe(names(p))}`)
-  const w = pots[0].winners[0]
-  return `${parts.join(' · ')}. ${seats[w].name === 'אתה' ? 'היד שלך' : `היד של ${seats[w].name}`}: ${handOf(w)}.`
+  // round 13 (item 2): each pot names the hand of each of its winners
+  const handsOf = (p: { winners: number[] }) => [...new Set(p.winners.map(handOf))].join(' / ')
+  // round 13 (item 13): a split that does not divide evenly says who got the leftover
+  const oddLine = (p: { amount: number; winners: number[]; odd?: number }) => {
+    if (p.odd === undefined || p.winners.length < 2) return ''
+    const rem = p.amount - Math.floor(p.amount / p.winners.length / CHIP_UNIT) * CHIP_UNIT * p.winners.length
+    if (!rem) return ''
+    const who = seats[p.odd].name
+    return ` ${rem} הצ׳יפים העודפים ${who === 'אתה' ? 'לך' : `ל${who}`}, הראשון משמאל לדילר.`
+  }
+  let line: string
+  if (pots.length === 1) line = resultLine(names(pots[0]), pots[0].amount, `, עם ${handsOf(pots[0])}.`) + oddLine(pots[0])
+  else {
+    const parts = pots.map((p, k) => `${k === 0 ? 'קופה ראשית' : pots.length > 2 ? `קופת צד ${k}` : 'קופת צד'}: ${p.amount} צ׳יפים (${shekel(p.amount / 10)}) ${namesLe(names(p))} (${handsOf(p)})`)
+    line = `${parts.join(' · ')}.${pots.map(oddLine).join('')}`
+  }
+  // round 13 (item 2): a player who went all-in and won nothing gets a line too
+  const won = new Set(pots.flatMap(p => p.winners))
+  const lost = seats.map((st, i) => ({ st, i })).filter(x => x.st.allin && !x.st.folded && x.st.hole && !won.has(x.i))
+  for (const { st, i } of lost) line += st.name === 'אתה' ? ` הפסדת אול־אין עם ${handOf(i)}.` : ` ${st.name} הפסיד אול־אין עם ${handOf(i)}.`
+  return line
 }
 export const namesHe = (ns: string[]) => ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} ו${ns[ns.length - 1]}`
 // The result line: right person and number ("זכית" for you, "זכו" for two).
@@ -157,7 +174,10 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
   if (kind === 'check') { s.last = 'צ׳ק' }
   if (kind === 'call') {
     const a = Math.min(h.currentBet - s.cRound, s.stack)
-    s.stack -= a; s.cRound += a; s.inv = (s.inv ?? 0) + a; s.last = `שילם ${chipsILS(a)}`
+    const had = s.cRound
+    s.stack -= a; s.cRound += a; s.inv = (s.inv ?? 0) + a
+    // round 13 (item 2): "שילם 395" after an earlier 75 read like a short call; say the total
+    s.last = s.stack === 0 && s.cRound < h.currentBet ? `אול־אין ${chipsILS(s.cRound)}` : had > 0 ? `השלים ל־${chipsILS(s.cRound)}` : `שילם ${chipsILS(a)}`
     if (s.stack === 0) s.allin = true
   }
   if (kind === 'raise' || kind === 'bet') {
@@ -251,7 +271,7 @@ export function progress(h: HSB, lastIdx: number): HSB {
 // Pots by contribution level (round 3: a short all-in won chips it never covered, and a
 // winner could be paid more than the pot). Each layer goes to the best hand among the players
 // still in who put in at least that much; a layer nobody else matched goes back to its owner.
-export interface PotShare { amount: number; winners: number[]; returned?: boolean } // returned: only its owner put chips in this layer
+export interface PotShare { amount: number; winners: number[]; returned?: boolean; odd?: number } // returned: only its owner put chips in this layer
 export function splitPots(seats: Seat[], board: CardT[]): PotShare[] {
   const levels = [...new Set(seats.map(s => s.inv ?? 0).filter(v => v > 0))].sort((a, b) => a - b)
   const out: PotShare[] = []
@@ -282,16 +302,20 @@ export function showdown(h: HSB): HSB {
   const pots = splitPots(h.seats, h.board)
   h.finalPot = pots.reduce((a, p) => a + p.amount, 0)
   for (const p of pots) {
-    // a split pot is shared in small-blind units; a leftover unit goes to the first winner(s)
+    // a split pot is shared in small-blind units; the leftover goes to the winners in seat order from
+    // the dealer's left (round 13, item 13: the house rule, and the line says who got it)
+    const fromButton = (i: number) => (i - h.button + 5) % 5
+    p.winners.sort((a, b) => fromButton(a) - fromButton(b))
     const share = Math.floor(p.amount / p.winners.length / CHIP_UNIT) * CHIP_UNIT
     let rem = p.amount - share * p.winners.length
+    if (rem > 0 && p.winners.length > 1) p.odd = p.winners[0]
     p.winners.forEach(i => { const extra = Math.min(rem, CHIP_UNIT); h.seats[i].stack += share + extra; rem -= extra })
   }
   h.banked = 0
   h.street = 'showdown'; h.toAct = null
   // contested pots only in the line (a returned uncalled bet is not "won")
   const contested = pots.filter(p => !p.returned)
-  h.potsWon = (contested.length ? contested : pots).map(p => ({ amount: p.amount, winners: [...p.winners] }))
+  h.potsWon = (contested.length ? contested : pots).map(p => ({ amount: p.amount, winners: [...p.winners], ...(p.odd !== undefined ? { odd: p.odd } : {}) }))
   h.result = winLine(h.seats, h.potsWon, h.board)
   h.log = [...h.log, `חושפים קלפים. ${h.result}`]
   h.seats.forEach(s => { s.inv = 0 })

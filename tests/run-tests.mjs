@@ -3190,4 +3190,57 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+
+{
+  // ---------- round 13 ----------
+  const T13 = await import('/tmp/pokertest/tableEngine.js')
+  const { parseCards: PC13 } = await import('/tmp/pokertest/scenarios.js')
+  const table13 = (stacks, holes, board, button = 0) => { const h = T13.newHand(null, stacks, button, 1); h.banked = 0; holes.forEach((c, i) => { if (c) h.seats[i].hole = PC13(c) }); h.deck = PC13(board); return h }
+  const play13 = (h, steps) => { for (const [i, k, amt] of steps) { assert.equal(h.toAct, i, `expected seat ${i}, got ${h.toAct} on ${h.street}`); h = T13.applyAction(h, i, k, undefined, undefined, amt) } return h }
+  t('round 13 (item 2): the reported hand — Ron completed to 470 after an earlier bet: one pot, and the badge says "השלים ל־470", not "שילם 395"', () => {
+    // hero 520 (button), SB, BB, Dani 600, Ron 600; everyone limps to 50, Ron bets 75 on the flop, hero shoves 470, Dani calls, Ron completes
+    let h = table13([520, 500, 500, 600, 600], ['A♠ J♠', null, null, 'K♠ Q♥', '3♠ 3♦'], '5♥ K♦ 3♣ 9♠ 2♦')
+    h = play13(h, [[3, 'raise', 50], [4, 'call'], [0, 'call'], [1, 'fold'], [2, 'fold']])
+    assert.equal(h.street, 'flop')
+    h = play13(h, [[3, 'check'], [4, 'bet', 75], [0, 'shove'], [3, 'call']])
+    assert.equal(h.toAct, 4)
+    h = T13.applyAction(h, 4, 'call')
+    assert.ok(h.log.some(l => /^רון: השלים ל־470/.test(l)), h.log.join(' | '))
+    for (let g = 0; g < 20 && h.street !== 'showdown'; g++) h = T13.applyAction(h, h.toAct, 'check')
+    assert.equal(h.street, 'showdown')
+    assert.equal(h.potsWon.length, 1, JSON.stringify(h.potsWon))
+    assert.match(h.result, /שלישיית שלישיות/, h.result)
+    assert.match(h.result, /הפסדת אול־אין עם/, `an all-in that lost gets a line: ${h.result}`)
+  })
+  t('round 13 (item 2): a call for less than the bet is all-in — the short stack wins the main pot only, the side pot goes to the best of the other two, each pot names its hand', () => {
+    let h = table13([500, 500, 500, 600, 425], ['A♠ J♠', null, null, 'K♠ Q♥', '3♠ 3♦'], '5♥ K♦ 3♣ 9♠ 2♦')
+    h = play13(h, [[3, 'call'], [4, 'call'], [0, 'call'], [1, 'fold'], [2, 'check'], [2, 'check'], [3, 'check'], [4, 'check'], [0, 'shove'], [2, 'fold'], [3, 'call'], [4, 'call']])
+    assert.equal(h.street, 'showdown')
+    assert.ok(h.log.some(l => /^רון: אול־אין 415/.test(l)), h.log.join(' | '))
+    assert.equal(h.potsWon.length, 2)
+    assert.deepEqual(h.potsWon[0].winners, [4]); assert.deepEqual(h.potsWon[1].winners, [3])
+    assert.equal(h.potsWon[1].amount, 150)
+    assert.match(h.result, /קופה ראשית: \d+ צ׳יפים .* לרון \(שלישיית שלישיות \(3-3-3\)\) · קופת צד: 150 צ׳יפים .* ליוסי \(זוג מלכים\)/, h.result)
+    assert.match(h.result, /הפסדת אול־אין עם/, h.result)
+    assert.equal(h.seats.reduce((a, x) => a + x.stack, 0), 500 + 500 + 500 + 600 + 425)
+  })
+  t('round 13 (item 13): an odd split — the leftover goes to the first winner left of the dealer, and the line says so', () => {
+    // button = seat 2; seats 3 and 0 split a board straight; 245 in the pot after SB folds
+    let h = table13([500, 500, 500, 500, 500], ['2♣ 3♦', '4♣ 4♦', '7♣ 7♦', '2♠ 3♠', null], 'T♥ J♦ Q♣ K♠ A♦', 2)
+    // first to act preflop is seat 0 (button 2 → SB 3, BB 4) — just play it out and look for a split
+    for (let g = 0; g < 40 && !['done', 'showdown'].includes(h.street); g++) h = T13.applyAction(h, h.toAct, 'call')
+    const split = h.potsWon.find(p => p.winners.length > 1)
+    assert.ok(split, JSON.stringify(h.potsWon))
+    const rem = split.amount % (5 * split.winners.length)
+    if (rem) {
+      const first = [...split.winners].sort((a, b) => ((a - 2 + 5) % 5) - ((b - 2 + 5) % 5))[0]
+      assert.equal(split.odd, first)
+      assert.match(h.result, /הצ׳יפים העודפים .*, הראשון משמאל לדילר\./, h.result)
+    }
+    // a direct check of the line
+    const line = T13.winLine([{ name: 'אבי', hole: PC13('2♠ 3♠') }, { name: 'דני', hole: PC13('2♥ 3♥') }], [{ amount: 245, winners: [0, 1], odd: 0 }], PC13('T♥ J♦ Q♣ K♠ A♦'))
+    assert.match(line, /אבי ודני מתחלקים בקופה: 245 צ׳יפים .*\. 5 הצ׳יפים העודפים לאבי, הראשון משמאל לדילר\./, line)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
