@@ -34,6 +34,7 @@ async function truncateOnce(ctx, name) {
   })
   return hits
 }
+const { playLesson } = await import(new URL('./ex-driver.mjs', import.meta.url).href)
 const errText = p => p.locator('text=משהו השתבש').count()
 
 try {
@@ -145,6 +146,38 @@ try {
       console.log(`✓ item 3 (${stake}): slider at max on ${[...streets].join(', ')} — no crash`)
       await ctx.close()
     }
+  }
+
+  if (want('4')) {
+    // ---------- item 4: after the first lesson — storage.persist() asked, a copy in IndexedDB; localStorage wiped → progress back ----------
+    const ctx = await newPlayer(false)
+    await ctx.addInitScript(() => {
+      const st = navigator.storage
+      if (st && st.persist) { const orig = st.persist.bind(st); st.persist = () => { sessionStorage.setItem('t-persist', String(+(sessionStorage.getItem('t-persist') ?? 0) + 1)); return orig() } }
+    })
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message))
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.level-opt').nth(1).click(); await p.waitForTimeout(300)
+    await p.locator('.setup-card button:visible').last().click().catch(() => {}); await p.waitForTimeout(300)
+    await p.locator('button:visible', { hasText: /^התחל$/ }).first().click()
+    await playLesson(p); await p.waitForTimeout(1500); await p.keyboard.press('Escape'); await p.waitForTimeout(1200)
+    const before = await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')))
+    assert.ok(before.xp > 0 && before.doneNodes.length > 0, `a lesson was done: ${JSON.stringify(before)}`)
+    assert.ok(Number(await p.evaluate(() => sessionStorage.getItem('t-persist'))) >= 1, 'navigator.storage.persist() was asked after the first lesson')
+    const idb = await p.evaluate(() => new Promise(res => { const r = indexedDB.open('pokerbear-backup'); r.onsuccess = () => { try { const g = r.result.transaction('kv').objectStore('kv').get('progress'); g.onsuccess = () => res(g.result ?? null); g.onerror = () => res(null) } catch { res(null) } }; r.onerror = () => res(null) }))
+    assert.ok(idb && JSON.parse(idb.data['poker-coach-game-v1']).xp === before.xp, `IndexedDB holds the same xp: ${JSON.stringify(idb)?.slice(0, 200)}`)
+    // the browser loses localStorage (what the test browsers showed)
+    await p.evaluate(() => localStorage.clear())
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(800)
+    const after = await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1') ?? 'null'))
+    assert.ok(after && after.xp === before.xp && after.doneNodes.join() === before.doneNodes.join(), `progress restored: ${JSON.stringify(after)} vs ${before.xp}`)
+    const shown = await p.evaluate(() => document.body.innerText)
+    assert.ok(!/\b0 XP\b/.test(shown) || before.xp === 0, 'the path does not show 0 XP')
+    assert.deepEqual(errs, [])
+    console.log(`✓ item 4: persist() asked after lesson 1; localStorage wiped → ${after.xp} XP and ${after.doneNodes.length} lesson(s) back from IndexedDB`)
+    // "איפוס התקדמות" removes the copy too
+    await p.evaluate(async () => { await new Promise(r => { const q = indexedDB.deleteDatabase('pokerbear-backup'); q.onsuccess = q.onerror = q.onblocked = r }) })
+    await ctx.close()
   }
   console.log('\nsmoke-r13: all passed')
 } finally {

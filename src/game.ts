@@ -7,6 +7,7 @@ import type { Scenario } from './scenarios'
 import { IDEAS, spotTypesOfIdea, scenariosOfIdea } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import { isMastered, isSettled } from './mastery'
+import { backupProgress, askPersistOnce } from './backup'
 
 // ---------------- path ----------------
 export type NodeKind = 'idea' | 'table' | 'exam' | 'finish'
@@ -169,6 +170,9 @@ export function gameStored(): boolean {
 }
 export function saveGame(g: GameState): void {
   try { localStorage.setItem(GAME_LS_KEY, JSON.stringify(g)) } catch { /* private mode */ }
+  // round 13 (item 4): a copy in IndexedDB; after the first lesson, ask the browser to keep the storage
+  backupProgress()
+  if (g.doneNodes.length > 0) askPersistOnce()
 }
 
 export function loseHeart(g: GameState, d: Date = new Date()): GameState {

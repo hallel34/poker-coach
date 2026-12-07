@@ -3,6 +3,7 @@ import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, S
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDismiss, takeOrphans } from './useDismiss'
 import { lazyRetry, lastError, clearLastError, noteView, takeResumeView } from './safeLoad'
+import { clearBackup } from './backup'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
@@ -306,7 +307,8 @@ function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Prefs) =>
 // not touched (the account card has its own controls).
 function ResetProgress() {
   const [step, setStep] = useState(0)
-  const reset = () => {
+  const reset = async () => {
+    await clearBackup() // round 13: the IndexedDB copy of the progress
     try { Object.keys(localStorage).filter(k => k.startsWith('poker-coach') || k.startsWith('passivo.') || k.startsWith('pokerbear')).forEach(k => localStorage.removeItem(k)) } catch { /* ignore */ }
     try { sessionStorage.clear() } catch { /* ignore */ }
     location.assign(location.pathname)
@@ -322,7 +324,7 @@ function ResetProgress() {
       </>}
       {step === 2 && <>
         <p className="sub">בטוח? זה הצעד האחרון.</p>
-        {' '}<button type="button" className="big-btn danger reset-3" onClick={reset}>למחוק הכול ולהתחיל מחדש</button>
+        {' '}<button type="button" className="big-btn danger reset-3" onClick={() => { void reset() }}>למחוק הכול ולהתחיל מחדש</button>
         {' '}<button type="button" className="link-btn" onClick={() => setStep(0)}>ביטול</button>
       </>}
     </section>
