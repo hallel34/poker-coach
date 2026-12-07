@@ -242,7 +242,11 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     timer.current = setTimeout(() => {
       setH(prev => {
         if (!prev || prev.toAct !== idx) return prev
-        return applyAction(prev, idx, botDecide(prev, idx))
+        try { return applyAction(prev, idx, botDecide(prev, idx)) } catch (e) {
+          // round 13 (item 3): a bot's move that throws folds that bot (logged), never the whole screen
+          recordError(e, `table bot ${idx}: ${JSON.stringify({ hand: prev.handNo, street: prev.street, bet: prev.currentBet })}`)
+          try { return applyAction(prev, idx, prev.currentBet > prev.seats[idx].cRound ? 'fold' : 'check') } catch { return prev }
+        }
       })
     }, ms)
     return () => { if (timer.current) clearTimeout(timer.current) }
@@ -436,8 +440,17 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       })
     }, undefined)
     setH(prev => {
-      if (!prev) return prev
-      const next = applyAction(prev, 0, kind, line || undefined, postLine, amount)
+      // round 13 (item 3): a tap counts only on the player's own turn (a late second tap on "אול־אין"
+      // after the hand moved on is ignored), and an action that throws never takes the screen down:
+      // it is logged with the hand's state and played as the nearest safe action (call / check).
+      if (!prev || prev.toAct !== 0 || prev.street === 'done' || prev.street === 'showdown') return prev
+      let next: HSB
+      try { next = applyAction(prev, 0, kind, line || undefined, postLine, amount) } catch (e) {
+        recordError(e, `table ${kind}${amount !== undefined ? ` ${amount}` : ''}: ${JSON.stringify({ hand: prev.handNo, street: prev.street, bet: prev.currentBet, me: [prev.seats[0].stack, prev.seats[0].cRound] })}`)
+        console.error('[table] action failed', e)
+        const safe = prev.currentBet > prev.seats[0].cRound ? 'call' : 'check'
+        try { next = applyAction(prev, 0, safe) } catch { return prev }
+      }
       if (!hits.length) return next
       let rules = prev.handRules ?? []
       for (const x of hits) rules = addHandRule(rules, x.ruleId)

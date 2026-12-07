@@ -101,6 +101,51 @@ try {
     console.log('✓ item 1c: with the service worker, a file cut in the middle is not kept (sha256 check) and the page gets the whole file')
     await ctx.close()
   }
+
+  if (want('3')) {
+    // ---------- item 3: the slider at its top, on every street, at each of the 3 stake levels ----------
+    const { readFileSync } = await import('node:fs')
+    const KEY = readFileSync(new URL('../src/stakes.ts', import.meta.url), 'utf8').match(/SETTINGS_KEY = '([^']+)'/)[1]
+    for (const stake of ['s50', 's100', 's200']) {
+      const ctx = await newPlayer(false)
+      await ctx.addInitScript(([k, st]) => {
+        const cur = JSON.parse(localStorage.getItem(k) ?? '{}'); if (cur.stakes !== st) localStorage.setItem(k, JSON.stringify({ ...cur, stakes: st, dismissedSetup: true }))
+        const pr = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') ?? '{}'); if (pr.botSpeed !== 'fast') localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ ...pr, botSpeed: 'fast' }))
+      }, [KEY, stake])
+      const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message))
+      p.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()) })
+      await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+      await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
+      const streets = new Set(); let maxed = 0
+      for (let k = 0; k < 900 && streets.size < 4; k++) {
+        await p.waitForTimeout(150)
+        assert.equal(await errText(p), 0, `${stake}: "משהו השתבש" after a max raise (${[...streets]})`)
+        const nxt = p.locator('.game-screen button', { hasText: /יד הבאה|חוזרים לשולחן/ })
+        if (await nxt.count()) { await nxt.first().click().catch(() => {}); continue }
+        const open = p.locator('.game-screen .actions button.raise', { hasText: /העלאה…|הימור…/ })
+        if (await open.count()) {
+          const street = await p.evaluate(() => { const n = document.querySelectorAll('.game-screen .board > :not(.card-slot)').length; return n === 0 ? 'preflop' : n === 3 ? 'flop' : n === 4 ? 'turn' : 'river' })
+          if (!streets.has(street)) {
+            await open.first().click()
+            const r = p.locator('.gt-bet-range'); await r.waitFor()
+            await r.evaluate(el => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, el.max); el.dispatchEvent(new Event('input', { bubbles: true })) })
+            const label = await p.locator('.sizer-amount').innerText()
+            await p.locator('.sizer-go').click(); maxed++
+            streets.add(street)
+            await p.waitForTimeout(400)
+            assert.equal(await errText(p), 0, `${stake} ${street}: "משהו השתבש" after «${label}»`)
+            continue
+          }
+        }
+        const c = p.locator('.game-screen .actions button.call, .game-screen .actions button.check').first()
+        if (await c.count()) await c.click().catch(() => {})
+      }
+      assert.deepEqual(errs, [], `${stake}: page errors`)
+      assert.ok(streets.has('preflop') && streets.size >= 3, `${stake}: max raise tried on ${[...streets]}`)
+      console.log(`✓ item 3 (${stake}): slider at max on ${[...streets].join(', ')} — no crash`)
+      await ctx.close()
+    }
+  }
   console.log('\nsmoke-r13: all passed')
 } finally {
   await browser.close(); server.kill()

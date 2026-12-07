@@ -3241,6 +3241,46 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     const line = T13.winLine([{ name: 'אבי', hole: PC13('2♠ 3♠') }, { name: 'דני', hole: PC13('2♥ 3♥') }], [{ amount: 245, winners: [0, 1], odd: 0 }], PC13('T♥ J♦ Q♣ K♠ A♦'))
     assert.match(line, /אבי ודני מתחלקים בקופה: 245 צ׳יפים .*\. 5 הצ׳יפים העודפים לאבי, הראשון משמאל לדילר\./, line)
   })
+  t('round 13 (item 3): a max raise on the slider — the reported spot (big blind, 490 chips) and 3,000 hands where the player raises to the top on every street', () => {
+    // the reported spot: hand 4, the player is the big blind with 490 behind, a bot opened to 30, the slider at its top
+    let h = T13.newHand(null, [500, 500, 500, 500, 500], 3, 4); h.banked = 0
+    h.seats[0].stack = 480; h.seats[0].cRound = 10 // 490 in all, 10 of it the big blind
+    for (let g = 0; g < 10 && h.toAct !== 0; g++) h = T13.applyAction(h, h.toAct, g === 0 ? 'raise' : 'fold', undefined, undefined, 30)
+    assert.equal(h.toAct, 0)
+    const maxTo = h.seats[0].cRound + h.seats[0].stack
+    assert.equal(maxTo, 490)
+    h = T13.applyAction(h, 0, 'shove')
+    assert.ok(h.seats[0].allin && h.currentBet === 490, JSON.stringify(h.seats[0]))
+    for (let g = 0; g < 20 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) h = T13.applyAction(h, h.toAct, T13.botDecide(h, h.toAct))
+    assert.ok(['done', 'showdown'].includes(h.street))
+    // 3,000 seeded hands: the player always takes the slider to the top (or 10 / 20 below it)
+    const realRandom = Math.random
+    let seed = 13013
+    Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+    try {
+      let hh = null, stacks = [490, 500, 500, 500, 500], btn = 0, maxed = 0
+      const streets = new Set()
+      for (let n = 1; n <= 3000; n++) {
+        stacks = stacks.map(x => (x < 10 ? 500 : x))
+        hh = T13.newHand(hh, stacks, btn, n); hh.banked = 0
+        const total = stacks.reduce((a, b) => a + b, 0)
+        for (let g = 0; g < 200 && hh.toAct !== null && !['done', 'showdown'].includes(hh.street); g++) {
+          const i = hh.toAct
+          if (i === 0) {
+            const me = hh.seats[0], top = me.cRound + me.stack, r = Math.random()
+            if (r < 0.5 && top > T13.minRaiseTo(hh)) {
+              const to = Math.max(T13.minRaiseTo(hh), top - 10 * Math.floor(Math.random() * 3)); maxed++; streets.add(hh.street)
+              hh = to >= top ? T13.applyAction(hh, 0, 'shove') : T13.applyAction(hh, 0, hh.currentBet > 0 || hh.street === 'preflop' ? 'raise' : 'bet', undefined, undefined, to)
+            } else hh = T13.applyAction(hh, 0, hh.currentBet > me.cRound ? 'call' : 'check')
+          } else hh = T13.applyAction(hh, i, T13.botDecide(hh, i))
+        }
+        assert.ok(['done', 'showdown'].includes(hh.street), `hand ${n} did not end`)
+        assert.equal(hh.seats.reduce((a, x) => a + x.stack, 0), total, `hand ${n}: chips`)
+        stacks = hh.seats.map(x => x.stack); btn = (btn + 1) % 5
+      }
+      assert.ok(maxed > 1000 && streets.size === 4, `${maxed} max raises on ${[...streets]}`)
+    } finally { Math.random = realRandom }
+  })
 }
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)
