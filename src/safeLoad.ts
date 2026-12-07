@@ -65,11 +65,10 @@ const reloading = <T,>(err: unknown): Promise<T> => new Promise<T>((_, reject) =
 // reloaded WITHOUT clearing the cache and got the same broken copy back: "משהו השתבש".
 // Now any failed screen load (SyntaxError, TypeError, ChunkLoadError…) is a load error:
 //  - the file's name is kept in "התקלה האחרונה" (the import URL, from the browser's resource list);
-//  - once per build per tab ('pokerbear-chunk-reload', its own flag — a service-worker update reload
-//    does not use it up): every pokerbear-* cache is deleted, the screen the player was opening is
-//    remembered, and the page reloads; the app opens that screen again by itself;
+//  - through the ONE automatic reload of round 11 (at most one per build per tab): every cache is
+//    deleted (pokerbear-* included) and the service worker dropped, the screen the player was opening
+//    is remembered, and the page reloads; the app opens that screen again by itself;
 //  - only if that did not help does the error screen show.
-const CHUNK_KEY = 'pokerbear-chunk-reload'
 const RESUME_KEY = 'pokerbear-resume-view'
 let currentView = ''
 export const noteView = (json: string): void => { currentView = json }
@@ -100,9 +99,6 @@ export async function dropPokerbearCaches(): Promise<void> {
     if ('caches' in window) await Promise.race([caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pokerbear-')).map(k => caches.delete(k)))), new Promise<void>(r => setTimeout(r, 2500))])
   } catch { /* ignore */ }
 }
-function chunkReloadUsed(): boolean {
-  try { return sessionStorage.getItem(CHUNK_KEY) === buildId() } catch { return true }
-}
 export function lazyRetry<T>(load: () => Promise<T>, name?: string): Promise<T> {
   return load()
     .catch(() => new Promise(r => setTimeout(r, 700)).then(load))
@@ -110,15 +106,10 @@ export function lazyRetry<T>(load: () => Promise<T>, name?: string): Promise<T> 
       const file = fileOf(name, err)
       recordError(err, file ? `load ${file}` : 'load')
       bootStep('lazy-chunk', `${file} ${String((err as Error)?.message ?? err)}`.slice(0, 120))
-      if (!chunkReloadUsed()) {
-        try {
-          sessionStorage.setItem(CHUNK_KEY, buildId())
-          if (currentView) sessionStorage.setItem(RESUME_KEY, JSON.stringify({ view: currentView, at: Date.now() }))
-        } catch { /* private mode: still clear and reload once */ }
-        bootStep('reload', 'lazy-chunk')
+      if (!autoReloadUsed()) {
+        try { if (currentView) sessionStorage.setItem(RESUME_KEY, JSON.stringify({ view: currentView, at: Date.now() })) } catch { /* private mode */ }
         await dropPokerbearCaches()
-        location.reload()
-        return reloading<T>(err)
+        if (await autoReload('lazy-chunk', { clear: true })) return reloading<T>(err)
       }
       throw err // the clean reload did not help: the error screen takes over
     })
