@@ -652,7 +652,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && h.ruleBubbleAct === h.heroActs && (h.sinceHeroAct ?? 0) === 0 && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
-        {handOver && countsAsFullHand(h as HSB) && paidShown > 1 && <p className="hand-count-note chips-run">{`+${COINS.perHand} צ׳יפים לחנות על היד · מהשולחן בביקור הזה: ${paidShown * COINS.perHand}`}</p>}
+        {handOver && countsAsFullHand(h as HSB) && paidShown > 1 && <><p className="hand-count-note chips-run">{`+${COINS.perHand} צ׳יפים לחנות על היד · מהשולחן בביקור הזה: ${paidShown * COINS.perHand}.`}</p>{' '}</>}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
         {handOver && (h.handRules?.length ?? 0) > 0 && (

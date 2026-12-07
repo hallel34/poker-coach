@@ -163,7 +163,7 @@ try {
     }
     assert.ok(counted >= 3, `3+ counted hands (${counted})`)
     assert.equal(seen.size, 1, `item 4: one "על תרגול" note in ${counted} counted hands: ${[...seen].join(' | ')}`)
-    assert.ok(runs.length >= 2 && runs.every(r => /\+5 צ׳יפים לחנות על היד · מהשולחן בביקור הזה: \d+/.test(r)), `item 4: the running total in the hand summary: ${runs.join(' | ')}`)
+    assert.ok(runs.length >= 2 && runs.every(r => /\+5 צ׳יפים לחנות על היד · מהשולחן בביקור הזה: \d+\.$/.test(r)), `item 4: the running total in the hand summary: ${runs.join(' | ')}`)
     assert.deepEqual(errs, [])
     console.log(`✓ item 4: ${counted} counted hands, one chips note (the first); then «${runs[runs.length - 1]}»`)
     await ctx.close()
