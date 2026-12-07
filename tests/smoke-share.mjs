@@ -52,7 +52,7 @@ try {
       await page.waitForFunction(() => window.__shared.length === 1)
       const s = (await page.evaluate(() => window.__shared))[0]
       assert.equal(s.type, 'image/png'); assert.ok(s.size > 20000, `png size ${s.size}`)
-      assert.ok(/סיימתי את|עליתי רמה/.test(s.text) && s.text.includes('localhost:8955'), `share text: ${s.text}`)
+      assert.ok(/סיימתי את|עליתי רמה|עליתי לרמה \d/.test(s.text) && s.text.includes('localhost:8955'), `share text: ${s.text}`)
       console.log(`✓ lesson complete → navigator.share with ${s.name} (${Math.round(s.size / 1024)} KB): "${s.text.slice(0, 60)}…"`)
     } else {
       const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.share-btn').click()])

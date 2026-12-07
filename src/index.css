@@ -2442,3 +2442,5 @@ button, [role="button"] { touch-action: manipulation; }
 .celebrate-wrap .cel-x:focus-visible { outline: 3px solid var(--focus, #f2b53a); outline-offset: -4px; }
 .said-vis { display: contents; }
 .cg-from { font-weight: 500; opacity: .8; font-size: .85em; }
+/* round 12 (item 10): "₪1.00" widened the side seats' badges toward the hero's cards on small phones */
+@media (max-width: 420px) { .gt-seat.edge-l .gt-badge, .gt-seat.edge-r .gt-badge { padding: 3px 6px; letter-spacing: -0.01em; } }
