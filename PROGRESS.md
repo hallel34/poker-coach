@@ -391,6 +391,14 @@ Build reported: `finala905f69`. Worked autonomously; the defaults from the promp
 - **The coach line goes to the history** when the next decision opens.
 - **"קיקר" and "השווה"** are allowed in the lint only for the two strings the user wrote ("…, קיקר מלכה ונסיך" and "(אף אחד לא השווה)").
 - **Recovered errors:** an old-build file that the one clean reload fixes is not a fault the player met, so it doesn't go to the debug panel. It is kept on the device as "recovered", in its own key.
+- **Round 13's "התקלה האחרונה names the file"** now reads the recovered record: the file name is still kept (in `poker-coach-recovered-error-v1`), and the panel stays empty because the reload fixed it.
+- **Invariants:** the hand-name check compares the result line with the engine's `showdownLabels` (it was `playedHand`), because equal names with different hands now carry the deciding kicker (item 1.7). The fixed board-pair case ("זוג מלכים על הלוח, קיקר מלכה") still passes.
+
+### Older tests updated
+- `smoke-r12`: the value in the profile card ends with a space separator (not ". "), so no lone "." is read on its own.
+- `smoke-r13`: the chunk item reads the recovered record and checks that the panel key is empty; item 9 reads the separator marks from `data-sep`.
+- `smoke-r13b`: the won-pot line got a narrower max width (the pot "bump" animation scales it to 106%, which pushed it off a 360 screen).
+- `smoke-glue`: the profile separator is a space.
 
 ### Not touched (as asked)
 Pot and side-pot math (1605 for גדי, 340 for איתי), the slider, ₪, the equity engine itself, strategy content, the previous round's defaults.
