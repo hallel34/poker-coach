@@ -72,25 +72,32 @@ try {
       await p.locator('.continue-btn').click(); await p.locator('.ex-screen').waitFor()
       if (await until(p, 'spot-mistake', 16)) {
         // wait for the story to grow (a line appears every 1.6 s), then tap once, at a random moment
-        await p.waitForTimeout(1700 + Math.floor(Math.random() * 1500))
+        // (round 13 addendum: the replays are shorter now, so the tap comes while "עצור!" is still there)
+        await p.waitForTimeout(1700 + Math.floor(Math.random() * 1000))
+        if (!(await p.locator('.mk-stop').count())) { await ctx.close(); continue }
         const before = await p.locator('.mk-lines li').count()
         const b = await p.locator('.mk-stop').boundingBox()
         await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
         await p.waitForTimeout(80)
         runs++
+        // the tap is answered at once: it stops at (or after) the mistake, or — before the mistake (round 13
+        // addendum, item 7) — it says "עוד לא…" and the replay goes on
         const stopped = (await p.locator('.mk-stop').count()) === 0 && (await p.locator('li.stopped').count()) === 1
-        if (stopped) hits++
-        // the story froze: no more lines appear after the tap
-        await p.waitForTimeout(1800)
-        const after = await p.locator('.mk-lines li').count()
-        assert.ok(after <= before + 1, `the story stops at the tap (${before} → ${after})`)
+        const notYet = (await p.locator('.mk-notyet').count()) === 1
+        if (stopped || notYet) hits++
+        if (stopped) {
+          // the story froze: no more lines appear after the tap
+          await p.waitForTimeout(1800)
+          const after = await p.locator('.mk-lines li').count()
+          assert.ok(after <= before + 1, `the story stops at the tap (${before} → ${after})`)
+        }
         if (runs === 1) await ax(p, 'spot-mistake')
       }
       await ctx.close()
     }
     assert.ok(runs >= 10, `"עצור!" was tried ${runs} times`)
-    assert.equal(hits, runs, `"עצור!" stopped on the first tap ${hits}/${runs}`)
-    console.log(`✓ "עצור!" stops on the first tap: ${hits}/${runs}`)
+    assert.equal(hits, runs, `"עצור!" answered on the first tap ${hits}/${runs}`)
+    console.log(`✓ "עצור!" answers the first tap (stops, or "עוד לא" before the mistake): ${hits}/${runs}`)
   }
   // ---------- 2b. the lesson end: a dialog with X (goes home), with the lesson's own name ----------
   {
