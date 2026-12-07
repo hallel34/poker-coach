@@ -5,6 +5,7 @@ import type { IdeaId } from './scenarios'
 import { spotTypesOfIdea } from './scenarios'
 import type { TrainerProgress } from './mastery'
 import { spotOf, isSettled } from './mastery'
+import { N } from './hebrew'
 
 // One short line per spot-type: the situation, then what to do. No amounts
 // (they would need stake scaling) and no poker jargon.
@@ -106,6 +107,12 @@ export function typesProgress(tp: TrainerProgress, idea: IdeaId, types: string[]
 }
 export function progressLabel(p: { mastered: number; onTheWay: number; total: number }): string {
   return `${p.mastered} מתוך ${p.total} נקודות יושבות · ${p.onTheWay ?? 0} בדרך` // round 13 (item 9): the "בדרך" count always shows // round 6: "מתוך", on its own line
+}
+// Round 14 (item 6, the fourth round of it): "0% מהנקודות יושבות" read as a failure. With nothing
+// settled yet the line says so in words, and what is on the way: "עוד אין נקודות יושבות · נקודה אחת בדרך".
+export function settledLine(pct: number, way: number): string {
+  const onWay = way > 0 ? ` · ${N.point(way)} בדרך: עוד תשובה נכונה ביום אחר` : ''
+  return pct <= 0 ? `עוד אין נקודות יושבות${onWay}` : `${pct}% מהנקודות יושבות${way > 0 ? onWay : ` · ${N.point(0)} בדרך`}`
 }
 export function backLabel(back: number): string {
   return back === 1 ? 'נקודה אחת חזרה לחזרה' : `${back} נקודות חזרו לחזרה`

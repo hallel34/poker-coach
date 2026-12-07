@@ -129,13 +129,80 @@ export function resultLine(names: string[], pot: number, how: string): string {
   return you ? `אתה ו${namesHe(others)} מתחלקים בקופה: ${amount}${how}` : `${namesHe(names)} מתחלקים בקופה: ${amount}${how}`
 }
 
+// Round 14 (P0 item 1): ONE deck per hand. It is shuffled once (52 cards) and every card — the
+// players' two cards, the flop, turn, river and any run-out — is popped from it; nothing is made
+// separately for the bots or the board. checkCards() runs after every deal and at the showdown:
+// a card seen twice throws in development and in the tests; in the shipped app it is logged and the
+// second copy is swapped for an unused card, so an impossible hand ("רביעיית תשיעיות" with a
+// 9♣ on the board AND in a hand) can never be shown or paid.
+const cardKey = (c: CardT) => `${c.r}${c.s}`
+export function dealHand(players: number, rng?: () => number): { holes: [CardT, CardT][]; deck: CardT[] } {
+  const deck = rng ? shuffleWith(newDeck(), rng) : shuffle(newDeck())
+  const holes: [CardT, CardT][] = []
+  for (let i = 0; i < players; i++) holes.push([deck.pop()!, deck.pop()!])
+  checkCards([...holes.flat(), ...deck], 'dealHand', 52)
+  return { holes, deck }
+}
+function shuffleWith<T>(arr: T[], rng: () => number): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+export function drawCards(deck: CardT[], n: number): CardT[] {
+  const out: CardT[] = []
+  for (let k = 0; k < n; k++) { const c = deck.pop(); if (!c) throw new Error('deck is empty'); out.push(c) }
+  return out
+}
+// strict: throw (development, tests). Vite sets import.meta.env.DEV; the tests compile without Vite → strict.
+const STRICT: boolean = (() => { try { const env = (import.meta as unknown as { env?: { DEV?: boolean } }).env; return env ? !!env.DEV : true } catch { return true } })()
+export let cardErrors = 0
+export function checkCards(cards: CardT[], where: string, expect?: number): void {
+  const seen = new Set<string>()
+  const dup = cards.filter(c => { const k = cardKey(c); if (seen.has(k)) return true; seen.add(k); return false })
+  const bad = dup.length > 0 || (expect !== undefined && cards.length !== expect) || cards.some(c => !c || !(c.r >= 2 && c.r <= 14) || !'shdc'.includes(c.s))
+  if (!bad) return
+  cardErrors++
+  const msg = `[cards] ${where}: ${dup.length ? `duplicate ${dup.map(cardKey).join(' ')}` : `bad deck (${cards.length} cards)`}`
+  if (STRICT) throw new Error(msg)
+  console.error(msg)
+}
+// every card of the hand: the players', the board and what is left in the deck — all different (52 in a dealt hand)
+export function handCards(h: HS): CardT[] { return [...h.seats.flatMap(s => s.hole ?? []), ...h.board, ...h.deck] }
+// the shipped app: a duplicate found in a hand is replaced by an unused card (board first, then hands)
+function repairCards(h: HS): void {
+  const used = new Set<string>()
+  const fresh = () => newDeck().find(c => !used.has(cardKey(c)) && !h.deck.some(d => cardKey(d) === cardKey(c)))!
+  const fix = (c: CardT): CardT => { if (!used.has(cardKey(c))) { used.add(cardKey(c)); return c } const n = fresh(); used.add(cardKey(n)); return n }
+  for (const s of h.seats) if (s.hole) s.hole = [fix(s.hole[0]), fix(s.hole[1])]
+  h.board = h.board.map(fix)
+  h.deck = h.deck.filter(c => !used.has(cardKey(c)))
+}
+// Tests and scripted hands: fix some players' cards and the board (in dealing order). The other seats
+// get fresh cards from the same deck, and the board goes on top of the deck — still one deck of 52.
+export function setCards(h: HS, holes: (CardT[] | null | undefined)[], board: CardT[]): HS {
+  const fixed = new Set([...holes.flatMap(c => c ?? []), ...board].map(cardKey))
+  const rest = h.deck.concat(h.seats.flatMap(s => s.hole ?? []), h.board).filter(c => !fixed.has(cardKey(c)))
+  h.seats.forEach((s, i) => { const c = holes[i]; s.hole = c ? [c[0], c[1]] : [rest.pop()!, rest.pop()!] })
+  h.board = []
+  h.deck = [...rest, ...[...board].reverse()]
+  checkCards(handCards(h), 'setCards', 52)
+  return h
+}
+function verifyHand(h: HS, where: string): void {
+  const all = handCards(h)
+  const n = new Set(all.map(cardKey)).size
+  if (n === all.length) return
+  checkCards(all, `${where} (hand ${h.handNo})`) // throws in development / tests
+  repairCards(h)
+}
+
 export function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
-  const deck = shuffle(newDeck())
+  const { holes, deck } = dealHand(stacks.length)
   const seats: Seat[] = stacks.map((st, i) => ({
     name: i === 0 ? 'אתה' : botNames[i - 1],
     isHero: i === 0,
     stack: i === 0 ? st : (st < 10 ? 500 : st), // broke bots top up; hero uses the rebuy flow
-    hole: [deck[i * 2], deck[i * 2 + 1]],
+    hole: holes[i],
     folded: false, allin: false, cRound: 0, acted: false, last: '',
   }))
   void prev
@@ -149,7 +216,7 @@ export function newHand(prev: HS | null, stacks: number[], button: number, handN
   }
   post(sb, 5); post(bb, 10)
   return {
-    seats, button, board: [], deck: deck.slice(10),
+    seats, button, board: [], deck,
     currentBet: 10, raises: 0, toAct: (button + 3) % 5, street: 'preflop',
     log: [`יד ${handNo}: הימורי חובה של ${chipsILS(5)} ו־${chipsILS(10)}. הכפתור (האחרון לדבר): ${seats[button].name}.`],
     coach: '', result: '', handNo,
@@ -246,6 +313,11 @@ export function progress(h: HSB, lastIdx: number): HSB {
     h.log = [...h.log, h.result]
     return h
   }
+  // round 14 (found when the deal changed to one deck): the last player with chips folds on the flop and
+  // the one player left with chips — all the others are all-in — was still asked to act, with nobody to
+  // answer. If nothing is owed (no bet above what he put in), his street is over: the board runs out.
+  const withChips = h.seats.filter(s => !s.folded && !s.allin)
+  if (withChips.length === 1 && withChips[0].cRound >= h.currentBet && h.seats.some(s => !s.folded && s.allin)) withChips[0].acted = true
   if (!settled(h)) {
     h.toAct = nextToAct(h, lastIdx)
     return h
@@ -258,7 +330,9 @@ export function progress(h: HSB, lastIdx: number): HSB {
   if (h.street === 'river' || canAct.length === 0) {
     // run out remaining board then showdown
     const need = 5 - h.board.length
-    h.board = [...h.board, ...h.deck.slice(0, need)]
+    h.deck = [...h.deck]
+    h.board = [...h.board, ...drawCards(h.deck, need)]
+    verifyHand(h, 'run-out')
     return showdown(h)
   }
   // round 12 (item 3): the coach's line belongs to the decision it is about. It stays while the next
@@ -268,9 +342,11 @@ export function progress(h: HSB, lastIdx: number): HSB {
   // ("אפשרי, אבל… מהסמול זה רק חצי הימור") read as advice about the flop. The rule bubble goes with it.
   h.sinceHeroAct = (h.sinceHeroAct ?? 0) + 1
   h.coach = ''
-  if (h.street === 'preflop') { h.board = h.deck.slice(0, 3); h.deck = h.deck.slice(3); h.street = 'flop' }
-  else if (h.street === 'flop') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'turn' }
-  else if (h.street === 'turn') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'river' }
+  h.deck = [...h.deck]
+  if (h.street === 'preflop') { h.board = drawCards(h.deck, 3); h.street = 'flop' }
+  else if (h.street === 'flop') { h.board = [...h.board, ...drawCards(h.deck, 1)]; h.street = 'turn' }
+  else if (h.street === 'turn') { h.board = [...h.board, ...drawCards(h.deck, 1)]; h.street = 'river' }
+  verifyHand(h, h.street)
   if (canAct.length === 1 && h.seats.filter(s => !s.folded).length > 1) {
     // one player can still act but nobody can respond: check through automatically.
     // round 12: mark the check — before, the street never settled, so that player was asked to act
@@ -314,6 +390,7 @@ export function splitPots(seats: Seat[], board: CardT[]): PotShare[] {
   return out
 }
 export function showdown(h: HSB): HSB {
+  verifyHand(h, 'showdown')
   const pots = splitPots(h.seats, h.board)
   h.finalPot = pots.reduce((a, p) => a + p.amount, 0)
   for (const p of pots) {

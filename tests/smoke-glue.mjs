@@ -11,6 +11,7 @@ const server = spawn('python3', ['-m', 'http.server', '8963', '-d', new URL('../
 await new Promise(r => setTimeout(r, 1000))
 const browser = await chromium.launch({ executablePath: CHROME || undefined, args: ['--no-sandbox'] })
 const { innerTextScan, ariaScan, wordScan, GLUED_WORDS, flexScan, FLEX_WORDS } = await import(new URL('./glue-scan.mjs', import.meta.url))
+const { flatGlue } = await import(new URL('./glue14.mjs', import.meta.url)) // round 14: the flat copy (what a reader joins)
 const { step, finishEnd, openHands } = await import(new URL('./ex-driver.mjs', import.meta.url))
 const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
 try {
@@ -18,7 +19,7 @@ try {
     const ctx = await browser.newContext({ viewport: vp })
     await ctx.addInitScript(t => { if (localStorage.getItem('x')) return; localStorage.setItem('x', '1'); localStorage.setItem('poker-coach-intro-v1', 'seen'); localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ level: 'some', autoSpeak: false, termsSeen: {}, showOdds: true, dailyGoal: 'regular' })); localStorage.setItem('poker-coach-settings-v1', JSON.stringify({ stakes: 's100', dismissedSetup: true })); localStorage.setItem('poker-coach-game-v1', JSON.stringify({ xp: 60, hearts: 5, heartsDay: t, doneNodes: ['select-1'], lessonDays: [t], reinforce: {} })) }, today)
     const p = await ctx.newPage()
-    const all = new Set(); const scan = async tag => { if (process.env.FLEX_WHERE) await p.evaluate(() => { globalThis.__flexWhere = 1 }); for (const x of [...await p.evaluate(innerTextScan), ...await p.evaluate(ariaScan), ...await p.evaluate(wordScan, GLUED_WORDS), ...await p.evaluate(flexScan, FLEX_WORDS)]) all.add(`[${tag}] ${x}`) }
+    const all = new Set(); const scan = async tag => { if (process.env.FLEX_WHERE) await p.evaluate(() => { globalThis.__flexWhere = 1 }); for (const x of [...await p.evaluate(innerTextScan), ...await p.evaluate(ariaScan), ...await p.evaluate(wordScan, GLUED_WORDS), ...await p.evaluate(flexScan, FLEX_WORDS), ...await p.evaluate(flatGlue)]) all.add(`[${tag}] ${x}`) }
     const home = async () => { await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(500) }
     await home(); await scan('path')
     await p.locator('.hs-pill').first().click().catch(() => {}); await p.waitForTimeout(500); await scan('today')

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { BRAND } from './brand'
 import { Dialog } from './Dialog'
-import { plusXp } from './hebrew'
+import { PlusXp, Sep } from './Stat'
 import { BrandEmblem, BrandWordmark, Bear } from './Brand'
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -31,7 +31,7 @@ export function CorrectBurst({ xp, text = 'נכון!', onDone, ms = 3500 }: { xp
       {' '}<Particles />
       {' '}<Bear pose="celebrate" size={150} eager className="mo-pop" />
       {' '}<b className="mo-word">{text}</b>
-      {' '}{xp ? <span className="mo-xp">{plusXp(xp)}</span> : null}
+      {xp ? <><Sep t=" " />{' '}<PlusXp className="mo-xp" n={xp} /></> : null}
     </div>
   )
 }
@@ -54,11 +54,11 @@ export function AchievementBurst({ title, sub, xp, onDone }: { title: string; su
         {' '}<Particles kind="coin" />
         {' '}<Bear pose="crown" size={190} eager className="mo-pop" />
       </div>
-      {' '}<b className="mo-ach-h" id="ach-h">הישג חדש!</b>
+      {' '}<b className="mo-ach-h" id="ach-h">הישג חדש!<Sep t=" " /></b>
       {' '}<span className="mo-underline" aria-hidden="true" />
       {' '}<span className="mo-ach-title" id="ach-t">{title}</span>
-      {' '}{sub && <>{' '}<span className="mo-ach-sub">{sub}</span></>}
-      {' '}<span className="mo-xp">{plusXp(xp)}</span>
+      {' '}{sub && <><Sep t=" · " />{' '}<span className="mo-ach-sub">{sub}</span></>}
+      <Sep t=" · " />{' '}<PlusXp className="mo-xp" n={xp} />
       {' '}<span className="mo-tap">נגיעה לסגירה</span>
       </div>
     </Dialog>

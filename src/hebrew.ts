@@ -13,14 +13,17 @@ export function streakUnit(n: number): string {
 export function handsEnded(n: number): string {
   return n === 1 ? 'יד אחת הסתיימה' : `${n} ידיים הסתיימו`
 }
-// "+15 XP" inside Hebrew text: a leading "+" is direction-neutral and jumps to the other
-// side ("XP 15+"). Wrap the amount in an LTR isolate (U+2066 … U+2069) so it reads right.
+// "+15 XP" as text (what a screen reader says, aria-labels, sentences). Round 14 (item 4): no bidi
+// control characters (U+2066–2069) in the text any more — they were read and copied ("⁦+10 XP⁩").
+// On screen a leading "+" would jump to the other side ("XP 15+"), so the visible amount is drawn
+// by <PlusXp> (Stat.tsx): a <bdi dir="ltr"> element does the isolating, not characters.
 export function plusXp(n: number): string {
-  return `⁦+${n} XP⁩`
+  return `+${n} XP`
 }
-// "120 XP" inside a Hebrew sentence ("עוד 120 XP לרמה הבאה"), isolated LTR
+// "120 XP" inside a Hebrew sentence ("עוד 120 XP לרמה הבאה"): with no "+" the number and "XP" read
+// in order by themselves, no isolate needed
 export function xpAmount(n: number): string {
-  return `\u2066${n} XP\u2069`
+  return `${n} XP`
 }
 
 // Sentences: split only at . ! ? followed by a space or the end, so "₪13.50", "0.5" and

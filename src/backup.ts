@@ -11,8 +11,14 @@ const JOURNEY_KEY = 'poker-coach-journey-v1'
 
 const DB = 'pokerbear-backup'
 const STORE = 'kv'
-const KEYS = [GAME_LS_KEY, JOURNEY_KEY]
+// round 14 (P0 item 2): the copy holds everything that is progress or a choice the player made — the
+// lessons and XP (game), the path and chips (journey), mastery per idea, settings (stake, onboarding
+// done), preferences, the Friday ladder / daily / group and the nickname. Never the account, the
+// consent or the anonymous id.
+const KEYS = [GAME_LS_KEY, JOURNEY_KEY, 'poker-coach-trainer-v1', 'poker-coach-recent-v1', 'poker-coach-settings-v1', 'poker-coach-prefs-v1', 'poker-coach-bot-names-v1', 'poker-coach-intro-v1', 'pokerbear-nick', 'pokerbear-friday-ladder-v1', 'pokerbear-friday-daily-v1', 'pokerbear-friday-group-v1']
+export const BACKUP_KEYS: readonly string[] = KEYS
 const PERSIST_KEY = 'poker-coach-persist-asked'
+export const SAVED_AT_KEY = 'pokerbear-saved-at'
 
 function open(): Promise<IDBDatabase | null> {
   return new Promise(resolve => {
@@ -31,6 +37,7 @@ const within = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> => Promi
 let timer: ReturnType<typeof setTimeout> | null = null
 // called by every save; writes once things are quiet (300 ms)
 export function backupProgress(): void {
+  try { localStorage.setItem(SAVED_AT_KEY, String(Date.now())) } catch { /* private mode */ }
   if (typeof indexedDB === 'undefined' || typeof localStorage === 'undefined') return
   if (timer) clearTimeout(timer)
   timer = setTimeout(() => { timer = null; void writeBackup() }, 300)
@@ -96,4 +103,59 @@ export async function clearBackup(): Promise<void> {
     if (typeof indexedDB === 'undefined') return
     await within(new Promise<void>(resolve => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => resolve() }), 1500, undefined)
   } catch { /* ignore */ }
+}
+
+// ---------- round 14 (P0 item 2): what the settings show, and the backup code ----------
+export interface StorageStatus { savedAt: number | null; persisted: boolean | null; backupAt: number | null }
+export async function storageStatus(): Promise<StorageStatus> {
+  let savedAt: number | null = null, persisted: boolean | null = null
+  try { const v = Number(localStorage.getItem(SAVED_AT_KEY)); savedAt = v > 0 ? v : null } catch { /* ignore */ }
+  try { const st = (navigator as Navigator & { storage?: StorageManager }).storage; if (st?.persisted) persisted = await within(st.persisted(), 800, null) } catch { /* ignore */ }
+  const b = await within(readBackup(), 1200, null)
+  return { savedAt, persisted, backupAt: b?.at ?? null }
+}
+// "נשמר לאחרונה: 14:32 · אחסון קבוע: כן · BUILD mxd…"
+export function statusLine(s: StorageStatus, build: string, now = Date.now()): string {
+  const t = (ms: number) => {
+    const d = new Date(ms)
+    const hm = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+    return new Date(now).toDateString() === d.toDateString() ? hm : `${d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${hm}`
+  }
+  const saved = s.savedAt ? t(s.savedAt) : 'עוד לא'
+  const keep = s.persisted === null ? 'לא ידוע' : s.persisted ? 'כן' : 'לא'
+  return `נשמר לאחרונה: ${saved} · אחסון קבוע: ${keep} · BUILD ${build}`
+}
+const PREFIX = 'PB1-'
+const toB64 = (text: string): string => { const bytes = new TextEncoder().encode(text); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b); return btoa(bin) }
+const fromB64 = (b64: string): string => { const bin = atob(b64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new TextDecoder().decode(bytes) }
+// the whole progress as one line of text: "PB1-" + base64 of { v, at, data } — nothing leaves the device
+export function exportCode(now = Date.now()): string {
+  const data: Record<string, string> = {}
+  for (const k of KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = v } catch { /* ignore */ } }
+  return PREFIX + toB64(JSON.stringify({ v: 1, at: now, data }))
+}
+export type ImportResult = { ok: true; xp: number; keys: number } | { ok: false; why: string }
+export function readCode(code: string): ImportResult & { data?: Record<string, string> } {
+  try {
+    const clean = code.trim().replace(/\s+/g, '')
+    if (!clean.startsWith(PREFIX)) return { ok: false, why: 'זה לא קוד גיבוי של PokerBear (הוא מתחיל ב־PB1-).' }
+    const o = JSON.parse(fromB64(clean.slice(PREFIX.length))) as { v?: number; data?: Record<string, unknown> }
+    if (o.v !== 1 || !o.data || typeof o.data !== 'object') return { ok: false, why: 'הקוד לא שלם. כדאי להעתיק אותו שוב.' }
+    const data: Record<string, string> = {}
+    for (const k of KEYS) { const v = o.data[k]; if (typeof v === 'string') data[k] = v } // some keys are plain text ("seen", a nickname)
+    if (!data[GAME_LS_KEY]) return { ok: false, why: 'אין בקוד הזה התקדמות לשחזר.' }
+    const g = JSON.parse(data[GAME_LS_KEY]) as { xp?: number }
+    return { ok: true, xp: Math.max(0, Math.round(g.xp ?? 0)), keys: Object.keys(data).length, data }
+  } catch { return { ok: false, why: 'הקוד לא שלם. כדאי להעתיק אותו שוב.' } }
+}
+// replaces the progress on this device with the code's, and the IndexedDB copy with it
+export async function importCode(code: string): Promise<ImportResult> {
+  const r = readCode(code)
+  if (!r.ok || !r.data) return r.ok ? { ok: false, why: 'אין בקוד הזה התקדמות לשחזר.' } : r
+  try {
+    for (const k of KEYS) { if (r.data[k] !== undefined) localStorage.setItem(k, r.data[k]); else localStorage.removeItem(k) }
+    localStorage.setItem(SAVED_AT_KEY, String(Date.now()))
+  } catch { return { ok: false, why: 'הדפדפן לא מאפשר לשמור כרגע (אולי מצב גלישה פרטית).' } }
+  await within(writeBackup(), 1500, false)
+  return { ok: true, xp: r.xp, keys: r.keys }
 }

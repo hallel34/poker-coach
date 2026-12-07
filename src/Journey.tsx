@@ -16,7 +16,7 @@ import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
 import { streakUnit, plusXp, xpAmount, N, unitOf, joinText } from './hebrew'
-import { StatTile, Sep, Said } from './Stat'
+import { StatTile, Sep, Said, PlusXp } from './Stat'
 import { useDismiss } from './useDismiss'
 import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
@@ -77,7 +77,8 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
         <PlayerAvatar avatar={j.look.avatar} pct={pct} />
         {' '}<span className="pc-text">
           <span className="pc-rank">{rank.title}</span>
-          {' '}<span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : 'רמה אחרונה'}</span>
+          {/* round 14 (item 4): "מתחילרמה 2" — the reader joins flex items with nothing between them */}
+          <Sep t=" · " />{' '}<span className="pc-level">{lvl.level.title} · {lvl.next ? `עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : 'רמה אחרונה'}</span>
         </span>
         {/* round 13 (item 9): "לרמה הבאהפרופיל" — a real ". " for anything that reads the text without the layout */}
         <Sep t=". " />{' '}<span className="pc-profile"><IconUser size={18} />פרופיל</span>
@@ -127,9 +128,9 @@ export function CoachCard({ j, onDrill, flagged = [], studied }: { j: Journey; o
       <Eyebrow>המאמן של PokerBear</Eyebrow>
       {' '}<h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       {' '}<div className="coach-grid">
-        <div className="cg-item good"><span className="cg-k">החוזקה שלך</span>{' '}<b>{strong ? title(strong.idea) : 'עוד אין רעיון שיושב חזק'}</b>{' '}{strong && <span className="cg-v">{strengthLabel(strong.acc!, false)}</span>}</div>
-        {' '}<div className="cg-item weak"><span className="cg-k">כדאי לחזק</span>{' '}<b>{weak ? title(weak.idea) : 'עוד מוקדם לדעת'}</b>{' '}{weak && <span className="cg-v">{strengthLabel(weak.acc!, true)}</span>}</div>
-        {' '}<div className="cg-item"><span className="cg-k">השבוע מול שבוע שעבר</span>{' '}<b>{trend === null ? 'עוד אין מספיק החלטות' : trend > 0 ? `+${trend}% דיוק` : trend < 0 ? `${trend}% דיוק` : 'אותו דיוק'}</b></div>
+        <div className="cg-item good"><span className="cg-k">החוזקה שלך<Sep t=": " /></span>{' '}<b>{strong ? title(strong.idea) : 'עוד אין רעיון שיושב חזק'}</b>{strong && <><Sep t=" · " />{' '}<span className="cg-v">{strengthLabel(strong.acc!, false)}</span></>}</div>
+        {' '}<div className="cg-item weak"><span className="cg-k">כדאי לחזק<Sep t=": " /></span>{' '}<b>{weak ? title(weak.idea) : 'עוד מוקדם לדעת'}</b>{weak && <><Sep t=" · " />{' '}<span className="cg-v">{strengthLabel(weak.acc!, true)}</span></>}</div>
+        {' '}<div className="cg-item"><span className="cg-k">השבוע מול שבוע שעבר<Sep t=": " /></span>{' '}<b>{trend === null ? 'עוד אין מספיק החלטות' : trend > 0 ? `+${trend}% דיוק` : trend < 0 ? `${trend}% דיוק` : 'אותו דיוק'}</b></div>
       </div>
       {/* round 12 (item 11): a weak 64% right after a 92% lesson — this is the running total */}
       {' '}<p className="hc-how cg-note">האחוזים כאן מצטברים מכל ההחלטות שלך: בשיעורים, בתרגול ובשולחן. לא רק מהשיעור האחרון.</p>
@@ -150,7 +151,7 @@ export function QuestsCard({ j }: { j: Journey }) {
   return (
     <section className="home-card quests-card">
       <Eyebrow>משימות יומיות</Eyebrow>
-      {' '}<h3 className="hc-h"><IconGift size={18} />משימות היום{' '}<span className="hc-count">{doneN}/{qs.length}</span></h3>
+      {' '}<h3 className="hc-h"><IconGift size={18} />משימות היום<Sep t=" " />{' '}<span className="hc-count">{doneN}/{qs.length}</span></h3>
       {' '}<ul className="quest-list">
         {qs.map(({ quest, value, done }) => (
           <li key={quest.id} className={`quest${done ? ' done' : ''}`}>
@@ -159,7 +160,7 @@ export function QuestsCard({ j }: { j: Journey }) {
               <span className="q-title">{quest.title}</span>
               {' '}<span className="q-bar" role="progressbar" aria-label={quest.title} aria-valuenow={value} aria-valuemin={0} aria-valuemax={quest.target}><span style={{ width: `${(100 * value) / quest.target}%` }} /></span>
             </span>
-            {' '}<span className="q-side"><span className="q-num">{value}/{quest.target}</span>{' '}<span className="q-xp">{plusXp(quest.xp)}</span></span>
+            {' '}<span className="q-side"><span className="q-num">{value}/{quest.target}<Sep t=" · " /></span>{' '}<PlusXp className="q-xp" n={quest.xp} /></span>
           </li>
         ))}
       </ul>
@@ -175,7 +176,7 @@ export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea
   return (
     <section className={`home-card weekly-card${w.done ? ' done' : ''}`}>
       <Eyebrow>אתגרי פוקר</Eyebrow>
-      {' '}<div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span>{' '}<span className="wk-xp">{plusXp(50)}</span></div>
+      {' '}<div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span>{' '}<PlusXp className="wk-xp" n={50} /></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
       {' '}<p className="hc-sub">לענות נכון על {N.point(w.target)} שונות מהרעיון הזה עד סוף השבוע.</p>
       {' '}<div className="wk-steps" role="img" aria-label={`${w.value} מתוך ${w.target}`}>
@@ -196,7 +197,7 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
   return (
     <section className={`home-card daily-card${d.done ? ' done' : ''}`}>
       <Eyebrow>אתגרי פוקר</Eyebrow>
-      {' '}<div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span>{' '}<span className="wk-xp">{plusXp(DAILY_XP)}</span></div>
+      {' '}<div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span>{' '}<PlusXp className="wk-xp" n={DAILY_XP} /></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
       {' '}{!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
       {!d.done && <button className="big-btn secondary daily-go" onClick={onOpen}>לאתגר של היום</button>}
@@ -226,7 +227,7 @@ export function StreakCalendar({ days, streak, onClose }: { days: string[]; stre
           {' '}<button className="cal-nav" onClick={() => shift(1)} disabled={isCurrent} aria-label="החודש הבא">‹</button>
         </div>
         {' '}<div className="cal-grid" role="grid">
-          {WEEKDAYS_HE.map(w => <div key={w} className="cal-wd" role="columnheader">{w}</div>)}
+          {WEEKDAYS_HE.map(w => <div key={w} className="cal-wd" role="columnheader" aria-label={`יום ${w}׳`}>{w}</div>)}
           {' '}{monthGrid(ym.y, ym.m).flat().map((k, i) => k
             ? <div key={k} role="gridcell" className={`cal-day${active.has(k) ? ' on' : ''}${k === today ? ' today' : ''}`} aria-label={`${Number(k.slice(8))} ${MONTHS_HE[ym.m]}${active.has(k) ? ' — שיעור הושלם' : ''}${k === today ? ' (היום)' : ''}`}>{Number(k.slice(8))}</div>
             : <div key={`x${i}`} className="cal-day empty" aria-hidden="true" />)}
@@ -328,7 +329,7 @@ export function Celebrations({ items, onDone, toastOnly = false }: { items: Cele
           {' '}<b>{cur.title}</b>
           {' '}{cur.sub && cur.sub !== KICK[cur.kind] && <span className="cel-sub">{cur.sub}</span>}
         </Said>
-        {' '}{cur.xp > 0 && <span className="cel-xp" aria-hidden="true">{plusXp(cur.xp)}</span>}
+        {' '}{cur.xp > 0 && <span className="cel-xp" aria-hidden="true"><PlusXp n={cur.xp} /></span>}
       </div>
     </div>
   )
@@ -358,7 +359,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         <PlayerAvatar avatar={j.look.avatar} pct={pct} size={84} />
         {' '}<div>
           <h1 className="page">{rank.title}</h1>
-          {' '}<div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}</div>
+          {' '}<div className="sub">{lvl.level.title} · {xpAmount(game.xp)}{lvl.next ? ` · עוד ${xpAmount(lvl.next.min - game.xp)} לרמה הבאה` : ''}<Sep t=". " /></div>
           {/* round 13 (item 10): before any point sits, the rank is the opening one (from the onboarding answer) */}
           {rank.done === 0
             ? <>{' '}<div className="rank-line">דרגת פתיחה: {rank.title}{rank.fromLevel ? ' (לפי מה שבחרת בהתחלה)' : ''}. נקודות יושבות מעלות אותה מכאן.</div></>
@@ -407,11 +408,11 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 {' '}<span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
-              {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}</span>{' '}
+              {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}<Sep t=". " /></span>{' '}
             </div>
           )
         })}
-        <Sep t=" " /><div className="cb-legend"><span><i className="lg-acc" />דיוק</span><Sep />{' '}<span><i className="lg-m" />נקודות יושבות</span></div>
+        <Sep t=" " /><div className="cb-legend"><span><i className="lg-acc" />דיוק<Sep /></span>{' '}<span><i className="lg-m" />נקודות יושבות</span></div>
         <Sep t=" " /><p className="profile-note">{S.stats.explain}</p>
       </div>
 
@@ -426,7 +427,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           </div>
         ))}
       </div>
-      {' '}<Sep t=" " /><div className="cb-legend"><span><i className="lg-dec" />החלטות</span><Sep />{' '}<span><i className="lg-acc" />מתוכן נכונות</span></div>
+      {' '}<Sep t=" " /><div className="cb-legend"><span><i className="lg-dec" />החלטות<Sep /></span>{' '}<span><i className="lg-acc" />מתוכן נכונות</span></div>
       </>}
 
       {' '}<h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2>
@@ -437,10 +438,10 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
             <div key={a.id} className={`ach${got ? ' got' : ''}`}>
               <span className="ach-icon">{got ? <AchIcon name={a.icon} /> : <IconLock size={18} />}</span>
               {/* round 12 (item 8): one sentence for the reader, no separate "." nodes */}
-              {' '}<span className="sr-only">{joinText([a.title, a.desc, got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)], '. ')}</span>
+              {' '}<span className="sr-only">{`${joinText([a.title, a.desc, got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)], '. ')}.\u00a0`}</span>
               <b aria-hidden="true">{a.title}</b>
               {' '}<span className="ach-desc" aria-hidden="true">{a.desc}</span>
-              {' '}<span className="ach-xp" aria-hidden="true">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span>{' '}
+              {' '}<span className="ach-xp" aria-hidden="true">{got ? <>הושג · <PlusXp n={a.xp} /></> : <PlusXp n={a.xp} />}</span>{' '}
             </div>
           )
         })}
@@ -474,7 +475,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<h2 className="settings-h">פעילות אחרונה</h2>
       {' '}{j.activity.length === 0 ? <p className="profile-note">עוד אין פעילות. השיעור הראשון מחכה במסלול.</p> : (
         <ul className="activity">
-          {j.activity.slice(0, 10).map((a, i) => <li key={i}><span>{a.text}</span>{' '}<Sep t="· " /><time>{new Date(a.t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}</time>{' '}</li>)}
+          {j.activity.slice(0, 10).map((a, i) => <li key={i}><span>{a.text}</span>{' '}<Sep t=" · " /><time>{new Date(a.t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}</time>{' '}</li>)}
         </ul>
       )}
     </div>

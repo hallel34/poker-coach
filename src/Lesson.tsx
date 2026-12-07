@@ -33,7 +33,7 @@ import type { ShareInput } from './share'
 import { S } from './strings'
 import { plusXp, xpAmount, leadSentence, restAfterLead, N, joinText } from './hebrew'
 import { scoreHand } from './scoring'
-import { Sep, Said } from './Stat'
+import { Sep, Said, PlusXp } from './Stat'
 
 // "One fact per line" text: the first sentence carries the point; the
 // rest opens on tap.
@@ -468,7 +468,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
           {' '}{handIdx === 0 && <p className="hand-result-note">התוצאה של יד אחת היא גם מזל. מה שנמדד כאן הוא ההחלטות שלך לאורך היד.</p>}
           {/* round 11 (item 13): one sentence — "+5 XP מהיד הזאת. ירד לב אחד." (it was "מהיד הזאתירדו 1 לב") */}
           <Said as="div" className="hand-score" text={joinText([`${plusXp(lastHand?.xp ?? 0)} מהיד הזאת.`, lastHand && lastHand.hearts > 0 && `${S.hearts.lost(Number(lastHand.hearts))}.`, lastHand && lastHand.wrong === 0 && `כל ההחלטות נכונות — בונוס ${xpAmount(PERFECT_BONUS)}.`])}>
-            <span className="hand-score-xp">{plusXp(lastHand?.xp ?? 0)} מהיד הזאת.</span>
+            <span className="hand-score-xp"><PlusXp n={lastHand?.xp ?? 0} /> מהיד הזאת.</span>
             {' '}{lastHand && lastHand.hearts > 0 && <span className="hand-score-hearts">{S.hearts.lost(Number(lastHand.hearts))}.</span>}
             {lastHand && lastHand.wrong === 0 && <>{' '}<span className="hand-score-perfect">כל ההחלטות נכונות — בונוס {xpAmount(PERFECT_BONUS)}.</span></>}
           </Said>
@@ -504,7 +504,7 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
   return shell(
     <div className="lesson-play play-layout">
       {topBar(frac)}
-      {flash > 0 && <div key={flash} className="decision-flash" aria-live="polite"><IconCheck size={18} />החלטה נכונה · {plusXp(XP_PER_CORRECT)}</div>}
+      {flash > 0 && <div key={flash} className="decision-flash" aria-live="polite"><IconCheck size={18} />החלטה נכונה · <PlusXp n={XP_PER_CORRECT} /></div>}
       <div className="play-scroll" ref={playScrollRef}>
         <Said as="div" className="hand-meta" text={joinText([STREET_HE[decision.street], `יד ${handIdx + 1} מתוך ${queue.length}`])}>
           <span className="street-pill">{STREET_HE[decision.street]}</span>
@@ -551,8 +551,8 @@ export default function Lesson({ node, idea, trainerProgress, onTrainerSave, hea
         </div>
         {' '}<div className="action-dock">
           <div className="dock-meta">
-            <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>
-            <Sep />{' '}{madeNow
+            <span>{decision.cost ? <>כדי להישאר ביד: <b>{fmtILS(decision.cost)}</b>{' '}{odds?.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}<Sep /></span>
+            {' '}{madeNow
               ? <span className="odds-made">{madeNow}{madeNowEnd !== null && <> · עד הסוף <b>{madeNowEnd}%</b></>}</span>
               : odds && odds.improveNext !== null
               ? <span className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{' '}{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span>

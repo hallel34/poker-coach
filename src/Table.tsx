@@ -544,7 +544,16 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const POS_SHORT: Record<Position, string> = { early: 'ראשון לדבר', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
   // round 13 addendum (item 5): when the hand is over, only the dealer and the blinds keep their tag —
   // "ראשון לדבר" / "אמצע" / "לפני הכפתור" are about acting, and there is nothing left to act on
-  const posTag = (p: Position) => (handOver && p !== 'btn' && p !== 'sb' && p !== 'bb' ? null : <><Sep />{' '}<span className="gt-pos">{POS_SHORT[p]}</span></>)
+  // round 14 (item 4): a separator is never a flex item of its own (a copy read "דני , 490 צ׳יפים , סמול"):
+  // each comma / full stop sits at the end of the text before it
+  const posShown = (p: Position) => !(handOver && p !== 'btn' && p !== 'sb' && p !== 'bb')
+  const plate = (name: string, stack: number, p: Position, end: string) => (
+    <div className="gt-plate">
+      <span className="nm">{name}<Sep /></span>
+      {' '}<span className="st">{N.chip(stack)}<Sep t={posShown(p) ? ', ' : end} /></span>
+      {posShown(p) && <>{' '}<span className="gt-pos">{POS_SHORT[p]}<Sep t={end} /></span></>}
+    </div>
+  )
   const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : (t.includes('שילם') || t.includes('השלים')) ? 'call' : 'check'
   // round 8: a winner is someone who won a contested pot — not anyone whose stack grew (an uncalled
   // bet that came back is not a win)
@@ -579,14 +588,14 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           return (
             <Fragment key={i}>
               {s.cRound > 0 && (
-                <div key={`bet-${h.handNo}-${h.street}-${i}`} className="gt-bet bet-spot" style={pos(BET[i])}>
+                <div key={`bet-${h.handNo}-${h.street}-${i}`} className="gt-bet bet-spot" style={pos(BET[i])} aria-hidden="true">
                   <ChipStack amount={s.cRound} />
                   {' '}<span className="bet-amt">{s.cRound}</span>
                 </div>
               )}
               {' '}{i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור" role="img" aria-label="הכפתור" />}
               {!s.isHero && (
-                <div className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={seatPos(SEAT[i])}>
+                <div role="group" className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={seatPos(SEAT[i])}>
                   <div className="gt-oppcards" dir="ltr">
                     {s.hole && !s.folded && (handOver
                       ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
@@ -594,12 +603,10 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
                   </div>
                   {' '}<div className="gt-hud">
                     <div className="gt-avatar" aria-hidden="true" data-initial={s.name.slice(0, 1)} style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }} />
-                    {' '}<div className="gt-plate">
-                      <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
-                      <Sep />{' '}<span className="st">{N.chip(s.stack)}</span>
-                      {posTag(posOf(i, h.button))}
-                    </div>
+                    {' '}{plate(`${s.name}${s.allin && !s.folded ? ' · אול־אין' : ''}`, s.stack, posOf(i, h.button), '. ')}
                   </div>
+                  {/* round 14 (item 4): each seat is its own unit for a reader (role="group"), and its last move is
+                      apart from the plate: the plate ends with ". " ("סמול בליינד. חושב…", not "סמול בליינדחושב…") */}
                   {' '}
                   {h.street === 'showdown' && s.hole && !s.folded
                     ? <div className={`gt-badge ${isWinner(i) ? 'k-win' : 'k-hand'}`}>{isWinner(i) ? 'זוכה · ' : ''}{describeScore(evaluate7([...s.hole, ...h.board]), s.hole, h.board)}</div>
@@ -614,24 +621,19 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         })}
 
         {/* you: cards above, your plate below (never overlapping), chips beside it */}
-        <Sep /><div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
+        <div role="group" className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
           {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
             {' '}{hero.hole && !hero.folded && (
               <>{' '}<span className="gt-odds-tag" dir="rtl">
-                <span className="ot-hand">{h.board.length ? describeHeroHand(hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}</span>
-                {' '}{!handOver && winPct !== null && <>{' '}</>}
+                <span className="ot-hand">{h.board.length ? describeHeroHand(hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}{!handOver && winPct !== null && <Sep t=", " />}</span>
                 {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<Sep t=" " /><small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות · ממוצע לשחקן ${Math.round(100 / (oppsIn + 1))}%`}</small></span>}
               </span></>
             )}
           </div>
-          {' '}<div className="gt-hero-row">
-            <div className="gt-plate">
-              <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
-              <Sep />{' '}<span className="st">{N.chip(hero.stack)}</span>
-              {posTag(heroPos)}
-            </div>
+          <Sep t=". " />{' '}<div className="gt-hero-row">
+            {plate(`אתה${hero.allin && !hero.folded ? ' · אול־אין' : ''}`, hero.stack, heroPos, '')}
             {' '}<HeroStacks chips={hero.stack} />
           </div>
         </div>
@@ -640,7 +642,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       <div className="gt-info" tabIndex={0} aria-label={S.table.infoArea}>
         {!handOver && (
           <div className="gt-statusbar">
-            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {money(POSITION_HE[heroPos])}. </b>}{statusNodes()}</span>{' '}<span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
+            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {money(POSITION_HE[heroPos])}. </b>}{statusNodes()}</span>{' '}<Sep t=" " /><span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
             {' '}{heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
             {heroTurn && <button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
           </div>
@@ -650,13 +652,13 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         )}
         {' '}{h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && h.ruleBubbleAct === h.heroActs && (h.sinceHeroAct ?? 0) === 0 && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
-        {handOver && <div className="result-banner">{money(h.result)}</div>}
+        {handOver && <div className="result-banner">{money(h.result)}<Sep t=" " /></div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
         {handOver && countsAsFullHand(h as HSB) && paidShown > 1 && <><p className="hand-count-note chips-run">{`+${COINS.perHand} צ׳יפים לחנות על היד · מהשולחן בביקור הזה: ${paidShown * COINS.perHand}.`}</p>{' '}</>}
-        {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
-        {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
+        {handOver && h.postMistake && <div className="lesson-line"><Sep t=" " />מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
+        {handOver && h.mistake && <div className="lesson-line"><Sep t=" " />מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
         {handOver && (h.handRules?.length ?? 0) > 0 && (
-          <div className="lesson-line rule-summary"><b>כללים מהיד הזאת</b>{' '}<ul>{h.handRules!.slice(0, 2).map(id => <li key={id}>{RULE_BY_ID[id].title}{' — '}{money(RULE_BY_ID[id].rule)}</li>)}</ul></div>
+          <div className="lesson-line rule-summary"><b><Sep t=" " />כללים מהיד הזאת<Sep t=": " /></b>{' '}<ul>{h.handRules!.slice(0, 2).map(id => <li key={id}>{RULE_BY_ID[id].title}{' — '}{money(RULE_BY_ID[id].rule)}</li>)}</ul></div>
         )}
       </div>
 
@@ -777,7 +779,7 @@ function RuleBubble({ id }: { id: string }) {
   const [why, setWhy] = useState(false)
   return (
     <div className="rule-bubble" role="note">
-      <div className="rb-title">{r.title}</div>
+      <div className="rb-title">{r.title}<Sep t=". " /></div>
       {' '}<div className="rb-rule">{money(r.rule)}</div>
       {' '}<button type="button" className="rb-why-btn" aria-expanded={why} onClick={() => setWhy(w => !w)}>למה?</button>
       {' '}{why && <>{' '}<div className="rb-why">{money(r.why)}</div></>}

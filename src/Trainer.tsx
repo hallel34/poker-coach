@@ -1,5 +1,5 @@
 import { S } from './strings'
-import { Labeled } from './Stat'
+import { Labeled, PlusXp, Sep } from './Stat'
 import { withCards } from './RichText'
 import RuleBox from './RuleBox'
 import { useRef, useState } from 'react'
@@ -17,7 +17,6 @@ import { decisionFromSpot, betSizeFromSpot, swipeable, sizedSpot, genWhoWins } f
 import { rngFrom } from './exercises/model'
 import type { CardT } from './poker'
 import { DAILY_XP } from './daily'
-import { plusXp } from './hebrew'
 import { Bear } from './Brand'
 import { CorrectBurst } from './Motion'
 import { MarkText } from './Icons'
@@ -154,7 +153,7 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
   return (
     <div className="daily-screen">
       {won && <CorrectBurst xp={DAILY_XP} onDone={() => setWon(false)} />}
-      <div className="progress-line">אתגר היום · {idea.title}{done ? ' · הושלם היום' : ` · ${plusXp(DAILY_XP)} בתשובה נכונה`}</div>
+      <div className="progress-line">אתגר היום · {idea.title}{done ? ' · הושלם היום' : <> · <PlusXp n={DAILY_XP} /> בתשובה נכונה</>}</div>
       {' '}<DrillFelt hero={heroCards} board={boardCards} pot={spot.pot} cost={spot.cost} />
       {' '}<div className="q-text">{withCards(spot.situation)}</div>
       {' '}{spot.actions.map((a, k) => (
@@ -170,7 +169,7 @@ export function DailyChallenge({ spot, idea, done, onAnswer, onExit }: {
           <div className="mascot-row daily-result">
             <Bear pose={ok ? 'celebrate' : 'thumbs'} size={88} eager />
             {' '}<div className={`feedback ${ok ? 'good' : 'bad'}`}>
-              {ok ? <><MarkText text="✓ נכון." /> {withCards(spot.why)}</> : <MarkText text="✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם." />}
+              {ok ? <><MarkText text="✓ נכון." /><Sep t=" " />{' '}{withCards(spot.why)}</> : <MarkText text="✗ לא הפעם — וזה לא עולה לב. תחשוב שוב על המצב ונסה עוד פעם." />}
             </div>
           </div>
           {' '}{ok && spot.money && <p className="daily-money"><Labeled title="למה זה חשוב">{spot.money}</Labeled></p>}

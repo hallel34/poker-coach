@@ -25,7 +25,9 @@ export function CardRow({ children, label }: { children: ReactNode; label?: stri
   return <div className="xcard-row" dir="ltr" role="group" aria-label={label}>{children}</div>
 }
 // "₪3.50" — always an isolated LTR run inside Hebrew
-export const ils = (n: number) => `⁦${formatShekel(n)}⁩` // one formatter (stakes.ts), kept left-to-right
+// one formatter (stakes.ts). Round 14 (item 4): no bidi control characters in the text — "₪5" stays
+// together by itself (the ₪ sign belongs to the number)
+export const ils = (n: number) => formatShekel(n)
 
 // what every exercise component receives
 export interface ExProps<P = unknown, A = unknown, V = unknown> {

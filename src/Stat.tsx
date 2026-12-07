@@ -20,9 +20,12 @@ export const Sp = () => <>{' '}</>
 // (built with joinText, hebrew.ts) is the only thing the screen reader gets; the visible parts are hidden
 // from it. One text node can never come out glued, whatever order or layout the reader uses.
 export function Said({ text, children, as: Tag = 'span', className, title }: { text: string; children: ReactNode; as?: 'span' | 'div' | 'li'; className?: string; title?: string }) {
-  return <Tag className={className} title={title}><span className="sr-only">{text}</span><span className="said-vis" aria-hidden="true">{children}</span></Tag>
+  return <Tag className={className} title={title}><span className="sr-only">{text.replace(/[\u2066-\u2069]/g, '')}</span><span className="said-vis" aria-hidden="true">{children}</span></Tag>
 }
-export const Sep = ({ t = ', ' }: { t?: string }) => <span className="sr-only">{t.replace(/ $/, '\u00a0')}</span>
+// round 14 (item 4): "+15 XP" on screen, kept left-to-right by the element (no bidi characters in the text)
+export const PlusXp = ({ n, className }: { n: number; className?: string }) => <bdi dir="ltr" className={className}>{`+${n} XP`}</bdi>
+// round 14 (item 4): BOTH ends as no-break spaces — Chrome's reader tree drops a plain leading space ("לדני· קופת הצד")
+export const Sep = ({ t = ', ' }: { t?: string }) => <span className="sep-i">{t.replace(/^ /, '\u00a0').replace(/ $/, '\u00a0')}</span>
 
 // Round 6 (item 1): one tile for every "number + label" on screen. The value and the label are two
 // elements with a gap (CSS), a space in the DOM, and one full aria-label ("1 יום ברצף") so a screen

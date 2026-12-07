@@ -26,7 +26,7 @@ import { startSession, current, applyVerdict, finished, progress01, praiseOf, CL
 import { buildLesson } from './plan'
 import { variantOf as variantOfBase } from './gen'
 import { whyFacts, whyLines } from '../why'
-import { Labeled } from '../Stat'
+import { Labeled, Sep } from '../Stat'
 import type { Position } from '../poker'
 import { isRuleExercise, ruleVariant, rulesOfExercise } from '../content/smartExercises'
 import { loadRuleProgress, saveRuleProgress, recordRuleAnswer } from '../content/ruleMastery'
@@ -234,7 +234,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       </header>
       {/* round 13 addendum (item 8): with 0 hearts the lesson is in "get a heart back" mode — said as a bar
           under the header that stays put, not a card that scrolls away */}
-      {practice && <>{' '}<div className="ex-practice-note ex-mode-bar" role="status"><div className="pn-title"><b>מצב החזרת לב · תשובה נכונה = לב</b></div>{' '}<div className="pn-desc">אחרי תשובה נכונה ממשיכים מאותה נקודה בשיעור.</div></div></>}
+      {practice && <>{' '}<div className="ex-practice-note ex-mode-bar" role="status"><div className="pn-title"><b>מצב החזרת לב · תשובה נכונה = לב<Sep t=". " /></b></div>{' '}<div className="pn-desc">אחרי תשובה נכונה ממשיכים מאותה נקודה בשיעור.</div></div></>}
       {' '}{comboMsg && <div className="ex-combo" role="status">{comboMsg}</div>}
 
       {' '}<main className="ex-body" tabIndex={0} aria-label="התרגיל">
@@ -253,8 +253,8 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       {' '}<footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
         {sheet && (
           <div className="ex-sheet" role="status" aria-live="assertive" tabIndex={0}>
-            <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : nearMiss(ex, value) ? NEAR_LINE : MISS_LINE}</div>
-            {' '}{!right && <>{' '}<div className="ex-sheet-answer"><Labeled title="התשובה הנכונה">{kind.answerText(ex as AnyEx)}</Labeled></div></>}
+            <div className="ex-sheet-h">{right ? praiseOf(ex, checks.current + s.done) : verdict === 'close' ? CLOSE_LINE : nearMiss(ex, value) ? NEAR_LINE : MISS_LINE}<Sep t=". " /></div>
+            {' '}{!right && <>{' '}<div className="ex-sheet-answer"><Labeled title="התשובה הנכונה">{kind.answerText(ex as AnyEx)}</Labeled><Sep t=". " /></div></>}
             {' '}<div className="ex-sheet-point"><Labeled title="הנקודה">{ex.explanation.point}</Labeled></div>
             {' '}{!right && ruleMistake(ex) && (
               <div className="ex-sheet-why ex-rule-miss">

@@ -24,6 +24,7 @@ export interface EndInfo {
   streakUp: boolean // the first lesson today moved the streak
   goal: { value: number; target: number; label: string }
   quests: { title: string; done: boolean }[]
+  chips?: { total: number; line: string } | null // round 14 (item 3): what this lesson paid to the shop, by reason
 }
 
 function CountUp({ to, ms = 900 }: { to: number; ms?: number }) {
@@ -70,15 +71,16 @@ export default function LessonEnd({ result, info, onNext, nextTitle, onExit, onS
           {' '}<h1 className="end-title" id="end-h">{doneTitle}</h1>
           {' '}<p className="end-sub">{lessonTitle ?? idea.title}</p>
           {' '}{result.perfect && <div className="end-perfect">{practice ? 'תרגול מושלם' : 'שיעור מושלם'}</div>}
+          {' '}{pass && info.chips && <p className="end-chips" data-testid="end-chips">{info.chips.line}</p>}
           {' '}{!pass && <p className="end-nochips">מתחת ל־{PASS_ACCURACY}% דיוק אין צ׳יפים. עוד סבב, והנקודות יתחילו לשבת.</p>}
           {' '}<div className="end-cards">
-            <div className="end-card xp" role="group" aria-label={`XP: ${result.xp}`} style={{ ['--d' as string]: 0 }}><span>XP</span><Sep t=": " />{' '}<b dir="ltr">+<CountUp to={result.xp} /></b></div>
-            {' '}<div className="end-card acc" role="group" aria-label={`דיוק: ${result.accuracy}%`} style={{ ['--d' as string]: 1 }}><span>דיוק</span><Sep t=": " />{' '}<div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
-            {' '}<div className="end-card time" role="group" aria-label={`זמן: ${timeHe(result.seconds)}`} style={{ ['--d' as string]: 2 }}><span>זמן</span><Sep t=": " />{' '}<b dir="ltr">{timeHe(result.seconds)}</b></div>
+            <div className="end-card xp" role="group" aria-label={`XP: ${result.xp}`} style={{ ['--d' as string]: 0 }}><span>XP<Sep t=": " /></span>{' '}<b dir="ltr">+<CountUp to={result.xp} /></b></div>
+            {' '}<div className="end-card acc" role="group" aria-label={`דיוק: ${result.accuracy}%`} style={{ ['--d' as string]: 1 }}><span>דיוק<Sep t=": " /></span>{' '}<div className="end-ring-wrap"><Ring pct={result.accuracy} /><b dir="ltr">{result.accuracy}%</b></div></div>
+            {' '}<div className="end-card time" role="group" aria-label={`זמן: ${timeHe(result.seconds)}`} style={{ ['--d' as string]: 2 }}><span>זמן<Sep t=": " /></span>{' '}<b dir="ltr">{timeHe(result.seconds)}</b></div>
           </div>
           {' '}<p className="end-line">{N.rightAnswer(result.correct)} מתוך {result.decisions}{result.bestCombo >= 3 ? ` · הרצף הכי ארוך: ${result.bestCombo}` : ''}.
             {/* round 11 (item 8): why "0% מהנקודות יושבות" after a perfect first session */}
-            {pass && <>{' '}<span className="end-settle">נקודה &quot;יושבת&quot; אחרי תשובות נכונות בשני ימים שונים. מה שענית נכון היום יושב אחרי עוד תשובה נכונה ביום אחר.</span></>}</p>
+            {pass && <><Sep t=" " />{' '}<span className="end-settle">נקודה &quot;יושבת&quot; אחרי תשובות נכונות בשני ימים שונים. מה שענית נכון היום יושב אחרי עוד תשובה נכונה ביום אחר.</span></>}</p>
 
         </section>
       )}
