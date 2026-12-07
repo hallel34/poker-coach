@@ -102,6 +102,9 @@ try {
     if (k % 11 === 5 && await sz.count()) { await sz.first().click().catch(() => {}); await p.waitForTimeout(300); await scan(p, 'table sizer'); await p.locator('.gt-sizer button', { hasText: 'ביטול' }).click().catch(() => {}) }
     const nxt = p.locator('.game-screen button', { hasText: /יד הבאה/ })
     if (await nxt.count()) { await scan(p, 'table end'); await nxt.first().click().catch(() => {}); continue }
+    // calling every hand loses the stack now and then: take the rebuy (as smoke-r8 does), or the loop waits on it
+    const rebuy = p.locator('.game-screen button:visible', { hasText: 'חוזרים לשולחן' })
+    if (await rebuy.count()) { await rebuy.first().click().catch(() => {}); await p.waitForTimeout(300); continue }
     const c = p.locator('.game-screen .actions button.call, .game-screen .actions button.check').first()
     if (await c.count()) await c.click().catch(() => {})
   }

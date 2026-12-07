@@ -352,5 +352,12 @@ Pot math, side pot, slider, ₪ (10 chips = ₪1), chips breakdown at lesson end
 - **glue-scan (smoke-glue):** the flat reading puts a space at the border of every element that isn't inline. Borders between blocks are checked by flatGlue against what's drawn on screen.
 - **smoke-r11:** failed once while two suites ran side by side on the same CPU (2 folds in 900 rounds). It passes 3 times out of 3 when run alone; nothing in the code changed.
 
+- **smoke-r12:** failed in CI because the dock was checked only 5 times. The table loop calls every hand, so the stack runs out, and the loop had no rebuy step, so it waited on the rebuy screen until it timed out. It now taps "חוזרים לשולחן", like smoke-r8.
+
+### Results
+- **`REPEAT=3 npm run e2e`:** all 6 suites green in all three runs (31/31 steps each run). text-scan: 0 findings.
+- **Smoke tests:** all green.
+- **Unit tests:** 252 tests (1 known bug).
+
 ### Not done
 - Nothing from the prompt is left open.
