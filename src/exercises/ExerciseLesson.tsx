@@ -6,7 +6,6 @@ import './exercises.css'
 // before leaving, the bear in the corner reacting, and hearts that only fall on a wrong
 // decision. Out of hearts → "תרגל כדי להחזיר לב": one review card = one heart back.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Dialog } from '../Dialog'
 import type { ComponentType } from 'react'
 import type { PathNode } from '../game'
 import type { Idea } from '../scenarios'
@@ -113,9 +112,10 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   const moodTimer = useRef<number | null>(null)
   const react = (m: Mood) => { setMood(m); if (moodTimer.current) clearTimeout(moodTimer.current); moodTimer.current = window.setTimeout(() => setMood('idle'), 1000) }
   const [comboMsg, setComboMsg] = useState<string | null>(null)
-  const [confirmExit, setConfirmExit] = useState(false)
   const [heartsLeft, setHeartsLeft] = useState(hearts)
-  const [practice, setPractice] = useState<Exercise | null>(null) // the review card that wins a heart back
+  // the review card that wins a heart back. Final round: a lesson opened with 0 hearts starts in this mode
+  // (its title shows from the first card), instead of one ordinary card first.
+  const [practice, setPractice] = useState<Exercise | null>(() => (!noHearts && hearts <= 0 && s.queue[0] ? variantOf(s.queue[0], 1 + Math.floor(Math.random() * 1e6)) : null))
   const [done, setDone] = useState<LessonResult | null>(null)
   const [speed, setSpeed] = useState(false)
   const [speedOver, setSpeedOver] = useState(false)
@@ -210,7 +210,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
 
   // Enter / Space = the bottom button (keyboard)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Enter' && !confirmExit && !done) { if (verdict) next(); else check() } }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Enter' && !done) { if (verdict) next(); else check() } }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   })
 
@@ -224,7 +224,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   return (
     <div className="ex-screen" role="dialog" aria-label={title ?? `שיעור: ${idea.title} · ${node.title}`}>
       <header className="ex-top">
-        <button className="ex-x" onClick={() => setConfirmExit(true)} aria-label={isDrill ? 'יציאה מהתרגול' : 'יציאה מהשיעור'}><IconClose size={22} /></button>
+        <button className="ex-x" onClick={onExit} aria-label={isDrill ? 'יציאה מהתרגול' : 'יציאה מהשיעור'}><IconClose size={22} /></button>
         {' '}<div className={`ex-bar${glow ? ' glow' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label={isDrill ? 'ההתקדמות בתרגול' : 'ההתקדמות בשיעור'} ref={progressRef}>
           <span className="ex-bar-fill" style={{ transform: `scaleX(${Math.max(0.02, p)})` }} />
           {' '}{s.combo >= COMBO_AT && <span className="ex-flame" style={{ insetInlineStart: `calc(${Math.max(2, p * 100)}% - 12px)` }} aria-hidden="true"><IconFlame size={20} /></span>}
@@ -276,17 +276,6 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
         </button>
       </footer>
 
-      {confirmExit && (
-        <div className="ex-confirm-back">
-          <Dialog className="ex-confirm" labelledBy="exit-h" onClose={() => setConfirmExit(false)}>
-            <Bear pose="rest" size={70} />
-            {' '}<h3 id="exit-h">{isDrill ? 'לצאת מהתרגול?' : 'לצאת מהשיעור?'}</h3>
-            {' '}<p>{isDrill ? 'תאבד את ההתקדמות בתרגול הזה.' : 'תאבד את ההתקדמות בשיעור הזה.'}</p>
-            {' '}<button className="big-btn" onClick={() => setConfirmExit(false)}>להמשיך ללמוד</button>
-            {' '}<button className="big-btn secondary ex-leave" onClick={onExit}>לצאת</button>
-          </Dialog>
-        </div>
-      )}
     </div>
   )
 }
