@@ -81,7 +81,9 @@ try {
   await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
   let docks = 0, chipNotes = 0, toastsSeen = 0
   const shekels = new Set(), badAt = new Set()
-  for (let k = 0; k < 160; k++) {
+  // round 13: on a slow runner (CI) 160 rounds saw the player's turn only 3 times — keep going until
+  // the dock was checked enough (still bounded)
+  for (let k = 0; k < 160 || ((docks <= 5 || chipNotes === 0) && k < 600); k++) {
     await p.waitForTimeout(250)
     // item 6: the dock line, as read: never ends on a comma
     for (const t of await p.locator('.gt-odds').allTextContents()) { docks++; assert.ok(!/,\s*$/.test(clean(t).trim()), `dock ends on a comma: «${t}»`); assert.ok(!/,\s*\.|,\s*,/.test(clean(t)), `dock: «${t}»`) }

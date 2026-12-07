@@ -33,3 +33,4 @@ jobs:
       - run: node tests/smoke-r10.mjs
       - run: node tests/smoke-r11.mjs
       - run: node tests/smoke-r12.mjs
+      - run: node tests/smoke-r13.mjs
