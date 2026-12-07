@@ -75,6 +75,9 @@ export function shekel(n: number, factor: number = FACTOR): string {
   return formatShekel(n * factor, factor)
 }
 // for share text, clipboard and speech: the marker is invisible but would travel with the text
+// Round 12 (item 10): one ₪ format per screen. The table shows agorot almost everywhere ("₪0.50",
+// "₪2.50"), so there every amount carries two decimals ("₪1.00", not "₪1" next to "₪1.50").
+export const fixed2 = (t: string): string => t.replace(/₪(⁠?)(\d+)(?![\d.])/g, '₪$1$2.00')
 export const plainMoney = (t: string): string => t.split(MARK).join('')
 
 // One format for money (round 3): whole shekels, or two decimals ("₪7.50").

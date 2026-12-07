@@ -15,7 +15,7 @@ import type { TrainerProgress } from './mastery'
 import { loadTrainerProgress, saveTrainerProgress, masteryPct, settleIdea, personalFocus, onTheWay } from './mastery'
 import type { GameState, PathNode } from './game'
 import {
-  PATH, nodeStates, nodeById, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
+  PATH, nodeStates, nodeById, ideaStarted, seedDoneFromMastery, emptyGame, loadGame, gameStored, saveGame,
   loseHeart, refillHearts, refreshHearts, minutesToNextHeart, MAX_HEARTS, awardCompletion, levelOf, todayKey, streakOf,
   EXAM_XP, TABLE_XP, FINISH_XP, CHESTS, CHALLENGE_HANDS, CHALLENGE_XP, REVIEW_AFTER_UNITS, chestState, challengeState, unitDone, markExtra, currentNodeId, skippableIdea, skipIdea, recordLessonResult, clearSettledReinforcement, activeReinforcement,
 } from './game'
@@ -33,7 +33,8 @@ import { track, recentEvents, analyticsEnabled } from './analytics'
 import { posthogConfigured, getConsent, setConsent, startPosthogIfAllowed, stopPosthog, getAnonId } from './posthog'
 import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
-import { earn, buy, applyFreezes, freezeForStreak, COINS, PASS_ACCURACY } from './coins'
+import { earn, buy, applyFreezes, freezeForStreak, COINS, PASS_ACCURACY, chipsNote } from './coins'
+import type { ChipNote } from './coins'
 import { AccountCard, useCloudSync } from './Account'
 import { streakUnit, N, kv } from './hebrew'
 import { BrandSheet, BrandLogo, Bear } from './Brand'
@@ -90,7 +91,8 @@ function loadProgress(): Progress {
 export function CardView({ c }: { c: CardT }) {
   const red = c.s === 'h' || c.s === 'd'
   const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
-  return <span className={`pcard${red ? ' red' : ''}`} role="img" aria-label={cardName(c)}><span aria-hidden="true">{rankDisplay(c.r)}</span>{' '}<span aria-hidden="true">{sym}</span></span>
+  // round 12 (item 5): a real space after each card, so two cards never read as one word
+  return <><span className={`pcard${red ? ' red' : ''}`} role="img" aria-label={cardName(c)}><span aria-hidden="true">{rankDisplay(c.r)}</span>{' '}<span aria-hidden="true">{sym}</span></span><Sep t=" " /></>
 }
 // "אס פיק", "10 לב" — the accessible name of a card
 export function cardName(c: CardT): string { return `${RANK_HE[c.r]} ${S.cards.suit[c.s]}` }
@@ -594,7 +596,7 @@ function TodayPage({ game, trainerProgress, prefs, onPrefs, journey, onProfile, 
       {' '}<GoalCard j={journey} goal={prefs.dailyGoal} onGoal={g => onPrefs({ ...prefs, dailyGoal: g })} />
       {' '}<DailyCard j={journey} onOpen={onDaily} />
       {' '}<QuestsCard j={journey} />
-      {' '}<CoachCard j={journey} onDrill={onDrill} flagged={[...new Set(PATH.filter(n => reinf[n.id] && n.idea).map(n => n.idea!))]} />
+      {' '}<CoachCard j={journey} onDrill={onDrill} flagged={[...new Set(PATH.filter(n => reinf[n.id] && n.idea).map(n => n.idea!))]} studied={IDEAS.filter(i => ideaStarted(game.doneNodes, i.id)).map(i => i.id)} />
       {' '}<WeeklyCard j={journey} onDrill={onDrill} onShare={() => ({ kind: 'week', ideaTitle: ideaOf(weeklyChallenge(journey).idea).title, xp: game.xp, streak: streakOf(game) })} />
     </div>
   )
@@ -749,7 +751,7 @@ function PokioApp() {
     let xp = 0
     for (const a of newAch) { awarded.current.add(`ach:${a.id}`); xp += a.xp; gain.push(achCelebration(a)) }
     for (const q of qs) { awarded.current.add(`q:${now.toDateString()}:${q.quest.id}`); xp += q.quest.xp; gain.push({ id: `q:${q.quest.id}`, kind: 'quest', title: q.quest.title, sub: '', xp: q.quest.xp, icon: 'check' }) }
-    if (weekNew) { awarded.current.add(`w:${journey.week.key}`); xp += WEEK_XP; gain.push({ id: `w:${journey.week.key}`, kind: 'week', title: ideaOf(w.idea).title, sub: 'אתגר השבוע הושלם', xp: WEEK_XP, icon: 'trophy' }) }
+    if (weekNew) { awarded.current.add(`w:${journey.week.key}`); xp += WEEK_XP; gain.push({ id: `w:${journey.week.key}`, kind: 'week', title: ideaOf(w.idea).title, sub: '' /* round 12 (item 7): the kicker already says it */, xp: WEEK_XP, icon: 'trophy' }) }
     updateJourney(j => {
       let n = j
       for (const a of newAch) if (!n.unlocked[a.id]) n = log({ ...n, unlocked: { ...n.unlocked, [a.id]: todayKey(now) } }, `הישג חדש: ${a.title}`)
@@ -776,11 +778,25 @@ function PokioApp() {
   // ≥ 60% accuracy (a round with 3 mistakes out of 4 paid chips and XP before) ----
   const coinSession = useRef<{ coins: number; right: number; total: number; settled?: boolean } | null>(null)
   const xpSettled = useRef(0)
-  const earnCoins = (n: number) => {
+  // round 12 (item 14): every wallet addition is shown with its reason; additions within a moment share one note
+  const chipBuf = useRef<ChipNote[]>([])
+  const chipTimer = useRef<number | null>(null)
+  const payChips = (n: number, why: string, shownElsewhere = false) => {
+    if (n <= 0) return
+    updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
+    if (shownElsewhere) return // the table's own "פרס תרגול" toast says it
+    chipBuf.current.push({ n, why })
+    if (chipTimer.current) window.clearTimeout(chipTimer.current)
+    chipTimer.current = window.setTimeout(() => {
+      const note = chipsNote(chipBuf.current); chipBuf.current = []; chipTimer.current = null
+      if (note) setCelebs(cs => [...cs, { id: `chips:${Date.now()}`, kind: 'quest', title: note.title, sub: note.sub, xp: 0, icon: 'gift' }])
+    }, 900)
+  }
+  const earnCoins = (n: number, why = 'על XP חדש') => {
     if (n <= 0) return
     // after a session was paid (the end screen), its late bonuses are paid at once, not held
     if (coinSession.current && !coinSession.current.settled) coinSession.current.coins += n
-    else updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
+    else payChips(n, why)
   }
   // round 10 (decision): the 60-second run counts in the profile — the decisions count, and each
   // answer in "דיוק לפי רעיון" under its card's idea. It still costs no heart and gives no chips.
@@ -795,7 +811,7 @@ function PokioApp() {
     const c = coinSession.current
     xpSettled.current += xp
     const coins = (c?.coins ?? 0) + COINS.perXp * xp
-    if (accuracy >= PASS_ACCURACY && coins > 0) updateJourney(j => ({ ...j, wallet: earn(j.wallet, coins) }))
+    if (accuracy >= PASS_ACCURACY && coins > 0) payChips(coins, 'על הסבב שסיימת (תשובות נכונות ו־XP)')
     if (c) coinSession.current = { coins: 0, right: 0, total: 0, settled: true }
   }
   const sessionKey = view.kind === 'lesson' ? `lesson:${view.nodeId}` : view.kind === 'ruleLesson' ? `rules:${view.lessonId}` : view.kind === 'drillIdea' ? `drill:${view.idea}` : null
@@ -805,7 +821,7 @@ function PokioApp() {
     return () => {
       // left before the end: pay what was earned only if the answers so far reach 60%
       const c = coinSession.current; coinSession.current = null
-      if (c && c.coins > 0 && c.total > 0 && (100 * c.right) / c.total >= PASS_ACCURACY) updateJourney(j => ({ ...j, wallet: earn(j.wallet, c.coins) }))
+      if (c && c.coins > 0 && c.total > 0 && (100 * c.right) / c.total >= PASS_ACCURACY) payChips(c.coins, 'על התשובות הנכונות בסבב שעזבת')
     }
   }, [sessionKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // XP earned per day (daily goal): every XP gain, whatever its source, is added to today
@@ -865,7 +881,7 @@ function PokioApp() {
       const next = recordAnswers(j, answers, new Date(), checkOnly)
       return next
     })
-    if (!checkOnly) { const ans = answersBetween(prev, p, journey); const ok = ans.filter(a => a.ok).length; tallyAnswers(ok, ans.length); earnCoins(COINS.perCorrect * ok) }
+    if (!checkOnly) { const ans = answersBetween(prev, p, journey); const ok = ans.filter(a => a.ok).length; tallyAnswers(ok, ans.length); earnCoins(COINS.perCorrect * ok, 'על תשובות נכונות') }
     setTrainerProgress(p)
     saveTrainerProgress(p)
     updateGame(g => clearSettledReinforcement(g, p))
@@ -913,7 +929,7 @@ function PokioApp() {
         idea={idea}
         trainerProgress={trainerProgress}
         onTrainerSave={saveTrainer}
-        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), idea.id)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), idea.id)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok, 'על תשובות נכונות') }}
         hearts={game.hearts}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
         tapOnly={prefs.tapOnly === true || reducedMotion()}
@@ -958,7 +974,7 @@ function PokioApp() {
         idea={ideaOf(IDEAS[0].id)}
         trainerProgress={trainerProgress}
         onTrainerSave={saveTrainer}
-        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok, 'על תשובות נכונות') }}
         hearts={game.hearts}
         tapOnly={prefs.tapOnly === true || reducedMotion()}
         onLoseHeart={() => updateGame(g => loseHeart(g))}
@@ -995,7 +1011,7 @@ function PokioApp() {
         onLoseHeart={() => updateGame(g => { const n = loseHeart(g); track('heart_lost', { hearts_left: n.hearts }); if (n.hearts === 0 && g.hearts > 0) track('hearts_empty', { node: node.id }); return n })}
         onRefillHearts={(n?: number) => updateGame(g => refillHearts(g, new Date(), n))}
         gentleSizing={prefs.level === 'new' && PATH.filter(n => n.kind === 'idea').indexOf(node) < GENTLE_LESSONS}
-        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), node.idea)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+        onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), node.idea)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok, 'על תשובות נכונות') }}
         onComplete={(gain, r) => { updateGame(g => ({ ...recordLessonResult(g, node.id, r.correct, r.decisions, r.missedTypes), xp: g.xp + gain })); updateJourney(j => recordLesson(j, `ידיים מלאות · ${ideaOf(node.idea!).title}`, r.correct, r.decisions)) }}
         reviewNote={type => reviewNote(journey, node.idea!, type)}
         onShare={() => {
@@ -1141,7 +1157,7 @@ function PokioApp() {
           </div>
         )}
         {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))} onHandDone={() => {
-          completeNodeOnce('table', TABLE_XP); updateJourney(j => { const n = recordHand(j); return { ...n, wallet: earn(n.wallet, COINS.perHand) } })
+          completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)); payChips(COINS.perHand, 'פרס תרגול', true)
           if (view.challenge) {
             const idea = view.challenge
             setChallengeHands(h => {
@@ -1231,7 +1247,7 @@ function PokioApp() {
           progress={trainerProgress}
           onSave={saveTrainer}
           onBack={() => setView({ kind: 'path' })}
-          onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), view.idea)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok) }}
+          onUntypedDecisions={(dec, ok) => { updateJourney(j => recordExtraDecisions(j, dec, ok, new Date(), view.idea)); tallyAnswers(ok, dec); earnCoins(COINS.perCorrect * ok, 'על תשובות נכונות') }}
           onXp={xp => updateGame(g => ({ ...g, xp: g.xp + xp }))}
           onFinish={finishCoinSession}
           endInfo={() => ({
@@ -1301,7 +1317,7 @@ function DebugPanel() {
           { kind: 'lesson', lessonTitle: 'שיעור 2', ideaTitle: 'לא כל יד משחקים', xp: 140, streak: 3 },
           { kind: 'streak', xp: 520, streak: 7 },
           { kind: 'week', ideaTitle: 'מתי שווה לשלם על הקלף הבא', xp: 800, streak: 12 },
-          { kind: 'level', levelTitle: 'שחקן חושב', xp: 1000, streak: 30 },
+          { kind: 'level', levelTitle: 'רמה 5', xp: 1000, streak: 30 },
         ] as const
         const urls = await Promise.all(kinds.map(async k => URL.createObjectURL(await shareCardBlob({ ...k }))))
         setShareUrls(urls)

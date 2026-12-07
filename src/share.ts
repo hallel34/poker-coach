@@ -8,7 +8,7 @@ export interface ShareInput {
   kind: ShareKind
   lessonTitle?: string // "שיעור 2"
   ideaTitle?: string // "לא כל יד משחקים"
-  levelTitle?: string // "לומד את המשחק"
+  levelTitle?: string // "רמה 2"
   xp: number
   streak: number
 }
@@ -25,7 +25,7 @@ export function shareLines(c: ShareInput): ShareLines {
     case 'lesson': return { tag: 'שיעור הושלם', headline: `סיימתי את ${c.lessonTitle ?? 'השיעור'}`, detail: c.ideaTitle ?? '', stats }
     case 'streak': return { tag: 'רצף', headline: `${days(c.streak)} ברצף של אימון`, detail: 'כל יום שיעור אחד, בלי לפספס', stats }
     case 'week': return { tag: 'אתגר השבוע', headline: 'השלמתי את אתגר השבוע', detail: c.ideaTitle ?? '', stats }
-    case 'level': return { tag: 'רמה חדשה', headline: `עליתי רמה: ${c.levelTitle ?? ''}`.trim(), detail: 'לומדים לקבל החלטות טובות יותר בשולחן', stats }
+    case 'level': return { tag: 'רמה חדשה', headline: c.levelTitle ? `עליתי ל${c.levelTitle}` : 'עליתי רמה', detail: 'לומדים לקבל החלטות טובות יותר בשולחן', stats }
   }
 }
 export function shareMessage(c: ShareInput, url: string): string {

@@ -53,6 +53,8 @@ export interface HS {
   heroFoldedAt?: Street // the street on which the hero folded (review 2026-11-30 #2)
   pfr?: number // the seat that made the last raise before the flop (smart rules: CBET-01)
   ruleBubble?: string // the one smart rule the coach showed this hand (coachEngine.ts)
+  ruleBubbleAct?: number // round 12: the hero action it came with; shown only while that action's coach line is
+  heroActs?: number; sinceHeroAct?: number // hero actions this hand; streets dealt since the hero's last action
   handRules?: string[] // the smart rules this hand touched, at most 2 (the hand summary)
 }
 
@@ -189,6 +191,7 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
   }
   if (h.street === 'preflop' && (kind === 'raise' || kind === 'shove') && s.cRound === h.currentBet && h.currentBet > h0.currentBet) h.pfr = idx
   s.acted = true
+  if (s.isHero) { h.coach = coachLine ?? ''; h.heroActs = (h.heroActs ?? 0) + 1; h.sinceHeroAct = 0 } // a new decision replaces the old line
   if (coachLine) {
     h.coach = coachLine
     if (coachLine.startsWith('✗') && !h.mistake) h.mistake = coachLine
@@ -225,6 +228,11 @@ export function progress(h: HSB, lastIdx: number): HSB {
     h.board = [...h.board, ...h.deck.slice(0, need)]
     return showdown(h)
   }
+  // round 12 (item 3): the coach's line belongs to the decision it is about. It stays while the next
+  // street is dealt (the action that closed a street is commented on after the cards come), and is
+  // gone once one more street is dealt — before, a preflop line stayed on the flop, turn and river.
+  h.sinceHeroAct = (h.sinceHeroAct ?? 0) + 1
+  if (h.sinceHeroAct >= 2) h.coach = ''
   if (h.street === 'preflop') { h.board = h.deck.slice(0, 3); h.deck = h.deck.slice(3); h.street = 'flop' }
   else if (h.street === 'flop') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'turn' }
   else if (h.street === 'turn') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'river' }
@@ -307,4 +315,17 @@ export function botDecide(h: HSB, idx: number): BotAction {
 export function countsAsFullHand(h: HS): boolean {
   const over = h.street === 'done' || h.street === 'showdown'
   return over && h.board.length >= 3 && h.heroFoldedAt !== 'preflop'
+}
+
+// Round 12 (item 3): with two pair or better (made with the player's own cards) the dock says what the
+// hand is and why to bet, instead of "סיכוי לשפר" — that framing is for draws.
+export function madeHandLine(hole: CardT[], board: CardT[]): string | null {
+  if (board.length < 3) return null
+  const sc = evaluate7([...hole, ...board])
+  if (sc[0] < 2) return null
+  const boardPairs = new Set(board.map(c => c.r)).size < board.length
+  if (sc[0] === 2 && boardPairs) return null // a pair on the board + one pair of your own: not strong
+  if (board.length === 5 && evaluate7(board)[0] >= sc[0]) return null // the board plays
+  const desc = describeScore(sc, hole, board)
+  return sc[0] >= 3 ? `יש לך ${desc}, יד חזקה מאוד. כאן מהמרים בשביל ערך.` : `יש לך ${desc}, יד חזקה. כאן מהמרים בשביל ערך.`
 }

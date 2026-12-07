@@ -316,11 +316,14 @@ export function describeScore(score: number[], hole: CardT[], board: CardT[]): s
   if (score[0] === 4 || score[0] === 8) {
     return score[1] === 5 ? `${cat} — הנמוך ביותר: אס, 2, 3, 4, 5` : `${cat} עד ${RANK_HE[score[1]]}`
   }
-  if (score[0] === 1) return PAIR_HE[score[1]]
-  if (score[0] === 3) return `שלישיית ${PLURAL_HE[score[1]]}`
-  if (score[0] === 7) return `רביעיית ${PLURAL_HE[score[1]]}`
-  if (score[0] === 6) return `פול האוס — שלישיית ${PLURAL_HE[score[1]]} וזוג ${PLURAL_HE[score[2]]}`
-  if (score[0] === 2) return `שני זוגות — ${PLURAL_HE[score[1]]} ו${PLURAL_HE[score[2]]}`
+  // round 12 (item 9): a number rank also shows its cards — "זוג רביעיות (4-4)", "שלישיית שביעיות (7-7-7)".
+  // Pictures and aces are clear by name ("זוג מלכים").
+  const rep = (r: number, n: number) => Array(n).fill(rankDisplay(r)).join('-')
+  if (score[0] === 1) return `${PAIR_HE[score[1]]}${score[1] <= 10 ? ` (${rep(score[1], 2)})` : ''}`
+  if (score[0] === 3) return `שלישיית ${PLURAL_HE[score[1]]}${score[1] <= 10 ? ` (${rep(score[1], 3)})` : ''}`
+  if (score[0] === 7) return `רביעיית ${PLURAL_HE[score[1]]}${score[1] <= 10 ? ` (${rep(score[1], 4)})` : ''}`
+  if (score[0] === 6) return `פול האוס — שלישיית ${PLURAL_HE[score[1]]} וזוג ${PLURAL_HE[score[2]]}${score[1] <= 10 || score[2] <= 10 ? ` (${rep(score[1], 3)}, ${rep(score[2], 2)})` : ''}`
+  if (score[0] === 2) return `שני זוגות — ${PLURAL_HE[score[1]]} ו${PLURAL_HE[score[2]]}${score[1] <= 10 || score[2] <= 10 ? ` (${rep(score[1], 2)}, ${rep(score[2], 2)})` : ''}`
   void hole; void board
   return cat
 }
