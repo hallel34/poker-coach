@@ -513,12 +513,12 @@ t('node queue: one deal per node type, unmastered first', () => {
 })
 
 t('levels: thresholds and titles', () => {
-  assert.equal(game.levelOf(0).level.title, 'חדש בשולחן')
-  assert.equal(game.levelOf(99).level.title, 'חדש בשולחן')
-  assert.equal(game.levelOf(100).level.title, 'לומד את המשחק')
-  assert.equal(game.levelOf(250).level.title, 'שחקן רציני')
-  assert.equal(game.levelOf(450).level.title, 'קורא את השולחן')
-  assert.equal(game.levelOf(700).level.title, 'הכריש של השולחן')
+  assert.equal(game.levelOf(0).level.title, 'רמה 1')
+  assert.equal(game.levelOf(99).level.title, 'רמה 1')
+  assert.equal(game.levelOf(100).level.title, 'רמה 2')
+  assert.equal(game.levelOf(250).level.title, 'רמה 3')
+  assert.equal(game.levelOf(450).level.title, 'רמה 4')
+  assert.equal(game.levelOf(700).level.title, 'רמה 5')
   assert.equal(game.levelOf(5000).next, null)
   assert.equal(game.levelOf(0).next.min, 100)
 })
@@ -1282,9 +1282,9 @@ const poker = await import('/tmp/pokertest/poker.mjs')
 t('hand names read as Hebrew: plural rank names, never a digit glued to "ים"', () => {
   const C2 = (r, s) => ({ r, s })
   const d = (hole, board) => poker.describeScore(poker.evaluate7([...hole, ...board]), hole, board)
-  assert.equal(d([C2(8, 's'), C2(6, 'h')], [C2(8, 'd'), C2(6, 'c'), C2(2, 's')]), 'שני זוגות — שמיניות ושישיות')
-  assert.equal(d([C2(10, 's'), C2(10, 'h')], [C2(10, 'd'), C2(6, 'c'), C2(2, 's')]), 'שלישיית עשיריות')
-  assert.equal(d([C2(12, 's'), C2(12, 'h')], [C2(12, 'd'), C2(2, 'c'), C2(2, 's')]), 'פול האוס — שלישיית מלכות וזוג שניות')
+  assert.equal(d([C2(8, 's'), C2(6, 'h')], [C2(8, 'd'), C2(6, 'c'), C2(2, 's')]), 'שני זוגות — שמיניות ושישיות (8-8, 6-6)')
+  assert.equal(d([C2(10, 's'), C2(10, 'h')], [C2(10, 'd'), C2(6, 'c'), C2(2, 's')]), 'שלישיית עשיריות (10-10-10)')
+  assert.equal(d([C2(12, 's'), C2(12, 'h')], [C2(12, 'd'), C2(2, 'c'), C2(2, 's')]), 'פול האוס — שלישיית מלכות וזוג שניות (Q-Q-Q, 2-2)')
   assert.equal(d([C2(14, 's'), C2(14, 'h')], [C2(14, 'd'), C2(14, 'c'), C2(2, 's')]), 'רביעיית אסים')
   for (let r = 2; r <= 14; r++) for (let q = 2; q <= 14; q++) if (r !== q) {
     const txt = d([C2(r, 's'), C2(q, 'h')], [C2(r, 'd'), C2(q, 'c'), C2(r === 3 || q === 3 ? 4 : 3, 's')])
@@ -1476,12 +1476,12 @@ t('share card words: every kind has a plain-Hebrew headline, XP and streak, and 
     shareM.shareLines({ kind: 'lesson', lessonTitle: 'שיעור 2', ideaTitle: 'לא כל יד משחקים', ...base }),
     shareM.shareLines({ kind: 'streak', xp: 500, streak: 7 }),
     shareM.shareLines({ kind: 'week', ideaTitle: 'מתי שווה לשלם על הקלף הבא', ...base }),
-    shareM.shareLines({ kind: 'level', levelTitle: 'שחקן חושב', ...base }),
+    shareM.shareLines({ kind: 'level', levelTitle: 'רמה 3', ...base }),
   ]
   assert.equal(all[0].headline, 'סיימתי את שיעור 2'); assert.equal(all[0].detail, 'לא כל יד משחקים')
   assert.equal(all[1].headline, '7 ימים ברצף של אימון')
   assert.equal(all[2].headline, 'השלמתי את אתגר השבוע')
-  assert.equal(all[3].headline, 'עליתי רמה: שחקן חושב')
+  assert.equal(all[3].headline, 'עליתי לרמה 3')
   for (const l of all) {
     assert.ok(l.headline && l.tag && l.stats.length === 2 && /^\d+ XP$/.test(l.stats[0]))
     const words = [l.tag, l.headline, l.detail, ...l.stats].join(' ')
@@ -1571,7 +1571,9 @@ t('practice table: a "raise" facing an all-in bigger than the 3-bet size puts in
   h = run(h, [[3, 'fold'], [4, 'fold'], [0, 'shove'], [1, 'fold']])
   assert.equal(h.currentBet, 200)
   h = te.applyAction(h, 2, 'raise')
-  assert.ok(h.seats[2].stack <= 300, `the big blind put in only ${500 - h.seats[2].stack} against a 200 all-in, and the hand went on`)
+  // round 12: with nobody left to answer, the board now runs out to a showdown — check what went in
+  if (h.street === 'showdown') assert.ok(h.finalPot >= 405, `the big blind put in too little against a 200 all-in: pot ${h.finalPot}`)
+  else assert.ok(h.seats[2].stack <= 300, `the big blind put in only ${500 - h.seats[2].stack} against a 200 all-in, and the hand went on`)
 })
 
 // ---- review 2026-11-30 ----
@@ -3031,6 +3033,160 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     const walk = (o, path, out) => { if (typeof o === 'string') out.push([path, o]); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${path}.${k}`, out); return out }
     const glued = walk(SS, 'S', []).filter(([, v]) => hb.glueIn(v)).map(([k, v]) => `${k}: ${hb.glueIn(v)}`)
     assert.deepEqual(glued, [])
+  })
+}
+
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  t('round 12 (P0 item 1): 2,000 all-in hands, uneven stacks — the win line and the pot line name the same amounts, and they are what the winners got', () => {
+    let seed = 12345
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+    let sides = 0, returnedSeen = 0, shown = 0
+    for (let hand = 1; hand <= 2000; hand++) {
+      const stacks = [0, 0, 0, 0, 0].map(() => 5 * Math.round((40 + rnd() * 1400) / 5))
+      let h = TE.newHand(null, stacks, hand % 5, hand); h.banked = 0
+      for (let g = 0; g < 120 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) {
+        const r = rnd(), a = r < 0.45 ? 'shove' : r < 0.6 ? 'fold' : TE.botDecide(h, h.toAct)
+        h = TE.applyAction(h, h.toAct, a)
+      }
+      assert.ok(['done', 'showdown'].includes(h.street), `hand ${hand} ends`)
+      if (h.street !== 'showdown' || !h.potsWon?.length) continue
+      shown++
+      const won = h.potsWon
+      if (won.length > 1) sides++
+      if (h.finalPot > won.reduce((a, p) => a + p.amount, 0)) returnedSeen++
+      const lineAmounts = [...h.result.matchAll(/(\d+) צ׳יפים/g)].map(m => Number(m[1]))
+      assert.deepEqual(lineAmounts, won.map(p => p.amount), `hand ${hand}: "${h.result}" vs pots ${JSON.stringify(won)}`)
+      const potText = TE.potLine(h.seats, won, c => `${c} צ׳יפים`)
+      assert.deepEqual([...potText.matchAll(/(\d+) צ׳יפים/g)].map(m => Number(m[1])), lineAmounts, `hand ${hand}: pot line "${potText}"`)
+      if (won.length > 1) assert.match(h.result, /^קופה ראשית: .* · קופת צד/, h.result)
+      // every winner's gain from contested pots = what the line gives them
+      const gotFromLine = new Map()
+      for (const p of won) { const share = p.amount / p.winners.length; for (const w of p.winners) gotFromLine.set(w, (gotFromLine.get(w) ?? 0) + share) }
+      const total = h.seats.reduce((a, st) => a + st.stack, 0)
+      assert.equal(total, stacks.reduce((a, b) => a + b, 0), `hand ${hand}: chips conserved`)
+      for (const [w, g] of gotFromLine) assert.ok(Math.abs(g) > 0 && h.seats[w].stack >= g - 5 * won.length, `hand ${hand}: winner ${w} got ${g}`) // a split pays in 5-chip units: up to 5 short per pot
+    }
+    assert.ok(shown > 500 && sides > 100 && returnedSeen > 50, `showdowns ${shown}, with side pots ${sides}, with a returned uncalled layer ${returnedSeen}`)
+  })
+}
+
+{
+  const B = await import('/tmp/pokertest/boot.js')
+  t('round 12 (P0 item 2): a progress key gone since the last start is reported; present keys are remembered', () => {
+    const m = new Map(), st = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }
+    m.set('poker-coach-game-v1', '{"xp":5}'); m.set('poker-coach-journey-v1', '{}')
+    assert.deepEqual(B.missingKeys(st), [])
+    assert.deepEqual(JSON.parse(m.get(B.SEEN_KEY)).sort(), ['poker-coach-game-v1', 'poker-coach-journey-v1'])
+    assert.deepEqual(B.missingKeys(st), [])
+    m.delete('poker-coach-game-v1')
+    assert.deepEqual(B.missingKeys(st), ['poker-coach-game-v1'])
+    m.set(B.SEEN_KEY, 'not json'); assert.deepEqual(B.missingKeys(st), [])
+    // migrateStorage keeps a valid round-10 save byte for byte
+    const r10 = { 'poker-coach-game-v1': JSON.stringify({ xp: 470, hearts: 5, heartsDay: '2026-12-05', doneNodes: ['select-1', 'select-2'], lessonDays: ['2026-12-04', '2026-12-05'], frozenDays: [], reinforce: {} }), 'poker-coach-journey-v1': JSON.stringify({ wallet: { chips: 35, log: [] }, counters: { lessons: 2 } }) }
+    const m2 = new Map(Object.entries(r10)), st2 = { getItem: k => (m2.has(k) ? m2.get(k) : null), setItem: (k, v) => m2.set(k, v), removeItem: k => m2.delete(k) }
+    const res = B.migrateStorage(st2)
+    assert.deepEqual([res.repaired, res.dropped], [[], []]); for (const [k, v] of Object.entries(r10)) assert.equal(m2.get(k), v)
+  })
+}
+
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  t('round 12 (item 3): a made hand gets "יד חזקה … בשביל ערך", not "סיכוי לשפר"; a draw or one pair gets nothing here', () => {
+    const P = x => (x ? parseCards(x.replace(/([2-9TJQKA])([shdc])/g, (_, r, su) => r + { s: '♠', h: '♥', d: '♦', c: '♣' }[su])) : [])
+    assert.match(TE.madeHandLine(P('7h 7d'), P('7c Kd 2s')), /^יש לך שלישיית .*יד חזקה מאוד\. כאן מהמרים בשביל ערך\.$/)
+    assert.match(TE.madeHandLine(P('Kh 2d'), P('Kc 2s 9h')), /יד חזקה\. כאן מהמרים/)
+    assert.equal(TE.madeHandLine(P('Ah 9h'), P('2h 7h Kc')), null, 'a flush draw is a draw')
+    assert.equal(TE.madeHandLine(P('Ah Kd'), P('As 7c 2d')), null, 'one pair')
+    assert.equal(TE.madeHandLine(P('Ah Kd'), P('7s 7c 2d')), null, 'a pair on the board + no pair of yours')
+    assert.equal(TE.madeHandLine(P('Ah Kd'), P('7s 7c 2d 2h 9s')), null, 'the board plays')
+    assert.equal(TE.madeHandLine(P('Ah Kd'), P('')), null, 'preflop')
+  })
+  t('round 12 (item 3): the coach line stays while the next street is dealt, and is gone after one more street or the next decision', () => {
+    let checked = 0
+    for (let hand = 1; hand <= 400 && checked < 40; hand++) {
+      let h = TE.newHand(null, [500, 500, 500, 500, 500], hand % 5, hand); h.banked = 0
+      let marked = false, streetAt = ''
+      for (let g = 0; g < 100 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) {
+        const i = h.toAct
+        if (i === 0 && h.street === 'preflop' && !marked) { h = TE.applyAction(h, 0, h.currentBet > h.seats[0].cRound ? 'call' : 'check', '✗ מאמן: בדיקה'); marked = true; streetAt = 'preflop'; continue }
+        h = TE.applyAction(h, i, i === 0 ? (h.currentBet > h.seats[0].cRound ? 'call' : 'check') : (h.currentBet > h.seats[i].cRound ? 'call' : 'check'))
+        if (marked && i === 0) { assert.equal(h.coach, '', 'the next decision replaces the line'); marked = false; checked++ }
+        else if (marked && h.street === 'turn') { assert.equal(h.coach, '', `hand ${hand}: gone on the turn`); marked = false; checked++ }
+        else if (marked && h.street === 'flop') assert.equal(h.coach, '✗ מאמן: בדיקה', 'still there right after the flop is dealt')
+      }
+      void streetAt
+    }
+    assert.ok(checked >= 20, `checked ${checked}`)
+  })
+}
+
+
+{
+  // ---------- round 12, P2 ----------
+  const P12 = await import('/tmp/pokertest/poker.mjs')
+  const coins12 = await import('/tmp/pokertest/coins.js')
+  const stakes12 = await import('/tmp/pokertest/stakes.js')
+  const jm12 = await import('/tmp/pokertest/journey.js')
+  const g12 = await import('/tmp/pokertest/game.js')
+  t('round 12 (item 9): a number rank names its cards — "זוג רביעיות (4-4)", "שלישיית שביעיות (7-7-7)"; pictures stay "זוג מלכים"', () => {
+    const C = (r, s) => ({ r, s }), d = (hole, board) => P12.describeScore(P12.evaluate7([...hole, ...board]), hole, board)
+    assert.equal(d([C(4, 's'), C(4, 'h')], [C(9, 'd'), C(13, 'c'), C(2, 's')]), 'זוג רביעיות (4-4)')
+    assert.equal(d([C(7, 's'), C(7, 'h')], [C(7, 'd'), C(13, 'c'), C(2, 's')]), 'שלישיית שביעיות (7-7-7)')
+    assert.equal(d([C(13, 's'), C(13, 'h')], [C(9, 'd'), C(4, 'c'), C(2, 's')]), 'זוג מלכים')
+    for (let r = 2; r <= 10; r++) {
+      const txt = d([C(r, 's'), C(r, 'h')], [C(r === 14 ? 13 : 14, 'd'), C(r === 12 ? 11 : 12, 'c'), C(r === 3 ? 4 : 3, 's')].filter(c => c.r !== r))
+      assert.match(txt, new RegExp(`\\(${r}-${r}\\)$`), txt)
+    }
+  })
+  t('round 12 (item 10): one ₪ format at the table — every amount with two decimals', () => {
+    assert.equal(stakes12.fixed2('שילם 10 (₪1) · בקופה ₪2.50 · ₪⁠4'), 'שילם 10 (₪1.00) · בקופה ₪2.50 · ₪⁠4.00')
+    assert.equal(stakes12.fixed2('₪178.50 ו־₪10'), '₪178.50 ו־₪10.00')
+  })
+  t('round 12 (item 13): the "כל המסלול" achievement counts lessons, as the path shows them', () => {
+    const a = jm12.ACHIEVEMENTS.find(x => x.id === 'path')
+    const lessons = g12.PATH.filter(n => n.kind === 'idea').length
+    assert.ok(!/שלבים/.test(a.desc), a.desc)
+    assert.ok(a.desc.includes(`${lessons} השיעורים`), a.desc)
+  })
+  t('round 12 (item 14): wallet additions carry their reason; the "35 after a lost hand" is XP chips + a hand prize', () => {
+    const note = coins12.chipsNote([{ n: 20, why: 'על XP חדש' }, { n: 10, why: 'על XP חדש' }, { n: 0, why: 'x' }])
+    assert.deepEqual(note, { total: 30, title: '+30 צ׳יפים לחנות', sub: '30 על XP חדש' })
+    assert.equal(coins12.chipsNote([]), null)
+    assert.equal(coins12.chipsNote([{ n: 1, why: 'על תשובות נכונות' }]).title, '+1 צ׳יפ לחנות')
+    // the table stack is not the wallet: earn() only adds the given chips
+    assert.equal(coins12.earn({ coins: 0, freezes: 0 }, coins12.COINS.perHand).coins, 5)
+  })
+  t('round 12 (item 12): an idea is "מהשולחן" until one of its lessons is done', () => {
+    const first = g12.PATH.find(n => n.kind === 'idea')
+    assert.equal(g12.ideaStarted([], first.idea), false)
+    assert.equal(g12.ideaStarted([first.id], first.idea), true)
+  })
+}
+
+
+{
+  const TE12 = await import('/tmp/pokertest/tableEngine.js')
+  t('round 12 (found by the 2,000-hand test): one player with chips against all-in players is not asked to act — the board runs out, no chip is lost', () => {
+    const realRandom = Math.random
+    let ms = 1; Math.random = () => { ms = (ms * 16807) % 2147483647; return ms / 2147483647 }
+    try {
+      for (let run = 0; run < 6; run++) {
+        let seed = 777 + run
+        const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+        for (let hand = 1; hand <= 1500; hand++) {
+          const stacks = [0, 0, 0, 0, 0].map(() => 5 * Math.round((40 + rnd() * 1400) / 5))
+          let h = TE12.newHand(null, stacks, hand % 5, hand); h.banked = 0
+          for (let g = 0; g < 120 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) {
+            const others = h.seats.filter((s, i) => i !== h.toAct && !s.folded && !s.allin)
+            if (h.street !== 'preflop' && others.length === 0) assert.ok(h.currentBet > h.seats[h.toAct].cRound, `hand ${hand}: asked to act with nobody left to answer`)
+            const r = rnd(), a = r < 0.45 ? 'shove' : r < 0.6 ? 'fold' : TE12.botDecide(h, h.toAct)
+            h = TE12.applyAction(h, h.toAct, a)
+          }
+          assert.equal(h.seats.reduce((a, st) => a + st.stack, 0), stacks.reduce((a, b) => a + b, 0), `run ${run} hand ${hand}: chips conserved`)
+        }
+      }
+    } finally { Math.random = realRandom }
   })
 }
 

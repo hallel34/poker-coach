@@ -20,6 +20,16 @@ export const COINS = {
 } as const
 // round 4: a lesson / practice round pays its chips only at this accuracy or above
 export const PASS_ACCURACY = 60
+// Round 12 (item 14): every chip that reaches the wallet says why. Additions that land together are
+// shown in one note: "+35 צ׳יפים לחנות" · "20 על XP חדש · 10 … · 5 …". The table stack is never here.
+export interface ChipNote { n: number; why: string }
+export function chipsNote(items: ChipNote[]): { total: number; title: string; sub: string } | null {
+  const by = new Map<string, number>()
+  for (const it of items) if (it.n > 0) by.set(it.why, (by.get(it.why) ?? 0) + Math.floor(it.n))
+  const total = [...by.values()].reduce((a, b) => a + b, 0)
+  if (total <= 0) return null
+  return { total, title: total === 1 ? '+1 צ׳יפ לחנות' : `+${total} צ׳יפים לחנות`, sub: [...by].map(([why, n]) => `${n} ${why}`).join(' · ') }
+}
 export function earn(w: Wallet, amount: number): Wallet {
   const a = Math.max(0, Math.floor(amount))
   return a ? { ...w, coins: w.coins + a, earned: w.earned + a } : w

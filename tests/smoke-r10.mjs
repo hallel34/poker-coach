@@ -1,5 +1,5 @@
 // Round 10 in the browser, 360×800:
-//  1. speed round: ×2 from the 4th right answer in a row, ×3 from the 7th (as the label says);
+//  1. speed round: ×2 after 3 right answers in a row, ×3 after 6 (user decision, round 12: "3/6");
 //     taps are never swallowed (each tap → the next card); X ends the round, Escape / "המשך" on
 //     "הסבב נגמר!" go back to quick practice (never about:blank)
 //  2. the profile counts the speed round: decisions > 0, "דיוק לפי רעיון" not all "—"; the rank of a
@@ -46,7 +46,7 @@ try {
     gains.push((await xpNow()) - before)
   }
   assert.deepEqual(gains, [2, 2, 2, 4, 4, 4, 6, 6], `XP per right answer: ${gains}`)
-  console.log(`✓ speed round pays ${gains.join(', ')}: ×2 from the 4th right in a row, ×3 from the 7th`)
+  console.log(`✓ speed round pays ${gains.join(', ')}: ×2 after 3 right in a row, ×3 after 6 (3/6)`)
   // fast taps: each tap after the animation moves to a new card; none is swallowed
   let moved = 0
   for (let k = 0; k < 6; k++) {

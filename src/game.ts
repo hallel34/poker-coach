@@ -313,12 +313,14 @@ export function streakOf(g: GameState, d: Date = new Date()): number {
 
 // ---------------- levels ----------------
 export interface Level { min: number; title: string }
+// Round 12 (item 4): the XP ladder is a NUMBER ("רמה 3"). Rank names belong to one ladder only — the
+// skill rank (journey.ts rankOf: "מתחיל", "שחקן מחושב"…) — so the profile never shows two names.
 export const LEVELS: Level[] = [
-  { min: 0, title: 'חדש בשולחן' },
-  { min: 100, title: 'לומד את המשחק' },
-  { min: 250, title: 'שחקן רציני' },
-  { min: 450, title: 'קורא את השולחן' },
-  { min: 700, title: 'הכריש של השולחן' },
+  { min: 0, title: 'רמה 1' },
+  { min: 100, title: 'רמה 2' },
+  { min: 250, title: 'רמה 3' },
+  { min: 450, title: 'רמה 4' },
+  { min: 700, title: 'רמה 5' },
 ]
 export function levelOf(xp: number): { level: Level; next: Level | null; intoLevel: number; span: number } {
   let cur = LEVELS[0]
@@ -351,6 +353,10 @@ export const CHESTS: { id: string; afterUnit: number; xp: number; coins: number 
   { id: 'chest:2', afterUnit: 3, xp: 40, coins: 40 },
 ]
 export const REVIEW_AFTER_UNITS = [1, 3]
+// Round 12 (item 12): has the player opened any lesson of this idea? If not, its numbers come from the table.
+export function ideaStarted(doneNodes: string[], idea: IdeaId): boolean {
+  return PATH.some(n => n.kind === 'idea' && n.idea === idea && doneNodes.includes(n.id))
+}
 export function unitDone(doneNodes: string[], idea: IdeaId): boolean {
   return PATH.filter(n => n.kind === 'idea' && n.idea === idea).every(n => doneNodes.includes(n.id))
 }

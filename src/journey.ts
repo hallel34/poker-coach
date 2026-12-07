@@ -308,7 +308,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'potodds', icon: 'percent', title: 'מומחה מחיר וסיכוי', desc: 'כל הנקודות של ההשלמות יושבות', xp: 40, reward: { kind: 'cardBack', id: 'emerald' }, test: c => allMastered(c.tp, 'draws') },
   { id: 'hands-10', icon: 'cards', title: 'עשר ידיים מלאות', desc: 'לשחק 10 ידיים בשולחן האימון', xp: 30, test: c => c.j.counters.hands >= 10 },
   { id: 'exam', icon: 'book', title: 'עברת את המבחן', desc: 'לסיים את המבחן המסכם', xp: 30, test: c => c.g.doneNodes.includes('exam') },
-  { id: 'path', icon: 'trophy', title: 'כל המסלול', desc: 'לסיים את כל 13 השלבים', xp: 60, reward: { kind: 'cardBack', id: 'gold' }, test: c => PATH.every(n => c.g.doneNodes.includes(n.id)) },
+  { id: 'path', icon: 'trophy', title: 'כל המסלול', desc: `לסיים את כל המסלול: ${PATH.filter(n => n.kind === 'idea').length} השיעורים, שולחן האימון והמבחן המסכם` /* round 12 (item 13): the words the path uses, not "13 שלבים" */, xp: 60, reward: { kind: 'cardBack', id: 'gold' }, test: c => PATH.every(n => c.g.doneNodes.includes(n.id)) },
 ]
 export function newlyUnlocked(c: AchContext): Achievement[] {
   return ACHIEVEMENTS.filter(a => !c.j.unlocked[a.id] && a.test(c))

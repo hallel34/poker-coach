@@ -113,3 +113,48 @@ export function flexScan(words) {
   for (const m of raw.matchAll(/[0-9%₪א-ת)](?:\u0001(?:\[[^\]]*\])?)+[0-9₪א-ת+(]/g)) out.push(`flex glue: «${raw.slice(Math.max(0, m.index - 20), m.index + 20).replace(/\u0001/g, '|')}»`)
   return out
 }
+
+// Round 12 (item 5): what TalkBack reads, joined the way it joins it. Every visible text node in
+// document order, with NO space added between elements (CSS gaps are not text). Content under
+// aria-hidden is skipped; an element with an aria-label is read by that label; a focusable element
+// (button, link, field) is its own stop, so its edges are breaks — but its inside is read as one
+// string. Reports: a Hebrew letter next to a digit / ₪ / +, a digit or % next to a Hebrew letter,
+// "." "," ":" "!" "?" right before a letter, a digit+digit, and two words from different elements
+// that meet with nothing between them ("מתחילשחקן").
+export function readerScan() {
+  const B = '\u0001', STOP = '\u0002'
+  const parts = []
+  const shown = el => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && (el.matches('.sr-only') || el.getClientRects().length > 0 || cs.display === 'contents') }
+  const focusable = el => el.matches('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [role="button"], [role="tab"], [role="link"]')
+  const walk = n => {
+    if (n.nodeType === 3) { if (n.textContent) parts.push({ t: n.textContent, p: n.parentElement }); return }
+    if (n.nodeType !== 1 || n.matches('script, style, svg, template') || n.getAttribute('aria-hidden') === 'true' || !shown(n)) return
+    const lbl = n.getAttribute('aria-label')
+    const stop = focusable(n) || n.matches('[role="dialog"], [role="alert"], [role="status"]')
+    if (stop) parts.push({ t: STOP })
+    if (lbl) parts.push({ t: lbl, p: n })
+    else if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') { /* fields: read by label */ }
+    else for (const c of n.childNodes) walk(c)
+    if (stop) parts.push({ t: STOP })
+  }
+  walk(document.body)
+  // join; mark element boundaries where two words meet with nothing between them
+  let s = ''
+  for (let i = 0; i < parts.length; i++) {
+    const a = parts[i]
+    if (a.t === STOP) { s += STOP; continue }
+    const prev = parts[i - 1]
+    if (prev && prev.t !== STOP && prev.p !== a.p && /[\p{L}\p{N}%)]$/u.test(prev.t) && /^[\p{L}\p{N}(₪+]/u.test(a.t)) s += B
+    s += a.t
+  }
+  const out = []
+  const flat = s.replace(new RegExp(B, 'g'), '').replace(/[⁦-⁩⁠‎‏]/g, '')
+  const RX = [/[א-ת][0-9₪+]/g, /[0-9%][א-ת]/g, /[א-ת)][.,:!?][א-תA-Za-z(]/g, /\d\.[א-ת]/g, /\d\+\d/g]
+  for (const rx of RX) for (const m of flat.matchAll(rx)) out.push(`«${flat.slice(Math.max(0, m.index - 18), m.index + 18).replace(new RegExp(STOP, 'g'), '|')}»`)
+  const marked = s.replace(/[⁦-⁩⁠‎‏]/g, '')
+  for (const m of marked.matchAll(new RegExp(`[\\p{L}\\p{N}%)]${B}[\\p{L}\\p{N}(₪+]`, 'gu'))) {
+    const around = marked.slice(Math.max(0, m.index - 18), m.index + 18).replace(new RegExp(STOP, 'g'), '|').replace(new RegExp(B, 'g'), '¦')
+    out.push(`«${around}»`)
+  }
+  return [...new Set(out)]
+}

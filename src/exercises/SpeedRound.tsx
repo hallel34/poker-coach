@@ -49,7 +49,7 @@ export default function SpeedRound({ onDone, onOver, onDecisions, tapOnly = fals
     busy.current = true
     const ok = k === ex.answer
     answers.current.push({ idea: ex.idea, ok })
-    // round 10: the multiplier the header shows is the one this answer gets (×2 from the 4th right in a row)
+    // round 10: the multiplier the header shows is the one this answer gets (×2 after 3 right in a row, ×3 after 6)
     if (ok) { const m = speedMultiplier(streak); setXp(x => x + SPEED_XP * m); setBonus(b => b + SPEED_XP * (m - 1)); setRight(r => r + 1); setStreak(s => s + 1); play('ding'); haptic('light') }
     else { if (speedMultiplier(streak) > 1) { setReset(true); window.setTimeout(() => setReset(false), 1100) } setStreak(0); play('low'); haptic('error') }
     setFlash(ok ? 'ok' : 'bad'); setDx(0)

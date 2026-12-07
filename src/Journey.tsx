@@ -6,9 +6,9 @@ import { useEffect, useState } from 'react'
 import type { Journey, CardBack, Felt, Avatar, Achievement } from './journey'
 import { ACHIEVEMENTS, RANKS, questProgress, weeklyChallenge, dailyOf, goalProgress, GOAL_HE, monthGrid, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
 import type { GameState } from './game'
-import { levelOf, streakOf } from './game'
+import { levelOf, streakOf, ideaStarted } from './game'
 import type { TrainerProgress } from './mastery'
-import { masteryPct } from './mastery'
+import { masteryPct, onTheWay } from './mastery'
 import { IDEAS, ideaOf } from './scenarios'
 import type { IdeaId } from './scenarios'
 import { dailySpot, DAILY_XP } from './daily'
@@ -97,7 +97,9 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
 }
 
 // ---------- personalised: what to improve today ----------
-export function CoachCard({ j, onDrill, flagged = [] }: { j: Journey; onDrill: (idea: IdeaId) => void; flagged?: IdeaId[] }) {
+export function CoachCard({ j, onDrill, flagged = [], studied }: { j: Journey; onDrill: (idea: IdeaId) => void; flagged?: IdeaId[]; studied?: IdeaId[] }) {
+  // round 12 (item 12): an idea whose lessons are still locked got its numbers at the table
+  const title = (id: IdeaId) => <>{ideaOf(id).title}{studied && !studied.includes(id) && <>{' '}<small className="cg-from">· מהשולחן</small></>}</>
   const c = coaching(j)
   // one label model (review #5b): a flagged idea is never shown as "your strength"; it is the weak point
   const isFlagged = (id: IdeaId) => flagged.includes(id)
@@ -124,16 +126,18 @@ export function CoachCard({ j, onDrill, flagged = [] }: { j: Journey; onDrill: (
       <Eyebrow>המאמן של PokerBear</Eyebrow>
       {' '}<h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       {' '}<div className="coach-grid">
-        <div className="cg-item good"><span className="cg-k">החוזקה שלך</span>{' '}<b>{strong ? ideaOf(strong.idea).title : 'עוד אין רעיון שיושב חזק'}</b>{' '}{strong && <span className="cg-v">{strengthLabel(strong.acc!, false)}</span>}</div>
-        {' '}<div className="cg-item weak"><span className="cg-k">כדאי לחזק</span>{' '}<b>{weak ? ideaOf(weak.idea).title : 'עוד מוקדם לדעת'}</b>{' '}{weak && <span className="cg-v">{strengthLabel(weak.acc!, true)}</span>}</div>
+        <div className="cg-item good"><span className="cg-k">החוזקה שלך</span>{' '}<b>{strong ? title(strong.idea) : 'עוד אין רעיון שיושב חזק'}</b>{' '}{strong && <span className="cg-v">{strengthLabel(strong.acc!, false)}</span>}</div>
+        {' '}<div className="cg-item weak"><span className="cg-k">כדאי לחזק</span>{' '}<b>{weak ? title(weak.idea) : 'עוד מוקדם לדעת'}</b>{' '}{weak && <span className="cg-v">{strengthLabel(weak.acc!, true)}</span>}</div>
         {' '}<div className="cg-item"><span className="cg-k">השבוע מול שבוע שעבר</span>{' '}<b>{trend === null ? 'עוד אין מספיק החלטות' : trend > 0 ? `+${trend}% דיוק` : trend < 0 ? `${trend}% דיוק` : 'אותו דיוק'}</b></div>
       </div>
+      {/* round 12 (item 11): a weak 64% right after a 92% lesson — this is the running total */}
+      {' '}<p className="hc-how cg-note">האחוזים כאן מצטברים מכל ההחלטות שלך: בשיעורים, בתרגול ובשולחן. לא רק מהשיעור האחרון.</p>
       {' '}{c.recommended ? (
         <button className="big-btn secondary coach-go" onClick={() => onDrill(c.recommended!.idea)}>
           <IconClock size={16} />חזרה מותאמת: {ideaOf(c.recommended.idea).title} · {c.recommended.due} {c.recommended.due === 1 ? 'נקודה' : 'נקודות'} שהגיע זמנן
         </button>
       ) : <p className="hc-sub">אין היום נקודות שהגיע זמן לחזור עליהן. אפשר להמשיך במסלול.</p>}
-      <p className="hc-how">איך זה נבחר: כל נקודה שענית עליה נכון חוזרת אחרי יום, יומיים, 4, 8 ואז 16 יום. טעות מחזירה אותה מיד. התרגיל המומלץ הוא הרעיון עם הכי הרבה נקודות שהגיע זמנן.</p>
+      {' '}<p className="hc-how">איך זה נבחר: כל נקודה שענית עליה נכון חוזרת אחרי יום, יומיים, 4, 8 ואז 16 יום. טעות מחזירה אותה מיד. התרגיל המומלץ הוא הרעיון עם הכי הרבה נקודות שהגיע זמנן.</p>
     </section>
   )
 }
@@ -318,10 +322,10 @@ export function Celebrations({ items, onDone, toastOnly = false }: { items: Cele
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
         <button type="button" className="cel-x" aria-label="סגירה" onClick={() => onDone(cur.id)}><IconClose size={18} /></button>
         <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
-        {' '}<Said className="cel-text" text={joinText([cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה', cur.title, cur.sub, cur.xp > 0 && plusXp(cur.xp)])}>
+        {' '}<Said className="cel-text" text={joinText([cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה', cur.title, cur.sub !== KICK[cur.kind] && cur.sub, cur.xp > 0 && plusXp(cur.xp)])}>
           <span className="cel-kicker">{cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
           {' '}<b>{cur.title}</b>
-          {' '}{cur.sub && <span className="cel-sub">{cur.sub}</span>}
+          {' '}{cur.sub && cur.sub !== KICK[cur.kind] && <span className="cel-sub">{cur.sub}</span>}
         </Said>
         {' '}{cur.xp > 0 && <span className="cel-xp" aria-hidden="true">{plusXp(cur.xp)}</span>}
       </div>
@@ -341,6 +345,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
   const lvl = levelOf(game.xp)
   const pct = lvl.next ? Math.round((100 * lvl.intoLevel) / lvl.span) : 100
   const rank = rankOf(tp, loadPrefs().level)
+  const way = IDEAS.reduce((a, i) => a + onTheWay(tp, i.id), 0) // round 12 (item 11): right once, they sit after a second day
   const acc = j.counters.dec ? Math.round((100 * j.counters.ok) / j.counters.dec) : null
   const weeks = weeklySeries(j)
   const maxDec = Math.max(1, ...weeks.map(w => w.dec))
@@ -363,7 +368,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
         {' '}<StatTile value={j.counters.lessons} label={unitOf(j.counters.lessons, 'שיעור', 'שיעורים')} />
         {' '}<StatTile value={j.counters.dec} label={unitOf(j.counters.dec, 'החלטה', 'החלטות')} />
         {' '}<StatTile value={acc === null ? '—' : `${acc}%`} label="דיוק באימון" />
-        {' '}<StatTile className="tile-frac" value={`${rank.done} מתוך ${rank.total}`} label="נקודות יושבות" />
+        {' '}<StatTile className="tile-frac" value={`${rank.done} מתוך ${rank.total}`} label={way > 0 ? `נקודות יושבות · ${N.point(way)} בדרך` : 'נקודות יושבות'} />
         {' '}<StatTile value={j.counters.hands} label={unitOf(j.counters.hands, 'יד שהגיעה לפלופ', 'ידיים שהגיעו לפלופ')} />
       </div>
       {' '}<h2 className="settings-h">הדרגה שלך</h2>
@@ -384,27 +389,27 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<p className="league-note">הדרגה עולה לפי מספר הנקודות שיושבות לך בראש (שתי תשובות נכונות ברצף). אין כאן דירוג מול שחקנים אחרים.</p>
       {' '}<p className="profile-note">הדיוק כאן הוא דיוק בהחלטות האימון. הוא לא רווח בשולחן אמיתי, ולא מבטיח רווח. במשחק אמיתי יש גם מזל, וגם יריבים שמשחקים אחרת.</p>
 
-      <h2 className="settings-h">דיוק לפי רעיון</h2>
+      {' '}<h2 className="settings-h">דיוק לפי רעיון</h2>
       {' '}<div className="chart-bars">
         {IDEAS.map(idea => {
           const s = stats.find(x => x.idea === idea.id)!
           const m = masteryPct(tp, idea.id)
           return (
             <div key={idea.id} className="cb-row">
-              <span className="cb-label">{idea.title}</span>
-              {' '}<span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m}% מהנקודות יושבות`}>
+              <span className="cb-label">{idea.title}{!ideaStarted(game.doneNodes, idea.id) && s.acc !== null && <>{' '}<small className="cg-from">· מהשולחן</small></>}</span>
+              {' '}<span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m}% מהנקודות יושבות${onTheWay(tp, idea.id) > 0 ? `, ${N.point(onTheWay(tp, idea.id))} בדרך` : ''}`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 {' '}<span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
-              {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}</span>
+              {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}</span>{' '}
             </div>
           )
         })}
-        <Sep t=". " /><div className="cb-legend"><span><i className="lg-acc" />דיוק</span>{' '}<Sep /><span><i className="lg-m" />נקודות יושבות</span></div>
-        <Sep t=". " /><p className="profile-note">{S.stats.explain}</p>
+        <Sep t=" " /><div className="cb-legend"><span><i className="lg-acc" />דיוק</span>{' '}<Sep /><span><i className="lg-m" />נקודות יושבות</span></div>
+        <Sep t=" " /><p className="profile-note">{S.stats.explain}</p>
       </div>
 
-      <h2 className="settings-h">התקדמות לפי שבוע</h2>
+      {' '}<h2 className="settings-h">התקדמות לפי שבוע</h2>
       {' '}{weeks.every(w => w.dec === 0) ? <p className="profile-note chart-empty">הגרף מתחיל להתמלא מההחלטה הבאה שלך: כל שבוע יראה כמה החלטות קיבלת וכמה מהן היו נכונות.</p> : <>
       <div className="chart-weeks" role="img" aria-label="החלטות ודיוק לפי שבוע">
         {weeks.map((w, i) => (
@@ -415,25 +420,27 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           </div>
         ))}
       </div>
-      {' '}<Sep t=". " /><div className="cb-legend"><span><i className="lg-dec" />החלטות</span>{' '}<Sep /><span><i className="lg-acc" />מתוכן נכונות</span></div>
+      {' '}<Sep t=" " /><div className="cb-legend"><span><i className="lg-dec" />החלטות</span>{' '}<Sep /><span><i className="lg-acc" />מתוכן נכונות</span></div>
       </>}
 
-      <h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2>
+      {' '}<h2 className="settings-h">הישגים · {Object.keys(j.unlocked).length}/{ACHIEVEMENTS.length}</h2>
       {' '}<div className="ach-grid">
         {ACHIEVEMENTS.map(a => {
           const got = !!j.unlocked[a.id]
           return (
             <div key={a.id} className={`ach${got ? ' got' : ''}`}>
               <span className="ach-icon">{got ? <AchIcon name={a.icon} /> : <IconLock size={18} />}</span>
-              {' '}<b>{a.title}</b>
-              {' '}<Sep t=". " /><span className="ach-desc">{a.desc}</span>
-              {' '}<Sep t=". " /><span className="ach-xp">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span><Sep t=". " />
+              {/* round 12 (item 8): one sentence for the reader, no separate "." nodes */}
+              {' '}<span className="sr-only">{joinText([a.title, a.desc, got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)], '. ')}</span>
+              <b aria-hidden="true">{a.title}</b>
+              {' '}<span className="ach-desc" aria-hidden="true">{a.desc}</span>
+              {' '}<span className="ach-xp" aria-hidden="true">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span>{' '}
             </div>
           )
         })}
       </div>
 
-      <h2 className="settings-h">התאמה אישית</h2>
+      {' '}<h2 className="settings-h">התאמה אישית</h2>
       {' '}<p className="profile-note">פריטים נפתחים מהישגים או בחנות, בצ׳יפים שצוברים מהלימוד. הם משנים רק את המראה, לא את המשחק.</p>
       {' '}<div className="look-row">
         <span className="look-k">דמות</span>
@@ -458,10 +465,10 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       </div>
       {' '}<label className="toggle-row"><input type="checkbox" checked={j.sound} onChange={e => onSound(e.target.checked)} />{j.sound ? <IconSpeaker size={18} /> : <IconMute size={18} />}צלילים בשולחן ובשיעורים</label>
 
-      <h2 className="settings-h">פעילות אחרונה</h2>
+      {' '}<h2 className="settings-h">פעילות אחרונה</h2>
       {' '}{j.activity.length === 0 ? <p className="profile-note">עוד אין פעילות. השיעור הראשון מחכה במסלול.</p> : (
         <ul className="activity">
-          {j.activity.slice(0, 10).map((a, i) => <li key={i}><span>{a.text}</span>{' '}<time>{new Date(a.t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}</time></li>)}
+          {j.activity.slice(0, 10).map((a, i) => <li key={i}><span>{a.text}</span>{' '}<Sep t="· " /><time>{new Date(a.t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}</time>{' '}</li>)}
         </ul>
       )}
     </div>
@@ -469,6 +476,8 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
 }
 
 // One line for the lesson review: when this spot-type comes back.
+const KICK: Record<string, string> = { ach: 'הישג חדש!', week: 'אתגר השבוע הושלם', quest: 'משימה הושלמה' }
+
 export function reviewNote(j: Journey, idea: IdeaId, type: string): string | null {
   const m = j.skills[skillKey(idea, type)]
   if (!m) return null

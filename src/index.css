@@ -299,7 +299,7 @@ h1.hand-title, .hand-title { font-size: 22px; font-weight: 800; line-height: 1.2
 .felt-board { display: flex; justify-content: center; direction: ltr; }
 .felt-hero-cards { display: flex; justify-content: center; direction: ltr; }
 .felt-hero-cards .pcard:first-child { transform: rotate(-5deg) translateX(5px); }
-.felt-hero-cards .pcard:last-child { transform: rotate(5deg) translateX(-5px); }
+.felt-hero-cards .pcard:nth-last-child(1 of .pcard) { transform: rotate(5deg) translateX(-5px); }
 .felt-label { color: rgba(255, 255, 255, .65); font-size: 11.5px; font-weight: 600; margin-top: 4px; }
 .felt-box .seat-diagram { flex: 1 1 auto; min-width: 0; max-width: 250px; margin: 0; }
 .felt-box .seat-caption { font-size: 11px; margin: 0 2px; }
@@ -484,6 +484,7 @@ h1.hand-title, .hand-title { font-size: 22px; font-weight: 800; line-height: 1.2
 
 /* ---- percentages: table odds + TV-style win bars ---- */
 .odds-improve { color: var(--text-2); }
+.odds-made { color: #8fd6a8; font-weight: 600; }
 .odds-improve b { color: #5aa9e6; }
 .dock-meta { flex-wrap: wrap; gap: 2px 10px; }
 .eq { margin: 6px 0 4px; }
@@ -667,10 +668,10 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), inset 0 0 0 3px #fff, inset 0 0 0 4px rgba(168, 124, 50, .25), 0 2px 0 rgba(0, 0, 0, .25), 0 10px 18px -6px rgba(0, 0, 0, .75);
   animation: deal .35s cubic-bezier(.2, .8, .3, 1.2) both;
 }
-.pcard:nth-child(2) { animation-delay: .06s; }
-.pcard:nth-child(3) { animation-delay: .12s; }
-.pcard:nth-child(4) { animation-delay: .18s; }
-.pcard:nth-child(5) { animation-delay: .24s; }
+.pcard:nth-child(2 of .pcard) { animation-delay: .06s; }
+.pcard:nth-child(3 of .pcard) { animation-delay: .12s; }
+.pcard:nth-child(4 of .pcard) { animation-delay: .18s; }
+.pcard:nth-child(5 of .pcard) { animation-delay: .24s; }
 /* translate/rotate compose with the hero-card fan transforms instead of replacing them */
 @keyframes deal { from { translate: 0 -14px; rotate: -6deg; opacity: 0; } to { translate: 0 0; rotate: 0deg; opacity: 1; } }
 .demo-card .pcard { animation: none; }
@@ -811,7 +812,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .gt-oppcards .pcard.small > span:first-child { font-size: 10.5px; top: 2px; left: 3px; }
 .gt-oppcards .pcard.small > span:last-child { font-size: 14px; margin-top: 6px; }
 .gt-oppcards .pcard:first-child { rotate: -8deg; }
-.gt-oppcards .pcard:last-child { rotate: 8deg; }
+.gt-oppcards .pcard:nth-last-child(1 of .pcard) { rotate: 8deg; }
 .gt-plate {
   position: relative; margin-top: -6px; min-width: 84px; padding: 4px 10px 5px; border-radius: 10px;
   display: flex; flex-direction: column; align-items: center; line-height: 1.2;
@@ -845,7 +846,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .gt-hero-cards .pcard > span:first-child { font-size: 21px; top: 6px; left: 8px; }
 .gt-hero-cards .pcard > span:last-child { font-size: 36px; margin-top: 14px; }
 .gt-hero-cards .pcard:first-child { rotate: -6deg; }
-.gt-hero-cards .pcard:last-child { rotate: 6deg; }
+.gt-hero-cards .pcard:nth-last-child(1 of .pcard) { rotate: 6deg; }
 .gt-hero-row { display: flex; align-items: flex-end; gap: 10px; margin-top: 2px; }
 .gt-hero .gt-plate { margin-top: 0; border-color: var(--accent); background: linear-gradient(180deg, #2d2714, #12100a); }
 .gt-hero.acting .gt-plate { box-shadow: 0 0 18px 2px rgba(217, 173, 85, .45); }
@@ -1013,8 +1014,8 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, .3);
 }
 .gt-center .board .pcard { animation: boardFlip .5s cubic-bezier(.2, .7, .2, 1) both; transform-origin: 50% 50%; }
-.gt-center .board .pcard:nth-child(2) { animation-delay: .08s; }
-.gt-center .board .pcard:nth-child(3) { animation-delay: .16s; }
+.gt-center .board .pcard:nth-child(2 of .pcard) { animation-delay: .08s; }
+.gt-center .board .pcard:nth-child(3 of .pcard) { animation-delay: .16s; }
 @keyframes boardFlip {
   0% { opacity: 0; transform: perspective(400px) rotateY(90deg) scale(.92); filter: brightness(.6); }
   60% { opacity: 1; transform: perspective(400px) rotateY(-8deg) scale(1.03); filter: brightness(1.05); }
@@ -1191,7 +1192,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .gt-hero-cards .pcard > span:first-child { font-family: var(--sans); font-weight: 800; letter-spacing: -.03em; }
 .gt-hero-cards .pcard > span:last-child { font-size: 38px; margin-top: 16px; }
 .gt-hero-cards .pcard:first-child { rotate: -4deg; }
-.gt-hero-cards .pcard:last-child { rotate: 4deg; }
+.gt-hero-cards .pcard:nth-last-child(1 of .pcard) { rotate: 4deg; }
 .gt-hero-cards .pcard { margin: 0 -2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .3), inset 0 0 0 2px #fff, 0 2px 3px rgba(0, 0, 0, .3), 0 14px 26px -8px rgba(0, 0, 0, .85); }
 /* card backs: clean, modern, dark */
 .pcard.back {
@@ -1208,7 +1209,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .gt-oppcards { position: relative; inset: auto; top: auto; display: flex; justify-content: center; height: 34px; margin-bottom: -9px; z-index: 0; }
 .gt-oppcards .pcard.small { width: 25px; height: 35px; margin: 0 -2px; }
 .gt-oppcards .pcard:first-child { rotate: -6deg; }
-.gt-oppcards .pcard:last-child { rotate: 6deg; }
+.gt-oppcards .pcard:nth-last-child(1 of .pcard) { rotate: 6deg; }
 .gt-seat.edge-l .gt-oppcards { inset-inline-start: auto; inset-inline-end: auto; }
 .gt-hud {
   position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 5px; border-radius: 999px;
@@ -2440,3 +2441,6 @@ button, [role="button"] { touch-action: manipulation; }
 .celebrate-wrap .cel-x { pointer-events: auto !important; position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .celebrate-wrap .cel-x:focus-visible { outline: 3px solid var(--focus, #f2b53a); outline-offset: -4px; }
 .said-vis { display: contents; }
+.cg-from { font-weight: 500; opacity: .8; font-size: .85em; }
+/* round 12 (item 10): "₪1.00" widened the side seats' badges toward the hero's cards on small phones */
+@media (max-width: 420px) { .gt-seat.edge-l .gt-badge, .gt-seat.edge-r .gt-badge { padding: 3px 6px; letter-spacing: -0.01em; } }
