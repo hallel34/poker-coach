@@ -599,7 +599,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
                     : isWinner(i)
                     ? <div className="gt-badge k-win">זוכה</div>
                     : acting ? <div className="gt-badge k-think">חושב…</div>
-                    : s.last ? <div key={s.last} className={`gt-badge k-${actKind(s.last)}`}>{s.last}</div> : null}
+                    : s.last ? <div key={s.last} className={`gt-badge k-${actKind(s.last)}`}>{money(s.last)}</div> : null}
                 </div>
               )}
             </Fragment>
@@ -633,7 +633,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       <div className="gt-info" tabIndex={0} aria-label={S.table.infoArea}>
         {!handOver && (
           <div className="gt-statusbar">
-            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {POSITION_HE[heroPos]}. </b>}{statusNodes()}</span>{' '}<span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
+            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {money(POSITION_HE[heroPos])}. </b>}{statusNodes()}</span>{' '}<span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
             {' '}{heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
             {heroTurn && <button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
           </div>

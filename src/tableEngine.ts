@@ -237,7 +237,10 @@ export function progress(h: HSB, lastIdx: number): HSB {
   else if (h.street === 'flop') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'turn' }
   else if (h.street === 'turn') { h.board = [...h.board, h.deck[0]]; h.deck = h.deck.slice(1); h.street = 'river' }
   if (canAct.length === 1 && h.seats.filter(s => !s.folded).length > 1) {
-    // one player can still act but nobody can respond: check through automatically
+    // one player can still act but nobody can respond: check through automatically.
+    // round 12: mark the check — before, the street never settled, so that player was asked to act
+    // against all-in players (a bet there, then a fold, lost the chips: found by the 2,000-hand test)
+    canAct[0].acted = true
     return progress(h, h.button)
   }
   h.toAct = nextToAct(h, h.button)
@@ -258,7 +261,13 @@ export function splitPots(seats: Seat[], board: CardT[]): PotShare[] {
     const contributors = seats.filter(s => (s.inv ?? 0) > prev).length
     const eligible = seats.map((s, i) => ({ s, i })).filter(x => !x.s.folded && (x.s.inv ?? 0) >= L)
     prev = L
-    if (!amount || !eligible.length) continue
+    if (!amount) continue
+    if (!eligible.length) {
+      // round 12: nobody still in put chips in this layer — it goes back to whoever did, never lost
+      const owners = seats.map((s, i) => ({ s, i })).filter(x => (x.s.inv ?? 0) >= L).map(x => x.i)
+      out.push({ amount, winners: owners, returned: true })
+      continue
+    }
     let best: number[] | null = null
     const scored = eligible.map(x => { const sc = evaluate7([...x.s.hole!, ...board]); if (!best || compareScores(sc, best) > 0) best = sc; return { ...x, sc } })
     const winners = scored.filter(x => compareScores(x.sc, best!) === 0).map(x => x.i)

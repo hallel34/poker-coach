@@ -430,9 +430,11 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           return (
             <div key={a.id} className={`ach${got ? ' got' : ''}`}>
               <span className="ach-icon">{got ? <AchIcon name={a.icon} /> : <IconLock size={18} />}</span>
-              {' '}<b>{a.title}</b>
-              {' '}<Sep t=". " /><span className="ach-desc">{a.desc}</span>
-              {' '}<Sep t=". " /><span className="ach-xp">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span>{' '}
+              {/* round 12 (item 8): one sentence for the reader, no separate "." nodes */}
+              {' '}<span className="sr-only">{joinText([a.title, a.desc, got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)], '. ')}</span>
+              <b aria-hidden="true">{a.title}</b>
+              {' '}<span className="ach-desc" aria-hidden="true">{a.desc}</span>
+              {' '}<span className="ach-xp" aria-hidden="true">{got ? `הושג · ${plusXp(a.xp)}` : plusXp(a.xp)}</span>{' '}
             </div>
           )
         })}

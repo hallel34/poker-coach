@@ -1571,7 +1571,9 @@ t('practice table: a "raise" facing an all-in bigger than the 3-bet size puts in
   h = run(h, [[3, 'fold'], [4, 'fold'], [0, 'shove'], [1, 'fold']])
   assert.equal(h.currentBet, 200)
   h = te.applyAction(h, 2, 'raise')
-  assert.ok(h.seats[2].stack <= 300, `the big blind put in only ${500 - h.seats[2].stack} against a 200 all-in, and the hand went on`)
+  // round 12: with nobody left to answer, the board now runs out to a showdown — check what went in
+  if (h.street === 'showdown') assert.ok(h.finalPot >= 405, `the big blind put in too little against a 200 all-in: pot ${h.finalPot}`)
+  else assert.ok(h.seats[2].stack <= 300, `the big blind put in only ${500 - h.seats[2].stack} against a 200 all-in, and the hand went on`)
 })
 
 // ---- review 2026-11-30 ----
@@ -3158,6 +3160,32 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     const first = g12.PATH.find(n => n.kind === 'idea')
     assert.equal(g12.ideaStarted([], first.idea), false)
     assert.equal(g12.ideaStarted([first.id], first.idea), true)
+  })
+}
+
+
+{
+  const TE12 = await import('/tmp/pokertest/tableEngine.js')
+  t('round 12 (found by the 2,000-hand test): one player with chips against all-in players is not asked to act — the board runs out, no chip is lost', () => {
+    const realRandom = Math.random
+    let ms = 1; Math.random = () => { ms = (ms * 16807) % 2147483647; return ms / 2147483647 }
+    try {
+      for (let run = 0; run < 6; run++) {
+        let seed = 777 + run
+        const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+        for (let hand = 1; hand <= 1500; hand++) {
+          const stacks = [0, 0, 0, 0, 0].map(() => 5 * Math.round((40 + rnd() * 1400) / 5))
+          let h = TE12.newHand(null, stacks, hand % 5, hand); h.banked = 0
+          for (let g = 0; g < 120 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) {
+            const others = h.seats.filter((s, i) => i !== h.toAct && !s.folded && !s.allin)
+            if (h.street !== 'preflop' && others.length === 0) assert.ok(h.currentBet > h.seats[h.toAct].cRound, `hand ${hand}: asked to act with nobody left to answer`)
+            const r = rnd(), a = r < 0.45 ? 'shove' : r < 0.6 ? 'fold' : TE12.botDecide(h, h.toAct)
+            h = TE12.applyAction(h, h.toAct, a)
+          }
+          assert.equal(h.seats.reduce((a, st) => a + st.stack, 0), stacks.reduce((a, b) => a + b, 0), `run ${run} hand ${hand}: chips conserved`)
+        }
+      }
+    } finally { Math.random = realRandom }
   })
 }
 
