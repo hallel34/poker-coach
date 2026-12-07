@@ -15,8 +15,8 @@ import { dailySpot, DAILY_XP } from './daily'
 import type { ShareInput } from './share'
 import { Eyebrow, Bear } from './Brand'
 import { AchievementBurst } from './Motion'
-import { streakUnit, plusXp, xpAmount, N, unitOf } from './hebrew'
-import { StatTile, Sep } from './Stat'
+import { streakUnit, plusXp, xpAmount, N, unitOf, joinText } from './hebrew'
+import { StatTile, Sep, Said } from './Stat'
 import { useDismiss } from './useDismiss'
 import { S } from './strings'
 import { SHOP, FREEZE_MAX } from './coins'
@@ -24,7 +24,7 @@ import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
 import { todayKey } from './game'
-import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy, IconShare } from './Icons'
+import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy, IconShare, IconClose } from './Icons'
 
 const AVATAR_SYM: Record<Avatar, string> = { spade: '♠', heart: '♥', diamond: '♦', club: '♣' }
 const CARDBACK_HE: Record<CardBack, string> = { midnight: 'חצות', ruby: 'אודם', emerald: 'אזמרגד', gold: 'זהב' }
@@ -82,12 +82,12 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
         {' '}<span className="pc-profile"><IconUser size={18} />פרופיל</span>
       </button>
       {' '}<div className="stats-bar">
-        <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" onClick={() => setCal(true)}>
+        <button className={`stat-pill streak-btn${streak > 0 ? ' hot' : ''}`} title="ימים ברצף עם שיעור שהושלם — לחיצה פותחת את לוח החודש" aria-haspopup="dialog" aria-label={joinText([`${streak} ${streakUnit(streak)}`, 'לוח החודש'])} onClick={() => setCal(true)}>
           <IconFlame size={18} className="ic-flame" /><b>{streak}</b>{' '}<span className="stat-sub">{streakUnit(streak)}</span>{' '}<span className="sr-only">· לוח החודש</span>
         </button>
-        {' '}<div className="stat-pill" title="נקודות ניסיון">
+        {' '}<Said as="div" className="stat-pill" title="נקודות ניסיון" text={joinText([`${game.xp} XP`, lvl.level.title])}>
           <IconBolt size={18} className="ic-xp" /><b className={game.xp >= 10000 ? "xp-long" : undefined}><CountUp value={game.xp} />{" "}{' '}<small className="stat-unit">XP</small></b>{' '}<span className="stat-sub">{lvl.level.title}</span>
-        </div>
+        </Said>
         {' '}<div className="stat-pill hearts-pill" title="לבבות — לב חדש כל 30 דקות, ומלא בכל יום חדש">
           <IconHeart size={18} className="ic-heart" /><b aria-hidden="true">{game.hearts}</b>{' '}<span className="stat-sub" aria-hidden="true">לבבות</span>{' '}<span className="sr-only">{N.heart(game.hearts)}</span>
         </div>
@@ -303,18 +303,27 @@ export function Celebrations({ items, onDone, toastOnly = false }: { items: Cele
     const t = window.setTimeout(() => onDone(cur.id), cur.kind === 'ach' ? 3000 : TOAST_MS)
     return () => window.clearTimeout(t)
   }, [cur?.id, modal]) // eslint-disable-line react-hooks/exhaustive-deps
+  // round 11 (item 5): the toast closes like every dialog — its X, or Escape (when no dialog is open
+  // above it; the dialog takes Escape first)
+  useEffect(() => {
+    if (!cur || modal) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) { e.preventDefault(); onDone(cur.id) } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [cur?.id, modal]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null
   if (modal) return <AchievementBurst key={cur.id} title={cur.title} sub={cur.sub} xp={cur.xp} onDone={() => onDone(cur.id)} />
   return (
     <div className="celebrate-wrap" aria-live="polite">
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
+        <button type="button" className="cel-x" aria-label="סגירה" onClick={() => onDone(cur.id)}><IconClose size={18} /></button>
         <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
-        {' '}<span className="cel-text">
+        {' '}<Said className="cel-text" text={joinText([cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה', cur.title, cur.sub, cur.xp > 0 && plusXp(cur.xp)])}>
           <span className="cel-kicker">{cur.kind === 'ach' ? 'הישג חדש!' : cur.kind === 'week' ? 'אתגר השבוע הושלם' : 'משימה הושלמה'}</span>
-          {' '}<Sep /><b>{cur.title}</b>
-          {' '}{cur.sub && <><Sep /><span className="cel-sub">{cur.sub}</span></>}
-        </span>
-        {' '}{cur.xp > 0 && <><Sep /><span className="cel-xp">{plusXp(cur.xp)}</span></>}
+          {' '}<b>{cur.title}</b>
+          {' '}{cur.sub && <span className="cel-sub">{cur.sub}</span>}
+        </Said>
+        {' '}{cur.xp > 0 && <span className="cel-xp" aria-hidden="true">{plusXp(cur.xp)}</span>}
       </div>
     </div>
   )
@@ -360,12 +369,14 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<h2 className="settings-h">הדרגה שלך</h2>
       {' '}<ol className="league" aria-label="דרגות המיומנות">
         {[...RANKS, { min: rank.total, title: 'מאסטר PokerBear' }].map((r, i, all) => {
-          const reached = i < all.length - 1 ? i <= rank.idx : rank.done === rank.total
-          const current = rank.title === r.title
+          const reached = i <= rank.idx
+          const current = i === rank.idx // round 11: the same step as the title above (rankOf)
+          const byLevel = i > rank.earned && i <= rank.idx && i < all.length - 1
+          const need = byLevel ? 'לפי הרמה שבחרת בהתחלה' : r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`
           return (
             <li key={r.title} className={`lg-tier${reached ? ' reached' : ''}${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined}
-              aria-label={`${i + 1}. ${r.title}, ${r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}`}>
-              <span className="lg-num" aria-hidden="true">{i + 1}</span>{' '}<b aria-hidden="true">{r.title}</b>{' '}<span className="lg-min" aria-hidden="true">{r.min === 1 ? 'נקודה אחת יושבת' : `${r.min} נקודות יושבות`}</span>{' '}
+              aria-label={`${i + 1}. ${r.title}, ${need}${current ? ', הדרגה שלך' : ''}`}>
+              <span className="lg-num" aria-hidden="true">{i + 1}</span>{' '}<b aria-hidden="true">{r.title}</b>{' '}<span className="lg-min" aria-hidden="true">{need}</span>{' '}
             </li>
           )
         })}
@@ -498,10 +509,11 @@ export function ShopPage({ j, onBuy, onWear }: { j: Journey; onBuy: (id: string)
               <span className={`shop-prev ${it.kind === 'cardBack' ? `look-opt cb cb-${it.value}` : it.kind === 'felt' ? `look-opt fe fe-${it.value}` : it.kind === 'avatar' ? 'av' : 'fz'}`} aria-hidden="true">
                 {it.kind === 'avatar' ? LOOK_PREVIEW[it.value] : it.kind === 'freeze' ? <IconFlame size={20} /> : null}
               </span>
-              {' '}<span className="shop-text">
-                <b>{it.title}</b>
-                {' '}<Sep /><small>{it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? 'שלך' : 'משנה רק את המראה'}</small>
-              </span>
+              {' '}{(() => { const sub = it.kind === 'freeze' ? `שומרת על הרצף ביום שלא הספקת שיעור. יש לך ${w.freezes} מתוך ${FREEZE_MAX}.` : has ? 'שלך' : 'משנה רק את המראה'; return (
+                <Said className="shop-text" text={joinText([it.title, sub], '. ')}>
+                  <b>{it.title}</b>
+                  {' '}<small>{sub}</small>
+                </Said>) })()}
               {' '}{has
                 ? (worn ? <span className="shop-tag">בשימוש</span> : <button className="big-btn secondary shop-btn" onClick={() => { if (it.kind !== 'freeze') onWear({ ...j.look, [it.kind]: it.value }) }}>ללבוש</button>)
                 : <button className="big-btn shop-btn" disabled={short || full} onClick={() => onBuy(it.id)} aria-label={`לקנות ${it.title} ב־${it.price} צ׳יפים`}>

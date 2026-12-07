@@ -2964,4 +2964,74 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---- round 11 (P0): an unreadable save never stops the start ----
+{
+  const { migrateStorage } = await import('/tmp/pokertest/boot.js')
+  const mem = init => { const m = new Map(Object.entries(init)); return { m, getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } }
+  t('round 11: storage check — bad JSON is backed up and dropped, wrong types repaired, good saves untouched', () => {
+    const good = JSON.stringify({ xp: 60, hearts: 4, doneNodes: ['select-1'], lessonDays: ['2026-12-06'], reinforce: {} })
+    const s = mem({ 'poker-coach-game-v1': '{"xp":"lots","doneNodes":5,"hearts":3}', 'poker-coach-journey-v1': '[1,2', 'poker-coach-prefs-v1': '{"level":"some","termsSeen":7}', 'poker-coach-trainer-v1': '{}' })
+    const r = migrateStorage(s)
+    assert.deepEqual(JSON.parse(s.getItem('poker-coach-game-v1')), { hearts: 3 })
+    assert.equal(s.getItem('poker-coach-game-v1.backup'), '{"xp":"lots","doneNodes":5,"hearts":3}')
+    assert.equal(s.getItem('poker-coach-journey-v1'), null); assert.equal(s.getItem('poker-coach-journey-v1.backup'), '[1,2')
+    assert.deepEqual(JSON.parse(s.getItem('poker-coach-prefs-v1')), { level: 'some' })
+    assert.deepEqual(r.dropped, ['poker-coach-journey-v1']); assert.deepEqual(r.repaired.sort(), ['poker-coach-game-v1', 'poker-coach-prefs-v1'])
+    assert.equal(s.getItem('poker-coach-trainer-v1.backup'), null)
+    const s2 = mem({ 'poker-coach-game-v1': good, 'poker-coach-game-v1.backup': 'older' })
+    assert.deepEqual(migrateStorage(s2), { checked: 1, repaired: [], dropped: [] }); assert.equal(s2.getItem('poker-coach-game-v1'), good)
+    // a storage that throws on every call: no throw out of the check
+    const bad = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') }, removeItem: () => {} }
+    assert.doesNotThrow(() => migrateStorage(bad))
+  })
+  const { autoReloadUsed } = await import('/tmp/pokertest/safeLoad.js')
+  t('round 11: one reload counter — no sessionStorage (Node) means "not used", never a throw', () => {
+    assert.equal(autoReloadUsed(), false)
+  })
+}
+
+// ---- round 11 (item 7): the pot paid = the pot, in whole small-blind units, shekels never "₪18.9" ----
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js')
+  t('round 11: 3000 simulated table hands — chips conserved, paid = pot, multiples of 5, ₪ with 0 or 2 decimals', () => {
+    let h = null, checked = 0
+    for (let hand = 1; hand <= 3000; hand++) {
+      const stacks = h ? h.seats.map(s => (s.stack < 10 ? 500 : s.stack)) : [500, 500, 500, 500, 500]
+      const total = stacks.reduce((a, b) => a + b, 0)
+      h = TE.newHand(h, stacks, h ? (h.button + 1) % 5 : 0, hand); h.banked = 0
+      for (let g = 0; g < 100 && h.toAct !== null && !['done', 'showdown'].includes(h.street); g++) h = TE.applyAction(h, h.toAct, TE.botDecide(h, h.toAct))
+      assert.ok(['done', 'showdown'].includes(h.street), `hand ${hand} ends`)
+      const after = h.seats.reduce((a, s) => a + s.stack, 0)
+      assert.equal(after, total, `hand ${hand}: chips conserved (${total} → ${after})`)
+      const paid = (h.potsWon ?? []).reduce((a, p) => a + p.amount, 0)
+      if (h.potsWon?.length) { assert.ok(paid <= h.finalPot, `hand ${hand}: paid ${paid} ≤ pot ${h.finalPot}`); checked++ }
+      for (const s of h.seats) assert.equal(s.stack % 5, 0, `hand ${hand}: stack ${s.stack} in units of 5`)
+      for (const m of (h.result ?? '').matchAll(/₪⁠?(\d+(?:\.\d+)?)/g)) assert.match(m[1], /^\d+(\.\d\d)?$/, `hand ${hand}: "${h.result}"`)
+      const pm = (h.result ?? '').match(/(\d+) צ׳יפים/)
+      if (pm && h.finalPot !== undefined) assert.ok(Number(pm[1]) <= h.finalPot, `hand ${hand}: the line's ${pm[1]} ≤ the pot ${h.finalPot}`)
+    }
+    assert.ok(checked > 1000)
+  })
+}
+
+{
+  const hb = await import('/tmp/pokertest/hebrew.js')
+  const { S: SS } = await import('/tmp/pokertest/strings.js')
+  t('round 11 (item 11): one join function — no glued text in the cases from the report, and none in any UI string', () => {
+    assert.equal(hb.joinText(['227 XP', 'מתחיל']), '227 XP · מתחיל')
+    assert.equal(hb.joinText(['הקפאת רצף', 'שומרת על הרצף ליום אחד'], '. '), 'הקפאת רצף. שומרת על הרצף ליום אחד')
+    assert.equal(hb.joinText(['הישג חדש!', 'השיעור הראשון']), 'הישג חדש! השיעור הראשון')
+    assert.equal(hb.joinText(['משימה הושלמה', null, '', false, 'לשחק יד מלאה']), 'משימה הושלמה · לשחק יד מלאה')
+    assert.equal(hb.joinText(['5 XP מהיד הזאת.', 'ירד לב אחד.'], ' '), '5 XP מהיד הזאת. ירד לב אחד.')
+    assert.equal(hb.labelText('קיפול:', 'לפני הפלופ'), 'קיפול: לפני הפלופ')
+    for (const bad of ['לא כל יד משחקים0/8 יושבות', 'קיפוללפני הפלופ'.replace('לל', 'ל:ל'), 'העלאה ל־₪3לפני הפלופ', '227צ׳יפים', 'הקפאת רצף.שומרת', 'הישג חדש!השיעור הראשון', 'משימה הושלמהלשחק יד מלאה', 'מהיד הזאתירדו 1 לב'.replace('זאתי', 'זאת.י')])
+      assert.ok(hb.glueIn(bad), `glueIn should catch: ${bad}`)
+    for (const ok of ['227 XP · מתחיל', 'העלאה ל־₪3 לפני הפלופ', '0/8 יושבות', 'הישג חדש! השיעור הראשון', 'הפלופ: A♥ 8♦ 3♣.', '50 הימורי חובה גדולים (50BB)'])
+      assert.equal(hb.glueIn(ok), null, ok)
+    const walk = (o, path, out) => { if (typeof o === 'string') out.push([path, o]); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${path}.${k}`, out); return out }
+    const glued = walk(SS, 'S', []).filter(([, v]) => hb.glueIn(v)).map(([k, v]) => `${k}: ${hb.glueIn(v)}`)
+    assert.deepEqual(glued, [])
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

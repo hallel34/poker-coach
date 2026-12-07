@@ -73,6 +73,13 @@ export function masteryPct(p: TrainerProgress, idea: IdeaId): number {
   return Math.round((done / types.length) * 100)
 }
 
+// Round 11 (item 8): "0% מהנקודות יושבות" after 8 out of 8 looked broken. A point sits after right
+// answers on two different days, so a perfect first session is 0% settled — but its points are on the
+// way: right in a row today, waiting for one more day. Counted here, so the screen can say so.
+export function onTheWay(p: TrainerProgress, idea: IdeaId): number {
+  return spotTypesOfIdea(idea).filter(t => { const sp = spotOf(p, idea, t); return !isSettled(sp) && (sp?.streak ?? 0) >= SETTLE_STREAK }).length
+}
+
 function shuffleWith<T>(arr: T[], rng: () => number): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {

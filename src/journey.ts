@@ -349,7 +349,11 @@ export function masteredCount(tp: TrainerProgress): { done: number; total: numbe
 // Round 10: the starting rank follows what the player said in onboarding ("משחק באופן קבוע" is not
 // "מתחיל"); settled points only move it up from there.
 export const LEVEL_FLOOR: Record<string, number> = { new: 0, some: 1, regular: 2 }
-export function rankOf(tp: TrainerProgress, level?: string | null): { title: string; next: { min: number; title: string } | null; done: number; total: number; idx: number; fromLevel: boolean } {
+// Round 11 (item 4): THE one source of the player's rank title — the profile header, the home card and
+// the ladder's "current" step all read this. `earned` = the step reached by settled points alone; steps
+// above it up to `idx` were reached by the level chosen at the start (the ladder says so instead of a
+// points number, so "שחקן מחושב" never sits next to "0 נקודות").
+export function rankOf(tp: TrainerProgress, level?: string | null): { title: string; next: { min: number; title: string } | null; done: number; total: number; idx: number; earned: number; fromLevel: boolean } {
   const { done, total } = masteredCount(tp)
   let earned = 0
   RANKS.forEach((r, i) => { if (done >= r.min) earned = i })
@@ -358,7 +362,7 @@ export function rankOf(tp: TrainerProgress, level?: string | null): { title: str
   const cur = RANKS[idx]
   const next = RANKS[idx + 1] ?? null
   const master = done === total && total > 0
-  return { title: master ? 'מאסטר PokerBear' : cur.title, next: master ? null : next, done, total, idx, fromLevel: floor > earned }
+  return { title: master ? 'מאסטר PokerBear' : cur.title, next: master ? null : next, done, total, idx: master ? RANKS.length : idx, earned, fromLevel: floor > earned }
 }
 
 // ---------------- personalised: "what to improve today" ----------------

@@ -26,6 +26,7 @@ import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
 import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, localNickname, currentBotNames, setSittingOut } from './tableEngine'
 import { Sep } from './Stat'
+import { recordError } from './safeLoad'
 
 
 function CardView({ c, small }: { c: CardT; small?: boolean }) {
@@ -402,30 +403,35 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     }
     return estimateOuts([a, b], h.board).outs > 0 && h.board.length < 5 ? 'draws' : weakAce ? 'weakace' : 'reads'
   }
+  // Round 11 (item 2): "צ׳ק" did not move the hand on the tester's phone. Whatever the cause, a tap must
+  // always play the move: everything around it (the coach line, the leak tally, the profile, the smart
+  // rules, a ladder match) runs inside try — if one of them throws on this device's data, the error is
+  // kept for "המשחק שלי" and the move is still applied. Before, one exception there swallowed the tap.
   const act = (kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', amount?: number) => {
     setSizer(null)
     heroAt.current = Date.now() // round 9: the bots' wait is counted from this tap
-    const line = coachFor(kind, kind === 'raise' ? amount : undefined)
+    const guard = <T,>(what: string, f: () => T, fallback: T): T => { try { return f() } catch (e) { recordError(e, `table ${kind}: ${what}`); console.error('[table]', what, e); return fallback } }
+    const line = guard('coach', () => coachFor(kind, kind === 'raise' ? amount : undefined), '')
     // Session leak tally: classify the decision BEFORE it is applied.
-    const leak = classifyLeak(decisionInput(), kind)
+    const leak = guard('leak', () => classifyLeak(decisionInput(), kind), null)
     if (leak) setLeaks(prev => ({ ...prev, [leak]: (prev[leak] ?? 0) + 1 }))
     // round 8: every table decision counts in the profile. Preflop: the coach's mark (✗ = mistake;
     // ✓ and "אפשרי, אבל…" are not). After the flop: the same leak tally the session summary uses.
-    onDecision?.(line ? !line.startsWith('✗') : !leak, decisionIdea(kind))
+    guard('profile', () => onDecision?.(line ? !line.startsWith('✗') : !leak, decisionIdea(kind)), undefined)
     const postLine = leak && h.street !== 'preflop' && !h.postMistake ? LEAK_TAKEAWAY[leak] : undefined
     // the smart rules this decision touches (coachEngine.ts): one bubble a hand, ≤ 2 rules in the summary
-    const hits = h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river' ? ruleHits(ruleSpot(kind, amount)) : []
-    if (match && hero.hole) {
-      const made = h.board.length ? madeHandInfo(hero.hole, h.board) : { cat: 0, topPair: false }
+    const hits = guard('rules', () => (h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river' ? ruleHits(ruleSpot(kind, amount)) : []), [] as ReturnType<typeof ruleHits>)
+    if (match && hero.hole) guard('match', () => {
+      const made = h.board.length ? madeHandInfo(hero.hole!, h.board) : { cat: 0, topPair: false }
       const vi = h.seats.findIndex(x => x.name === match.villain)
       const bettor = h.seats.find(x => !x.isHero && !x.folded && h.currentBet > 0 && x.cRound === h.currentBet)
       match.onDecision({
         street: h.street as MatchSpot['street'], kind, cat: made.cat, topPair: !!made.topPair,
-        outs: h.board.length >= 3 && h.board.length < 5 ? estimateOuts(hero.hole, h.board).outs : 0,
+        outs: h.board.length >= 3 && h.board.length < 5 ? estimateOuts(hero.hole!, h.board).outs : 0,
         facing: toCall > 0, vsChar: !!bettor && bettor.name === match.villain, charIn: vi > 0 && !h.seats[vi].folded,
         leak: !!leak, mistake: hits.some(x => x.kind === 'mistake') || line.startsWith('✗'),
       })
-    }
+    }, undefined)
     setH(prev => {
       if (!prev) return prev
       const next = applyAction(prev, 0, kind, line || undefined, postLine, amount)
@@ -598,7 +604,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         })}
 
         {/* you: cards above, your plate below (never overlapping), chips beside it */}
-        <div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
+        <Sep /><div className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
           {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
           <div className="gt-hero-cards" dir="ltr">
             {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}

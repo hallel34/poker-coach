@@ -4,7 +4,7 @@
 // A screen boundary resets when the screen changes (resetKey).
 import { Component } from 'react'
 import type { ReactNode, ErrorInfo } from 'react'
-import { recordError, isChunkError, hardReload } from './safeLoad'
+import { recordError, isChunkError, hardReload, autoReload } from './safeLoad'
 
 interface Props { children: ReactNode; onHome?: () => void; resetKey?: string; full?: boolean }
 interface State { error: unknown; key?: string }
@@ -18,8 +18,8 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown, info: ErrorInfo) {
     recordError(error, `render${info.componentStack ? `: ${info.componentStack.split('\n').filter(Boolean)[0]?.trim()}` : ''}`)
     console.error('[PokerBear] screen error', error)
-    // round 10: files of two builds mixed → clear the service worker + caches and reload, once
-    if (isChunkError(error)) void hardReload()
+    // files of two builds mixed → clear the service worker + caches and reload (one automatic reload per build per tab)
+    if (isChunkError(error)) void autoReload('render-chunk', { clear: true })
   }
   render() {
     if (!this.state.error) return this.props.children
