@@ -238,7 +238,7 @@ try {
       for (let i = 0; i < 30 && !(await q.locator('.ex-screen.end').count()); i++) {
         const t = await q.evaluate(() => window.__pbEx?.type)
         await q.waitForTimeout(250); for (const g of await q.evaluate(glueScan)) all.set(g, t)
-        if (t === 'spot-mistake') { await q.waitForTimeout(3500); for (const g of await q.evaluate(glueScan)) all.set(g, t) }
+        if (t === 'spot-mistake') { await q.waitForTimeout(1700); /* round 13 addendum: the replays are shorter (no repeated intro lines) — scan one more line, before it ends */ for (const g of await q.evaluate(glueScan)) all.set(g, t) }
         await answer(q, i % 3 !== 1)
         await q.locator('.ex-main').click(); await q.locator('.ex-sheet').waitFor(); await q.locator('.ex-why-btn').click().catch(() => {})
         for (const g of await q.evaluate(glueScan)) all.set(g, `${t} sheet`)
