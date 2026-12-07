@@ -102,7 +102,7 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
   gentleSizing?: boolean // round 6: no longer used — one heart rule (heartPolicy.ts)
   exercises?: Exercise[] // tests / special lessons
 }) {
-  const plan = useMemo(() => exercises ?? buildLesson(node.idea!, node.types ?? [], Date.now()), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => exercises ?? buildLesson(node.idea!, node.types ?? [], Date.now(), node.part), []) // eslint-disable-line react-hooks/exhaustive-deps
   const [s, setS] = useState<Session>(() => startSession(plan))
   const [value, setValue] = useState<unknown>(null)
   const [verdict, setVerdict] = useState<Verdict | null>(null)

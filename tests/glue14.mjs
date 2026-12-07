@@ -83,7 +83,8 @@ export async function axBorderGlue(page) {
         // a block is read on its own: the text before it and the text after it are not joined across it
         unit.push('\n')
         u = []; units.push({ role, parts: u })
-        const named = n.name?.sources?.some(s => s.type === 'attribute' && s.attribute === 'aria-label' && s.value)
+        // a control is read by its computed name (Chrome puts a space between its block-level parts)
+        const named = n.name?.sources?.some(s => s.type === 'attribute' && s.attribute === 'aria-label' && s.value) || (/^(button|link|radio|checkbox|tab|option|menuitem)$/.test(role) && n.name?.value)
         if (named) { u.push(n.name.value); unit.push('\n'); return }
         for (const c of n.childIds ?? []) walk(byId.get(c), u)
         unit.push('\n'); return

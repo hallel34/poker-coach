@@ -362,7 +362,8 @@ t('whole-app copy lint: banned jargon absent from lessons, glossary, quizzes, ex
   const srcDir = new URL('../src/', import.meta.url)
   for (const f of readdirSync(srcDir)) {
     if (!/\.tsx?$/.test(f)) continue
-    const text = readFileSync(new URL(f, srcDir), 'utf8')
+    // final round (user's own wording for a board pair at showdown): "זוג X על הלוח, קיקר Y" — that line only
+    const text = readFileSync(new URL(f, srcDir), 'utf8').replace(/על הלוח(?: \([^)]*\))?, קיקר \$\{kick\}/g, '')
     for (const b of BANNED_ALL) assert.ok(!text.includes(b), `src/${f} contains banned phrase "${b}"`)
   }
 })
@@ -3336,13 +3337,14 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     }
     assert.equal(T13.entriesLine(3), 'כמה כניסות קנית הערב: 3 מתוך 3 · בערב אמיתי זה סוף התקציב')
   })
-  t('round 13 addendum (item 6): the limp lesson — "עם מלך ו־9 לא באותו צבע: או שמעלים ל־40 צ׳יפים (₪4), או שמקפלים. להשלים ל־10 … זה לוותר על ההובלה…"', () => {
+  t('final round (wording): the limp lesson — one colon (after "מאמן"), "עם מלך ו־9 לא באותו צבע יש שתי אפשרויות טובות. להעלות ל־40 צ׳יפים (₪4), או לקפל."', () => {
     const src = FS13.readFileSync(new URL('../src/Table.tsx', import.meta.url), 'utf8')
     assert.ok(!/לא נכנסים ככה — עם \$\{plain\} או שמעלים/.test(src), 'the old run-on sentence is gone')
-    const line = src.match(/`✗ מאמן: עם \$\{plain\.replace\(', ', ' '\)\}: או שמעלים ל־\$\{chipsAt\(30 \+ 10 \* limpers\)\}, או שמקפלים\. להשלים ל־10 צ׳יפים \(₪1\) זה לוותר על ההובלה ולהזמין את כולם פנימה\.`/)
-    assert.ok(line, 'the new sentence: a colon after the hand, a comma between the two choices, a full stop before the completion')
-    const plain = 'מלך ו־9, לא באותו צבע'
-    assert.equal(`עם ${plain.replace(', ', ' ')}:`, 'עם מלך ו־9 לא באותו צבע:')
+    assert.ok(!/\$\{plain\.replace\(', ', ' '\)\}: או שמעלים/.test(src), 'no second colon after the hand')
+    const line = src.match(/`✗ מאמן: עם \$\{plain\.replace\(', ', ' '\)\} יש שתי אפשרויות טובות\. להעלות ל־\$\{chipsAt\(30 \+ 10 \* limpers\)\}, או לקפל\. להשלים ל־10 צ׳יפים \(₪1\) זה לוותר על ההובלה ולהזמין את כולם פנימה\.`/)
+    assert.ok(line, 'the new sentence')
+    const hs = FS13.readFileSync(new URL('../src/hands-raise.ts', import.meta.url), 'utf8')
+    assert.equal((hs.match(/יש לך אס ומלכה/g) ?? []).length, 1, '"יש לך אס ומלכה" is said once in the hand')
   })
   const GEN13 = await import('/tmp/pokertest/exercises/gen.js')
   const EXM13 = await import('/tmp/pokertest/exercises/model.js')
@@ -3445,6 +3447,47 @@ t('a passed skip check settles every point of the idea (the banner counts them),
       if (GEN14.kickerLine(sa, sb, N)) { seen++; assert.ok(ex.explanation.point.includes('גבוה מזה של'), ex.explanation.point) }
     }
     assert.ok(seen > 50, `kicker deals seen: ${seen}`)
+  })
+}
+
+// ---------- final round ----------
+{
+  const SS = await import('/tmp/pokertest/safeStore.js')
+  const BOOT = await import('/tmp/pokertest/boot.js').catch(() => null)
+  const PLAN = await import('/tmp/pokertest/exercises/plan.js')
+  const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m } }
+  t('final round (P0): an empty save never replaces progress — the key or its .backup copy; a real save does', () => {
+    const st = mem({ 'poker-coach-game-v1': JSON.stringify({ xp: 120, doneNodes: ['select-1'] }) })
+    assert.equal(SS.guardedSet('poker-coach-game-v1', JSON.stringify({ xp: 0, doneNodes: [] }), st), false)
+    assert.equal(JSON.parse(st.getItem('poker-coach-game-v1')).xp, 120)
+    assert.equal(SS.guardedSet('poker-coach-game-v1', JSON.stringify({ xp: 130, doneNodes: ['select-1'] }), st), true)
+    const st2 = mem({ 'poker-coach-journey-v1.backup': JSON.stringify({ counters: { lessons: 2 }, days: { a: 1 } }) })
+    assert.equal(SS.guardedSet('poker-coach-journey-v1', JSON.stringify({ counters: { lessons: 0 }, days: {} }), st2), false, 'the old (backup) key counts too')
+    const st3 = mem()
+    assert.equal(SS.guardedSet('poker-coach-game-v1', JSON.stringify({ xp: 0 }), st3), true, 'a first save on a new device is written')
+    assert.equal(SS.guardedSet('poker-coach-prefs-v1', '{}', st), true, 'other keys are not guarded')
+  })
+  t('final round (P0): the schema version is stamped once and never lowered', () => {
+    const st = mem()
+    SS.stampSchema(st); assert.equal(st.getItem(SS.SCHEMA_KEY), String(SS.SCHEMA_VERSION))
+    st.setItem(SS.SCHEMA_KEY, '9'); SS.stampSchema(st); assert.equal(st.getItem(SS.SCHEMA_KEY), '9')
+  })
+  t('final round (P0): migrate never loses a value — the original is kept before any change, a second copy gets its own name', () => {
+    if (!BOOT?.migrateStorage) return
+    const st = mem({ 'poker-coach-game-v1': '{broken', 'poker-coach-game-v1.backup': '{"xp":5}' })
+    BOOT.migrateStorage(st)
+    const kept = [...st.m.keys()].filter(k => k.startsWith('poker-coach-game-v1.backup'))
+    assert.ok(kept.length >= 2, `copies: ${kept}`)
+    assert.ok(kept.some(k => st.getItem(k) === '{broken'), 'the broken original is kept')
+    assert.equal(st.getItem('poker-coach-game-v1.backup'), '{"xp":5}', 'the first copy is not replaced')
+  })
+  t('final round (P1): "עצור!" (the hand replay) is in every second lesson of an idea, still 12 exercises', () => {
+    for (const idea of Object.keys(PLAN.LESSON_MIX)) {
+      const l = PLAN.buildLesson(idea, [], 77, 2)
+      assert.ok(l.some(e => e.type === 'spot-mistake'), `${idea} part 2`)
+      assert.equal(Object.values(PLAN.mixFor(idea, 2)).reduce((a, b) => a + b, 0), Object.values(PLAN.LESSON_MIX[idea]).reduce((a, b) => a + b, 0))
+    }
+    assert.ok(!PLAN.buildLesson('select', [], 77, 1).some(e => e.type === 'spot-mistake'), 'lesson 1 stays as it was')
   })
 }
 

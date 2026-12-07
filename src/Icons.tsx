@@ -67,8 +67,8 @@ export function MarkText({ text }: { text: string }) {
   // round 14 (item 4): "לא נכון מאמן: חבל" — the icon's name and the line were read as one. A full stop
   // between them; and when the line already says it ("✓ נכון.", "✗ לא הפעם") the icon is not read at all
   const said = ok ? /^נכון/.test(rest) : /^לא /.test(rest)
-  const icon = <span className={`mark-ic ${ok ? 'ok' : 'no'}`} {...(said ? { 'aria-hidden': true } : { role: 'img', 'aria-label': ok ? 'נכון' : 'לא נכון' })}>{ok ? <IconCheck size={14} /> : <IconX size={14} />}</span>
-  return <>{icon}{!said && <span className="sr-only">.{'\u00a0'}</span>}{' '}{rest}</>
+  const icon = <span className={`mark-ic ${ok ? 'ok' : 'no'}`} {...(said ? { 'aria-hidden': true } : { role: 'img', 'aria-label': ok ? 'נכון.' : 'לא נכון.' })}>{ok ? <IconCheck size={14} /> : <IconX size={14} />}</span>
+  return <>{icon}{' '}{rest}</>
 }
 // RTL: "forward" points left
 export const IconChevron = ({ size = 18, className }: P) => (

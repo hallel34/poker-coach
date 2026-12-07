@@ -200,12 +200,12 @@ export function RangesPage() {
           </button>
         ))}
       </div>
-      {' '}<div className="range-legend" aria-label="מקרא">
-        <span><i className="lg-in" aria-hidden="true" />פותחים</span>
-        {' '}<span><i className="lg-out" aria-hidden="true" />מקפלים</span>
-        {' '}<span><i className="lg-pair" aria-hidden="true" />זוג (מסגרת זהובה)</span>
+      {' '}<div className="range-legend" role="list" aria-label="מקרא">
+        <span role="listitem"><i className="lg-in" aria-hidden="true" />פותחים</span>
+        {' '}<span role="listitem"><i className="lg-out" aria-hidden="true" />מקפלים</span>
+        {' '}<span role="listitem"><i className="lg-pair" aria-hidden="true" />זוג (מסגרת זהובה)</span>
       </div>
-      {' '}<div className="grid13">
+      {' '}<div className="grid13" role="list" aria-label="טבלת הידיים">
         {ranks.map(r1 => ranks.map(r2 => {
           const cls = r1 === r2
             ? RANK_CHARS[r1 - 2] + RANK_CHARS[r2 - 2]
@@ -213,7 +213,7 @@ export function RangesPage() {
               ? RANK_CHARS[r1 - 2] + RANK_CHARS[r2 - 2] + 's'
               : RANK_CHARS[r2 - 2] + RANK_CHARS[r1 - 2] + 'o'
           const inn = inOpenRange(cls, pos)
-          return <div key={cls} className={`cell${inn ? ' in' : ''}${r1 === r2 ? ' pair' : ''}`}>{classDisplay(cls)}</div>
+          return <div key={cls} role="listitem" aria-label={`${classDisplay(cls)}: ${inn ? 'פותחים' : 'מקפלים'}`} className={`cell${inn ? ' in' : ''}${r1 === r2 ? ' pair' : ''}`}>{classDisplay(cls)}</div>
         }))}
       </div>
       {' '}<div className="lesson" style={{ marginTop: 14 }}>

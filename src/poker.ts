@@ -341,7 +341,7 @@ export function describeHeroHand(hole: CardT[], board: CardT[]): string {
   return describeScore(sc, hole, board)
 }
 // Final round (P0): the hand name in the showdown log / badges for ANY player. A pair that sits on the board
-// belongs to everyone, so it is "זוג X על הלוח, קיקר Y" (Y = the player's own high card), never "עם זוג X".
+// belongs to everyone, so it is named "on the board" plus the player's own high card, never "עם זוג X".
 export function playedHand(hole: CardT[], board: CardT[]): string {
   const sc = evaluate7([...hole, ...board])
   const mine = (r: number) => hole.some(c => c.r === r)

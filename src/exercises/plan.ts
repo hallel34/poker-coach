@@ -17,9 +17,15 @@ export const LESSON_MIX: Record<IdeaId, Mix> = {
 }
 export const LESSON_SIZE = 12
 
-export function buildLesson(idea: IdeaId, types: string[], seed: number = Date.now()): Exercise[] {
+// final round (P1): from an idea's second lesson on, the hand replay ("עצור!") is in every lesson —
+// it takes the place of one decision when the idea's mix has none
+export function mixFor(idea: IdeaId, part = 1): Mix {
+  const m = LESSON_MIX[idea]
+  return part >= 2 && !m['spot-mistake'] ? { ...m, decision: (m.decision ?? 1) - 1, 'spot-mistake': 1 } : m
+}
+export function buildLesson(idea: IdeaId, types: string[], seed: number = Date.now(), part = 1): Exercise[] {
   const rng = rngFrom(seed)
-  const mix = LESSON_MIX[idea]
+  const mix = mixFor(idea, part)
   const out: Exercise[] = []
   const usedSpots: string[] = []
   const spot = (e: Exercise) => { const id = (e.payload as { spotId?: string }).spotId; if (id) usedSpots.push(id); return e }

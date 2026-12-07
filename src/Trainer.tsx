@@ -132,9 +132,9 @@ export default function Trainer({ idea, progress, onSave, onBack, focusTypes, en
 function DrillFelt({ hero, board, pot, cost }: { hero: CardT[]; board: CardT[]; pot: number; cost?: number }) {
   return (
     <div className="drill-felt">
-      <div className="pot-line">בקופה: {fmtILS(pot)}{cost ? ` · כדי להישאר ביד: ${fmtILS(cost)}` : ''}</div>
-      {' '}{board.length > 0 && <div className="df-row"><span className="df-label">על הלוח</span>{' '}<span className="df-cards">{board.map((c, k) => <CardView key={k} c={c} />)}</span></div>}
-      <div className="df-row"><span className="df-label">היד שלך</span>{' '}<span className="df-cards hero">{hero.map((c, k) => <CardView key={k} c={c} />)}</span></div>
+      <div className="pot-line" role="paragraph">בקופה: {fmtILS(pot)}{cost ? ` · כדי להישאר ביד: ${fmtILS(cost)}` : ''}</div>
+      {' '}{board.length > 0 && <div className="df-row" role="paragraph"><span className="df-label">על הלוח<Sep t=": " /></span>{' '}<span className="df-cards">{board.map((c, k) => <CardView key={k} c={c} />)}</span></div>}
+      <div className="df-row" role="paragraph"><span className="df-label">היד שלך<Sep t=": " /></span>{' '}<span className="df-cards hero">{hero.map((c, k) => <CardView key={k} c={c} />)}</span></div>
     </div>
   )
 }

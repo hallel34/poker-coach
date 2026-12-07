@@ -319,7 +319,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         if (why === 'late') return `• מאמן: אפשרי, אבל… ${many} ואתה מדבר מאוחר, אז השלמה עם ${plain} זולה ומחכה לפגיעה גדולה.${inOpenRange(cls, heroPos) ? ` מהמקום הזה אפשר גם להעלות ל־${chipsAt(30 + 10 * limpers)} ולקחת את ההובלה.` : ''}`
         if (why === 'pairs') return `• מאמן: אפשרי, אבל… ${many}, אז זוג קטן נכנס במחיר נמוך ומחכה לשלישייה. אם היא לא מגיעה בפלופ, משחררים.`
         // round 13 addendum (item 6): "עם מלך ו־9, לא באותו צבע או שמעלים…" read as one clause — the hand ends on a colon now
-        return `✗ מאמן: עם ${plain.replace(', ', ' ')}: או שמעלים ל־${chipsAt(30 + 10 * limpers)}, או שמקפלים. להשלים ל־10 צ׳יפים (₪1) זה לוותר על ההובלה ולהזמין את כולם פנימה.`
+        // final round: one colon only (after "מאמן"), and the hand is said once — "עם מלך ו־9 לא באותו צבע יש שתי אפשרויות טובות"
+        return `✗ מאמן: עם ${plain.replace(', ', ' ')} יש שתי אפשרויות טובות. להעלות ל־${chipsAt(30 + 10 * limpers)}, או לקפל. להשלים ל־10 צ׳יפים (₪1) זה לוותר על ההובלה ולהזמין את כולם פנימה.`
       }
       if (kind === 'check') return inR
         ? `✗ מאמן: פספסת הזדמנות — ${plain} שווה העלאה ל־30 צ׳יפים (₪3) מהמקום הזה, וצ׳ק מוותר על ההובלה בחינם.`

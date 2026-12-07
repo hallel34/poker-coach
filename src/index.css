@@ -732,7 +732,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 .term { color: var(--gold-hi); }
 .term-pop { background: linear-gradient(180deg, var(--surface-3), var(--surface)); border-top: 1px solid var(--gold-deep); }
 .term-pop-backdrop { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-.foot::before { content: '♠ ♥ ♣ ♦'; display: block; letter-spacing: .6em; color: var(--gold-deep); font-size: 12px; margin-bottom: 8px; }
+.foot::before { content: '♠ ♥ ♣ ♦' / ''; display: block; letter-spacing: .6em; color: var(--gold-deep); font-size: 12px; margin-bottom: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   .pnode.current, .big-btn::after, .pcard, .opt-btn.correct, .opt-btn.wrong, .feedback, .hand-result, .xp-big, .pause-screen, .chip-emblem { animation: none !important; }
@@ -1755,7 +1755,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
 /* round 14 (item 4): the separator between two texts (Sep). .sr-only is position:absolute → a block, so a copy
    (innerText) put it on its own line and a flattened copy read "ערב שישי , שישה". An inline-block that is
    clipped to nothing stays on the line of the word before it, and screen readers still read it. */
-.sep-i { display: inline-block; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; border: 0; vertical-align: baseline; }
+.sep-i { display: inline; font-size: 0; line-height: 0; letter-spacing: 0; white-space: nowrap; padding: 0; border: 0; }
 /* minimum 12px text */
 .stat-sub, .rec-tag, .node-reward, .felt-label, .seat-caption, .gt-badge, .ot-pct, .gt-plate .st,
 .cw-acc, .cw-label, .ach-desc, .ach-xp, .bet-amt, .q-side, .hc-how, .profile-note, .cb-legend { font-size: max(12px, 1em); }
@@ -2411,7 +2411,9 @@ button.hs-pill { font: inherit; color: inherit; cursor: pointer; }
 .gt-center .pot-line.won { flex-direction: column; align-items: center; white-space: normal; text-align: center; max-width: calc(100vw - 24px); border-radius: 14px; gap: 2px; }
 .gt-center .pot-line.won .pot-part { display: block; }
 /* round 13 addendum (item 4): at the table a note sits at the bottom, over the action panel — never over the seats and the pot */
-.celebrate-wrap.at-table { top: auto; bottom: calc(env(safe-area-inset-bottom) + 150px); }
+/* final round (P1): at the table the note sits in the top corner (2.5 s) — never over the action buttons */
+.celebrate-wrap.at-table { top: calc(env(safe-area-inset-top) + 6px); bottom: auto; justify-content: flex-start; padding: 0 8px; }
+.celebrate-wrap.at-table .celebrate { width: min(300px, 78vw); padding: 8px 10px; gap: 8px; font-size: 14px; }
 /* round 5: every button answers the first tap (no double-tap-zoom wait on phones) */
 button, [role="button"] { touch-action: manipulation; }
 .friday-entry { margin: 12px 0; background: var(--surface); border: 1px solid var(--hair) !important; border-radius: var(--r-lg); color: var(--text); min-height: 56px; }

@@ -90,7 +90,7 @@ export function PlayerHeader({ game, tp, j, onProfile }: { game: GameState; tp: 
         {' '}<Said as="div" className="stat-pill" title="נקודות ניסיון" text={joinText([`${game.xp} XP`, lvl.level.title])}>
           <IconBolt size={18} className="ic-xp" /><b className={game.xp >= 10000 ? "xp-long" : undefined}><CountUp value={game.xp} />{" "}{' '}<small className="stat-unit">XP</small></b>{' '}<span className="stat-sub">{lvl.level.title}</span>
         </Said>
-        {' '}<div className="stat-pill hearts-pill" title="לבבות — לב חדש כל 30 דקות, ומלא בכל יום חדש">
+        {' '}<div className="stat-pill hearts-pill" role="group" aria-label={N.heart(game.hearts)} title="לבבות — לב חדש כל 30 דקות, ומלא בכל יום חדש">
           <IconHeart size={18} className="ic-heart" /><b aria-hidden="true">{game.hearts}</b>{' '}<span className="stat-sub" aria-hidden="true">לבבות</span>{' '}<span className="sr-only">{N.heart(game.hearts)}</span>
         </div>
       </div>
@@ -128,9 +128,9 @@ export function CoachCard({ j, onDrill, flagged = [], studied }: { j: Journey; o
       <Eyebrow>המאמן של PokerBear</Eyebrow>
       {' '}<h3 className="hc-h"><IconTarget size={18} />מה כדאי לך לשפר היום?</h3>
       {' '}<div className="coach-grid">
-        <div className="cg-item good"><span className="cg-k">החוזקה שלך<Sep t=": " /></span>{' '}<b>{strong ? title(strong.idea) : 'עוד אין רעיון שיושב חזק'}</b>{strong && <><Sep t=" · " />{' '}<span className="cg-v">{strengthLabel(strong.acc!, false)}</span></>}</div>
-        {' '}<div className="cg-item weak"><span className="cg-k">כדאי לחזק<Sep t=": " /></span>{' '}<b>{weak ? title(weak.idea) : 'עוד מוקדם לדעת'}</b>{weak && <><Sep t=" · " />{' '}<span className="cg-v">{strengthLabel(weak.acc!, true)}</span></>}</div>
-        {' '}<div className="cg-item"><span className="cg-k">השבוע מול שבוע שעבר<Sep t=": " /></span>{' '}<b>{trend === null ? 'עוד אין מספיק החלטות' : trend > 0 ? `+${trend}% דיוק` : trend < 0 ? `${trend}% דיוק` : 'אותו דיוק'}</b></div>
+        <div className="cg-item good" role="paragraph"><span className="cg-k">החוזקה שלך<Sep t=": " /></span>{' '}<b>{strong ? title(strong.idea) : 'עוד אין רעיון שיושב חזק'}</b>{strong && <><Sep t=" · " />{' '}<span className="cg-v">{strengthLabel(strong.acc!, false)}</span></>}</div>
+        {' '}<div className="cg-item weak" role="paragraph"><span className="cg-k">כדאי לחזק<Sep t=": " /></span>{' '}<b>{weak ? title(weak.idea) : 'עוד מוקדם לדעת'}</b>{weak && <><Sep t=" · " />{' '}<span className="cg-v">{strengthLabel(weak.acc!, true)}</span></>}</div>
+        {' '}<div className="cg-item" role="paragraph"><span className="cg-k">השבוע מול שבוע שעבר<Sep t=": " /></span>{' '}<b>{trend === null ? 'עוד אין מספיק החלטות' : trend > 0 ? `+${trend}% דיוק` : trend < 0 ? `${trend}% דיוק` : 'אותו דיוק'}</b></div>
       </div>
       {/* round 12 (item 11): a weak 64% right after a 92% lesson — this is the running total */}
       {' '}<p className="hc-how cg-note">האחוזים כאן מצטברים מכל ההחלטות שלך: בשיעורים, בתרגול ובשולחן. לא רק מהשיעור האחרון.</p>
@@ -176,7 +176,7 @@ export function WeeklyCard({ j, onDrill, onShare }: { j: Journey; onDrill: (idea
   return (
     <section className={`home-card weekly-card${w.done ? ' done' : ''}`}>
       <Eyebrow>אתגרי פוקר</Eyebrow>
-      {' '}<div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע</span>{' '}<PlusXp className="wk-xp" n={50} /></div>
+      {' '}<div className="wk-top"><span className="wk-tag"><IconTrophy size={15} />אתגר השבוע<Sep t=" · " /></span>{' '}<PlusXp className="wk-xp" n={50} /></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
       {' '}<p className="hc-sub">לענות נכון על {N.point(w.target)} שונות מהרעיון הזה עד סוף השבוע.</p>
       {' '}<div className="wk-steps" role="img" aria-label={`${w.value} מתוך ${w.target}`}>
@@ -197,7 +197,7 @@ export function DailyCard({ j, onOpen }: { j: Journey; onOpen: () => void }) {
   return (
     <section className={`home-card daily-card${d.done ? ' done' : ''}`}>
       <Eyebrow>אתגרי פוקר</Eyebrow>
-      {' '}<div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום</span>{' '}<PlusXp className="wk-xp" n={DAILY_XP} /></div>
+      {' '}<div className="wk-top"><span className="wk-tag"><IconTarget size={15} />אתגר היום<Sep t=" · " /></span>{' '}<PlusXp className="wk-xp" n={DAILY_XP} /></div>
       {' '}<h3 className="wk-title">{idea.title}</h3>
       {' '}{!d.done && <p className="hc-sub">נקודה אחת, אותה לכולם היום. טעות לא עולה לב.</p>}
       {!d.done && <button className="big-btn secondary daily-go" onClick={onOpen}>לאתגר של היום</button>}
@@ -404,7 +404,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           return (
             <div key={idea.id} className="cb-row" role="listitem">
               <span className="cb-label">{idea.title}{!ideaStarted(game.doneNodes, idea.id) && s.acc !== null && <>{' '}<small className="cg-from">· מהשולחן</small></>}</span>
-              {' '}<span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m}% מהנקודות יושבות${onTheWay(tp, idea.id) > 0 ? `, ${N.point(onTheWay(tp, idea.id))} בדרך` : ''}`}>
+              {' '}<span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m > 0 ? `${m}% מהנקודות יושבות` : 'עוד אין נקודות יושבות'}${onTheWay(tp, idea.id) > 0 ? `, ${N.point(onTheWay(tp, idea.id))} בדרך` : ''}`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 {' '}<span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>

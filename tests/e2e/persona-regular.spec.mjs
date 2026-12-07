@@ -13,7 +13,11 @@ const setMax = sel => p.locator(sel).evaluate(el => { const set = Object.getOwnP
 try {
   await S.step('onboarding as a regular ("משחק באופן קבוע" + ₪100)', async () => {
     await home(p, srv.base)
-    await onboard(p, { level: 2, stake: 100 })
+    await p.locator('.level-opt').nth(2).click(); await p.waitForTimeout(300)
+    assert.ok(await p.locator('.setup-card .skip-btn', { hasText: 'בדיקה קצרה ודילוג' }).isVisible(), '"בדיקה קצרה ודילוג" is offered in onboarding')
+    await shot(p, 'reg-00-stake-skip')
+    await p.locator('.setup-card .stake-opt', { hasText: '₪100' }).first().click()
+    await p.waitForLoadState('networkidle'); await p.waitForTimeout(600)
     await fast()
     // a regular may skip ahead: the short check + skip is offered
     await home(p, srv.base)
@@ -21,7 +25,7 @@ try {
     await shot(p, 'reg-01-path')
   })
 
-  let hands = 0, rebuys = 0, sidePot = false, maxed = 0, entries4 = ''
+  let hands = 0, rebuys = 0, sidePot = false, maxed = 0, entries4 = '', toastChecked = false
   await S.step('30 table hands, 4 rebuys, all-in with unequal stacks → a side pot, the slider at its top', async () => {
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click()
     await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
@@ -30,6 +34,18 @@ try {
     while ((hands < 30 || rebuys < 4 || !sidePot) && hands < 90 && Date.now() - t0 < 240000) {
       await p.waitForTimeout(80)
       await noCrashScreen(p, `table hand ${hands}`)
+      const toast = p.locator('.celebrate-wrap.at-table .celebrate.cel-quest')
+      if (await toast.count() && !toastChecked) {
+        const tb = await toast.boundingBox(), acts = await p.locator('.game-screen .actions').boundingBox().catch(() => null)
+        if (tb) {
+          toastChecked = true
+          assert.ok(tb.y + tb.height < 844 * 0.25, `the toast sits at the top: y=${tb.y}`)
+          if (acts) assert.ok(tb.y + tb.height <= acts.y || tb.y >= acts.y + acts.height, 'the toast is not over the action buttons')
+          await shot(p, 'reg-02b-table-toast')
+          const el = await toast.elementHandle(); const t0 = Date.now(); await p.waitForFunction(e => !e.isConnected, el, { timeout: 4000 })
+          assert.ok(Date.now() - t0 < 3200, 'gone in about 2.5 s')
+        }
+      }
       const rebuy = p.locator('.game-screen .rebuy-btn')
       if (await rebuy.count()) {
         const line = (await p.locator('.rebuy-count').innerText()).trim()
@@ -61,6 +77,7 @@ try {
     assert.equal(entries4, 'כניסה 4 · מעבר לתקציב הערב (3)', `the 4th entry: "${entries4}"`)
     assert.ok(sidePot, 'an all-in with unequal stacks made a side pot')
     assert.ok(maxed > 10, `slider at max ${maxed} times`)
+    assert.ok(toastChecked, 'the chips note showed at the table')
   })
 
   await S.step('the 60-second speed round: ×2 after 3 right in a row, ×3 after 6, and the end screen', async () => {
@@ -70,7 +87,7 @@ try {
     for (let k = 0; k < 9; k++) {
       const ans = await p.evaluate(() => window.__pbSpeedEx.answer)
       await p.locator(`.dc-btn.${ans}`).click(); await p.waitForTimeout(380)
-      mults.push((await p.locator('.speed-mult').innerText()).trim())
+      mults.push((await p.locator('.speed-mult').innerText()).replace(/[\s·\u00a0]+$/, '').trim())
     }
     assert.deepEqual(mults.slice(0, 3), ['×1', '×1', '×2'].map(x => x), `multipliers: ${mults}`)
     assert.equal(mults[5], '×3', `×3 after 6: ${mults}`)

@@ -2,7 +2,7 @@
 // the end screen with the chips breakdown, leaving a lesson with ONE tap, "היום שלי", the profile.
 import assert from 'node:assert/strict'
 import { serve, launch, closeBrowser, phone, suite, onboard, home, shot, noCrashScreen, game, DIST } from './lib.mjs'
-const { playLesson, finishEnd } = await import(new URL('../ex-driver.mjs', import.meta.url).href)
+const { playLesson, finishEnd, step } = await import(new URL('../ex-driver.mjs', import.meta.url).href)
 
 const S = suite('persona-new')
 const srv = await serve(() => DIST, 9101)
@@ -15,6 +15,7 @@ try {
     await shot(p, 'new-01-level-card')
     await p.locator('.level-opt').first().click(); await p.waitForTimeout(300)
     await shot(p, 'new-02-stake-card')
+    assert.equal(await p.locator('.setup-card .skip-btn').count(), 0, 'no "בדיקה קצרה ודילוג" for a beginner')
     await p.locator('.setup-card .stake-opt', { hasText: '100' }).first().click()
     await p.waitForLoadState('networkidle'); await p.waitForTimeout(800)
     assert.equal(await p.locator('.setup-card').count(), 0, 'the onboarding card closed')
@@ -37,6 +38,28 @@ try {
     await finishEnd(p)
     assert.ok((await game(p)).xp > 0, 'XP saved')
     await noCrashScreen(p, 'after lesson 1')
+  })
+  await S.step('lesson 2 has the hand replay "עצור!": an early tap says "עוד לא" and gives nothing away, the right tap works', async () => {
+    await p.locator('.continue-btn').first().click()
+    await p.locator('.ex-screen').waitFor()
+    let seen = false
+    for (let i = 0; i < 40 && !(await p.locator('.ex-screen.end').count()); i++) {
+      if (await p.evaluate(() => window.__pbEx?.type) === 'spot-mistake' && !seen) {
+        seen = true
+        await p.locator('.mk-stop').waitFor()
+        await shot(p, 'new-05b-spot-mistake')
+        const at = await p.evaluate(() => window.__pbEx.payload.lines.findIndex(l => l.mistake))
+        assert.ok(at > 0, 'the mistake is not the first line')
+        await p.locator('.mk-stop').click()
+        await p.locator('.mk-notyet').waitFor({ timeout: 2000 })
+        assert.match(await p.locator('.mk-notyet').innerText(), /^עוד לא/)
+        assert.equal(await p.locator('.mk-lines li.mistake, .mk-lines li.stopped').count(), 0, 'nothing revealed')
+        assert.ok(await p.locator('.mk-stop').isVisible(), 'the replay goes on')
+      }
+      await step(p, true)
+    }
+    assert.ok(seen, 'lesson 2 had a hand replay')
+    await p.locator('.ex-screen.end').waitFor(); await finishEnd(p)
   })
   await S.step('leaving a lesson takes one tap', async () => {
     await p.locator('.continue-btn').first().click()

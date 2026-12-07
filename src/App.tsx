@@ -159,7 +159,7 @@ function LevelCard({ onPick, value = null, goal, onGoal }: { onPick: (l: Level) 
         <span className="ob-goal-q">כמה זמן ביום?</span>
         {' '}{TIME_GOALS.map(g => (
           <button key={g} type="button" role="radio" aria-checked={goal === g} className={`goal-chip${goal === g ? ' on' : ''}`} onClick={() => onGoal(g)}>
-            <b>{g === 'easy' ? 'קל' : g === 'regular' ? 'רגיל' : 'רציני'}</b>{' '}<span>{g === 'easy' ? '5 דק׳' : g === 'regular' ? '10 דק׳' : '20 דק׳'}</span>
+            <b>{g === 'easy' ? 'קל' : g === 'regular' ? 'רגיל' : 'רציני'}</b><Sep t=" · " /><span>{g === 'easy' ? '5 דק׳' : g === 'regular' ? '10 דק׳' : '20 דק׳'}</span>
           </button>
         ))}
       </div>
@@ -416,7 +416,7 @@ function LastErrorBox() {
   )
 }
 
-function SetupCard({ onMore, onBack, onDone, simple = false }: { onMore: () => void; onBack?: () => void; onDone: () => void; simple?: boolean }) {
+function SetupCard({ onMore, onBack, onDone, onSkip, simple = false }: { onMore: () => void; onBack?: () => void; onDone: () => void; onSkip?: () => void; simple?: boolean }) {
   const [hidden, setHiddenState] = useState(SETTINGS.dismissedSetup)
   const setHidden = (v: boolean) => { setHiddenState(v); if (v) onDone() }
   if (hidden) return null
@@ -434,12 +434,14 @@ function SetupCard({ onMore, onBack, onDone, simple = false }: { onMore: () => v
         <StepDots n={2} of={2} />
       </div>
       {' '}<div className="setup-title">{simple ? 'על כמה כסף משחקים אצלכם?' : 'כמה עולה כניסה אצלכם?'}</div>
-      {' '}<div className="setup-sub">{simple ? 'לא יודע? השאר ₪50. אפשר לשנות אחר כך בהגדרות.' : 'כל הסכומים בשיעורים יותאמו למשחק שלך. אפשר לשנות אחר כך בהגדרות.'}</div>
+      {' '}<div className="setup-sub">{simple ? 'לא יודע? השאר ₪50. אפשר לשנות אחר כך בהגדרות (בלשונית כלים).' : 'כל הסכומים בשיעורים יותאמו למשחק שלך. אפשר לשנות אחר כך בהגדרות (בלשונית כלים).'}</div>
       {' '}{!simple && <ul className="setup-defs">
         <li><b>{'כניסה: '}</b>הסכום שמשלמים בתחילת הערב, ומקבלים תמורתו צ׳יפים.</li>
         {' '}<li><b>{'הימורי חובה: '}</b>שני סכומים קטנים ששני שחקנים חייבים לשים לפני שמחלקים קלפים, כדי שיהיה על מה לשחק.</li>
       </ul>}
       <StakeChoices onPick={pick} />
+      {/* final round (default): a player who already plays can test out of the first lessons right here */}
+      {' '}{onSkip && <div className="skip-card ob-skip"><span>כבר משחק? אפשר לדלג על מה שאתה כבר יודע.<Sep t=" " /></span>{' '}<button className="link-btn skip-btn" onClick={() => { saveSettings({ dismissedSetup: true }, false); setHidden(true); onSkip() }}>בדיקה קצרה ודילוג</button></div>}
       {' '}<div className="setup-foot">
         <button className="link-btn setup-date" onClick={() => { saveSettings({ dismissedSetup: true }, false); onMore() }}>להוסיף תאריך משחק</button>
         {' '}<button className="link-btn muted setup-later" onClick={() => { saveSettings({ dismissedSetup: true }, false); setHidden(true) }}>אחר כך</button>
@@ -561,7 +563,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
             setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l, dailyGoal: prefs.dailyGoal ?? DEFAULT_GOAL })
             // "never played" gets the same step 2 in a simple version (round 3: it used to vanish)
           }} />
-        : <SetupCard simple={prefs.level === 'new'} onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
+        : <SetupCard simple={prefs.level === 'new'} onSkip={skip0 && prefs.level !== null && prefs.level !== 'new' ? () => onPlacement(skip0) : undefined} onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
     </div>
   ) : null
   const qs = questProgress(journey)
@@ -1315,11 +1317,11 @@ function PokioApp() {
               const pct = masteryPct(trainerProgress, idea.id)
               const way = onTheWay(trainerProgress, idea.id) // round 11: right today, they sit after one more day
               return (
-                <button key={idea.id} className="day-card" onClick={() => setView({ kind: 'drillIdea', idea: idea.id })}>
-                  <div className="day-num">{idea.letter}</div>
-                  <Sep t=". " />{' '}<div>
-                    <div className="t">{idea.title}</div>
-                    <Sep t=". " />{' '}<div className="s">{`${idea.dayLabel} · ${settledLine(pct, way)}`}</div>
+                <button key={idea.id} className="day-card" aria-label={`${idea.letter}. ${idea.title}. ${idea.dayLabel} · ${settledLine(pct, way)}`} onClick={() => setView({ kind: 'drillIdea', idea: idea.id })}>
+                  <div className="day-num">{idea.letter}<Sep t=". " /></div>
+                  {' '}<div>
+                    <div className="t">{idea.title}<Sep t=". " /></div>
+                    {' '}<div className="s">{`${idea.dayLabel} · ${settledLine(pct, way)}`}</div>
                   </div>
                 </button>
               )

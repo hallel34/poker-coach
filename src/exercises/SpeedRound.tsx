@@ -75,10 +75,10 @@ export default function SpeedRound({ onDone, onOver, onDecisions, tapOnly = fals
         {' '}<div className="end-actions"><GoOn /></div>
       </> : <>
       <header className="ex-top speed-top">
-        <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות</span>
-        {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}</span>
-        {' '}{reset && <span className="speed-reset" role="status">המכפיל אופס</span>}
-        {' '}<span className="speed-xp" dir="ltr">+{xp} XP</span>
+        <span className="speed-time" aria-label={`נשארו ${left} שניות`}><b dir="ltr">{left}</b> שניות<Sep t=" · " /></span>
+        {' '}<span className={`speed-mult m${mult}${reset ? ' reset' : ''}`} aria-live="polite">×{mult}<Sep t=" · " /></span>
+        {' '}{reset && <span className="speed-reset" role="status">המכפיל אופס<Sep t=" · " /></span>}
+        {' '}<span className="speed-xp" dir="ltr">{`+${xp} XP`}</span>
       </header>
       {' '}<div className="speed-bar" aria-hidden="true"><span style={{ transform: `scaleX(${left / total})` }} /></div>
       {' '}<main className="ex-body speed-body">
