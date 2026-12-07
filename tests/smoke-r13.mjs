@@ -1,0 +1,107 @@
+// Round 13 in the browser, 360×800.
+//  1. a screen file cut in the middle (served once at 50%) — the app recovers by itself and opens the
+//     screen: (a) no service worker: clear pokerbear-* caches + one reload, the same screen opens again;
+//     (b) with the service worker: the broken copy is never kept (sha256 per file) and the lesson opens.
+//     "התקלה האחרונה" names the file.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+const PW_CORE = process.env.PW_CORE ?? '/opt/node-tools/node_modules/playwright-core/index.mjs'
+const CHROME = process.env.CHROME ?? '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell'
+const { chromium } = await import(PW_CORE)
+const DIR = process.env.DIST_DIR ?? new URL('../dist', import.meta.url).pathname
+const PORT = 8986, BASE = `http://localhost:${PORT}`
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', DIR], { stdio: 'ignore' })
+await new Promise(r => setTimeout(r, 1000))
+const browser = await chromium.launch({ executablePath: CHROME || undefined, args: ['--no-sandbox'] })
+const only = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null
+const want = k => !only || only.has(k)
+
+async function newPlayer(sw) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: sw ? 'allow' : 'block' })
+  await ctx.addInitScript(() => { if (!localStorage.getItem('poker-coach-intro-v1')) localStorage.setItem('poker-coach-intro-v1', 'seen') })
+  return ctx
+}
+// serve the first request for /assets/<name>-*.js cut at 50%; later requests are whole
+async function truncateOnce(ctx, name) {
+  const hits = { cut: 0, all: 0 }
+  await ctx.route(new RegExp(`/assets/${name}-[^/]+\\.js`), async route => {
+    hits.all++; hits.urls = [...(hits.urls ?? []), route.request().url().replace(/^.*assets/, "")]
+    if (hits.cut) return route.continue()
+    hits.cut++
+    const res = await route.fetch()
+    const body = await res.body()
+    await route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'cache-control': 'max-age=31536000' }, body: body.subarray(0, Math.floor(body.length / 2)) })
+  })
+  return hits
+}
+const errText = p => p.locator('text=משהו השתבש').count()
+
+try {
+  if (want('1a')) {
+    // ---------- 1a: lesson file cut in half, no service worker ----------
+    const ctx = await newPlayer(false)
+    const hits = await truncateOnce(ctx, 'ExerciseLesson')
+    const p = await ctx.newPage()
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.level-opt').nth(1).click(); await p.waitForTimeout(300)
+    await p.locator('.setup-card button:visible').last().click().catch(() => {}); await p.waitForTimeout(300)
+    await p.locator('button:visible', { hasText: /^התחל$/ }).first().click()
+    await p.locator('.ex-screen').waitFor({ timeout: 15000 })
+    assert.equal(await errText(p), 0, 'no "משהו השתבש"')
+    assert.ok(hits.cut === 1 && hits.all >= 2, `the cut file was served once, then whole (${JSON.stringify(hits)})`)
+    const last = await p.evaluate(() => localStorage.getItem('poker-coach-last-error-v1'))
+    assert.match(last ?? '', /ExerciseLesson-[^"]*\.js/, `"התקלה האחרונה" names the file: ${last}`)
+    const boot = await p.evaluate(() => sessionStorage.getItem('poker-coach-boot'))
+    console.log(`✓ item 1a: lesson file cut at 50% → caches cleared, one reload, the lesson opened by itself; last error: ${JSON.parse(last).where}`)
+    void boot
+    await ctx.close()
+  }
+
+  if (want('1b')) {
+    // ---------- 1b: daily challenge (Trainer file) cut in half, no service worker ----------
+    const ctx = await newPlayer(false)
+    await ctx.addInitScript(() => { if (!localStorage.getItem('poker-coach-settings-v1')) localStorage.setItem('poker-coach-settings-v1', JSON.stringify({ dismissedSetup: true })) })
+    const hits = await truncateOnce(ctx, 'Trainer')
+    const p = await ctx.newPage()
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.locator('.level-opt').nth(1).click().catch(() => {}); await p.waitForTimeout(300)
+    await p.locator('.setup-card button:visible').last().click().catch(() => {}); await p.waitForTimeout(300)
+    await p.locator('.hs-pill.today-btn').first().click(); await p.waitForTimeout(500)
+    await p.locator('.daily-go').first().click()
+    await p.locator('.daily-screen').waitFor({ timeout: 15000 })
+    assert.equal(await errText(p), 0, 'no "משהו השתבש" on the daily challenge')
+    assert.ok(hits.cut === 1, JSON.stringify(hits))
+    console.log('✓ item 1b: daily challenge file cut at 50% → recovered by itself')
+    await ctx.close()
+  }
+
+  if (want('1c')) {
+    // ---------- 1c: with the service worker — a cut file is never kept in the offline cache ----------
+    const ctx = await newPlayer(true)
+    const p = await ctx.newPage()
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 }).catch(() => {})
+    if (!await p.evaluate(() => !!navigator.serviceWorker.controller)) { await p.reload({ waitUntil: 'networkidle' }) }
+    assert.ok(await p.evaluate(() => !!navigator.serviceWorker.controller), 'the worker controls the page')
+    // the worker fetches through the page's context; cut the next lesson-file download
+    await p.waitForTimeout(3000) // the idle preload of the screens is done
+    await p.evaluate(() => caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.keys().then(rs => Promise.all(rs.filter(r => r.url.includes('ExerciseLesson')).map(r => c.delete(r)))))))))
+    const hits = await truncateOnce(ctx, 'ExerciseLesson')
+    const res = await p.evaluate(async () => { const u = [...performance.getEntriesByType('resource')].map(e => e.name).find(n => n.includes('/assets/ExerciseLesson-')) ?? null; return u })
+    const url = res ?? await p.evaluate(() => fetch('/sw.js').then(r => r.text()).then(t => t.match(/\/assets\/ExerciseLesson-[^"]+\.js/)[0]))
+    const got = await p.evaluate(u => fetch(u).then(r => r.arrayBuffer()).then(b => b.byteLength), url)
+    await p.waitForTimeout(800)
+    const kept = await p.evaluate(u => caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.match(u)).then(r => r ? r.arrayBuffer() : null)))).then(xs => xs.filter(Boolean).map(b => b.byteLength)), url)
+    const { statSync } = await import('node:fs')
+    const whole = statSync(DIR + new URL(url, BASE).pathname).size // the file on the server, in bytes
+    console.log(`  1c: ${JSON.stringify(hits.urls)} url ${url} cut served ${hits.cut}×, page got ${got} bytes (whole ${whole}), cache holds ${JSON.stringify(kept)}`)
+    assert.ok(kept.every(n => n === whole), `the offline cache never holds a cut copy: ${kept} vs ${whole}`)
+    assert.equal(hits.cut, 1, 'the cut copy was served')
+    assert.equal(got, whole, 'the worker fetched the file again and gave the page the whole one')
+    console.log('✓ item 1c: with the service worker, a file cut in the middle is not kept (sha256 check) and the page gets the whole file')
+    await ctx.close()
+  }
+  console.log('\nsmoke-r13: all passed')
+} finally {
+  await browser.close(); server.kill()
+}

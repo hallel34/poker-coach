@@ -1,7 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 // Round 10 (P0): one id per build. It goes into
@@ -20,7 +21,11 @@ function swBuildId(): Plugin {
     configResolved(c) { outDir = c.build.outDir },
     closeBundle() {
       const f = join(outDir, 'sw.js')
-      if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replaceAll('__BUILD_ID__', BUILD_ID))
+      // round 13: every JS / CSS file's sha256, so the worker never keeps a file cut in the middle
+      const dir = join(outDir, 'assets')
+      const hashes: Record<string, string> = {}
+      if (existsSync(dir)) for (const n of readdirSync(dir)) if (/\.(m?js|css)$/.test(n)) hashes[`/assets/${n}`] = createHash('sha256').update(readFileSync(join(dir, n))).digest('hex')
+      if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replaceAll('__BUILD_ID__', BUILD_ID).replace('__ASSET_HASHES__', JSON.stringify(hashes)))
     },
   }
 }

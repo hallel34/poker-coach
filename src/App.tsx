@@ -2,7 +2,7 @@ import { Sep } from './Stat'
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDismiss, takeOrphans } from './useDismiss'
-import { lazyRetry, lastError, clearLastError } from './safeLoad'
+import { lazyRetry, lastError, clearLastError, noteView, takeResumeView } from './safeLoad'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { ReactNode } from 'react'
 import { IconPath, IconGift, IconTarget, IconCards, IconGrid, IconBolt, IconLock, IconCheck, IconChevron, IconBook, IconList, IconChecklist, IconSliders, IconPlay, IconTrophy, IconStar, IconFlame, IconHeart } from './Icons'
@@ -41,28 +41,28 @@ import { BrandSheet, BrandLogo, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
 import { dailySpot, DAILY_XP } from './daily'
 // heavy screens load on first open (smaller first load)
-const Table = lazy(() => lazyRetry(() => import('./Table')))
-const Lesson = lazy(() => lazyRetry(() => import('./Lesson')))
-const ExerciseLesson = lazy(() => lazyRetry(() => import('./exercises/ExerciseLesson')))
-const RuleLesson = lazy(() => lazyRetry(() => import('./content/RuleLesson')))
-const RulesPath = lazy(() => lazyRetry(() => import('./content/RulesPath')))
+const Table = lazy(() => lazyRetry(() => import('./Table'), 'Table'))
+const Lesson = lazy(() => lazyRetry(() => import('./Lesson'), 'Lesson'))
+const ExerciseLesson = lazy(() => lazyRetry(() => import('./exercises/ExerciseLesson'), 'ExerciseLesson'))
+const RuleLesson = lazy(() => lazyRetry(() => import('./content/RuleLesson'), 'RuleLesson'))
+const RulesPath = lazy(() => lazyRetry(() => import('./content/RulesPath'), 'RulesPath'))
 import { reducedMotion } from './motion'
 import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
 import { GENTLE_LESSONS } from './scoring'
 import { useInLesson } from './lessonGate'
-const Trainer = lazy(() => lazyRetry(() => import('./Trainer')))
-const Friday = lazy(() => lazyRetry(() => import('./friday/Friday')))
-const SpeedRound = lazy(() => lazyRetry(() => import('./exercises/SpeedRound')))
-const FridayBanner = lazy(() => lazyRetry(() => import('./friday/Friday')).then(m => ({ default: m.FridayBanner })))
+const Trainer = lazy(() => lazyRetry(() => import('./Trainer'), 'Trainer'))
+const Friday = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday'))
+const SpeedRound = lazy(() => lazyRetry(() => import('./exercises/SpeedRound'), 'SpeedRound'))
+const FridayBanner = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday').then(m => ({ default: m.FridayBanner })))
 // a Friday group link (#g=…) opens the Friday screen
 const groupLinkOpened = () => typeof location !== 'undefined' && /[#&]g=/.test(location.hash)
-const Placement = lazy(() => lazyRetry(() => import('./Placement')))
-const DailyChallenge = lazy(() => lazyRetry(() => import('./Trainer')).then(m => ({ default: m.DailyChallenge })))
-const Tools = { Quiz: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.Quiz }))), DayView: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.DayView }))),
-  RangesPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.ChecklistPage }))),
-  GlossaryPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.CheatSheetPage }))),
-  LessonsPage: lazy(() => lazyRetry(() => import('./Tools')).then(m => ({ default: m.LessonsPage }))) }
+const Placement = lazy(() => lazyRetry(() => import('./Placement'), 'Placement'))
+const DailyChallenge = lazy(() => lazyRetry(() => import('./Trainer'), 'Trainer').then(m => ({ default: m.DailyChallenge })))
+const Tools = { Quiz: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.Quiz }))), DayView: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.DayView }))),
+  RangesPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.RangesPage }))), ChecklistPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.ChecklistPage }))),
+  GlossaryPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.GlossaryPage }))), CheatSheetPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.CheatSheetPage }))),
+  LessonsPage: lazy(() => lazyRetry(() => import('./Tools'), 'Tools').then(m => ({ default: m.LessonsPage }))) }
 
 // round 6 (item 13): a skeleton of the screen instead of a "טוען…" line, and the heavy screens
 // (table, tools, lessons) are fetched in the background once the first screen is up
@@ -669,7 +669,12 @@ function PokioApp() {
   const [cloudNew, setCloudNew] = useState(false)
   useEffect(() => { const on = () => setCloudNew(true); window.addEventListener('pokerbear:cloud-progress', on); return () => window.removeEventListener('pokerbear:cloud-progress', on) }, [])
   const [intro, setIntro] = useState(introWanted)
-  const [view, setView] = useState<View>(() => (groupLinkOpened() ? { kind: 'friday' } : { kind: 'path' }))
+  // round 13: after a recovery reload (a screen file came back broken) the same screen opens again
+  const [view, setView] = useState<View>(() => {
+    const back = takeResumeView()
+    if (back) { try { const v = JSON.parse(back) as View; if (v && typeof v.kind === 'string') return v } catch { /* ignore */ } }
+    return groupLinkOpened() ? { kind: 'friday' } : { kind: 'path' }
+  })
   useEffect(() => { warmScreens() }, [])
   const [challengeHands, setChallengeHands] = useState(0)
   useEffect(() => { if (view.kind === 'table') setChallengeHands(0) }, [view.kind]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -688,6 +693,7 @@ function PokioApp() {
       : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' || v.kind === 'today' || v.kind === 'friday' ? { kind: 'path' }
         : isRoot(v.kind) ? v : { kind: 'tools' }
   const viewKey = JSON.stringify(view)
+  noteView(viewKey)
   useEffect(() => {
     if (fromPop.current) { fromPop.current = false; return }
     // a dialog that a button inside it just closed left its history entry: reuse it / step over it
