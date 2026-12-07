@@ -79,7 +79,7 @@ try {
   {
     const { ctx, p } = await newUser()
     await p.locator('button', { hasText: /^התחל$/ }).first().click(); await p.locator('.ex-screen').waitFor()
-    await p.locator('.ex-x').click(); await p.locator('.ex-leave').click(); await p.waitForTimeout(500)
+    await p.locator('.ex-x').click(); await p.waitForTimeout(500)
     await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('poker-coach-game-v1')); g.xp = 123; g.doneNodes = ['select-1']; localStorage.setItem('poker-coach-game-v1', JSON.stringify(g)) })
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(500)
     await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.waitForTimeout(300)

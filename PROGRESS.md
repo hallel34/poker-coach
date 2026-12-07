@@ -346,5 +346,11 @@ The suites run in CI after the smoke tests (`npm run e2e`).
 ### Not touched (as asked)
 Pot math, side pot, slider, ₪ (10 chips = ₪1), chips breakdown at lesson end, backup code, shop counter, profile title, preflop bubble, "ראשון לדבר", the equity engine, 3-bet to ₪18, the daily challenge (K♠9♠3♦7♣ with A♠4♠ = fold), accounts/Supabase, analytics.
 
+### Old smoke tests updated to the new behaviour
+- **smoke-r8, smoke-r9, smoke-exercises:** leaving a lesson takes one tap (no "לצאת מהשיעור?" question).
+- **smoke-r13b:** the table toast is at the top; the test now checks that it isn't over the pot line or the action dock. That replaces "not over the seats", per the prompt's requirement.
+- **glue-scan (smoke-glue):** the flat reading puts a space at the border of every element that isn't inline. Borders between blocks are checked by flatGlue against what's drawn on screen.
+- **smoke-r11:** failed once while two suites ran side by side on the same CPU (2 folds in 900 rounds). It passes 3 times out of 3 when run alone; nothing in the code changed.
+
 ### Not done
 - Nothing from the prompt is left open.
