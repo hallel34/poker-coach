@@ -164,6 +164,9 @@ try {
     while (hands < 25 && Date.now() - t0 < 240000) {
       const next = p.locator('.actions button.raise', { hasText: 'יד הבאה' })
       if (await next.count() && await next.isVisible()) { await next.click().catch(() => {}); hands++; await p.waitForTimeout(300); continue }
+      // round 14: a random fold/call run can lose the stack — "חוזרים לשולחן" ends that hand (it was a stall before)
+      const rebuy = p.locator('.game-screen button:visible', { hasText: 'חוזרים לשולחן' })
+      if (await rebuy.count()) { await rebuy.first().click().catch(() => {}); hands++; await p.waitForTimeout(300); continue }
       const btns = p.locator('.gt-dock .actions button.check:not([disabled]), .gt-dock .actions button.fold:not([disabled]), .gt-dock .actions button.call:not([disabled])')
       if (await btns.count()) {
         const label = await p.locator('.gt-title').innerText().catch(() => '')
