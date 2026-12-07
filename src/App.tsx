@@ -798,9 +798,12 @@ function PokioApp() {
   const xpWhy = useRef<{ xp: number; why: string; at: number }[]>([])
   const labelXp = (xp: number, why: string) => { if (xp > 0) xpWhy.current.push({ xp, why, at: Date.now() }) }
   const chipTimer = useRef<number | null>(null)
-  const payChips = (n: number, why: string) => {
+  // quiet: paid without a note (round 13 addendum item 4: the table's +5 per hand is announced on the
+  // first hand of a visit only; after that the hand summary keeps a running total instead)
+  const payChips = (n: number, why: string, quiet = false) => {
     if (n <= 0) return
     updateJourney(j => ({ ...j, wallet: earn(j.wallet, n) }))
+    if (quiet) return
     chipBuf.current.push({ n, why })
     if (chipTimer.current) window.clearTimeout(chipTimer.current)
     chipTimer.current = window.setTimeout(() => {
@@ -1182,8 +1185,8 @@ function PokioApp() {
             {' '}<span className="cs-dots" aria-hidden="true">{Array.from({ length: CHALLENGE_HANDS }, (_, i) => <i key={i} className={i < challengeHands ? 'on' : ''} />)}</span>
           </div>
         )}
-        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))} onHandDone={() => {
-          if (!game.doneNodes.includes('table')) labelXp(TABLE_XP, 'על היד המלאה הראשונה'); completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)); payChips(COINS.perHand, 'על תרגול')
+        {' '}<Suspense fallback={<ScreenLoading />}><Table goal={view.challenge ? { done: challengeHands, of: CHALLENGE_HANDS } : undefined} returning={journey.counters.hands > 0} onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))} onHandDone={(nth = 1) => {
+          if (!game.doneNodes.includes('table')) labelXp(TABLE_XP, 'על היד המלאה הראשונה'); completeNodeOnce('table', TABLE_XP); updateJourney(j => recordHand(j)); payChips(COINS.perHand, 'על תרגול', nth > 1)
           if (view.challenge) {
             const idea = view.challenge
             setChallengeHands(h => {

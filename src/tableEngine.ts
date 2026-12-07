@@ -62,6 +62,13 @@ export interface HS {
   handRules?: string[] // the smart rules this hand touched, at most 2 (the hand summary)
 }
 
+// round 13 addendum (item 1): the evening's budget is 3 entries. Practice may go on after it, but the
+// count never says more than the limit: "כניסה 4 · מעבר לתקציב הערב (3)"
+export const REBUY_BUDGET = 3
+export function entriesLine(n: number): string {
+  if (n > REBUY_BUDGET) return `כניסה ${n} · מעבר לתקציב הערב (${REBUY_BUDGET})`
+  return `כמה כניסות קנית הערב: ${n} מתוך ${REBUY_BUDGET}${n === REBUY_BUDGET ? ' · בערב אמיתי זה סוף התקציב' : ''}`
+}
 export const chipsILS = (c: number) => `${c} (${shekel(c / 10)})`
 // "דני" / "דני ואבי" / "דני, אבי ויוסי"
 // round 8: "לך ולרון", "לדני ולרון", "לדני, לרון ולך" — ל־ before every name ("אתה" → "לך")

@@ -18,7 +18,7 @@ import type { MatchSpot } from './friday/ladder'
 import { tableOdds, winVsRandom, bbDefence, pairToEnd } from './equity'
 import { play } from './sound'
 import { S } from './strings'
-import { handsEnded, N, kv } from './hebrew'
+import { handsEnded, N } from './hebrew'
 import { BrandMark } from './Brand'
 import { track } from './analytics'
 import { ruleHits, addHandRule, limpCallWhy, isStrongCaller } from './coachEngine'
@@ -27,7 +27,8 @@ import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
-import { botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut } from './tableEngine'
+import { COINS } from './coins'
+import { entriesLine, botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut } from './tableEngine'
 import { Sep } from './Stat'
 import { recordError } from './safeLoad'
 
@@ -99,13 +100,16 @@ export interface TableMatch {
   onExit: () => void
 }
 
-export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match }: { onHandDone?: () => void; onDecision?: (ok: boolean, idea: IdeaId) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
+export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match }: { onHandDone?: (nth: number) => void; onDecision?: (ok: boolean, idea: IdeaId) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
   // round 13 (item 12): names are fixed again at every sit-down — a name given since (an account, a Friday group) counts
   useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } else setBotNames(botNamesFor(playerNames(), altNamesOn())); return 0 })
   useEffect(() => () => { if (match) { setSittingOut([]); setBotNames(botNamesFor(playerNames(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [h, setH] = useState<HSB | null>(null)
   const handDoneFired = useRef(0)
   const [rebuys, setRebuys] = useState(0)
+  // round 13 addendum (item 4): counted hands in this visit — the first one gets the chips note, then a running total in the summary
+  const paidHands = useRef(0)
+  const [paidShown, setPaidShown] = useState(0)
   const [, setNamesTick] = useState(0) // re-render after the bot names change
   const [leaks, setLeaks] = useState<Partial<Record<LeakType, number>>>({})
   const [handsPlayed, setHandsPlayed] = useState(0)
@@ -196,7 +200,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     if (over && handDoneFired.current !== h.handNo) {
       handDoneFired.current = h.handNo
       track('table_hand_end', { hero_won: h.seats[0].stack > (handStart.current.stacks[0] ?? Infinity), showdown: h.street === 'showdown' })
-      if (countsAsFullHand(h as HSB)) onHandDone()
+      if (countsAsFullHand(h as HSB)) { paidHands.current += 1; setPaidShown(paidHands.current); onHandDone(paidHands.current) }
     }
   }, [h, onHandDone])
   const matchFired = useRef(0)
@@ -314,7 +318,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         if (why === 'strong') return `• מאמן: אפשרי, אבל להעלות עדיף. ${plain} היא יד כזאת שרוצה קופה גדולה: העלאה ל־${chipsAt(30 + 10 * limpers)} בונה אותה ומורידה את מספר היריבים.`
         if (why === 'late') return `• מאמן: אפשרי, אבל… ${many} ואתה מדבר מאוחר, אז השלמה עם ${plain} זולה ומחכה לפגיעה גדולה.${inOpenRange(cls, heroPos) ? ` מהמקום הזה אפשר גם להעלות ל־${chipsAt(30 + 10 * limpers)} ולקחת את ההובלה.` : ''}`
         if (why === 'pairs') return `• מאמן: אפשרי, אבל… ${many}, אז זוג קטן נכנס במחיר נמוך ומחכה לשלישייה. אם היא לא מגיעה בפלופ, משחררים.`
-        return `✗ מאמן: לא נכנסים ככה — עם ${plain} או שמעלים ל־${chipsAt(30 + 10 * limpers)} או שמקפלים; רק להשלים ל־10 צ׳יפים (₪1) מוותר על ההובלה ומזמין את כולם פנימה.`
+        // round 13 addendum (item 6): "עם מלך ו־9, לא באותו צבע או שמעלים…" read as one clause — the hand ends on a colon now
+        return `✗ מאמן: עם ${plain.replace(', ', ' ')}: או שמעלים ל־${chipsAt(30 + 10 * limpers)}, או שמקפלים. להשלים ל־10 צ׳יפים (₪1) זה לוותר על ההובלה ולהזמין את כולם פנימה.`
       }
       if (kind === 'check') return inR
         ? `✗ מאמן: פספסת הזדמנות — ${plain} שווה העלאה ל־30 צ׳יפים (₪3) מהמקום הזה, וצ׳ק מוותר על ההובלה בחינם.`
@@ -537,6 +542,9 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   // a seat (its plate is ~140 px wide) never leaves the table area, whatever the screen width
   const seatPos = (p: { x: number; y: number }) => ({ left: `clamp(72px, ${p.x}%, calc(100% - 72px))`, top: `${p.y}%` })
   const POS_SHORT: Record<Position, string> = { early: 'ראשון לדבר', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
+  // round 13 addendum (item 5): when the hand is over, only the dealer and the blinds keep their tag —
+  // "ראשון לדבר" / "אמצע" / "לפני הכפתור" are about acting, and there is nothing left to act on
+  const posTag = (p: Position) => (handOver && p !== 'btn' && p !== 'sb' && p !== 'bb' ? null : <><Sep />{' '}<span className="gt-pos">{POS_SHORT[p]}</span></>)
   const actKind = (t: string) => t.includes('חובה') ? 'blind' : t.includes('קיפל') ? 'fold' : t.includes('אול־אין') ? 'allin' : (t.includes('העלה') || t.includes('הימר')) ? 'raise' : (t.includes('שילם') || t.includes('השלים')) ? 'call' : 'check'
   // round 8: a winner is someone who won a contested pot — not anyone whose stack grew (an uncalled
   // bet that came back is not a win)
@@ -558,7 +566,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
 
         <div className="gt-center" key={`c-${h.handNo}`}>
           {handOver && pot === 0
-            ? <div className="pot-line won">{potLine(h.seats, h.potsWon ?? [], c => `${c} צ׳יפים, ${shekel(c / 10)}`)}</div>
+            ? <div className="pot-line won">{potLine(h.seats, h.potsWon ?? [], c => `${c} צ׳יפים, ${shekel(c / 10)}`).split(' · ').map((l, k) => <Fragment key={k}>{k > 0 && <Sep t=" · " />}<span className="pot-part">{l}</span></Fragment>)}</div>
             : <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>}
           {' '}<div className="board" dir="ltr">
             {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}
@@ -589,7 +597,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
                     {' '}<div className="gt-plate">
                       <span className="nm">{s.name}{s.allin && !s.folded ? ' · אול־אין' : ''}</span>
                       <Sep />{' '}<span className="st">{N.chip(s.stack)}</span>
-                      <Sep />{' '}<span className="gt-pos">{POS_SHORT[posOf(i, h.button)]}</span>
+                      {posTag(posOf(i, h.button))}
                     </div>
                   </div>
                   {' '}
@@ -622,7 +630,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
             <div className="gt-plate">
               <span className="nm">אתה{hero.allin && !hero.folded ? ' · אול־אין' : ''}</span>
               <Sep />{' '}<span className="st">{N.chip(hero.stack)}</span>
-              <Sep />{' '}<span className="gt-pos">{POS_SHORT[heroPos]}</span>
+              {posTag(heroPos)}
             </div>
             {' '}<HeroStacks chips={hero.stack} />
           </div>
@@ -644,12 +652,12 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && h.ruleBubbleAct === h.heroActs && (h.sinceHeroAct ?? 0) === 0 && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
         {handOver && <div className="result-banner">{money(h.result)}</div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
+        {handOver && countsAsFullHand(h as HSB) && paidShown > 1 && <p className="hand-count-note chips-run">{`+${COINS.perHand} צ׳יפים לחנות על היד · מהשולחן בביקור הזה: ${paidShown * COINS.perHand}`}</p>}
         {handOver && h.postMistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
         {handOver && h.mistake && <div className="lesson-line">מה למדנו מהיד הזאת: {money(h.mistake.replace(/^✗ מאמן: /, ''))}</div>}
         {handOver && (h.handRules?.length ?? 0) > 0 && (
           <div className="lesson-line rule-summary"><b>כללים מהיד הזאת</b>{' '}<ul>{h.handRules!.slice(0, 2).map(id => <li key={id}>{RULE_BY_ID[id].title}{' — '}{money(RULE_BY_ID[id].rule)}</li>)}</ul></div>
         )}
-        {' '}{rebuys > 0 && <div className="gt-note">קניות חוזרות באימון: {rebuys} ({shekel(rebuys * 50)} דמיוניים — בשולחן האמיתי התקציב הוא 3 כניסות מקסימום)</div>}
       </div>
 
       <div className="gt-dock">
@@ -702,13 +710,15 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         )}
         {' '}{waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
         {handOver && (
-          <div className="actions">
+          <div className={`actions${hero.stack >= 10 ? '' : ' rebuy-panel'}`}>
             {hero.stack >= 10
               ? match?.over ? <button className="raise" onClick={match.onExit}>לתוצאה של המשחקון</button> : <button className="raise" onClick={start}>יד הבאה</button>
               : <>
                   {/* round 5: the main button says what happens, and the count of entries tonight sits next to it */}
-                  <button className="raise rebuy-btn" onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>חוזרים לשולחן עם 500 צ׳יפים (כסף דמיוני)</button>
-                  {' '}<span className="rebuy-count">{kv('כמה כניסות קנית הערב', `${1 + rebuys} מתוך 3`)}{1 + rebuys >= 3 ? ' · בערב אמיתי זה סוף התקציב' : ''}</span>
+                  {/* round 13 addendum (items 1, 2): the line above, the button full width under it. Past the
+                      budget the practice goes on, but the count never reads "4 מתוך 3" */}
+                  <span className="rebuy-count">{entriesLine(1 + rebuys)}</span>
+                  {' '}<button className="raise rebuy-btn" onClick={() => { setRebuys(r => r + 1); setH(prev => { if (!prev) return prev; const p = { ...prev, seats: prev.seats.map((s, i) => i === 0 ? { ...s, stack: 500 } : s) }; return p }) }}>חוזרים לשולחן עם 500 צ׳יפים (כסף דמיוני)</button>
                 </>}
           </div>
         )}

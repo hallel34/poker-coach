@@ -3329,6 +3329,39 @@ t('a passed skip check settles every point of the idea (the banner counts them),
       assert.ok(maxed > 1000 && streets.size === 4, `${maxed} max raises on ${[...streets]}`)
     } finally { Math.random = realRandom }
   })
+  // ---------- round 13 addendum (Hallel's phone) ----------
+  t('round 13 addendum (item 1): the buy-in count never reads "N מתוך 3" with N over 3 — past the budget it says "כניסה N · מעבר לתקציב הערב (3)"', () => {
+    for (let n = 1; n <= 9; n++) {
+      const l = T13.entriesLine(n), m = l.match(/(\d+) מתוך (\d+)/)
+      if (m) assert.ok(Number(m[1]) <= Number(m[2]), l)
+      if (n > 3) assert.equal(l, `כניסה ${n} · מעבר לתקציב הערב (3)`)
+    }
+    assert.equal(T13.entriesLine(3), 'כמה כניסות קנית הערב: 3 מתוך 3 · בערב אמיתי זה סוף התקציב')
+  })
+  t('round 13 addendum (item 6): the limp lesson — "עם מלך ו־9 לא באותו צבע: או שמעלים ל־40 צ׳יפים (₪4), או שמקפלים. להשלים ל־10 … זה לוותר על ההובלה…"', () => {
+    const src = FS13.readFileSync(new URL('../src/Table.tsx', import.meta.url), 'utf8')
+    assert.ok(!/לא נכנסים ככה — עם \$\{plain\} או שמעלים/.test(src), 'the old run-on sentence is gone')
+    const line = src.match(/`✗ מאמן: עם \$\{plain\.replace\(', ', ' '\)\}: או שמעלים ל־\$\{chipsAt\(30 \+ 10 \* limpers\)\}, או שמקפלים\. להשלים ל־10 צ׳יפים \(₪1\) זה לוותר על ההובלה ולהזמין את כולם פנימה\.`/)
+    assert.ok(line, 'the new sentence: a colon after the hand, a comma between the two choices, a full stop before the completion')
+    const plain = 'מלך ו־9, לא באותו צבע'
+    assert.equal(`עם ${plain.replace(', ', ' ')}:`, 'עם מלך ו־9 לא באותו צבע:')
+  })
+  const GEN13 = await import('/tmp/pokertest/exercises/gen.js')
+  const EXM13 = await import('/tmp/pokertest/exercises/model.js')
+  t('round 13 addendum (item 7): the replay of "תפוס את הטעות" says no sentence twice, never starts with "עכשיו הוא…", and the reported hand starts "גדי העלה ל־₪3"', () => {
+    const rng = EXM13.rngFrom(1307); let gadi = 0
+    for (let k = 0; k < 600; k++) {
+      const m = GEN13.genSpotMistake(rng)
+      const lines = m.payload.lines.map(l => l.text)
+      const sentences = lines.flatMap(l => l.split(/(?<=[.!?])\s+/)).map(x => x.trim()).filter(Boolean)
+      assert.equal(new Set(sentences).size, sentences.length, `a sentence twice: ${lines.join(' / ')}`)
+      assert.ok(!/^עכשיו הוא/.test(lines[0]), lines[0])
+      assert.ok(m.payload.lines.findIndex(l => l.mistake) >= 1, 'at least one line comes before the mistake')
+      if (m.payload.title.startsWith('גדי מעלה כל הזמן')) { gadi++; assert.match(lines[0], /^גדי העלה ל־₪3 —/, lines[0]) }
+    }
+    assert.ok(gadi > 0, 'the reported hand came up')
+  })
+
 }
 
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

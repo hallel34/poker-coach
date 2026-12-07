@@ -29,8 +29,12 @@ export default function SpotMistake({ ex, locked, verdict, onChange, tapOnly }: 
     else if (ended) onChange({ stoppedRight: false, pick: null })
     else onChange(null)
   }, [stoppedAt, pick, ended]) // eslint-disable-line react-hooks/exhaustive-deps
+  // round 13 addendum (item 7): "עצור!" before the wrong move is on screen is not an answer — it says
+  // "עוד לא", costs nothing, gives nothing away, and the replay goes on
+  const [notYet, setNotYet] = useState(0)
   const stop = () => {
     if (locked || stoppedAt !== null) return
+    if (shown - 1 < mistakeIdx) { setNotYet(shown); play('tap'); haptic('light'); return }
     setStoppedAt(shown - 1); play('fold'); haptic('medium')
   }
   return (
@@ -49,6 +53,7 @@ export default function SpotMistake({ ex, locked, verdict, onChange, tapOnly }: 
           <li key={i} className={`${stoppedAt === i ? 'stopped' : ''}${locked && l.mistake ? ' mistake' : ''}`}>{withCards(l.text)}</li>
         ))}
       </ol>
+      {' '}{notYet === shown && stoppedAt === null && !ended && <p key={notYet} className="mk-note mk-notyet" role="status">עוד לא. זה היה מהלך סביר. תמשיך לצפות.</p>}
       {' '}{ended && <p className="mk-note">היד נגמרה בלי שעצרת.</p>}
       {stoppedAt !== null && !stoppedRight && <p className="mk-note">עצרת בשורה הזאת. בוא נבדוק.</p>}
       {stoppedRight && (

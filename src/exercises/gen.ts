@@ -402,17 +402,26 @@ export function genSpotMistake(rng: () => number, idea?: string): Exercise<Mista
   const h = pick(pool.length ? pool : ALL_HANDS, rng)
   const k = Math.floor(rng() * h.decisions.length)
   const lines: { text: string; mistake: boolean }[] = []
-  for (const l of (h.intro ?? []).slice(-2)) lines.push({ text: l, mistake: false })
+  // round 13 addendum (item 7): the replay starts at the first decision's own situation. The last two
+  // intro lines came first before: "עכשיו הוא העלה שוב, ל־₪3." with no "he" before it, and "יש לך אס
+  // ומלכה." said twice (the situation says it again).
+  const seen = new Set<string>()
+  const push = (text: string, mistake: boolean) => {
+    // a sentence already said is not said again
+    const t = text.split(/(?<=[.!?])\s+/).filter(x => !seen.has(x.trim())).join(' ').trim()
+    text.split(/(?<=[.!?])\s+/).forEach(x => seen.add(x.trim()))
+    if (t || mistake) lines.push({ text: t || text, mistake })
+  }
   for (let i = 0; i < k; i++) {
     const d = h.decisions[i], a = d.actions.find(x => x.correct && !x.end) ?? d.actions.find(x => !x.end)
     if (!a) break
-    lines.push({ text: d.situation.split('\n').slice(-2).join(' '), mistake: false })
+    push(d.situation.split('\n').slice(-2).join(' '), false)
     lines.push({ text: `הבחירה: ${a.label}.`, mistake: false })
   }
   const d = h.decisions[Math.min(k, h.decisions.length - 1)]
   const wrong = pick(d.actions.filter(a => !a.correct), rng)
   const right = d.actions.find(a => a.correct)!
-  lines.push({ text: d.situation.split('\n').slice(-2).join(' '), mistake: false })
+  push(d.situation.split('\n').slice(-2).join(' '), false)
   lines.push({ text: `הבחירה: ${wrong.label}.`, mistake: true })
   lines.push({ text: wrong.end ? 'היד נגמרת כאן.' : 'היד ממשיכה…', mistake: false })
   const r = d.type ? SPOT_RULES[d.type] : undefined

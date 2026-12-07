@@ -319,7 +319,7 @@ export function Celebrations({ items, onDone, toastOnly = false }: { items: Cele
   if (!cur) return null
   if (modal) return <AchievementBurst key={cur.id} title={cur.title} sub={cur.sub} xp={cur.xp} onDone={() => onDone(cur.id)} />
   return (
-    <div className="celebrate-wrap" aria-live="polite">
+    <div className={`celebrate-wrap${toastOnly ? ' at-table' : ''}`} aria-live="polite">
       <div key={cur.id} className={`celebrate cel-${cur.kind}`}>
         <button type="button" className="cel-x" aria-label="סגירה" onClick={() => onDone(cur.id)}><IconClose size={18} /></button>
         <span className="cel-icon"><AchIcon name={cur.icon} size={24} /></span>
