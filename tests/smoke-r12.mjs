@@ -92,7 +92,7 @@ try {
       toastsSeen++
       const parts = clean(t).split(/ · |: |\. /).map(x => x.trim()).filter(Boolean)
       assert.equal(new Set(parts).size, parts.length, `toast repeats itself: «${t}»`)
-      if (/צ׳יפים לחנות/.test(t)) { chipNotes++; assert.match(clean(t), /\+\d+ צ׳יפים לחנות · \d+ [א-ת]/, `chips note with its reason: «${t}»`) }
+      if (/צ׳יפ(ים)? לחנות/.test(t)) { chipNotes++; assert.match(clean(t), /\+\d+ צ׳יפ(ים)? לחנות · \d+ [א-ת]/, `chips note with its reason: «${t}»`) }
     }
     for (const t of await p.locator('.gt-toast').allTextContents()) if (/צ׳יפים/.test(t)) { chipNotes++; assert.match(clean(t), /פרס תרגול/, t) }
     if (k % 4 === 0) await scan(p, 'table')

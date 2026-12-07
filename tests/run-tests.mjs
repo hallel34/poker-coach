@@ -3153,6 +3153,7 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     const note = coins12.chipsNote([{ n: 20, why: 'על XP חדש' }, { n: 10, why: 'על XP חדש' }, { n: 0, why: 'x' }])
     assert.deepEqual(note, { total: 30, title: '+30 צ׳יפים לחנות', sub: '30 על XP חדש' })
     assert.equal(coins12.chipsNote([]), null)
+    assert.equal(coins12.chipsNote([{ n: 1, why: 'על תשובות נכונות' }]).title, '+1 צ׳יפ לחנות')
     // the table stack is not the wallet: earn() only adds the given chips
     assert.equal(coins12.earn({ coins: 0, freezes: 0 }, coins12.COINS.perHand).coins, 5)
   })

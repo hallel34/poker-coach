@@ -28,7 +28,7 @@ export function chipsNote(items: ChipNote[]): { total: number; title: string; su
   for (const it of items) if (it.n > 0) by.set(it.why, (by.get(it.why) ?? 0) + Math.floor(it.n))
   const total = [...by.values()].reduce((a, b) => a + b, 0)
   if (total <= 0) return null
-  return { total, title: `+${total} צ׳יפים לחנות`, sub: [...by].map(([why, n]) => `${n} ${why}`).join(' · ') }
+  return { total, title: total === 1 ? '+1 צ׳יפ לחנות' : `+${total} צ׳יפים לחנות`, sub: [...by].map(([why, n]) => `${n} ${why}`).join(' · ') }
 }
 export function earn(w: Wallet, amount: number): Wallet {
   const a = Math.max(0, Math.floor(amount))

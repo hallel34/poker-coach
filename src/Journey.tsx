@@ -468,7 +468,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       {' '}<h2 className="settings-h">פעילות אחרונה</h2>
       {' '}{j.activity.length === 0 ? <p className="profile-note">עוד אין פעילות. השיעור הראשון מחכה במסלול.</p> : (
         <ul className="activity">
-          {j.activity.slice(0, 10).map((a, i) => <li key={i}><span>{a.text}</span><Sep t=" · " /><time>{new Date(a.t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}</time>{' '}</li>)}
+          {j.activity.slice(0, 10).map((a, i) => <li key={i}><span>{a.text}</span>{' '}<Sep t="· " /><time>{new Date(a.t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}</time>{' '}</li>)}
         </ul>
       )}
     </div>
