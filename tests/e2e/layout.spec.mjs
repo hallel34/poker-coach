@@ -98,10 +98,15 @@ function underTable() {
     el.scrollIntoView({ block: 'nearest' })
     const r = el.getBoundingClientRect(), ir2 = info.getBoundingClientRect()
     if (r.left < -1 || r.right > vw + 1) out.push(`${name(el)} leaves the screen`)
-    const fits = r.height <= ir2.height
+    // the area keeps scroll-padding at its ends: a card fits only if it fits inside them
+    const cs = getComputedStyle(info), pad = (parseFloat(cs.scrollPaddingTop) || 0) + (parseFloat(cs.scrollPaddingBottom) || 0)
+    const fits = r.height <= ir2.height - pad
     if (fits && (r.top < ir2.top - 1 || r.bottom > ir2.bottom + 1)) out.push(`${name(el)} cannot be read whole (${Math.round(r.top)}..${Math.round(r.bottom)} in ${Math.round(ir2.top)}..${Math.round(ir2.bottom)})`)
     // a card taller than the area: its end can be scrolled into view, above the action row
-    if (!fits) { el.scrollIntoView({ block: 'end' }); const e = el.getBoundingClientRect(), i3 = info.getBoundingClientRect(); if (e.bottom > i3.bottom + 1) out.push(`${name(el)}: its end cannot be scrolled into view`) }
+    if (!fits) {
+      el.scrollIntoView({ block: 'start' }); const s0 = el.getBoundingClientRect(), i2 = info.getBoundingClientRect(); if (s0.top < i2.top - 1) out.push(`${name(el)}: its start cannot be scrolled into view`)
+      el.scrollIntoView({ block: 'end' }); const e = el.getBoundingClientRect(), i3 = info.getBoundingClientRect(); if (e.bottom > i3.bottom + 1) out.push(`${name(el)}: its end cannot be scrolled into view`)
+    }
     // what shows of it (the scroll area clips the rest) never lies under the action row
     const shown = { top: Math.max(r.top, ir2.top), bottom: Math.min(r.bottom, ir2.bottom) }
     if (dr && dr.height > 0 && shown.bottom > dr.top + 1 && shown.top < dr.bottom) out.push(`${name(el)} lies under the action row`)
