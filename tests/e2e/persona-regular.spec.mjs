@@ -31,7 +31,7 @@ try {
     await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
     await shot(p, 'reg-02-table')
     const t0 = Date.now()
-    while ((hands < 30 || rebuys < 4 || !sidePot) && hands < 90 && Date.now() - t0 < 240000) {
+    while ((hands < 30 || rebuys < 4 || !sidePot) && hands < 120 && Date.now() - t0 < 540000) {
       await p.waitForTimeout(80)
       await noCrashScreen(p, `table hand ${hands}`)
       const toast = p.locator('.celebrate-wrap.at-table .celebrate.cel-quest')

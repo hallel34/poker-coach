@@ -138,7 +138,8 @@ for (const vp of SIZES) {
           if (problems.size <= 6) await shot(p, `layout-fail-${tag}-${problems.size}`)
         }
       }
-      while (hands < HANDS && Date.now() - t0 < 360000) {
+      // the round asks for a side pot among the hands: past HANDS, play on (calling every bet) until one shows
+      while ((hands < HANDS || (sidePots === 0 && hands < HANDS * 3)) && Date.now() - t0 < 900000) {
         await p.waitForTimeout(120)
         await noCrashScreen(p, `${tag} hand ${hands}`)
         const sig = await p.locator('.game-screen').innerText().catch(() => '')
@@ -170,7 +171,7 @@ for (const vp of SIZES) {
             if (await b.count() && await b.first().getAttribute('aria-expanded') === 'true') await b.first().click().catch(() => {})
           }
         }
-        const plan = hands % 4
+        const plan = hands >= HANDS ? 2 : hands % 4 // past HANDS: call everything (multi-way pots where a short stack is all-in)
         if (plan === 0) { // all-in
           const open = p.locator('.game-screen .actions button.raise', { hasText: /העלאה…|הימור…/ })
           if (await open.count()) {
@@ -190,6 +191,7 @@ for (const vp of SIZES) {
       assert.ok(hands >= HANDS, `hands played: ${hands}`)
       assert.ok(allins > 0 && showdowns > 0 && folds > 0 && facingRaise > 0, 'every kind of hand was played')
       assert.ok(underChecks > 0, 'the coach card was opened at a decision facing a raise')
+      assert.ok(sidePots > 0, 'an all-in with unequal stacks made a side pot')
       const kinds = {}
       for (const f of problems.keys()) { const k = f.replace(/«[^»]*»/g, '').replace(/\(.*\)/, '').replace(/\s+/g, ' ').trim(); kinds[k] = (kinds[k] ?? 0) + 1 }
       assert.equal(problems.size, 0, `${problems.size} layout problems — ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join(' | ')}\n${[...problems].slice(0, 25).map(([f, w]) => `[${w}] ${f}`).join('\n')}`)
