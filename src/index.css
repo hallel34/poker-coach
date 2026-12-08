@@ -2557,7 +2557,18 @@ button, [role="button"] { touch-action: manipulation; }
 .game-screen .rule-bubble { margin: 0; }
 /* while the bet size is picked, the dock is the whole decision: the cards under the table step aside */
 .game-screen.sizing .gt-info { display: none; }
-.game-screen.sizing .gt-dock { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
+/* phone screens 2026-12-09: the dock no longer stretches (an empty dark band sat over the sizer), it sits at the
+   bottom; and when the table + the sizer are taller than the screen the screen scrolls, so "אישור" is never
+   cut off under the phone's own buttons */
+.game-screen.sizing { overflow-y: auto; overscroll-behavior: contain; }
+.game-screen.sizing .gt-dock { flex: 0 0 auto; margin-top: auto; display: flex; flex-direction: column; justify-content: flex-end; }
+.game-screen.sizing .gt-dock .actions.gt-sizer { gap: 6px; padding: 8px 10px; }
+.game-screen.sizing .gt-sizer .sizer-tip { font-size: 12.5px; line-height: 1.35; }
+.game-screen.sizing .gt-dock .actions.gt-sizer .sizer-chips button { min-height: 40px; }
+.game-screen.sizing .gt-dock .actions.gt-sizer .sizer-btns button { min-height: 48px; }
+/* the title keeps the street: "לפני הפלופ" was cut to "לפני ..." */
+.gt-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+.gt-title span { white-space: nowrap; }
 /* the won-pot line bumps to 106% when it lands: narrow enough that even then it stays inside 360px */
 .gt-center .gt-zone .pot-line.won { max-width: min(320px, 88vw); }
 
