@@ -11,6 +11,7 @@ const srv = await serve(() => DIST, Number(process.env.LAYOUT_PORT ?? 9106))
 const browser = await launch()
 const SIZES = [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 412, height: 915 }].filter(v => !process.env.LAYOUT_WIDTHS || process.env.LAYOUT_WIDTHS.split(',').includes(String(v.width)))
 const HANDS = Number(process.env.LAYOUT_HANDS ?? 40)
+const SIDE_POT_SEED = Number(process.env.LAYOUT_SEED ?? 1)
 
 // in the page: every label's box, and the problems between them
 // a picture for the PR: a passing toast (an achievement) is closed first, so it covers nothing
@@ -27,10 +28,25 @@ function measure() {
     ['coach', '.gt-coach'], ['result', '.result-banner'], ['dealer', '.gt-dealer'], ['showdown', '.gt-showdown'],
     ['chips', '.hero-stacks'],
   ]
+  // what the eye sees: a box inside a scroll area (.gt-info) that is scrolled past the area's edge is clipped —
+  // only the part inside every clipping ancestor counts (a result line scrolled up under the table is hidden)
+  const clipOf = el => {
+    let c = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 }
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const cs = getComputedStyle(a)
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+      const q = a.getBoundingClientRect()
+      c = { left: Math.max(c.left, q.left), top: Math.max(c.top, q.top), right: Math.min(c.right, q.right), bottom: Math.min(c.bottom, q.bottom) }
+    }
+    return c
+  }
+  const clip = (q, c) => { const left = Math.max(q.left, c.left), top = Math.max(q.top, c.top), right = Math.min(q.right, c.right), bottom = Math.min(q.bottom, c.bottom)
+    return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) } }
   const els = []
   for (const [kind, sel] of KINDS) for (const el of document.querySelectorAll(sel)) {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
-    const r = el.getBoundingClientRect()
+    const raw = el.getBoundingClientRect(), cl = clipOf(el)
+    const r = clip(raw, cl)
     if (r.width < 2 || r.height < 2) continue
     // the TEXT of the element: the boxes of its text lines (a face-down card or a chip pile has none —
     // its own box is what can cover someone else's text)
@@ -39,9 +55,9 @@ function measure() {
     for (let t = tw.nextNode(); t; t = tw.nextNode()) {
       if (!t.textContent.trim() || t.parentElement.closest('.sr-only, [aria-hidden="true"]:not(.gt-bet)')) continue
       const rg = document.createRange(); rg.selectNodeContents(t)
-      for (const q of rg.getClientRects()) if (q.width > 1 && q.height > 1) tr.push(q)
+      for (const q0 of rg.getClientRects()) { const q = clip(q0, cl); if (q.width > 1 && q.height > 1) tr.push(q) }
     }
-    els.push({ kind, el, r, tr, text: (el.innerText || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 40) })
+    els.push({ kind, el, r, raw, tr, text: (el.innerText || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 40) })
   }
   const cut = (a, b) => [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)]
   const out = []
@@ -67,7 +83,7 @@ function measure() {
     for (const q of a.tr) if (q.left < a.r.left - TOL || q.right > a.r.right + TOL) { out.push(`${a.kind} «${a.text}»: text runs out of its box`); break }
   }
   for (const a of els) {
-    if (a.r.left < -1 || a.r.right > vw + 1) out.push(`${a.kind} «${a.text}» leaves the screen (${Math.round(a.r.left)}..${Math.round(a.r.right)} of ${vw})`)
+    if (a.raw.left < -1 || a.raw.right > vw + 1) out.push(`${a.kind} «${a.text}» leaves the screen (${Math.round(a.raw.left)}..${Math.round(a.raw.right)} of ${vw})`)
   }
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j]
@@ -131,16 +147,24 @@ function underTable() {
 for (const vp of SIZES) {
   const tag = `${vp.width}x${vp.height}`
   await S.step(`${tag}: ${HANDS} hands, no overlaps, nothing off screen`, async () => {
-    const ctx = await browser.newContext({ viewport: vp, locale: 'he-IL', deviceScaleFactor: 1, serviceWorkers: 'block' })
-    await ctx.addInitScript(() => { if (!localStorage.getItem('e2e-init')) { localStorage.setItem('e2e-init', '1'); localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ botSpeed: 'fast', level: 'some' })) } })
-    const p = watch(await ctx.newPage(), `layout-${tag}`)
-    try {
+    // a fresh player at the table; with a seed, the deals and the bots' choices follow a fixed random sequence
+    // (the table's only randomness is Math.random: the shuffle and botDecide)
+    const openTable = async (seed) => {
+      const ctx = await browser.newContext({ viewport: vp, locale: 'he-IL', deviceScaleFactor: 1, serviceWorkers: 'block' })
+      await ctx.addInitScript(() => { if (!localStorage.getItem('e2e-init')) { localStorage.setItem('e2e-init', '1'); localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ botSpeed: 'fast', level: 'some' })) } })
+      if (seed != null) await ctx.addInitScript(s => { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }, seed)
+      const p = watch(await ctx.newPage(), `layout-${tag}${seed != null ? '-seeded' : ''}`)
       await p.goto(srv.base + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(500)
       if (await p.locator('.level-opt').count()) { await p.locator('.level-opt').nth(1).click(); await p.waitForTimeout(300) }
       if (await p.locator('.setup-card .setup-later').count()) await p.locator('.setup-card .setup-later').click()
       await p.waitForTimeout(300)
       await p.locator('.tab-btn', { hasText: 'שולחן' }).click()
       await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
+      return { ctx, p }
+    }
+    let { ctx, p } = await openTable(null)
+    let hunt = false
+    try {
       const problems = new Map()
       let twoPair = false, underChecks = 0, hands = 0, allins = 0, sidePots = 0, showdowns = 0, folds = 0, facingRaise = 0, states = 0, lastSig = ''
       const t0 = Date.now()
@@ -152,7 +176,13 @@ for (const vp of SIZES) {
         }
       }
       // the round asks for a side pot among the hands: past HANDS, play on (calling every bet) until one shows
+      // A side pot is rare in random play (about 1 hand in 100), so past HANDS without one, a second player sits
+      // down at a seeded table (SIDE_POT_SEED) and calls every bet until a short stack's all-in splits the pot.
       while ((hands < HANDS || (sidePots === 0 && hands < HANDS * 3)) && Date.now() - t0 < 900000) {
+        if (hands >= HANDS && sidePots === 0 && !hunt) {
+          hunt = true; await ctx.close(); ({ ctx, p } = await openTable(SIDE_POT_SEED)); lastSig = ''
+          console.log(`    ${tag}: no side pot in ${hands} hands — a seeded table (seed ${SIDE_POT_SEED}) plays on`)
+        }
         await p.waitForTimeout(120)
         await noCrashScreen(p, `${tag} hand ${hands}`)
         const sig = await p.locator('.game-screen').innerText().catch(() => '')
@@ -184,7 +214,7 @@ for (const vp of SIZES) {
             if (await b.count() && await b.first().getAttribute('aria-expanded') === 'true') await b.first().click().catch(() => {})
           }
         }
-        const plan = hands >= HANDS ? 2 : hands % 4 // past HANDS: call everything (multi-way pots where a short stack is all-in)
+        const plan = hunt || hands >= HANDS ? 2 : hands % 4 // past HANDS: call everything (multi-way pots where a short stack is all-in)
         if (plan === 0) { // all-in
           const open = p.locator('.game-screen .actions button.raise', { hasText: /העלאה…|הימור…/ })
           if (await open.count()) {
