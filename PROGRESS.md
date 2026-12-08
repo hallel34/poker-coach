@@ -404,5 +404,13 @@ Build reported: `finala905f69`. Worked autonomously; the defaults from the promp
 - `smoke-r13b`: the won-pot line got a narrower max width (the pot "bump" animation scales it to 106%, which pushed it off a 360 screen).
 - `smoke-glue`: the profile separator is a space.
 
+### Results (final build)
+- Unit: 256 passed.
+- e2e: all 7 suites (invariants, persona-new, persona-regular, persistence, text-scan, no-crash, layout) passed 3× in a row; then once more on the final build.
+- layout.spec: 360 / 390 / 412, 40 hands each (more until a side pot shows), 0 problems — overlaps on the felt and under the table, at every decision facing a raise, after "מה המאמן אומר?" and after every "עוד", a word broken in a plate, a hand code outside `bdi`.
+- text-scan: 0 findings (main: 1,534).
+- Smoke (CI's 11): all green on the final build.
+- Screenshots (360): `tests/e2e/screenshots/layout-360x780-facing-raise.png`, `…-side-pot.png`, `…-two-pair.png`.
+
 ### Not touched (as asked)
 Pot and side-pot math (1605 for גדי, 340 for איתי), the slider, ₪, the equity engine itself, strategy content, the previous round's defaults.
