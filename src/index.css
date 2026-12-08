@@ -2569,3 +2569,6 @@ button, [role="button"] { touch-action: manipulation; }
 .gt-hero-row > .hero-stacks:empty { display: none; }
 /* the side seats' shown cards are tilted 6–8° and rise a few px above the seat: room so they never touch the winner tags */
 .gt-row-bottom { margin-top: 6px; }
+/* table phone round: a daily hand on the river (5 board cards + your 2) is wider than 360px — the row wraps
+   (your hand goes under the board) instead of scrolling the page sideways */
+.felt-row { flex-wrap: wrap; row-gap: 8px; max-width: 100%; }
