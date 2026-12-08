@@ -2560,3 +2560,12 @@ button, [role="button"] { touch-action: manipulation; }
 .game-screen.sizing .gt-dock { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
 /* the won-pot line bumps to 106% when it lands: narrow enough that even then it stays inside 360px */
 .gt-center .gt-zone .pot-line.won { max-width: min(320px, 88vw); }
+
+/* table phone round: after you fold your cards go, and the plate must not give its width to the chip piles
+   ("את|ה" under the chips at 360). The plate keeps its text on one line; the piles shrink and clip instead. */
+.gt-hero-row > .gt-plate { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
+.gt-hero-row > .hero-stacks { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.gt-hero-row { max-width: 100%; min-width: 0; }
+.gt-hero-row > .hero-stacks:empty { display: none; }
+/* the side seats' shown cards are tilted 6–8° and rise a few px above the seat: room so they never touch the winner tags */
+.gt-row-bottom { margin-top: 6px; }

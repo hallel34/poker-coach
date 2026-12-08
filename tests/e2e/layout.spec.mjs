@@ -19,6 +19,7 @@ function measure() {
     ['pot', '.gt-center .pot-line'], ['badge', '.gt-badge'], ['bet', '.gt-bet'], ['cards', '.gt-oppcards .pcard'],
     ['hero-cards', '.gt-hero-cards .pcard'], ['board', '.board .pcard'], ['odds', '.gt-odds-tag'], ['plate', '.gt-plate'],
     ['coach', '.gt-coach'], ['result', '.result-banner'], ['dealer', '.gt-dealer'], ['showdown', '.gt-showdown'],
+    ['chips', '.hero-stacks'],
   ]
   const els = []
   for (const [kind, sel] of KINDS) for (const el of document.querySelectorAll(sel)) {
@@ -39,6 +40,19 @@ function measure() {
   const cut = (a, b) => [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)]
   const out = []
   const TOL = 2
+  // a plate's word never breaks across lines ("את|ה"), and its text stays inside the plate
+  for (const a of els) if (a.kind === 'plate' || a.kind === 'badge') {
+    const tw = document.createTreeWalker(a.el, NodeFilter.SHOW_TEXT)
+    for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+      if (t.parentElement.closest('.sr-only, [aria-hidden="true"]')) continue
+      for (const m of t.textContent.matchAll(/\S+/g)) {
+        const rg = document.createRange(); rg.setStart(t, m.index); rg.setEnd(t, m.index + m[0].length)
+        const lines = new Set([...rg.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top)))
+        if (lines.size > 1) out.push(`${a.kind} «${a.text}»: the word «${m[0]}» breaks across lines`)
+      }
+    }
+    for (const q of a.tr) if (q.left < a.r.left - TOL || q.right > a.r.right + TOL) { out.push(`${a.kind} «${a.text}»: text runs out of its box`); break }
+  }
   for (const a of els) {
     if (a.r.left < -1 || a.r.right > vw + 1) out.push(`${a.kind} «${a.text}» leaves the screen (${Math.round(a.r.left)}..${Math.round(a.r.right)} of ${vw})`)
   }
@@ -141,7 +155,7 @@ for (const vp of SIZES) {
           const flag = async (step) => { for (const f of await p.evaluate(underTable)) if (!problems.has(`under the table (${step}): ${f}`)) { problems.set(`under the table (${step}): ${f}`, `hand ${hands + 1}`); if (problems.size <= 6) await shot(p, `layout-fail-${tag}-${problems.size}`) } }
           await flag('decision')
           const hintBtn = p.locator('.gt-info .hint-btn')
-          if (await hintBtn.count()) { await hintBtn.click(); await p.waitForTimeout(150); await flag('the coach opened'); underChecks++; if (underChecks === 2) await shot(p, `layout-${tag}-facing-raise`) }
+          if (await hintBtn.count()) { await hintBtn.click(); await p.waitForTimeout(150); await flag('the coach opened'); underChecks++; if (underChecks === 2) { const x = p.locator('.cel-x'); if (await x.count()) { await x.first().click(); await p.waitForTimeout(300) } await shot(p, `layout-${tag}-facing-raise`) } }
           for (const more of ['.gt-info .status-line', '.gt-info .gt-coach', '.gt-info .rb-why-btn']) {
             const b = p.locator(more)
             if (await b.count() && await b.first().getAttribute('aria-expanded') === 'false') { await b.first().click(); await p.waitForTimeout(150); await flag(`${more.split(' ')[1]} opened`) }
