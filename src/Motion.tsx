@@ -85,8 +85,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
       {' '}<div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
       {' '}<div className="mo-intro-word"><BrandWordmark height={30} /></div>
       {' '}<span className="mo-intro-line" aria-hidden="true" />
-      {' '}<span className="mo-intro-tag">{BRAND.name} · {BRAND.taglineHe}</span>
-      {' '}<span className="mo-intro-tag2">{BRAND.taglineHe2}</span>
+      {/* table phone round: one block, two block lines with a space between (innerText / a reader never glue "חכםלומדים") */}
+      {' '}<p className="mo-intro-tags"><span className="mo-intro-tag">{`${BRAND.name} · ${BRAND.taglineHe}`}<Sep t=". " /></span><span className="mo-intro-tag2">{BRAND.taglineHe2}</span></p>
     </div>
   )
 }

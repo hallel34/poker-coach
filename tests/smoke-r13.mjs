@@ -50,8 +50,11 @@ try {
     await p.locator('.ex-screen').waitFor({ timeout: 15000 })
     assert.equal(await errText(p), 0, 'no "משהו השתבש"')
     assert.ok(hits.cut === 1 && hits.all >= 2, `the cut file was served once, then whole (${JSON.stringify(hits)})`)
-    const last = await p.evaluate(() => localStorage.getItem('poker-coach-last-error-v1'))
-    assert.match(last ?? '', /ExerciseLesson-[^"]*\.js/, `"התקלה האחרונה" names the file: ${last}`)
+    // table phone round: the clean reload fixed it, so the debug panel ("התקלה האחרונה") stays empty —
+    // the file is still named on the device, in the "recovered" record
+    const last = await p.evaluate(() => localStorage.getItem('poker-coach-recovered-error-v1'))
+    assert.match(last ?? '', /ExerciseLesson-[^"]*\.js/, `the recovered record names the file: ${last}`)
+    assert.equal(await p.evaluate(() => localStorage.getItem('poker-coach-last-error-v1')), null, 'the debug panel stays empty')
     const boot = await p.evaluate(() => sessionStorage.getItem('poker-coach-boot'))
     console.log(`✓ item 1a: lesson file cut at 50% → caches cleared, one reload, the lesson opened by itself; last error: ${JSON.parse(last).where}`)
     void boot
@@ -278,7 +281,9 @@ try {
     await playLesson(p); await p.waitForTimeout(1500); await p.keyboard.press('Escape'); await p.waitForTimeout(1500)
     await check('path')
     await p.locator('.hs-pill.today-btn').first().click(); await p.waitForTimeout(800); await check('today')
-    const pc = await p.locator('.pc-id').first().textContent().catch(() => null)
+    // table phone round: a separator's mark is CSS (::before, data-sep) — the reader gets it, textContent doesn't;
+    // read it the way the reader does
+    const pc = await p.locator('.pc-id').first().evaluate(el => { const c = el.cloneNode(true); for (const s of c.querySelectorAll('.sep-i')) s.textContent = (s.getAttribute('data-sep') ?? '') + s.textContent; return c.textContent }).catch(() => null)
     if (pc !== null) assert.match(pc.replace(/[⁦-⁩⁠]/g, ''), /(לרמה הבאה|רמה אחרונה)\.\s+פרופיל/, `item 9: the level line and "פרופיל" are apart: «${pc}»`)
     await p.goto(BASE + '/', { waitUntil: 'networkidle' })
     await p.locator('.icon-btn[aria-label="הפרופיל שלי"]').click(); await p.waitForTimeout(800); await check('profile')

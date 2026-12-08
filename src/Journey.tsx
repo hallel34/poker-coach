@@ -404,11 +404,11 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
           return (
             <div key={idea.id} className="cb-row" role="listitem">
               <span className="cb-label">{idea.title}{!ideaStarted(game.doneNodes, idea.id) && s.acc !== null && <>{' '}<small className="cg-from">· מהשולחן</small></>}</span>
-              {' '}<span className="cb-track" role="img" aria-label={`דיוק ${s.acc ?? 0}%, ${m > 0 ? `${m}% מהנקודות יושבות` : 'עוד אין נקודות יושבות'}${onTheWay(tp, idea.id) > 0 ? `, ${N.point(onTheWay(tp, idea.id))} בדרך` : ''}`}>
+              {' '}<span className="cb-track" role="img" aria-label={s.acc === null && m <= 0 && onTheWay(tp, idea.id) <= 0 ? 'עוד אין נתונים' : `${s.acc === null ? 'עוד אין נתוני דיוק' : `דיוק ${s.acc}%`}, ${m > 0 ? `${m}% מהנקודות יושבות` : 'עוד אין נקודות יושבות'}${onTheWay(tp, idea.id) > 0 ? `, ${N.point(onTheWay(tp, idea.id))} בדרך` : ''}`}>
                 <span className="cb-acc" style={{ width: `${s.acc ?? 0}%` }} />
                 {' '}<span className="cb-mastery" style={{ insetInlineStart: `${m}%` }} />
               </span>
-              {' '}<span className="cb-val">{s.acc === null ? '—' : `${s.acc}%`}</span>{' '}
+              {' '}<span className="cb-val">{s.acc === null ? 'עוד אין נתונים' : `${s.acc}%`}<Sep t=" " /></span>
             </div>
           )
         })}</div>

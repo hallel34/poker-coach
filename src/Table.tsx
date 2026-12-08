@@ -6,16 +6,17 @@ const money = (t: string): string => fixed2(moneyBase(t))
 const shekel = (n: number): string => fixed2(shekelBase(n))
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { WithCodes } from './HandCode'
 import type { CardT, Position } from './poker'
 import {
-  describeHeroHand, playedHand, boardWarning, evaluate7, handClass, handPlain,
+  describeHeroHand, playedHand, showdownLabels, boardWarning, evaluate7, handClass, handPlain,
   inOpenRange, facingRaiseAction,
   POSITION_HE, RANK_HE, rankDisplay, cardDisplay, posOf,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
 import { hitLine, coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
 import type { MatchSpot } from './friday/ladder'
-import { tableOdds, winVsRandom, bbDefence, pairToEnd } from './equity'
+import { tableOdds, winVsRandom, bbDefence, pairToEnd, equityVsRange } from './equity'
 import { play } from './sound'
 import { S } from './strings'
 import { handsEnded, N } from './hebrew'
@@ -28,7 +29,7 @@ import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
 import { COINS } from './coins'
-import { entriesLine, botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut } from './tableEngine'
+import { entriesLine, botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairWithBoard, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut, foldDespite } from './tableEngine'
 import { Sep } from './Stat'
 import { recordError } from './safeLoad'
 
@@ -45,6 +46,8 @@ function CardView({ c, small }: { c: CardT; small?: boolean }) {
 function chipColor(amount: number): string {
   return amount <= 10 ? 'red' : amount <= 30 ? 'blue' : amount <= 100 ? 'green' : 'gold'
 }
+// table phone round (item 2): a hand name whose "(9-9, 2-2)" must stay one LTR piece on one line
+export const HandLabel = WithCodes
 function ChipStack({ amount, color }: { amount: number; color?: string }) {
   const n = amount <= 0 ? 0 : amount <= 10 ? 1 : amount <= 60 ? 2 : 3
   if (n === 0) return null
@@ -115,6 +118,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const [handsPlayed, setHandsPlayed] = useState(0)
   // once asked in a hand, the coach line follows every street of that hand (user test 2026-12-01)
   const [hintHand, setHintHand] = useState<number | null>(null)
+  const rangeCache = useRef<{ key: string; pct: number | null }>({ key: '', pct: null })
   const [whyOpen, setWhyOpen] = useState(false) // Phase 3: the "למה?" drawer at the table
   const [seated, setSeated] = useState(false)
   // display only: each seat's chips before this hand's blinds, to light up the winner(s)
@@ -276,12 +280,23 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const hero = h.seats[0]
   const heroTurn = h.toAct === 0 && (h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river')
   const toCall = h.currentBet - hero.cRound
+  const callIsAllIn = toCall > 0 && toCall >= hero.stack
+  const callAmt = Math.min(toCall, hero.stack)
   const pot = totalPot(h)
   const heroPos = posOf(0, h.button)
   const oppsIn = h.seats.filter(x => !x.isHero && !x.folded).length
   const winKey = `${h.handNo}|${h.board.length}|${oppsIn}|${hero.folded}`
   if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn, h.board.length === 0 ? 5000 : 2000) : null }
   const winPct = winCache.current.pct
+  // table phone round (item 4): facing a raise before the flop, the chance is against the RAISER'S range
+  // (his opening range from his seat; a re-raise is a tight range), not against random hands — "30% מול 3
+  // ידיים אקראיות" next to "צריך לנצח 19%" while the coach said fold read as a contradiction
+  const raiser = h.street === 'preflop' && toCall > 0 && h.pfr !== undefined && h.pfr !== 0 && !h.seats[h.pfr].folded ? h.pfr : null
+  const rangeKey = `${h.handNo}|${raiser}|${h.raises}|${hero.folded}`
+  if (rangeCache.current.key !== rangeKey) rangeCache.current = { key: rangeKey, pct: raiser !== null && hero.hole && !hero.folded ? equityVsRange(hero.hole, cls => (h.raises >= 2 ? /^(AA|KK|QQ|JJ|TT|AK[so]|AQs)$/.test(cls) : inOpenRange(cls, posOf(raiser, h.button))), 1200) : null }
+  const vsRange = rangeCache.current.pct
+  const needPct = toCall > 0 ? Math.round((100 * callAmt) / (pot + callAmt)) : null
+  const behind = h.seats.filter((x, i) => i !== 0 && !x.folded && !x.allin && !x.acted).length
   if (handStart.current.hand !== h.handNo) handStart.current = { hand: h.handNo, stacks: h.seats.map(x => x.stack + x.cRound) }
 
   // round 6: the coach quotes the amount the hero actually chose, not a default 30
@@ -443,7 +458,9 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         const safe = prev.currentBet > prev.seats[0].cRound ? 'call' : 'check'
         try { next = applyAction(prev, 0, safe) } catch { return prev }
       }
-      if (!hits.length) return next
+      // table phone round (item 8): rules come only from THIS decision — the same hand, the same street
+      // (a late tap that lands on the next hand / street never brings another spot's rule into the summary)
+      if (!hits.length || prev.handNo !== h.handNo || prev.street !== h.street) return next
       let rules = prev.handRules ?? []
       for (const x of hits) rules = addHandRule(rules, x.ruleId)
       return { ...next, handRules: rules, ruleBubble: prev.ruleBubble ?? hits[0].ruleId, ruleBubbleAct: prev.ruleBubble ? prev.ruleBubbleAct : next.heroActs }
@@ -483,7 +500,9 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   // "מה המאמן אומר?" — a training wheel for THIS exact spot, any street.
   const hintSig = `${h.handNo}|${h.street}|${h.currentBet}|${hero.cRound}|${pot}`
   const showHint = () => setHintHand(h.handNo)
-  const hint = hintHand === h.handNo ? { sig: hintSig, ...coachAdvice(decisionInput()) } : null
+  // table phone round: the advice exists only on your turn — after the hand ends before the flop (no board)
+  // the postflop advice crashed the screen ("משהו השתבש") once "מה המאמן אומר?" had been opened
+  const hint = hintHand === h.handNo && heroTurn ? { sig: hintSig, ...coachAdvice(decisionInput()) } : null
 
   const handOver = h.street === 'done' || h.street === 'showdown'
 
@@ -532,17 +551,9 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     return parts
   }
 
-  // fixed seat geometry for a 5-handed table seen in portrait: you at the
-  // bottom, then clockwise (deal order) left, top-left, top-right, right.
-  const SEAT = [{ x: 50, y: 93 }, { x: 16, y: 66 }, { x: 28, y: 11 }, { x: 72, y: 11 }, { x: 84, y: 66 }]
-  // round 3: the side seats' bets and dealer chip moved off the hero's cards (360 px phones)
-  const BET = [{ x: 50, y: 60 }, { x: 28, y: 49 }, { x: 33, y: 30 }, { x: 67, y: 30 }, { x: 72, y: 49 }]
-  const DEALER = [{ x: 64, y: 62 }, { x: 13, y: 84 }, { x: 42, y: 25 }, { x: 58, y: 25 }, { x: 87, y: 84 }]
+  // table phone round: the seats sit in a grid (top: 2 and 3; bottom: 1, you, 4) — no x/y points any more
   const AVATAR = ['#c9a14a', '#b3271d', '#1f4fa8', '#13734f', '#7a3a9a']
-  const pos = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
-  // a seat (its plate is ~140 px wide) never leaves the table area, whatever the screen width
-  const seatPos = (p: { x: number; y: number }) => ({ left: `clamp(72px, ${p.x}%, calc(100% - 72px))`, top: `${p.y}%` })
-  const POS_SHORT: Record<Position, string> = { early: 'ראשון לדבר', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
+  const POS_SHORT: Record<Position, string> = { early: 'עמדה מוקדמת', mp: 'אמצע', co: 'לפני הכפתור', btn: 'הכפתור', sb: 'סמול בליינד', bb: 'ביג בליינד' }
   // round 13 addendum (item 5): when the hand is over, only the dealer and the blinds keep their tag —
   // "ראשון לדבר" / "אמצע" / "לפני הכפתור" are about acting, and there is nothing left to act on
   // round 14 (item 4): a separator is never a flex item of its own (a copy read "דני , 490 צ׳יפים , סמול"):
@@ -560,9 +571,41 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   // bet that came back is not a win)
   const isWinner = (i: number) => handOver && (h.potsWon ? h.potsWon.some(p => p.winners.includes(i)) : h.seats[i].stack > (handStart.current.stacks[i] ?? Infinity))
   const waitingFor = !handOver && h.toAct !== null && h.toAct !== 0 ? h.seats[h.toAct].name : null
+  // table phone round (items 1, 7): the showdown names, with the kickers when two hands share a name
+  const labels = h.street === 'showdown' ? showdownLabels(h.seats.map(x => (x.folded ? null : x.hole)), h.board) : []
+  const winnerTags = h.street === 'showdown' ? h.seats.map((x, i) => ({ i, name: x.name, hand: labels[i] })).filter(w => w.hand && isWinner(w.i)) as { i: number; name: string; hand: string }[] : []
+  const oppSeat = (i: number) => {
+    const s = h.seats[i]
+    if (!s || s.isHero) return null
+    const acting = h.toAct === i && !handOver
+    return (
+      <div key={i} role="group" className={`gt-seat seat seat-${i}${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}`}>
+        <div className="gt-oppcards" dir="ltr">
+          {s.hole && !s.folded && (handOver
+            ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
+            : <><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /></>)}
+        </div>
+        {' '}<div className="gt-hud">
+          <div className="gt-avatar" aria-hidden="true" data-initial={s.name.slice(0, 1)} style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }} />
+          {i === h.button && <span className="gt-dealer" title="הכפתור" role="img" aria-label="הכפתור" />}
+          {' '}{plate(`${s.name}${s.allin && !s.folded && !(handOver && s.stack > 0) ? ' · אול־אין' : ''}`, s.stack, posOf(i, h.button), '. ')}
+        </div>
+        {/* round 14 (item 4): each seat is its own unit for a reader; its last move is apart from the plate */}
+        {' '}<div className="gt-acts">
+          {h.street === 'showdown' && s.hole && !s.folded
+            ? (isWinner(i) ? null : <div className="gt-badge k-hand"><HandLabel text={labels[i] ?? playedHand(s.hole, h.board)} /></div>)
+            : isWinner(i)
+            ? <div className="gt-badge k-win">זוכה</div>
+            : acting ? <div className="gt-badge k-think">חושב…</div>
+            : s.last ? <div key={s.last} className={`gt-badge k-${actKind(s.last)}`}>{money(s.last)}</div> : null}
+          {s.cRound > 0 && <>{' '}<div key={`bet-${h.handNo}-${h.street}-${i}`} className="gt-bet bet-spot" aria-hidden="true"><ChipStack amount={s.cRound} />{' '}<span className="bet-amt">{s.cRound}</span></div></>}
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className={`game-screen${handOver ? ' over' : ''}`} role="dialog" aria-label="שולחן אימון">
+    <div className={`game-screen${handOver ? ' over' : ''}${heroTurn && sizing !== null ? ' sizing' : ''}`} role="dialog" aria-label="שולחן אימון">
       <div className="gt-top">
         <button className="x-btn" onClick={() => (match ? match.onExit() : setSeated(false))} aria-label="יציאה מהשולחן"><IconClose size={20} /></button>
         {' '}<div className="gt-title" role="group" aria-label={match ? `${match.title}, יד ${Math.min(match.handNo, match.of)} מתוך ${match.of}, ${STREET_TITLE[h.street]}` : goal ? `אתגר היחידה, ${Math.min(goal.done, goal.of)} מתוך ${goal.of} ידיים מלאות` : `שולחן אימון, יד ${h.handNo}, ${STREET_TITLE[h.street]}`}>{match ? <>{match.title} <span>· יד {Math.min(match.handNo, match.of)}/{match.of} · {STREET_TITLE[h.street]}</span></> : goal ? <>אתגר היחידה <span>· {Math.min(goal.done, goal.of)}/{goal.of} ידיים מלאות</span></> : <>שולחן אימון <span>· יד {h.handNo} · {STREET_TITLE[h.street]}</span></>}</div>
@@ -573,87 +616,71 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       {match?.strip}
       <div className="table-wrap gt-table-area">
         <div className="gt-table" aria-hidden="true"><div className="gt-felt"><span className="gt-mark"><BrandMark size={64} /></span></div></div>
-
-        <div className="gt-center" key={`c-${h.handNo}`}>
-          {handOver && pot === 0
-            ? <div className="pot-line won">{potLine(h.seats, h.potsWon ?? [], c => `${c} צ׳יפים, ${shekel(c / 10)}`).split(' · ').map((l, k) => <Fragment key={k}>{k > 0 && <Sep t=" · " />}<span className="pot-part">{l}</span></Fragment>)}</div>
-            : <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />קופה: {pot} צ׳יפים ({shekel(pot / 10)})</div>}
-          {' '}<div className="board" dir="ltr">
-            {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}
-            {Array.from({ length: 5 - h.board.length }, (_, k) => <span key={`slot-${k}`} className="card-slot" aria-hidden="true" />)}
+        {/* table phone round (item 1): the felt is a grid, not absolute points — top seats, the board with a
+            FIXED zone under it (the pot banner, the winners, your odds), then a side seat, you, a side seat.
+            Each seat carries its own bet, badge and dealer button, so nothing can sit on anyone's text. */}
+        <div className="gt-grid">
+          <div className="gt-row gt-row-top">{oppSeat(2)}{oppSeat(3)}</div>
+          <div className="gt-center" key={`c-${h.handNo}`}>
+            <div className="board" dir="ltr">
+              {h.board.map((c, k) => <CardView key={`${h.handNo}-${k}`} c={c} />)}
+              {Array.from({ length: 5 - h.board.length }, (_, k) => <span key={`slot-${k}`} className="card-slot" aria-hidden="true" />)}
+            </div>
+            {' '}<div className="gt-zone">
+              {handOver && pot === 0
+                ? <div className="pot-line won">{potLine(h.seats, h.potsWon ?? [], c => `${c} צ׳יפים, ${shekel(c / 10)}`).split(' · ').map((l, k) => <Fragment key={k}>{k > 0 && <Sep t=" · " />}<span className="pot-part">{l}</span></Fragment>)}</div>
+                : <div className="pot-line" key={`pot-${pot}`}><ChipStack amount={pot} />{' '}<span>קופה: {pot} צ׳יפים ({shekel(pot / 10)})</span></div>}
+              {h.street === 'showdown' && winnerTags.length > 0 && <>{' '}<ul className="gt-winners">{winnerTags.map(w => <li key={w.i} className="gt-badge k-win gt-win-tag">{w.name} · זוכה · <HandLabel text={w.hand} /></li>)}</ul></>}
+            </div>
           </div>
-        </div>
-
-        {h.seats.map((s, i) => {
-          const acting = h.toAct === i && !handOver
-          return (
-            <Fragment key={i}>
-              {s.cRound > 0 && (
-                <div key={`bet-${h.handNo}-${h.street}-${i}`} className="gt-bet bet-spot" style={pos(BET[i])} aria-hidden="true">
-                  <ChipStack amount={s.cRound} />
-                  {' '}<span className="bet-amt">{s.cRound}</span>
-                </div>
-              )}
-              {' '}{i === h.button && <span className="gt-dealer" style={pos(DEALER[i])} title="הכפתור" role="img" aria-label="הכפתור" />}
-              {!s.isHero && (
-                <div role="group" className={`gt-seat seat${s.folded ? ' folded' : ''}${acting ? ' acting' : ''}${isWinner(i) ? ' winner' : ''}${SEAT[i].x < 20 ? ' edge-l' : SEAT[i].x > 80 ? ' edge-r' : ''}`} style={seatPos(SEAT[i])}>
-                  <div className="gt-oppcards" dir="ltr">
-                    {s.hole && !s.folded && (handOver
-                      ? s.hole.map((c, k) => <CardView key={k} c={c} small />)
-                      : <><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /><span className="pcard small back" role="img" aria-label={S.cards.faceDown} /></>)}
-                  </div>
-                  {' '}<div className="gt-hud">
-                    <div className="gt-avatar" aria-hidden="true" data-initial={s.name.slice(0, 1)} style={{ ['--av' as string]: AVATAR[i % AVATAR.length] }} />
-                    {' '}{plate(`${s.name}${s.allin && !s.folded ? ' · אול־אין' : ''}`, s.stack, posOf(i, h.button), '. ')}
-                  </div>
-                  {/* round 14 (item 4): each seat is its own unit for a reader (role="group"), and its last move is
-                      apart from the plate: the plate ends with ". " ("סמול בליינד. חושב…", not "סמול בליינדחושב…") */}
-                  {' '}
-                  {h.street === 'showdown' && s.hole && !s.folded
-                    ? <div className={`gt-badge ${isWinner(i) ? 'k-win' : 'k-hand'}`}>{isWinner(i) ? 'זוכה · ' : ''}{playedHand(s.hole, h.board)}</div>
-                    : isWinner(i)
-                    ? <div className="gt-badge k-win">זוכה</div>
-                    : acting ? <div className="gt-badge k-think">חושב…</div>
-                    : s.last ? <div key={s.last} className={`gt-badge k-${actKind(s.last)}`}>{money(s.last)}</div> : null}
-                </div>
-              )}
-            </Fragment>
-          )
-        })}
-
-        {/* you: cards above, your plate below (never overlapping), chips beside it */}
-        <div role="group" className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
-          {isWinner(0) && <><div className="gt-badge k-win">זוכה</div>{' '}</>}
-          <div className="gt-hero-cards" dir="ltr">
-            {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
-            {' '}{hero.hole && !hero.folded && (
-              <>{' '}<span className="gt-odds-tag" dir="rtl">
-                <span className="ot-hand">{h.board.length ? describeHeroHand(hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]}{!handOver && winPct !== null && <Sep t=", " />}</span>
-                {!handOver && winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{' '}<Sep t=" " /><small className="ot-vs">{oppsIn === 1 ? 'מול יד אקראית' : `מול ${oppsIn} ידיים אקראיות · ממוצע לשחקן ${Math.round(100 / (oppsIn + 1))}%`}</small></span>}
-              </span></>
-            )}
-          </div>
-          <Sep t=". " />{' '}<div className="gt-hero-row">
-            {plate(`אתה${hero.allin && !hero.folded ? ' · אול־אין' : ''}`, hero.stack, heroPos, '')}
-            {' '}<HeroStacks chips={hero.stack} />
+          <div className="gt-row gt-row-bottom">
+            {oppSeat(1)}
+            {/* you: your bet, your cards, your plate */}
+            <div role="group" className={`gt-hero seat hero${hero.folded ? ' folded' : ''}${heroTurn ? ' acting' : ''}${isWinner(0) ? ' winner' : ''}`}>
+              {hero.cRound > 0 && <div key={`bet-${h.handNo}-${h.street}-0`} className="gt-bet bet-spot" aria-hidden="true"><ChipStack amount={hero.cRound} />{' '}<span className="bet-amt">{hero.cRound}</span></div>}
+              <div className="gt-hero-cards" dir="ltr">
+                {hero.hole && !hero.folded && hero.hole.map((c, k) => <CardView key={k} c={c} />)}
+              </div>
+              <Sep t=". " />{' '}<div className="gt-hero-row">
+                {plate(`אתה${hero.allin && !hero.folded && !(handOver && hero.stack > 0) ? ' · אול־אין' : ''}`, hero.stack, heroPos, '')}
+                {' '}<HeroStacks chips={hero.stack} />
+                {h.button === 0 && <>{' '}<span className="gt-dealer gt-dealer-hero" title="הכפתור" role="img" aria-label="הכפתור" /></>}
+              </div>
+              {h.street === 'showdown' && hero.hole && !hero.folded && !isWinner(0) && <>{' '}<div className="gt-badge k-hand"><HandLabel text={labels[0] ?? playedHand(hero.hole, h.board)} /></div></>}
+            </div>
+            {oppSeat(4)}
           </div>
         </div>
       </div>
 
+      {/* table phone round addendum (P0): under the table, ONE column — a status line and one coach card for
+          this decision (your chance and the price inside it). Nothing floats; a card that opens pushes the rest
+          down. Rule cards wait for the end of the hand. */}
       <div className="gt-info" tabIndex={0} aria-label={S.table.infoArea}>
         {!handOver && (
           <div className="gt-statusbar">
-            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {money(POSITION_HE[heroPos])}. </b>}{statusNodes()}</span>{' '}<Sep t=" " /><span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
-            {' '}{heroTurn && !hint && <button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>}
-            {heroTurn && <button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button>}
+            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {heroPos === 'early' ? (h.seats.every((x, i) => i === 0 || !x.acted) ? 'ראשון לדבר' : 'עמדה מוקדמת') : money(POSITION_HE[heroPos])}. </b>}{statusNodes().map((n, k) => <Fragment key={k}>{typeof n === 'string' ? <WithCodes text={n} /> : n}</Fragment>)}</span>{' '}<Sep t=" " /><span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
+            {heroTurn && <>{' '}<button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button></>}
           </div>
         )}
-        {' '}{heroTurn && hint && hint.sig === hintSig && (
-          <div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}</div>
+        {' '}{!handOver && (heroTurn || (hero.hole && !hero.folded) || h.coach) && (
+          <section className="gt-coachcard" aria-label="המאמן">
+            {hero.hole && !hero.folded && (
+              <div className="gt-odds-tag">
+                <span className="ot-hand"><HandLabel text={h.board.length ? describeHeroHand(hero.hole, h.board) : handPlain(hero.hole[0], hero.hole[1]).split(',')[0]} />{' · '}</span>
+                {vsRange !== null && raiser !== null
+                  ? <span className="ot-pct" title="מול הידיים שהוא מעלה איתן מהמקום שלו — בלי להציץ בקלפים שלו"><b>{vsRange}%</b> לנצח{heroTurn && needPct !== null && <> · צריך <b>{needPct}%</b></>}{' '}<small className="ot-vs">{`(מול טווח ההעלאה של ${h.seats[raiser].name})`}</small></span>
+                  : winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{heroTurn && needPct !== null && <> · צריך <b>{needPct}%</b></>}{' '}<small className="ot-vs">{oppsIn === 1 ? '(מול יד אקראית)' : `(מול ${oppsIn} ידיים אקראיות · ממוצע לשחקן ${Math.round(100 / (oppsIn + 1))}%)`}</small></span>}
+              </div>
+            )}
+            {heroTurn && !(hint && hint.sig === hintSig) && <>{' '}<button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button></>}
+            {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b><WithCodes text={money(hint.action)} /></b> — <WithCodes text={money(hint.why)} />{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <><Sep t=" " />{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
+            {!heroTurn && h.coach && <>{' '}<button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button></>}
+          </section>
         )}
-        {' '}{h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
-        {h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !handOver && h.ruleBubbleAct === h.heroActs && (h.sinceHeroAct ?? 0) === 0 && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
-        {handOver && <div className="result-banner">{money(h.result)}<Sep t=" " /></div>}
+        {' '}{handOver && h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
+        {handOver && h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !(h.handRules ?? []).slice(0, 2).includes(h.ruleBubble) && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
+        {handOver && <div className="result-banner"><WithCodes text={money(h.result)} /><Sep t=" " /></div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
         {handOver && countsAsFullHand(h as HSB) && paidShown > 1 && <><p className="hand-count-note chips-run">{`+${COINS.perHand} צ׳יפים לחנות על היד · מהשולחן בביקור הזה: ${paidShown * COINS.perHand}.`}</p>{' '}</>}
         {handOver && h.postMistake && <div className="lesson-line"><Sep t=" " />מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
@@ -664,21 +691,21 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       </div>
 
       <div className="gt-dock">
-        {heroTurn && hero.hole && (() => {
-          const odds = tableOdds(hero.hole, h.board, toCall > 0 ? toCall : undefined, pot)
+        {heroTurn && hero.hole && sizing === null && (() => {
+          const odds = tableOdds(hero.hole, h.board, toCall > 0 ? callAmt : undefined, pot)
           const made = madeHandLine(hero.hole, h.board) // round 12 (item 3): a made hand is not a draw
-          const pair = made ? null : ownPairLine(hero.hole, h.board)
+          const pair = made ? null : ownPairWithBoard(hero.hole, h.board)
           const toEnd = pair ? pairToEnd(hero.hole, h.board) : null
           return (
             <div className="dock-meta gt-odds">
               {/* round 12 (items 5, 6): the pieces are joined by a real ". " for the reader, and none ends on a dangling comma */}
               {[
-                <span key="price">{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>,
-                made ? <span key="made" className="odds-made">{made}</span> : null,
+                <span key="price">{toCall > 0 ? callIsAllIn ? <>כדי להישאר ביד: <b>כל ה־{callAmt} שלך ({shekel(callAmt / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>,
+                made ? <span key="made" className="odds-made"><WithCodes text={made} /></span> : null,
                 // round 13 (item 5): one pair of your own — the hand you have, then its chance to get better by the end
-                !made && pair ? <span key="pair" className="odds-made">{pair}{toEnd !== null && <> · עד הסוף <b>{toEnd}%</b></>}</span> : null,
+                !made && pair ? <span key="pair" className="odds-made"><WithCodes text={pair} />{toEnd !== null && <> · עד הסוף <b>{toEnd}%</b></>}</span> : null,
                 odds.improveNext !== null && !made && !pair ? <span key="imp" className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span> : null,
-                (() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <span key="warn" className="odds-warn">{w}</span> : null })(),
+                (() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <span key="warn" className="odds-warn"><WithCodes text={w} /></span> : null })(),
               ].filter(Boolean).map((el, i) => <Fragment key={i}>{i > 0 && <><Sep t=". " />{' '}</>}{el}</Fragment>)}
             </div>
           )
@@ -703,12 +730,14 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           <div className="actions">
             {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול{' '}<Sep t=" " /><small className="btn-cap">לוותר על היד הזאת</small></button>}
             {toCall === 0 && <button className="check" onClick={() => act('check')}>צ׳ק{' '}<Sep t=" " /><small className="btn-cap">לדלג — לא שם כסף</small></button>}
-            {toCall > 0 && <button className="call" onClick={() => act('call')}>קריאה ({toCall}){' '}<Sep t=" " /><small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
+            {/* table-phone verify (2026-12-08): facing a bet bigger than your stack, calling IS the all-in for what you have — say so, and don't show a second all-in button for the same move */}
+            {toCall > 0 && !callIsAllIn && <button className="call" onClick={() => act('call')}>קריאה ({toCall}){' '}<Sep t=" " /><small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
+            {toCall > 0 && callIsAllIn && <button className="call allin-call" onClick={() => act('call')}>קריאה באול־אין ({hero.stack}){' '}<Sep t=" " /><small className="btn-cap">כל ה־{hero.stack} שלך נכנסים, ונשארים ביד עד הסוף</small></button>}
             {toCall === 0 && h.street === 'preflop' && hero.cRound < 10 && <button className="call" onClick={() => act('call')}>רק להשלים ל־10 ({shekel(1)}){' '}<Sep t=" " /><small className="btn-cap">רק להשלים, בלי להעלות</small></button>}
             {canSize && pre && <button className="raise" onClick={openSizer}>העלאה…{' '}<Sep t=" " /><small className="btn-cap">{preUnraised ? 'לבחור לכמה להעלות' : 'להעלות מעל ההימור שלו'}</small></button>}
             {canSize && !pre && !facingBet && <button className="raise" onClick={openSizer}>הימור…{' '}<Sep t=" " /><small className="btn-cap">לבחור כמה להמר</small></button>}
             {canSize && !pre && facingBet && <button className="raise" onClick={openSizer}>העלאה…{' '}<Sep t=" " /><small className="btn-cap">פי 2.5 עד 3 מההימור שלו</small></button>}
-            {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack}){' '}<Sep t=" " /><small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
+            {!callIsAllIn && (h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack}){' '}<Sep t=" " /><small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
           </div>
         )}
         {' '}{waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
@@ -750,7 +779,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
             <div className="term-pop-title">היסטוריית היד</div>
             {' '}<div className="log">
               {h.log.map((l, i) => <div key={i}>{money(l)}</div>)}
-              {' '}{h.coach && <div className="coach"><MarkText text={money(h.coach)} /></div>}
+              {' '}{h.coach && !h.log.includes(h.coach) && <div className="coach"><MarkText text={money(h.coach)} /></div>}
             </div>
             {' '}{(handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
             <button className="big-btn term-pop-btn" onClick={() => setShowLog(false)}>חזרה למשחק</button>

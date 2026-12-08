@@ -43,7 +43,10 @@ try {
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
     const counts = [], overCount = [], panelBad = [], hidden = [], potOut = [], toastOver = [], staleTags = []
     let busts = 0, potsWon = 0, sidePots = 0, chipNotes = 0, chipNotesAfterFirst = 0, runLines = 0, counted = 0
-    for (let k = 0; k < 2500 && busts < 5; k++) {
+    // a time budget, not a step count: each step waits 120 ms + a DOM read, so a slow CI machine needs more steps
+    // for the same 5 busts (locally 700–1050 steps; CI ran out at 2500 with 3)
+    const until = Date.now() + 480_000
+    for (let k = 0; Date.now() < until && busts < 5; k++) {
       await p.waitForTimeout(120)
       const st = await p.evaluate(() => {
         const r = el => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height } }

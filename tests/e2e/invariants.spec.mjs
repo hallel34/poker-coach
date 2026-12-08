@@ -104,7 +104,9 @@ await S.step('log hand names come from the engine: a board pair is "זוג X ע�
     const sc = st.map(s => P.evaluate7([...s.hole, ...bd])), best = sc.reduce((a, b) => (P.compareScores(a, b) >= 0 ? a : b))
     const winners = st.map((_, i) => i).filter(i => P.compareScores(sc[i], best) === 0)
     const ln = T.winLine(st, [{ amount: 300, winners }], bd)
-    for (let i = 0; i < 3; i++) assert.ok(ln.includes(P.playedHand(st[i].hole, bd)), `deal ${k}: "${P.playedHand(st[i].hole, bd)}" missing in ${ln}`)
+    // table phone round (item 7): equal names with different hands carry the deciding kicker — the engine's showdown names
+    const names = P.showdownLabels(st.map(s => s.hole), bd)
+    for (let i = 0; i < 3; i++) assert.ok(ln.includes(names[i]), `deal ${k}: "${names[i]}" missing in ${ln}`)
     const boardPair = P.evaluate7(bd)[0] === 1 ? P.evaluate7(bd)[1] : null
     if (boardPair) for (let i = 0; i < 3; i++) if (sc[i][0] === 1 && sc[i][1] === boardPair) assert.ok(!ln.includes(`עם ${P.PAIR_HE[boardPair]}.`) && !ln.includes(`עם ${P.PAIR_HE[boardPair]} (`), `deal ${k}: board pair credited as own: ${ln}`)
   }

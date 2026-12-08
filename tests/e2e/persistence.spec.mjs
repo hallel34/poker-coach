@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { serve, launch, closeBrowser, phone, suite, onboard, home, shot, noCrashScreen, game, ROOT } from './lib.mjs'
+import { serve, launch, closeBrowser, phone, suite, onboard, home, shot, noCrashScreen, game, settingsPanel, ROOT } from './lib.mjs'
 const { playLesson, finishEnd } = await import(new URL('../ex-driver.mjs', import.meta.url).href)
 
 const S = suite('persistence')
@@ -19,7 +19,10 @@ for (const [dir, id] of [[A, 'e2ebuilda'], [B, 'e2ebuildb']]) {
   execFileSync('npx', ['vite', 'build', '--outDir', dir, '--emptyOutDir'], { cwd: ROOT, env: { ...process.env, BUILD_ID: id }, stdio: 'ignore' })
 }
 let dir = A
-const srv = await serve(() => dir, 9103)
+// table phone round (stage 2): a deploy's old file can come back cut — a script that stops mid-call
+let cutOld = false
+const CUT = { type: 'text/javascript', body: 'import { x } from "./nothing.js"\nexport default x(1, 2\n' }
+const srv = await serve(() => dir, 9103, { missing: path => cutOld && /e2ebuilda\.js$/.test(path) ? CUT : null })
 await launch()
 const { ctx, page: p } = await phone({ sw: true, tag: 'persist' })
 const KEYS = ['poker-coach-game-v1', 'poker-coach-journey-v1', 'poker-coach-trainer-v1', 'poker-coach-settings-v1', 'poker-coach-prefs-v1']
@@ -56,6 +59,44 @@ try {
     assert.equal(await p.evaluate(() => localStorage.getItem('pokerbear-schema')), '1')
     await shot(p, 'persist-01-after-update')
     await noCrashScreen(p, 'after update')
+  })
+  // table phone round (stage 2): the browser was closed and opened again on the new build — a new context
+  // with the same saved storage (like a new tab after a restart), the service worker allowed
+  await S.step('a new tab after the browser was closed (same storage, new build): XP and chips kept, no onboarding', async () => {
+    const state = await ctx.storageState({ indexedDB: true })
+    const { ctx: c3, page: t } = await phone({ sw: true, tag: 'persist-newtab', storageState: state })
+    try {
+      await home(t, srv.base); await t.waitForTimeout(800)
+      assert.equal((await settingsPanel(t, srv.base)).build, 'e2ebuildb', 'the new build runs')
+      await home(t, srv.base)
+      assert.equal(await t.locator('.level-card, .setup-card').count(), 0, 'no onboarding in the new tab')
+      const g = await game(t), want = JSON.parse(before['poker-coach-game-v1'])
+      assert.equal(g.xp, want.xp, 'XP kept')
+      const j = JSON.parse(await t.evaluate(() => localStorage.getItem('poker-coach-journey-v1'))), wantJ = JSON.parse(before['poker-coach-journey-v1'])
+      assert.deepEqual(j.wallet, wantJ.wallet, 'chips kept')
+      await noCrashScreen(t, 'new tab')
+    } finally { await c3.close() }
+  })
+  await S.step('the old file throws a SyntaxError during the switch: XP and chips kept, no onboarding, an empty debug panel', async () => {
+    const state = await ctx.storageState({ indexedDB: true })
+    dir = A; cutOld = false
+    const { ctx: c4, page: t } = await phone({ sw: true, quiet: true, tag: 'persist-cut', storageState: state })
+    try {
+      await home(t, srv.base); await t.waitForTimeout(1500)
+      assert.equal(await t.locator('.level-card, .setup-card').count(), 0, 'no onboarding on build A')
+      dir = B; cutOld = true // the deploy; the old tab stays open and asks for a file it never loaded
+      await t.locator('.hs-pill.today-btn').first().click(); await t.locator('.daily-go').first().click()
+      await t.waitForFunction(() => document.documentElement.innerHTML.includes('e2ebuildb'), null, { timeout: 20000 })
+      const err = JSON.parse(await t.evaluate(() => localStorage.getItem('poker-coach-recovered-error-v1')) ?? 'null')
+      assert.match(err?.message ?? '', /SyntaxError/, `the old file threw a SyntaxError: ${err?.message}`)
+      const got = await settingsPanel(t, srv.base)
+      assert.equal(got.build, 'e2ebuildb'); assert.equal(got.panel, '', `the debug panel is empty: ${got.panel}`)
+      await home(t, srv.base)
+      assert.equal(await t.locator('.level-card, .setup-card').count(), 0, 'no onboarding after the recovery')
+      assert.equal((await game(t)).xp, JSON.parse(before['poker-coach-game-v1']).xp, 'XP kept')
+      assert.deepEqual(JSON.parse(await t.evaluate(() => localStorage.getItem('poker-coach-journey-v1'))).wallet, JSON.parse(before['poker-coach-journey-v1']).wallet, 'chips kept')
+      await noCrashScreen(t, 'after the recovery')
+    } finally { await c4.close(); dir = B; cutOld = false }
   })
   await S.step('localStorage cleared alone: everything comes back from IndexedDB, no onboarding', async () => {
     await p.evaluate(() => localStorage.clear())

@@ -428,3 +428,28 @@ export function limpCallWhy(cls: string, pos: Position, limpers: number): LimpCa
   return 'none'
 }
 export const limpCallVerdict = (cls: string, pos: Position, limpers: number): LimpCallVerdict => (limpCallWhy(cls, pos, limpers) === 'none' ? 'mistake' : 'ok')
+// Table phone round (item 7): two showdown hands with the SAME name ("זוג אסים" and "זוג אסים") — the
+// kickers that decided it are named, up to the first one that differs (the user's example: a pair of aces,
+// kickers queen and king vs queen and 9). A real split (same five cards' ranks) keeps the plain name.
+const NAMED: Record<number, number> = { 0: 0, 1: 1, 2: 2, 3: 1, 4: 1, 5: 0, 6: 2, 7: 1, 8: 1 }
+export const andHe = (w: string) => (/^[0-9A-Za-z]/.test(w) ? `ו־${w}` : `ו${w}`)
+export function listHe(ws: string[]): string { return ws.length <= 1 ? (ws[0] ?? '') : `${ws.slice(0, -1).join(', ')} ${andHe(ws[ws.length - 1])}` }
+// the user's own wording for a deciding kicker (table phone round): ", קיקר מלכה ונסיך"
+const KICK_WORD = ', קיקר '
+const KICK_TAIL = new RegExp(`${KICK_WORD}.*$`)
+export function showdownLabels(holes: (CardT[] | null | undefined)[], board: CardT[]): (string | null)[] {
+  const sc = holes.map(h => (h && h.length === 2 ? evaluate7([...h, ...board]) : null))
+  const base = holes.map((h, i) => (h && sc[i] ? playedHand(h, board) : null))
+  return base.map((label, i) => {
+    if (!label || !sc[i]) return label
+    const me = sc[i]!
+    const same = base.map((l, j) => ({ l, j })).filter(x => x.j !== i && x.l === label && sc[x.j] && compareScores(sc[x.j]!, me) !== 0)
+    if (!same.length) return label
+    const from = 1 + NAMED[me[0]]
+    let upTo = from
+    for (const { j } of same) { const o = sc[j]!; let k = from; while (k < me.length && o[k] === me[k]) k++; upTo = Math.max(upTo, k + 1) }
+    const kick = me.slice(from, Math.min(upTo, me.length)).map(r => RANK_HE[r])
+    if (!kick.length) return label
+    return `${label.replace(KICK_TAIL, '')}${KICK_WORD}${listHe(kick)}`
+  })
+}

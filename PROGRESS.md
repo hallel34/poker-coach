@@ -361,3 +361,73 @@ Pot math, side pot, slider, ₪ (10 chips = ₪1), chips breakdown at lesson end
 
 ### Not done
 - Nothing from the prompt is left open.
+
+## Table phone round (fix/table-phone, 2026-12-07)
+
+Build reported: `finala905f69`. Worked autonomously; the defaults from the prompt were taken as written.
+
+| # | Item | Fix | Test |
+|---|---|---|---|
+| 0.1 | Labels overlap on the felt at 360/390/412 | New e2e `layout.spec` (40 hands per width: all-ins, side pots, showdowns, preflop folds, decisions facing a raise). Every label's box is checked against the *text* of every other label (getBoundingClientRect + text rects), and nothing may leave the screen. A failure saves `layout-fail-*` | `tests/e2e/layout.spec.mjs` |
+| 0.2 | "!." after praise, ".." in order-hands, trailing commas ("כללי המשחק החכם", "מלכה ו־10,"), "מדויקת(נפתח…", intro "חכםלומדים", "דיוק 0%, עוד אין נקודות יושבות" | text-scan now reads the raw innerText, the accessibility tree (names + block-border glue in a name) and the DOM text inside one reading unit (`domGlue`), and visits the opening dialog (`#intro`). New rules: `[!?][.,]`, Hebrew glued to "(", 0% next to "עוד אין". On the main build it finds 1,534 problems; on this branch 0 | `tests/e2e/text-scan.spec.mjs`, `textscan.mjs` |
+| 0.3 | "SyntaxError: missing ) after argument list · promise" in the debug panel after a build switch | Reproduced exactly: with the SW active, the old tab asks for a screen file of the old build and gets it cut. The clean reload already fixed the app, but the error was written to "התקלה האחרונה". Now a chunk error that the one automatic clean reload is about to fix is kept as *recovered* (`poker-coach-recovered-error-v1`), never in the panel. Only an error the reload could not fix shows there | `no-crash`: "a build switch with an active service worker…" (fails on the main code, passes here) |
+| 1.1 | Overlaps on the table | The felt is a grid: top seats, the board with a fixed zone under it (pot banner, winner tags with the hand), then a side seat, you, a side seat. Showdown cards and badges sit inside the seat; edge seats sit inside a 3px gutter | layout.spec |
+| 1.1b | (addendum) Cards under the table stack on each other | Under the table is one flex column with a gap: no absolute positions and no negative margins. During a decision there are only two cards: the status line, and one coach card that holds the odds as a line ("30% לנצח · צריך 19%") plus "מה המאמן אומר?" and its answer. Rule cards ("העמדה קובעת…") show only at the end of the hand. The scroll area ends with padding for the safe area and never runs under the action row. While the bet size is being picked, the area under the table steps aside so the confirm button is always on screen | layout.spec `underTable()`: at every decision facing a raise, as is, after "מה המאמן אומר?" and after every "עוד": no two rectangles overlap (between cards and inside a card), every card can be read whole (or scrolled to its end), and nothing lies under the action row |
+| 1.2 | "(9-9, 2-2)" breaks in RTL | `WithCodes` (src/HandCode.tsx): every hand code — digits or letters, "(A-A, K-K)", "(6-6-6)" — is wrapped in `<bdi dir="ltr" class="hand-code">`, in the felt labels, the winner tags, the result line, the coach lines, the coach's answer, the status line and the dock line. The PR screenshots showed the result line still turned ("(8-J-J, 8") before this | layout.spec: on every state, any hand code on the table screen outside a `bdi` is a failure |
+| 1.3 | Stale coach line above the buttons | When a new decision opens, the previous coach line moves to the hand history (`h.log`) and isn't shown during your turn | existing smoke tests (r13) |
+| 1.4 | Odds vs. coach contradiction | Facing a preflop raise, the equity is computed against the raiser's opening range from his seat (a tight range after a re-raise) and labelled "מול טווח ההעלאה של X". When the coach says fold although the chance beats the price, one line explains why (`foldDespite`) | unit test "a fold against a good-looking price says why" |
+| 1.5 | "ראשון לדבר" when others already acted | The tag shows the position ("עמדה מוקדמת"); "ראשון לדבר" appears only when no one has acted yet | layout/text-scan screens |
+| 1.6 | All-in excess | "195 צ׳יפים חזרו אליך (אף אחד לא השווה)." is added to the result, and the "אול־אין" tag is dropped when chips came back | unit test "the uncalled excess comes back in words"; the 2,000-hand pot test checks the refund note against `h.refunds` |
+| 1.7 | Kicker between equal hands | `showdownLabels`: when two shown hands have the same name and different scores, the deciding kickers are named up to the first that differs ("זוג אסים, קיקר מלכה ונסיך" vs "…מלכה ו־9"), in the badge, the winner tag and the result line | unit test with the user's exact example |
+| 1.8 | "כללים מהיד הזאת" | Rule hits merge only within the same hand and street, so the summary lists only rules tied to decisions actually made in the hand | existing rule tests |
+| 2 | Progress across builds | persistence.spec: (a) a new context with the same storageState (localStorage + IndexedDB) on the new build, like a new tab after closing the browser; (b) an old file that throws a SyntaxError during the switch. In both: XP and chips are kept, no onboarding, and the debug panel is empty | `tests/e2e/persistence.spec.mjs` |
+| extra | After you fold, "את\|ה" under the chip piles | The hero's plate keeps its text on one line; the chip piles shrink and clip; the hero row never grows past the seat. The side seats' tilted cards got 6px above them so they never touch the winner tags | layout.spec: a word broken across lines in a plate/badge, text out of its box, and the chip piles are now measured |
+| extra | The daily hand scrolls sideways at 360 | Found by smoke-friday on 08.12: the daily hand is seeded by the date, and that day's spot is on the river — 5 board cards + your 2 are wider than 360px. Old, not from this round; the felt row now wraps (your hand goes under the board) | smoke-friday "no horizontal scroll: daily" |
+| extra | Crash after "מה המאמן אומר?" | If the hand ended before the flop after the coach was opened, the advice was computed for an empty board and the screen crashed ("משהו השתבש"). The advice now exists only on your turn. Found by the new layout test | layout.spec (opens the coach at every decision facing a bet) |
+
+### Decisions
+- **Sep:** the separator's mark (`, . · :`) is drawn by CSS (`::before` + `data-sep`). The reader tree reads it; innerText and copy do not. The space after it stays real text, so no copy reads two words glued. `after` drops the mark when the text before it already ends in `. ! ? … :`.
+- **The felt is a grid**, not absolute points. Each seat carries its own bet, badge and dealer button.
+- **Range equity:** the raiser's opening range for his seat; after a re-raise, a tight range (big pairs, AK/AQ).
+- **Position tag:** "עמדה מוקדמת"; "ראשון לדבר" only when it is literally true.
+- **The coach line goes to the history** when the next decision opens.
+- **"קיקר" and "השווה"** are allowed in the lint only for the two strings the user wrote ("…, קיקר מלכה ונסיך" and "(אף אחד לא השווה)").
+- **Recovered errors:** an old-build file that the one clean reload fixes is not a fault the player met, so it doesn't go to the debug panel. It is kept on the device as "recovered", in its own key.
+- **Round 13's "התקלה האחרונה names the file"** now reads the recovered record: the file name is still kept (in `poker-coach-recovered-error-v1`), and the panel stays empty because the reload fixed it.
+- **Invariants:** the hand-name check compares the result line with the engine's `showdownLabels` (it was `playedHand`), because equal names with different hands now carry the deciding kicker (item 1.7). The fixed board-pair case ("זוג מלכים על הלוח, קיקר מלכה") still passes.
+
+- **Side pot in layout.spec:** random play doesn't always make one in 40 hands (0 at 360 in two runs), so past 40 hands the test keeps playing, calling every bet, until a side pot shows (at most 120 hands), and asserts it. The PR pictures close a passing achievement toast first; failure pictures do not.
+
+### Older tests updated
+- `smoke-r12`: the value in the profile card ends with a space separator (not ". "), so no lone "." is read on its own.
+- `smoke-r13`: the chunk item reads the recovered record and checks that the panel key is empty; item 9 reads the separator marks from `data-sep`.
+- `smoke-r13b`: the won-pot line got a narrower max width (the pot "bump" animation scales it to 106%, which pushed it off a 360 screen).
+- `smoke-glue`: the profile separator is a space.
+
+### CI follow-up (2026-12-08)
+Fixes to the tests themselves. The app is unchanged, and no test is skipped or loosened beyond the cause of its own failure.
+- `layout.spec`, overlap measure: boxes are clipped by their scroll area. CI reported «result × plate» at hand 70 (360). That result line was scrolled up out of `.gt-info` and hidden, so nothing was actually covered on screen. The off-screen check still uses the full box.
+- `layout.spec`, side-pot count: the end of each hand is read again before counting. The text from the start of the loop could be the state before the result line, so a real side pot went uncounted (412: "0 side pots in 120 hands").
+- `layout.spec`, seeded table: random play gives a side pot in about 1 hand in 100. Past 40 hands without one, a new player sits at a table where `Math.random` is seeded (seed 6) and calls every bet. The shuffle and the bots' choices are the table's only randomness, so the side pot comes on the 9th hand at 360, 390 and 412.
+- `persona-regular`: the table runs on a seeded `Math.random` (seed 3), giving 4 rebuys and a side pot within 30–51 hands.
+- `smoke-r14`, kicker check: the regex now accepts a hand type with a comma («לשניהם שני זוגות, שישיות ורביעיות, הקלף הבא…»). The wording is unchanged.
+- `smoke-r11`: it takes the rebuy when the player goes bust instead of idling on that screen. `smoke-r13b`: the rebuy loop runs on a time budget.
+- `lib.home()`: it waits out the app's one reload after a deploy (ERR_ABORTED).
+- Result: all 7 e2e suites passed 3× in a row on the final code. layout had 0 problems at all 3 widths, with a side pot every pass.
+
+### Results (final build)
+- Unit: 256 passed.
+- e2e: all 7 suites (invariants, persona-new, persona-regular, persistence, text-scan, no-crash, layout) passed 3× in a row; then once more on the final build.
+- layout.spec: 360 / 390 / 412, 40 hands each (more until a side pot shows), 0 problems — overlaps on the felt and under the table, at every decision facing a raise, after "מה המאמן אומר?" and after every "עוד", a word broken in a plate, a hand code outside `bdi`.
+- text-scan: 0 findings (main: 1,534).
+- Smoke (CI's 11): all green on the final build.
+- Screenshots (360): `tests/e2e/screenshots/layout-360x780-facing-raise.png`, `…-side-pot.png`, `…-two-pair.png`.
+
+### Not touched (as asked)
+Pot and side-pot math (1605 for גדי, 340 for איתי), the slider, ₪, the equity engine itself, strategy content, the previous round's defaults.
+
+## Table phone verify (Hark, 2026-12-08)
+Checked by hand on the Vercel preview of fix/table-phone, 14 hands: the overlaps, bdi, kicker, position tag, stale coach and odds-vs-range fixes all hold.
+- **Call for less than the bet:** facing 195 with 135 behind, the button said "קריאה (195)" next to a separate "אול־אין (135)". Now, when the call takes your whole stack, there is one button, "קריאה באול־אין (135)", the price line reads "כל ה־135 שלך", and the price % is computed on what you can actually put in (`callAmt`).
+- **Status strip vs seat badge:** your own pair plus a pair on the board showed "יש לך זוג תשיעיות (9-9)" while the badge said "שני זוגות". The table now says "…ועוד זוג שישיות (6-6) על הלוח" (`ownPairWithBoard`; the lessons keep the short form).
+- **Fold-despite line:** a real separator before it, so the reader doesn't read "יותר.36%".

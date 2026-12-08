@@ -5,7 +5,10 @@ import assert from 'node:assert/strict'
 import { serve, launch, closeBrowser, phone, suite, onboard, home, shot, noCrashScreen, game, DIST } from './lib.mjs'
 
 const S = suite('persona-regular')
-const srv = await serve(() => DIST, 9102)
+const srv = await serve(() => DIST, Number(process.env.REG_PORT ?? 9102))
+// at the table, Math.random (the shuffle and the bots' choices — the table's only randomness) follows a fixed
+// sequence: a side pot among shoves with unequal stacks shows in only a few hands in 100 of random play
+const TABLE_SEED = Number(process.env.REG_SEED ?? 3) // seed 3: 4 rebuys and a side pot inside 56 hands
 await launch()
 const { ctx, page: p } = await phone({ tag: 'regular', init: () => { localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ botSpeed: 'fast' })) } })
 const fast = () => p.evaluate(() => { const pr = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') ?? '{}'); pr.botSpeed = 'fast'; localStorage.setItem('poker-coach-prefs-v1', JSON.stringify(pr)) })
@@ -28,10 +31,11 @@ try {
   let hands = 0, rebuys = 0, sidePot = false, maxed = 0, entries4 = '', toastChecked = false
   await S.step('30 table hands, 4 rebuys, all-in with unequal stacks → a side pot, the slider at its top', async () => {
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click()
+    await p.evaluate(s => { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }, TABLE_SEED)
     await p.getByText(/שב לשולחן|חזור לשולחן/).first().click(); await p.locator('.game-screen').waitFor()
     await shot(p, 'reg-02-table')
     const t0 = Date.now()
-    while ((hands < 30 || rebuys < 4 || !sidePot) && hands < 90 && Date.now() - t0 < 240000) {
+    while ((hands < 30 || rebuys < 4 || !sidePot) && hands < 120 && Date.now() - t0 < 540000) {
       await p.waitForTimeout(80)
       await noCrashScreen(p, `table hand ${hands}`)
       const toast = p.locator('.celebrate-wrap.at-table .celebrate.cel-quest')
@@ -72,6 +76,7 @@ try {
       const c = p.locator('.game-screen .actions button.call, .game-screen .actions button.check').first()
       if (await c.count()) await c.click().catch(() => {})
     }
+    console.log(`    table (seed ${TABLE_SEED}): ${hands} hands, ${rebuys} rebuys, side pot: ${sidePot}, slider at max ${maxed}×`)
     assert.ok(hands >= 30, `hands played: ${hands}`)
     assert.ok(rebuys >= 4, `rebuys: ${rebuys}`)
     assert.equal(entries4, 'כניסה 4 · מעבר לתקציב הערב (3)', `the 4th entry: "${entries4}"`)

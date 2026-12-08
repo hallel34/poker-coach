@@ -104,8 +104,10 @@ export function lazyRetry<T>(load: () => Promise<T>, name?: string): Promise<T> 
     .catch(() => new Promise(r => setTimeout(r, 700)).then(load))
     .catch(async err => {
       const file = fileOf(name, err)
-      recordError(err, file ? `load ${file}` : 'load')
       bootStep('lazy-chunk', `${file} ${String((err as Error)?.message ?? err)}`.slice(0, 120))
+      // table phone round: a file of the previous build that the clean reload replaces is not a fault
+      // the player met — it is kept as "recovered" (the start-up log), never in "התקלה האחרונה"
+      recordError(err, file ? `load ${file}` : 'load', !autoReloadUsed())
       if (!autoReloadUsed()) {
         try { if (currentView) sessionStorage.setItem(RESUME_KEY, JSON.stringify({ view: currentView, at: Date.now() })) } catch { /* private mode */ }
         await dropPokerbearCaches()
@@ -116,10 +118,16 @@ export function lazyRetry<T>(load: () => Promise<T>, name?: string): Promise<T> 
 }
 
 export interface LastError { at: string; where: string; message: string }
-export function recordError(e: unknown, where: string): void {
+// recovered: the error is about to be fixed by the one automatic clean reload (an old build's file
+// after a deploy). It goes to RECOVERED_KEY — the debug panel shows only what was not fixed.
+const RECOVERED_KEY = 'poker-coach-recovered-error-v1'
+export function recordError(e: unknown, where: string, recovered = false): void {
   const err = e as Error
   const message = `${err?.name ?? 'Error'}: ${String(err?.message ?? e)}`.slice(0, 400) + (err?.stack ? `\n${err.stack.split('\n').slice(1, 4).join('\n')}` : '')
-  try { localStorage.setItem(LAST_ERROR_KEY, JSON.stringify({ at: new Date().toISOString(), where, message })) } catch { /* ignore */ }
+  try { localStorage.setItem(recovered ? RECOVERED_KEY : LAST_ERROR_KEY, JSON.stringify({ at: new Date().toISOString(), where, message })) } catch { /* ignore */ }
+}
+export function recoveredError(): LastError | null {
+  try { const r = localStorage.getItem(RECOVERED_KEY); return r ? JSON.parse(r) as LastError : null } catch { return null }
 }
 export function lastError(): LastError | null {
   try { const r = localStorage.getItem(LAST_ERROR_KEY); return r ? JSON.parse(r) as LastError : null } catch { return null }
@@ -130,6 +138,14 @@ let installed = false
 export function installErrorLog(): void {
   if (installed || typeof window === 'undefined') return
   installed = true
-  window.addEventListener('error', e => { const x = e.error ?? e.message; recordError(x, e.filename ? `window ${e.filename.replace(location.origin, '')}:${e.lineno}` : 'window'); if (isChunkError(x)) void autoReload('chunk-error', { clear: true }) })
-  window.addEventListener('unhandledrejection', e => { recordError(e.reason, 'promise'); if (isChunkError(e.reason)) void autoReload('chunk-error', { clear: true }) })
+  // table phone round (no-crash): after a deploy, a file of the old build (cut, or the new server's
+  // page in its place) throws "SyntaxError: missing ) after argument list" from a promise. The clean
+  // reload fixes it; it is logged as recovered, and in the panel only if the reload was already used.
+  const onErr = (x: unknown, where: string) => {
+    const chunk = isChunkError(x), fixes = chunk && !autoReloadUsed()
+    recordError(x, where, fixes)
+    if (chunk) void autoReload('chunk-error', { clear: true })
+  }
+  window.addEventListener('error', e => onErr(e.error ?? e.message, e.filename ? `window ${e.filename.replace(location.origin, '')}:${e.lineno}` : 'window'))
+  window.addEventListener('unhandledrejection', e => onErr(e.reason, 'promise'))
 }

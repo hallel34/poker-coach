@@ -25,7 +25,15 @@ export function Said({ text, children, as: Tag = 'span', className, title }: { t
 // round 14 (item 4): "+15 XP" on screen, kept left-to-right by the element (no bidi characters in the text)
 export const PlusXp = ({ n, className }: { n: number; className?: string }) => <bdi dir="ltr" className={className}>{`+${n} XP`}</bdi>
 // round 14 (item 4): BOTH ends as no-break spaces — Chrome's reader tree drops a plain leading space ("לדני· קופת הצד")
-export const Sep = ({ t = ', ' }: { t?: string }) => <span className="sep-i">{t.replace(/^ /, '\u00a0').replace(/ $/, '\u00a0')}</span>
+// Table phone round: the separator's MARK (, . · :) is CSS generated content (::before, attr(data-sep)) — the
+// reader tree has it, innerText / copy / a test tool do NOT ("בול!." and "לפני הפלופ," were in the raw text).
+// Its trailing space stays real text (a no-break space), so no copy ever reads two words glued.
+// `after`: the text it follows; when that already ends with . ! ? … : only the space is kept.
+const NB = (x: string) => x.replace(/^ /, '\u00a0').replace(/ $/, '\u00a0')
+export const Sep = ({ t = ', ', after }: { t?: string; after?: string }) => {
+  const mark = after !== undefined && /[.!?…:]\s*$/.test(after) ? '' : NB(t.replace(/\s+$/, ''))
+  return <span className="sep-i" data-sep={mark}>{'\u00a0'}</span>
+}
 
 // Round 6 (item 1): one tile for every "number + label" on screen. The value and the label are two
 // elements with a gap (CSS), a space in the DOM, and one full aria-label ("1 יום ברצף") so a screen

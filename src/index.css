@@ -1756,6 +1756,7 @@ h1.hand-title, .hand-title { font-family: var(--serif); font-weight: 400; letter
    (innerText) put it on its own line and a flattened copy read "ערב שישי , שישה". An inline-block that is
    clipped to nothing stays on the line of the word before it, and screen readers still read it. */
 .sep-i { display: inline; font-size: 0; line-height: 0; letter-spacing: 0; white-space: nowrap; padding: 0; border: 0; }
+.sep-i::before { content: attr(data-sep); }
 /* minimum 12px text */
 .stat-sub, .rec-tag, .node-reward, .felt-label, .seat-caption, .gt-badge, .ot-pct, .gt-plate .st,
 .cw-acc, .cw-label, .ach-desc, .ach-xp, .bet-amt, .q-side, .hc-how, .profile-note, .cb-legend { font-size: max(12px, 1em); }
@@ -2033,6 +2034,8 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
 .mo-intro-line { width: 210px; height: 2px; background: linear-gradient(90deg, transparent, var(--brand-gold), transparent); transform-origin: center; animation: mo-draw .3s .4s ease-out both; }
 .mo-intro-tag { font-family: var(--brand-font); font-weight: 700; font-size: 15px; color: var(--brand-gold); direction: rtl; animation: mo-rise .3s .55s ease-out both; }
 .mo-intro-tag2 { font-family: var(--brand-font); font-weight: 700; font-size: 14px; color: var(--text-2); direction: rtl; animation: mo-rise .3s .7s ease-out both; }
+.mo-intro-tags { margin: 0; display: grid; justify-items: center; gap: 14px; }
+.mo-intro-tags > span { display: block; }
 .mo-skip { position: absolute; top: calc(14px + env(safe-area-inset-top)); inset-inline-start: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(242, 239, 231, .25); background: rgba(0, 0, 0, .25); color: var(--text-2); font: inherit; }
 @keyframes mo-fade { 0% { opacity: 0; } 6% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes mo-pop { 0% { transform: scale(.4) translateY(20px); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -2466,3 +2469,106 @@ button, [role="button"] { touch-action: manipulation; }
 .backup-box .storage-diag { font-variant-numeric: tabular-nums; }
 .backup-box .backup-msg.bad { color: var(--red, #d64545); }
 .backup-box .big-btn { min-height: 48px; }
+
+/* ===== table phone round (item 1): the felt is a column of rows, not absolute points =====
+   top seats · the board + a fixed zone under it (pot banner, winners, your odds) · side seat, you, side seat.
+   A seat carries its own bet, badge and dealer button; seats never leave the screen (they are flex items). */
+.gt-table-area { display: flex; flex-direction: column; min-height: 0; }
+.gt-grid { position: relative; z-index: 1; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 2px 0; min-width: 0; }
+.gt-row { display: flex; direction: ltr; justify-content: space-between; align-items: flex-start; gap: 4px; min-width: 0; }
+.gt-row > * { direction: rtl; }
+.gt-row-top { padding: 0 7%; }
+.gt-row-bottom { align-items: flex-end; }
+.gt-center { position: static; left: auto; top: auto; transform: none; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.gt-zone { display: flex; flex-direction: column; align-items: center; gap: 5px; max-width: 100%; min-height: 34px; }
+.gt-center .gt-zone .pot-line { white-space: normal; text-align: center; max-width: min(340px, 94vw); align-items: center; justify-content: center; flex-wrap: wrap; }
+.gt-center .pot-line.won { display: block; }
+.gt-winners { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 94vw; }
+.gt-winners .gt-badge { margin: 0; max-width: 100%; }
+.gt-seat { position: relative; left: auto; top: auto; transform: none; z-index: 2; width: 104px; max-width: 30vw; flex: 0 0 auto; gap: 3px; }
+.gt-seat .gt-hud { flex-direction: column; border-radius: 14px; padding: 4px 6px 5px; gap: 2px; width: 100%; box-sizing: border-box; }
+.gt-seat .gt-oppcards { height: 34px; margin-bottom: -12px; }
+.gt-hud .gt-dealer, .gt-hero-row .gt-dealer { position: absolute; top: -4px; inset-inline-end: -4px; left: auto; width: 18px; height: 18px; transform: none; z-index: 3; }
+.gt-plate { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; max-width: 100%; }
+.gt-plate .nm, .gt-plate .st, .gt-plate .gt-pos { grid-column: 1; max-width: 100%; }
+.gt-plate .nm { grid-row: 1; white-space: normal; overflow-wrap: anywhere; }
+.gt-plate .st { grid-row: 2; }
+.gt-plate .gt-pos { grid-row: 3; white-space: nowrap; }
+.gt-seat .gt-badge { margin: 0; max-width: 100%; }
+.gt-bet { position: static; transform: none; align-items: center; }
+.gt-hero { position: relative; left: auto; bottom: auto; transform: none; flex: 0 1 auto; min-width: 0; gap: 3px; z-index: 3; }
+.gt-hero-cards { height: auto; margin-bottom: 2px; }
+.gt-hero-cards .pcard { width: 58px; }
+.gt-hero-row { position: relative; gap: 6px; }
+.gt-hero .gt-plate { grid-template-columns: minmax(0, 1fr); padding: 4px 10px; }
+.gt-hero .gt-badge { margin: 0; max-width: 150px; }
+.gt-zone .gt-odds-tag { position: static; transform: none; right: auto; top: auto; width: auto; max-width: min(300px, 92vw); flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 8px; padding: 4px 10px; }
+.gt-zone .ot-vs { display: inline; }
+.hand-code { white-space: nowrap; unicode-bidi: isolate; }
+@media (max-width: 380px) {
+  .gt-seat { width: 96px; }
+  .gt-hero-cards .pcard { width: 52px; }
+  .gt-row-top { padding: 0 4%; }
+}
+/* compact: top seats lie flat (avatar beside the plate), side seats stand up; the bubble and the bet share a row */
+.gt-acts { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 100%; min-height: 0; }
+.gt-acts:empty { display: none; }
+.gt-row-top .gt-seat { width: auto; max-width: 44vw; }
+.gt-row-top .gt-seat .gt-hud { flex-direction: row; border-radius: 999px; padding: 3px 10px 3px 4px; gap: 6px; width: auto; }
+.gt-row-top .gt-plate { grid-template-columns: auto auto; justify-items: start; text-align: start; column-gap: 6px; }
+.gt-row-top .gt-plate .nm { grid-column: 1; grid-row: 1; white-space: nowrap; }
+.gt-row-top .gt-plate .gt-pos { grid-column: 2; grid-row: 1; }
+.gt-row-top .gt-plate .st { grid-column: 1 / span 2; grid-row: 2; }
+.gt-row-top .gt-acts { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.gt-row-top .gt-seat .gt-oppcards { margin-bottom: 0; }
+.gt-hero-row .gt-dealer-hero { position: static; flex: 0 0 auto; width: 18px; height: 18px; transform: none; }
+.game-screen .gt-table-area, .game-screen.over .gt-table-area { flex: 1 0 auto; min-height: 0; }
+.game-screen .gt-info { min-height: 0; }
+@media (max-height: 820px) {
+  .gt-seat .gt-hud .gt-avatar { width: 28px; height: 28px; font-size: 13px; }
+  .gt-center .board .pcard { width: 40px; height: 56px; }
+  .gt-hero-cards .pcard { width: 50px; }
+}
+.gt-grid { padding-inline: 3px; box-sizing: border-box; max-width: 100%; }
+.gt-seat .gt-plate { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+/* table phone round addendum (P0): under the table — one plain column. No absolute positions, no negative
+   margins: every card takes its own room, one that opens pushes the rest down, and the end of the scroll
+   clears the action row + the safe area. The table takes its content's height; this column takes the rest. */
+.game-screen .gt-table-area, .game-screen.over .gt-table-area { flex: 0 0 auto; min-height: 0; max-height: none; }
+.game-screen .gt-info, .game-screen.over .gt-info {
+  flex: 1 1 0; min-height: 64px; max-height: none; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  padding: 6px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.game-screen .gt-info > * { position: static; inset: auto; transform: none; margin: 0; flex: 0 0 auto; max-width: 100%; box-sizing: border-box; }
+.game-screen .gt-info .gt-statusbar { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.game-screen .gt-info .gt-statusbar .status-line { flex: 1 1 auto; min-width: 0; margin: 0; }
+.game-screen .gt-info .gt-statusbar .why-btn { flex: 0 0 auto; position: static; margin: 0; min-height: 40px; }
+.gt-coachcard { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 36, 33, .95), rgba(16, 19, 17, .95)); border: 1px solid rgba(217, 173, 85, .22); }
+.gt-coachcard > * { position: static; inset: auto; transform: none; margin: 0; max-width: 100%; }
+.gt-coachcard .gt-odds-tag { display: block; position: static; inset: auto; transform: none; width: auto; max-width: none; margin: 0; padding: 0;
+  background: none; border: 0; box-shadow: none; font-size: 13.5px; line-height: 1.45; text-align: start; white-space: normal; }
+.gt-coachcard .gt-odds-tag .ot-vs { display: inline; opacity: .78; font-size: 12px; }
+.gt-coachcard .hint-btn { align-self: flex-start; min-height: 40px; }
+.gt-coachcard .hint-panel, .gt-coachcard .feedback { margin: 0; border: 0; background: none; padding: 0; text-align: start; width: 100%; }
+.game-screen .gt-dock { flex: 0 0 auto; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.game-screen .rule-bubble { margin: 0; }
+/* while the bet size is picked, the dock is the whole decision: the cards under the table step aside */
+.game-screen.sizing .gt-info { display: none; }
+.game-screen.sizing .gt-dock { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
+/* the won-pot line bumps to 106% when it lands: narrow enough that even then it stays inside 360px */
+.gt-center .gt-zone .pot-line.won { max-width: min(320px, 88vw); }
+
+/* table phone round: after you fold your cards go, and the plate must not give its width to the chip piles
+   ("את|ה" under the chips at 360). The plate keeps its text on one line; the piles shrink and clip instead. */
+.gt-hero-row > .gt-plate { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
+.gt-hero-row > .hero-stacks { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.gt-hero-row { max-width: 100%; min-width: 0; }
+.gt-hero-row > .hero-stacks:empty { display: none; }
+/* the side seats' shown cards are tilted 6–8° and rise a few px above the seat: room so they never touch the winner tags */
+.gt-row-bottom { margin-top: 6px; }
+/* table phone round: a daily hand on the river (5 board cards + your 2) is wider than 360px — the row wraps
+   (your hand goes under the board) instead of scrolling the page sideways */
+.felt-row { flex-wrap: wrap; row-gap: 8px; max-width: 100%; }
