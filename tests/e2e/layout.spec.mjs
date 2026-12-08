@@ -13,6 +13,12 @@ const SIZES = [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width
 const HANDS = Number(process.env.LAYOUT_HANDS ?? 40)
 
 // in the page: every label's box, and the problems between them
+// a picture for the PR: a passing toast (an achievement) is closed first, so it covers nothing
+async function cleanShot(p, name) {
+  const x = p.locator('.cel-x')
+  for (let k = 0; k < 3 && await x.count(); k++) { await x.first().click().catch(() => {}); await p.waitForTimeout(300) }
+  await shot(p, name)
+}
 function measure() {
   const vw = document.documentElement.clientWidth
   const KINDS = [
@@ -40,6 +46,13 @@ function measure() {
   const cut = (a, b) => [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)]
   const out = []
   const TOL = 2
+  // item 1.2: every hand code on the table screen ("(J-J, 8-8)", "(6-6-6)") sits in <bdi dir="ltr">
+  const CODE = /\((?:10|[2-9AKQJT])(?:-(?:10|[2-9AKQJT]))+(?:, ?(?:10|[2-9AKQJT])(?:-(?:10|[2-9AKQJT]))+)*\)/
+  const tw0 = document.createTreeWalker(document.querySelector('.game-screen') ?? document.body, NodeFilter.SHOW_TEXT)
+  for (let t = tw0.nextNode(); t; t = tw0.nextNode()) {
+    const m = CODE.exec(t.textContent)
+    if (m && !t.parentElement.closest('bdi[dir="ltr"], .sr-only') && t.parentElement.checkVisibility()) out.push(`the hand code «${m[0]}» is not isolated (bdi) in «${t.textContent.trim().slice(0, 50)}»`)
+  }
   // a plate's word never breaks across lines ("את|ה"), and its text stays inside the plate
   for (const a of els) if (a.kind === 'plate' || a.kind === 'badge') {
     const tw = document.createTreeWalker(a.el, NodeFilter.SHOW_TEXT)
@@ -148,9 +161,9 @@ for (const vp of SIZES) {
         if (await rebuy.count()) { await rebuy.click(); continue }
         const nxt = p.locator('.game-screen button', { hasText: 'יד הבאה' })
         if (await nxt.count()) {
-          if (/קופת צד/.test(sig)) { sidePots++; if (sidePots === 1) await shot(p, `layout-${tag}-side-pot`) }
+          if (/קופת צד/.test(sig)) { sidePots++; if (sidePots === 1) await cleanShot(p, `layout-${tag}-side-pot`) }
           if (await p.locator('.gt-oppcards .pcard:not(.back)').count()) showdowns++
-          if (!twoPair && /שני זוגות/.test(await p.locator('.gt-grid').innerText().catch(() => ''))) { twoPair = true; await shot(p, `layout-${tag}-two-pair`) }
+          if (!twoPair && /שני זוגות/.test(await p.locator('.gt-grid').innerText().catch(() => ''))) { twoPair = true; await cleanShot(p, `layout-${tag}-two-pair`) }
           await nxt.click(); hands++; continue
         }
         const acts = p.locator('.game-screen .actions')
@@ -161,7 +174,7 @@ for (const vp of SIZES) {
           const flag = async (step) => { for (const f of await p.evaluate(underTable)) if (!problems.has(`under the table (${step}): ${f}`)) { problems.set(`under the table (${step}): ${f}`, `hand ${hands + 1}`); if (problems.size <= 6) await shot(p, `layout-fail-${tag}-${problems.size}`) } }
           await flag('decision')
           const hintBtn = p.locator('.gt-info .hint-btn')
-          if (await hintBtn.count()) { await hintBtn.click(); await p.waitForTimeout(150); await flag('the coach opened'); underChecks++; if (underChecks === 2) { const x = p.locator('.cel-x'); if (await x.count()) { await x.first().click(); await p.waitForTimeout(300) } await shot(p, `layout-${tag}-facing-raise`) } }
+          if (await hintBtn.count()) { await hintBtn.click(); await p.waitForTimeout(150); await flag('the coach opened'); underChecks++; if (underChecks === 2) { await cleanShot(p, `layout-${tag}-facing-raise`) } }
           for (const more of ['.gt-info .status-line', '.gt-info .gt-coach', '.gt-info .rb-why-btn']) {
             const b = p.locator(more)
             if (await b.count() && await b.first().getAttribute('aria-expanded') === 'false') { await b.first().click(); await p.waitForTimeout(150); await flag(`${more.split(' ')[1]} opened`) }
@@ -191,10 +204,10 @@ for (const vp of SIZES) {
       assert.ok(hands >= HANDS, `hands played: ${hands}`)
       assert.ok(allins > 0 && showdowns > 0 && folds > 0 && facingRaise > 0, 'every kind of hand was played')
       assert.ok(underChecks > 0, 'the coach card was opened at a decision facing a raise')
-      assert.ok(sidePots > 0, 'an all-in with unequal stacks made a side pot')
       const kinds = {}
       for (const f of problems.keys()) { const k = f.replace(/«[^»]*»/g, '').replace(/\(.*\)/, '').replace(/\s+/g, ' ').trim(); kinds[k] = (kinds[k] ?? 0) + 1 }
       assert.equal(problems.size, 0, `${problems.size} layout problems — ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join(' | ')}\n${[...problems].slice(0, 25).map(([f, w]) => `[${w}] ${f}`).join('\n')}`)
+      assert.ok(sidePots > 0, 'an all-in with unequal stacks made a side pot')
     } catch (e) {
       await shot(p, `layout-stuck-${tag}`)
       throw new Error(`${String(e.message).split('\n').slice(0, 6).join(' | ')}`)

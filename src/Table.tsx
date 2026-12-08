@@ -6,6 +6,7 @@ const money = (t: string): string => fixed2(moneyBase(t))
 const shekel = (n: number): string => fixed2(shekelBase(n))
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { WithCodes } from './HandCode'
 import type { CardT, Position } from './poker'
 import {
   describeHeroHand, playedHand, showdownLabels, boardWarning, evaluate7, handClass, handPlain,
@@ -46,11 +47,7 @@ function chipColor(amount: number): string {
   return amount <= 10 ? 'red' : amount <= 30 ? 'blue' : amount <= 100 ? 'green' : 'gold'
 }
 // table phone round (item 2): a hand name whose "(9-9, 2-2)" must stay one LTR piece on one line
-export function HandLabel({ text }: { text: string }) {
-  const m = /^(.*?)\s*(\([^()]*\d[^()]*\))(.*)$/.exec(text)
-  if (!m) return <>{text}</>
-  return <>{m[1]}{' '}<bdi dir="ltr" className="hand-code">{m[2]}</bdi>{m[3]}</>
-}
+export const HandLabel = WithCodes
 function ChipStack({ amount, color }: { amount: number; color?: string }) {
   const n = amount <= 0 ? 0 : amount <= 10 ? 1 : amount <= 60 ? 2 : 3
   if (n === 0) return null
@@ -660,7 +657,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       <div className="gt-info" tabIndex={0} aria-label={S.table.infoArea}>
         {!handOver && (
           <div className="gt-statusbar">
-            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {heroPos === 'early' ? (h.seats.every((x, i) => i === 0 || !x.acted) ? 'ראשון לדבר' : 'עמדה מוקדמת') : money(POSITION_HE[heroPos])}. </b>}{statusNodes()}</span>{' '}<Sep t=" " /><span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
+            <button type="button" className={`status-line${infoOpen ? ' open' : ''}`} onClick={() => setInfoOpen(o => !o)} aria-expanded={infoOpen}><span className="gt-status-text">{heroTurn && <b className="gt-seatpos">המקום שלך: {heroPos === 'early' ? (h.seats.every((x, i) => i === 0 || !x.acted) ? 'ראשון לדבר' : 'עמדה מוקדמת') : money(POSITION_HE[heroPos])}. </b>}{statusNodes().map((n, k) => <Fragment key={k}>{typeof n === 'string' ? <WithCodes text={n} /> : n}</Fragment>)}</span>{' '}<Sep t=" " /><span className="gt-more">{infoOpen ? S.table.less : S.table.more}</span></button>
             {heroTurn && <>{' '}<button className="why-btn" onClick={() => setWhyOpen(true)} aria-haspopup="dialog">למה?</button></>}
           </div>
         )}
@@ -675,13 +672,13 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
               </div>
             )}
             {heroTurn && !(hint && hint.sig === hintSig) && <>{' '}<button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button></>}
-            {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b>{money(hint.action)}</b> — {money(hint.why)}{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <>{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
+            {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b><WithCodes text={money(hint.action)} /></b> — <WithCodes text={money(hint.why)} />{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <>{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
             {!heroTurn && h.coach && <>{' '}<button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button></>}
           </section>
         )}
         {' '}{handOver && h.coach && <button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button>}
         {handOver && h.ruleBubble && RULE_BY_ID[h.ruleBubble] && !(h.handRules ?? []).slice(0, 2).includes(h.ruleBubble) && <RuleBubble key={`${h.handNo}-${h.ruleBubble}`} id={h.ruleBubble} />}
-        {handOver && <div className="result-banner">{money(h.result)}<Sep t=" " /></div>}
+        {handOver && <div className="result-banner"><WithCodes text={money(h.result)} /><Sep t=" " /></div>}
         {handOver && !countsAsFullHand(h as HSB) && <p className="hand-count-note">{h.heroFoldedAt === 'preflop' ? S.table.notCountedFolded : S.table.notCounted}</p>}
         {handOver && countsAsFullHand(h as HSB) && paidShown > 1 && <><p className="hand-count-note chips-run">{`+${COINS.perHand} צ׳יפים לחנות על היד · מהשולחן בביקור הזה: ${paidShown * COINS.perHand}.`}</p>{' '}</>}
         {handOver && h.postMistake && <div className="lesson-line"><Sep t=" " />מה למדנו מהיד הזאת: {money(h.postMistake)}</div>}
@@ -702,11 +699,11 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
               {/* round 12 (items 5, 6): the pieces are joined by a real ". " for the reader, and none ends on a dangling comma */}
               {[
                 <span key="price">{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>,
-                made ? <span key="made" className="odds-made">{made}</span> : null,
+                made ? <span key="made" className="odds-made"><WithCodes text={made} /></span> : null,
                 // round 13 (item 5): one pair of your own — the hand you have, then its chance to get better by the end
-                !made && pair ? <span key="pair" className="odds-made">{pair}{toEnd !== null && <> · עד הסוף <b>{toEnd}%</b></>}</span> : null,
+                !made && pair ? <span key="pair" className="odds-made"><WithCodes text={pair} />{toEnd !== null && <> · עד הסוף <b>{toEnd}%</b></>}</span> : null,
                 odds.improveNext !== null && !made && !pair ? <span key="imp" className="odds-improve">סיכוי לשפר: <b>{odds.improveNext}%</b>{odds.improveRiver !== null && <> · עד הסוף <b>{odds.improveRiver}%</b></>}</span> : null,
-                (() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <span key="warn" className="odds-warn">{w}</span> : null })(),
+                (() => { const w = boardWarning(hero.hole, h.board, winPct); return w ? <span key="warn" className="odds-warn"><WithCodes text={w} /></span> : null })(),
               ].filter(Boolean).map((el, i) => <Fragment key={i}>{i > 0 && <><Sep t=". " />{' '}</>}{el}</Fragment>)}
             </div>
           )

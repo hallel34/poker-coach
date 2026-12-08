@@ -1,3 +1,4 @@
+import { WithCodes } from './HandCode'
 // One consistent 24px line-icon set (1.8 stroke, round caps), drawn inline.
 type P = { size?: number; className?: string }
 const base = (size = 22) => ({
@@ -59,16 +60,17 @@ export const IconRotate = ({ size = 14, className }: P) => (
 )
 // Round 4: no raw ✓/✗ glyphs on screen (some Android fonts draw them as an empty box).
 // Coach lines keep their ✓/✗ prefix as data; this draws it as an icon.
+// hand codes inside a coach line are isolated too (table phone round, item 1.2)
 export function MarkText({ text }: { text: string }) {
   const m = /^([✓✗])\s?/.exec(text)
-  if (!m) return <>{text}</>
+  if (!m) return <WithCodes text={text} />
   const ok = m[1] === '✓'
   const rest = text.slice(m[0].length)
   // round 14 (item 4): "לא נכון מאמן: חבל" — the icon's name and the line were read as one. A full stop
   // between them; and when the line already says it ("✓ נכון.", "✗ לא הפעם") the icon is not read at all
   const said = ok ? /^נכון/.test(rest) : /^לא /.test(rest)
   const icon = <span className={`mark-ic ${ok ? 'ok' : 'no'}`} {...(said ? { 'aria-hidden': true } : { role: 'img', 'aria-label': ok ? 'נכון.' : 'לא נכון.' })}>{ok ? <IconCheck size={14} /> : <IconX size={14} />}</span>
-  return <>{icon}{' '}{rest}</>
+  return <>{icon}{' '}<WithCodes text={rest} /></>
 }
 // RTL: "forward" points left
 export const IconChevron = ({ size = 18, className }: P) => (
