@@ -471,7 +471,15 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   // shortcuts: a bet of ½, ⅔ or the whole pot; a raise of 2.5×, 3× or a pot-size raise. In chips,
   // steps of 10 (₪1 at ₪50 stakes). Reaching all the chips is an all-in.
   const sizeSig = `${h.handNo}|${h.street}|${h.currentBet}`
-  const maxTo = hero.cRound + hero.stack
+  const allChipsTo = hero.cRound + hero.stack
+  // phone screens 2026-12-09: a raise above what anyone left in the hand can pay changes nothing (with 520
+  // against Ron's last 135, "העלאה ל־520 · אול־אין" was offered). The top of the slider is the most the
+  // biggest live stack can match; past it the extra chips would only come back.
+  const coverers = h.seats.filter(x => !x.isHero && !x.folded && !x.allin && x.stack > 0)
+  const coverSeat = coverers.length ? coverers.reduce((a, b) => (b.cRound + b.stack > a.cRound + a.stack ? b : a)) : null
+  const coverTo = coverSeat ? coverSeat.cRound + coverSeat.stack : 0
+  const maxTo = Math.min(allChipsTo, Math.max(Math.min(allChipsTo, minRaiseTo(h)), coverTo))
+  const capped = maxTo < allChipsTo
   const minTo = Math.min(maxTo, minRaiseTo(h))
   // round 6: the last step of the slider is always "all your chips" (235 is reachable, not just 230)
   const rangeTop = minTo + Math.ceil((maxTo - minTo) / 10) * 10
@@ -484,18 +492,33 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const limpers = preUnraised ? h.seats.filter(x => !x.isHero && !x.folded && x.acted && x.cRound === 10).length : 0
   const preCallers = pre && !preUnraised ? Math.max(0, h.seats.filter(x => !x.isHero && !x.folded && x.cRound === h.currentBet).length - 1) : 0
   const preDefault = preUnraised ? r10(30 + 10 * limpers) : r10(h.currentBet * 3 + 15 * preCallers)
-  const sizeShortcuts: { label: string; to: number }[] = preUnraised
+  const rawShortcuts: { label: string; to: number }[] = preUnraised
     ? [{ label: 'פי 3', to: r10(30) }, { label: 'פי 4', to: r10(40) }, { label: 'קופה', to: r10(h.currentBet + pot + toCall) }]
     : facingBet
       ? [{ label: 'פי 2.5', to: r10(h.currentBet * 2.5) }, { label: 'פי 3', to: r10(h.currentBet * 3) }, { label: 'קופה', to: r10(h.currentBet + pot + toCall) }]
       : [{ label: '½ קופה', to: r10(pot / 2) }, { label: '⅔ קופה', to: r10((pot * 2) / 3) }, { label: 'קופה', to: r10(pot) }]
-  const sizeTip = preUnraised && limpers > 0
+  // two chips that land on the same amount (3× and the pot both past the cap) were both lit: the ones that
+  // reach the top become ONE chip that says what it does
+  const topLabel = capped && coverSeat ? `${coverSeat.name} באול־אין` : 'אול־אין'
+  const sizeShortcuts = [
+    ...rawShortcuts.filter(c => c.to < maxTo).filter((c, i, a) => a.findIndex(x => x.to === c.to) === i),
+    ...(rawShortcuts.some(c => c.to >= maxTo) ? [{ label: topLabel, to: maxTo }] : []),
+  ]
+  const capTip = capped && coverSeat ? `ל${coverSeat.name} נשארו רק ${N.chip(coverSeat.stack)}. העלאה מעל ${maxTo} לא משנה כלום: הוא לא יכול לשלם יותר.` : ''
+  const sizeTip0 = preUnraised && limpers > 0
     ? `${limpers === 1 ? 'שחקן אחד נכנס' : `${limpers} שחקנים נכנסו`} בלי להעלות: מעלים ל־${preDefault}, פי 3 מההימור הגדול ועוד ${N.chip(10)} על כל אחד.`
-    : pre && preCallers > 0 ? `${preCallers === 1 ? 'שחקן אחד שילם' : `${preCallers} שחקנים שילמו`} את ההעלאה: מעלים פי 3 ממנה, ועוד ${N.chip(10)} עד ${N.chip(20)} על כל אחד מהם.` : ''
+    : pre && preCallers > 0 ? `${preCallers === 1 ? 'שחקן אחד שילם' : `${preCallers} שחקנים שילמו`} את ההעלאה: מעלים ל־${preDefault}: פי 3 מ־${h.currentBet}, ועוד בערך ${N.chip(15)} על כל מי ששילם.` : ''
+  const sizeTip = capTip || sizeTip0
   const sizing = sizer && sizer.sig === sizeSig ? sizer.to : null
-  const canSize = hero.stack > toCall && maxTo > minTo && (!pre || h.currentBet <= 30)
-  const openSizer = () => setSizer({ sig: sizeSig, to: pre ? preDefault : facingBet ? r10(h.currentBet * 3) : r10(pot / 2) })
-  const confirmSize = (to: number) => (to >= maxTo ? act('shove') : act(facingBet || pre ? 'raise' : 'bet', to))
+  const canSize = hero.stack > toCall && (maxTo > minTo || capped) && maxTo > h.currentBet && coverTo > h.currentBet && (!pre || h.currentBet <= 30)
+  const openSizer = () => {
+    setSizer({ sig: sizeSig, to: pre ? preDefault : facingBet ? r10(h.currentBet * 3) : r10(pot / 2) })
+    // a short phone: bring the confirm button into view (the screen scrolls while sizing)
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.sizer-go')?.scrollIntoView?.({ block: 'nearest' })))
+  }
+  const confirmSize = (to: number) => (to >= allChipsTo ? act('shove') : act(facingBet || pre ? 'raise' : 'bet', to))
+  const sizeIsTop = (to: number) => to >= maxTo
+  const topWord = capped && coverSeat ? `${coverSeat.name} באול־אין` : 'אול־אין'
 
   // "מה המאמן אומר?" — a training wheel for THIS exact spot, any street.
   const hintSig = `${h.handNo}|${h.street}|${h.currentBet}|${hero.cRound}|${pot}`
@@ -713,7 +736,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         {heroTurn && sizing !== null && (
           <div className="actions gt-sizer" role="group" aria-label={facingBet || pre ? 'גודל ההעלאה' : 'גודל ההימור'}>
             {sizeTip && <div className="sizer-tip">{sizeTip}</div>}
-            <div className="sizer-amount" aria-live="polite">{facingBet || pre ? 'העלאה ל־' : 'הימור של '}<b className="num">{sizing}</b>{' '}({shekel(sizing / 10)}){sizing >= maxTo ? <> · אול־אין</> : null}</div>
+            <div className="sizer-amount" aria-live="polite">{facingBet || pre ? 'העלאה ל־' : 'הימור של '}<b className="num">{sizing}</b>{' '}({shekel(sizing / 10)}){sizeIsTop(sizing) ? <> · {topWord}</> : null}</div>
             {' '}<div className="sizer-chips" dir="ltr">
               {sizeShortcuts.map(c => <button key={c.label} type="button" className={`chip-opt${sizing === c.to ? ' on' : ''}`} aria-pressed={sizing === c.to} onClick={() => { setSizer({ sig: sizeSig, to: c.to }); play('chip') }}>{c.label}</button>)}
             </div>
@@ -722,7 +745,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
               onChange={e => setSizer({ sig: sizeSig, to: Math.min(maxTo, Number(e.target.value)) })} />
             {' '}<div className="sizer-btns">
               <button type="button" className="check" onClick={() => setSizer(null)}>ביטול</button>
-              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= maxTo ? `אול־אין ${maxTo}` : facingBet || pre ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
+              {' '}<button type="button" className="raise sizer-go" onClick={() => confirmSize(sizing)}>{sizing >= allChipsTo ? `אול־אין ${allChipsTo}` : facingBet || pre ? `העלאה ל־${sizing}` : `הימור ${sizing}`}</button>
             </div>
           </div>
         )}
