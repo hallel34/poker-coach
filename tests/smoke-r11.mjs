@@ -51,6 +51,11 @@ try {
       if (await fold.count() && await fold.first().isVisible() && (checks >= 6 || k % 2 === 0)) { await fold.first().click({ timeout: 2000 }).catch(() => {}); folds++; continue }
       const nxt = p.locator('.game-screen button', { hasText: /יד הבאה/ })
       if (await nxt.count() && await nxt.first().isVisible()) { await nxt.first().click({ timeout: 2000 }).catch(() => {}); continue }
+      // the player calls every bet and can go bust: then only the rebuy button is offered — take it and play on
+      // (before, the loop spent its remaining steps on a bust screen; since a call bigger than the stack is an
+      // explicit all-in call, that came sooner and the loop ended with 2 folds)
+      const rebuy = p.locator('.game-screen .rebuy-btn')
+      if (await rebuy.count() && await rebuy.first().isVisible()) { await rebuy.first().click({ timeout: 2000 }).catch(() => {}); continue }
       const call = p.locator('.game-screen .actions button.call')
       if (await call.count() && await call.first().isVisible()) await call.first().click({ timeout: 2000 }).catch(() => {})
     }
