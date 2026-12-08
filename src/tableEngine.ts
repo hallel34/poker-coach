@@ -473,6 +473,18 @@ export function ownPairLine(hole: CardT[], board: CardT[]): string | null {
   }
   return null
 }
+// table-phone verify (2026-12-08): at the table the seat badge says "שני זוגות" when your own pair is joined by a board pair,
+// so the status strip names the board pair too (the lessons keep ownPairLine's short form)
+export function ownPairWithBoard(hole: CardT[], board: CardT[]): string | null {
+  const line = ownPairLine(hole, board)
+  if (!line || board.length < 3) return line
+  const sc = evaluate7([...hole, ...board])
+  if (sc[0] !== 2) return line
+  const mine = (r: number) => hole.some(c => c.r === r)
+  const own = [sc[1], sc[2]].filter(r => mine(r) && (hole[0].r === hole[1].r || board.some(c => c.r === r)))
+  const other = [sc[1], sc[2]].find(r => r !== own[0])
+  return other === undefined ? line : `${line} ועוד ${describeScore([1, other], hole, board)} על הלוח`
+}
 export function madeHandLine(hole: CardT[], board: CardT[]): string | null {
   if (board.length < 3) return null
   const sc = evaluate7([...hole, ...board])

@@ -414,3 +414,9 @@ Build reported: `finala905f69`. Worked autonomously; the defaults from the promp
 
 ### Not touched (as asked)
 Pot and side-pot math (1605 for גדי, 340 for איתי), the slider, ₪, the equity engine itself, strategy content, the previous round's defaults.
+
+## Table phone verify (Hark, 2026-12-08)
+Checked by hand on the Vercel preview of fix/table-phone, 14 hands: the overlaps, bdi, kicker, position tag, stale coach and odds-vs-range fixes all hold.
+- **Call for less than the bet:** facing 195 with 135 behind, the button said "קריאה (195)" next to a separate "אול־אין (135)". Now, when the call takes your whole stack, there is one button, "קריאה באול־אין (135)", the price line reads "כל ה־135 שלך", and the price % is computed on what you can actually put in (`callAmt`).
+- **Status strip vs seat badge:** your own pair plus a pair on the board showed "יש לך זוג תשיעיות (9-9)" while the badge said "שני זוגות". The table now says "…ועוד זוג שישיות (6-6) על הלוח" (`ownPairWithBoard`; the lessons keep the short form).
+- **Fold-despite line:** a real separator before it, so the reader doesn't read "יותר.36%".

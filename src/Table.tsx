@@ -29,7 +29,7 @@ import { RULE_BY_ID } from './content/smartRules'
 import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
 import type { HSB, Street } from './tableEngine'
 import { COINS } from './coins'
-import { entriesLine, botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairLine, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut, foldDespite } from './tableEngine'
+import { entriesLine, botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairWithBoard, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut, foldDespite } from './tableEngine'
 import { Sep } from './Stat'
 import { recordError } from './safeLoad'
 
@@ -280,6 +280,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const hero = h.seats[0]
   const heroTurn = h.toAct === 0 && (h.street === 'preflop' || h.street === 'flop' || h.street === 'turn' || h.street === 'river')
   const toCall = h.currentBet - hero.cRound
+  const callIsAllIn = toCall > 0 && toCall >= hero.stack
+  const callAmt = Math.min(toCall, hero.stack)
   const pot = totalPot(h)
   const heroPos = posOf(0, h.button)
   const oppsIn = h.seats.filter(x => !x.isHero && !x.folded).length
@@ -293,7 +295,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const rangeKey = `${h.handNo}|${raiser}|${h.raises}|${hero.folded}`
   if (rangeCache.current.key !== rangeKey) rangeCache.current = { key: rangeKey, pct: raiser !== null && hero.hole && !hero.folded ? equityVsRange(hero.hole, cls => (h.raises >= 2 ? /^(AA|KK|QQ|JJ|TT|AK[so]|AQs)$/.test(cls) : inOpenRange(cls, posOf(raiser, h.button))), 1200) : null }
   const vsRange = rangeCache.current.pct
-  const needPct = toCall > 0 ? Math.round((100 * toCall) / (pot + toCall)) : null
+  const needPct = toCall > 0 ? Math.round((100 * callAmt) / (pot + callAmt)) : null
   const behind = h.seats.filter((x, i) => i !== 0 && !x.folded && !x.allin && !x.acted).length
   if (handStart.current.hand !== h.handNo) handStart.current = { hand: h.handNo, stacks: h.seats.map(x => x.stack + x.cRound) }
 
@@ -672,7 +674,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
               </div>
             )}
             {heroTurn && !(hint && hint.sig === hintSig) && <>{' '}<button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button></>}
-            {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b><WithCodes text={money(hint.action)} /></b> — <WithCodes text={money(hint.why)} />{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <>{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
+            {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b><WithCodes text={money(hint.action)} /></b> — <WithCodes text={money(hint.why)} />{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <><Sep t=" " />{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
             {!heroTurn && h.coach && <>{' '}<button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button></>}
           </section>
         )}
@@ -690,15 +692,15 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
 
       <div className="gt-dock">
         {heroTurn && hero.hole && sizing === null && (() => {
-          const odds = tableOdds(hero.hole, h.board, toCall > 0 ? toCall : undefined, pot)
+          const odds = tableOdds(hero.hole, h.board, toCall > 0 ? callAmt : undefined, pot)
           const made = madeHandLine(hero.hole, h.board) // round 12 (item 3): a made hand is not a draw
-          const pair = made ? null : ownPairLine(hero.hole, h.board)
+          const pair = made ? null : ownPairWithBoard(hero.hole, h.board)
           const toEnd = pair ? pairToEnd(hero.hole, h.board) : null
           return (
             <div className="dock-meta gt-odds">
               {/* round 12 (items 5, 6): the pieces are joined by a real ". " for the reader, and none ends on a dangling comma */}
               {[
-                <span key="price">{toCall > 0 ? <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>,
+                <span key="price">{toCall > 0 ? callIsAllIn ? <>כדי להישאר ביד: <b>כל ה־{callAmt} שלך ({shekel(callAmt / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : <>כדי להישאר ביד: <b>{toCall} ({shekel(toCall / 10)})</b>{odds.price != null && <> · צריך לנצח <b>{odds.price}%</b></>}</> : 'אין הימור מולך'}</span>,
                 made ? <span key="made" className="odds-made"><WithCodes text={made} /></span> : null,
                 // round 13 (item 5): one pair of your own — the hand you have, then its chance to get better by the end
                 !made && pair ? <span key="pair" className="odds-made"><WithCodes text={pair} />{toEnd !== null && <> · עד הסוף <b>{toEnd}%</b></>}</span> : null,
@@ -728,12 +730,14 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
           <div className="actions">
             {toCall > 0 && <button className="fold" onClick={() => act('fold')}>קיפול{' '}<Sep t=" " /><small className="btn-cap">לוותר על היד הזאת</small></button>}
             {toCall === 0 && <button className="check" onClick={() => act('check')}>צ׳ק{' '}<Sep t=" " /><small className="btn-cap">לדלג — לא שם כסף</small></button>}
-            {toCall > 0 && <button className="call" onClick={() => act('call')}>קריאה ({toCall}){' '}<Sep t=" " /><small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
+            {/* table-phone verify (2026-12-08): facing a bet bigger than your stack, calling IS the all-in for what you have — say so, and don't show a second all-in button for the same move */}
+            {toCall > 0 && !callIsAllIn && <button className="call" onClick={() => act('call')}>קריאה ({toCall}){' '}<Sep t=" " /><small className="btn-cap">להשלים ל־{h.currentBet} ולהישאר ביד</small></button>}
+            {toCall > 0 && callIsAllIn && <button className="call allin-call" onClick={() => act('call')}>קריאה באול־אין ({hero.stack}){' '}<Sep t=" " /><small className="btn-cap">כל ה־{hero.stack} שלך נכנסים, ונשארים ביד עד הסוף</small></button>}
             {toCall === 0 && h.street === 'preflop' && hero.cRound < 10 && <button className="call" onClick={() => act('call')}>רק להשלים ל־10 ({shekel(1)}){' '}<Sep t=" " /><small className="btn-cap">רק להשלים, בלי להעלות</small></button>}
             {canSize && pre && <button className="raise" onClick={openSizer}>העלאה…{' '}<Sep t=" " /><small className="btn-cap">{preUnraised ? 'לבחור לכמה להעלות' : 'להעלות מעל ההימור שלו'}</small></button>}
             {canSize && !pre && !facingBet && <button className="raise" onClick={openSizer}>הימור…{' '}<Sep t=" " /><small className="btn-cap">לבחור כמה להמר</small></button>}
             {canSize && !pre && facingBet && <button className="raise" onClick={openSizer}>העלאה…{' '}<Sep t=" " /><small className="btn-cap">פי 2.5 עד 3 מההימור שלו</small></button>}
-            {(h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack}){' '}<Sep t=" " /><small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
+            {!callIsAllIn && (h.street !== 'preflop' || hero.stack <= 200) && hero.stack > 0 && <button className="allin" onClick={() => act('shove')}>אול־אין ({hero.stack}){' '}<Sep t=" " /><small className="btn-cap">כל הצ׳יפים שלך נכנסים לקופה</small></button>}
           </div>
         )}
         {' '}{waitingFor && <div className="gt-waiting">{waitingFor} חושב…</div>}
