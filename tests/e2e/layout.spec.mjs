@@ -11,7 +11,7 @@ const srv = await serve(() => DIST, Number(process.env.LAYOUT_PORT ?? 9106))
 const browser = await launch()
 const SIZES = [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 412, height: 915 }].filter(v => !process.env.LAYOUT_WIDTHS || process.env.LAYOUT_WIDTHS.split(',').includes(String(v.width)))
 const HANDS = Number(process.env.LAYOUT_HANDS ?? 40)
-const SIDE_POT_SEED = Number(process.env.LAYOUT_SEED ?? 1)
+const SIDE_POT_SEED = Number(process.env.LAYOUT_SEED ?? 6) // seed 6: a side pot at the 9th hand of calling every bet (the same at 360, 390 and 412)
 
 // in the page: every label's box, and the problems between them
 // a picture for the PR: a passing toast (an achievement) is closed first, so it covers nothing
@@ -191,7 +191,10 @@ for (const vp of SIZES) {
         if (await rebuy.count()) { await rebuy.click(); continue }
         const nxt = p.locator('.game-screen button', { hasText: 'יד הבאה' })
         if (await nxt.count()) {
-          if (/קופת צד/.test(sig)) { sidePots++; if (sidePots === 1) await cleanShot(p, `layout-${tag}-side-pot`) }
+          // the hand just ended: read the screen again (sig may be from the state before the result line)
+          const end = await p.locator('.game-screen').innerText().catch(() => '')
+          if (end !== lastSig) { lastSig = end; await p.waitForTimeout(260); await check(`hand ${hands + 1} result`) }
+          if (/קופת צד/.test(end)) { sidePots++; if (sidePots === 1) await cleanShot(p, `layout-${tag}-side-pot`) }
           if (await p.locator('.gt-oppcards .pcard:not(.back)').count()) showdowns++
           if (!twoPair && /שני זוגות/.test(await p.locator('.gt-grid').innerText().catch(() => ''))) { twoPair = true; await cleanShot(p, `layout-${tag}-two-pair`) }
           await nxt.click(); hands++; continue
@@ -199,7 +202,7 @@ for (const vp of SIZES) {
         const acts = p.locator('.game-screen .actions')
         if (!(await acts.count())) continue
         const facing = await p.locator('.game-screen .actions button.call').count()
-        if (facing) {
+        if (facing && !hunt) { // (the seeded table only plays: opening the coach draws from Math.random too, which would move the deal)
           facingRaise++
           const flag = async (step) => { for (const f of await p.evaluate(underTable)) if (!problems.has(`under the table (${step}): ${f}`)) { problems.set(`under the table (${step}): ${f}`, `hand ${hands + 1}`); if (problems.size <= 6) await shot(p, `layout-fail-${tag}-${problems.size}`) } }
           await flag('decision')
