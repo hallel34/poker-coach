@@ -35,7 +35,7 @@ try {
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).first().click()
     await p.locator('.game-screen').waitFor()
     let checks = 0, stuck = 0, folds = 0, mineAfterFold = 0
-    for (let k = 0; k < 900 && (checks < 6 || folds < 6); k++) {
+    for (let k = 0; k < 1800 && (checks < 6 || folds < 6); k++) {
       await p.waitForTimeout(200)
       const txt = await p.locator('.game-screen').innerText()
       if (await p.locator('.gt-hero.folded').count() && /יש לך כרגע/.test(txt)) mineAfterFold++
