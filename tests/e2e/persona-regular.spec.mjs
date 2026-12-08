@@ -8,7 +8,7 @@ const S = suite('persona-regular')
 const srv = await serve(() => DIST, Number(process.env.REG_PORT ?? 9102))
 // at the table, Math.random (the shuffle and the bots' choices — the table's only randomness) follows a fixed
 // sequence: a side pot among shoves with unequal stacks shows in only a few hands in 100 of random play
-const TABLE_SEED = Number(process.env.REG_SEED ?? 1)
+const TABLE_SEED = Number(process.env.REG_SEED ?? 3) // seed 3: 4 rebuys and a side pot inside 56 hands
 await launch()
 const { ctx, page: p } = await phone({ tag: 'regular', init: () => { localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ botSpeed: 'fast' })) } })
 const fast = () => p.evaluate(() => { const pr = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') ?? '{}'); pr.botSpeed = 'fast'; localStorage.setItem('poker-coach-prefs-v1', JSON.stringify(pr)) })
