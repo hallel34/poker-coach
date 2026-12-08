@@ -129,6 +129,15 @@ export async function onboard(page, { level = 1, stake = null } = {}) {
     await page.locator('.setup-card .setup-later').click(); await page.waitForTimeout(300)
   }
 }
-export const home = async (page, base) => { await page.goto(base + '/', { waitUntil: 'networkidle' }); await page.waitForTimeout(400) }
+// a deploy swaps the service worker and the app reloads itself once (round 11: one automatic reload per
+// build). When that reload lands during goto, Chrome reports the first navigation as ERR_ABORTED: that is
+// the app's own reload, not a failure — wait until the reloaded page settles (anything else still throws)
+export const home = async (page, base) => {
+  try { await page.goto(base + '/', { waitUntil: 'networkidle' }) } catch (e) {
+    if (!/ERR_ABORTED|interrupted by another navigation|frame was detached/i.test(String(e?.message))) throw e
+    await page.waitForLoadState('networkidle')
+  }
+  await page.waitForTimeout(400)
+}
 export const ls = (page, k) => page.evaluate(k => localStorage.getItem(k), k)
 export const game = async page => JSON.parse((await ls(page, 'poker-coach-game-v1')) ?? '{}')
