@@ -404,6 +404,17 @@ Build reported: `finala905f69`. Worked autonomously; the defaults from the promp
 - `smoke-r13b`: the won-pot line got a narrower max width (the pot "bump" animation scales it to 106%, which pushed it off a 360 screen).
 - `smoke-glue`: the profile separator is a space.
 
+### CI follow-up (2026-12-08)
+Fixes to the tests themselves. The app is unchanged, and no test is skipped or loosened beyond the cause of its own failure.
+- `layout.spec`, overlap measure: boxes are clipped by their scroll area. CI reported «result × plate» at hand 70 (360). That result line was scrolled up out of `.gt-info` and hidden, so nothing was actually covered on screen. The off-screen check still uses the full box.
+- `layout.spec`, side-pot count: the end of each hand is read again before counting. The text from the start of the loop could be the state before the result line, so a real side pot went uncounted (412: "0 side pots in 120 hands").
+- `layout.spec`, seeded table: random play gives a side pot in about 1 hand in 100. Past 40 hands without one, a new player sits at a table where `Math.random` is seeded (seed 6) and calls every bet. The shuffle and the bots' choices are the table's only randomness, so the side pot comes on the 9th hand at 360, 390 and 412.
+- `persona-regular`: the table runs on a seeded `Math.random` (seed 3), giving 4 rebuys and a side pot within 30–51 hands.
+- `smoke-r14`, kicker check: the regex now accepts a hand type with a comma («לשניהם שני זוגות, שישיות ורביעיות, הקלף הבא…»). The wording is unchanged.
+- `smoke-r11`: it takes the rebuy when the player goes bust instead of idling on that screen. `smoke-r13b`: the rebuy loop runs on a time budget.
+- `lib.home()`: it waits out the app's one reload after a deploy (ERR_ABORTED).
+- Result: all 7 e2e suites passed 3× in a row on the final code. layout had 0 problems at all 3 widths, with a side pot every pass.
+
 ### Results (final build)
 - Unit: 256 passed.
 - e2e: all 7 suites (invariants, persona-new, persona-regular, persistence, text-scan, no-crash, layout) passed 3× in a row; then once more on the final build.
