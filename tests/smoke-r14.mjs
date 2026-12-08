@@ -225,7 +225,7 @@ try {
         assert.ok(m, `the explanation names both hands: ${sheet}`)
         if (ex.answer !== 'tie' && m[1] === m[2]) {
           checked++
-          assert.match(sheet, /לשניהם [^,]+, (הקלף הגבוה|הקלף הבא|גם הקלף הבא זהה, אבל הקלף שאחריו) של (דני|אבי) \([^)]+\) גבוה מזה של (דני|אבי) \([^)]+\)/, `same hand type, no deciding card: ${sheet}`)
+          assert.match(sheet, /לשניהם [^.]+?, (הקלף הגבוה|הקלף הבא|גם הקלף הבא זהה, אבל הקלף שאחריו) של (דני|אבי) \([^)]+\) גבוה מזה של (דני|אבי) \([^)]+\)/, `same hand type, no deciding card: ${sheet}`)
           console.log(`  · ${sheet.slice(sheet.indexOf('דני:'), sheet.indexOf('דני:') + 150)}`)
         }
         break
