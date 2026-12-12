@@ -2200,7 +2200,7 @@ t('decision cards: "צ׳ק" only when nothing is owed — facing a blind or a be
     const call = ex.payload.labels.call
     if (!call) continue
     if (call.startsWith('צ׳ק')) { checks++; assert.equal(ex.payload.toCall, 0, sc.id); assert.ok(ex.prompt.endsWith('הקש לצ׳ק.'), `${sc.id}: ${ex.prompt}`) }
-    else { calls++; assert.ok(ex.payload.toCall > 0, `${sc.id}: "${call}" costs something`); assert.ok(ex.prompt.endsWith('הקש לקריאה.'), `${sc.id}: ${ex.prompt}`) }
+    else { calls++; assert.ok(ex.payload.toCall > 0, `${sc.id}: "${call}" costs something`); assert.ok(ex.prompt.endsWith(call.startsWith('רק ') ? `הקש ל"${call}".` : 'הקש לקריאה.'), `${sc.id}: ${ex.prompt}`) }
   }
   assert.ok(calls > 5 && checks > 0, `both kinds covered (${calls} calls, ${checks} checks)`)
   assert.equal(exg.amountToCall('רק ₪1, בלי להעלות', 0), 1)
