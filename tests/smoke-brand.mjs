@@ -59,7 +59,7 @@ try {
   // first-launch intro: plays on #intro, skippable, then the app
   await page.goto(`${BASE}/#intro`); await page.reload({ waitUntil: 'networkidle' }) // a hash change alone does not reload
   await page.locator('.mo-intro').waitFor()
-  assert.ok(await page.locator('.mo-intro .pokio-emblem').isVisible() && (await page.locator('.mo-intro').innerText()).includes('PokerBear · משחקים חכם'))
+  assert.ok(await page.locator('.mo-intro .pokio-emblem').isVisible() && (await page.locator('.mo-intro').innerText()).includes('משחקים חכם') && !(await page.locator('.mo-intro').innerText()).includes('PokerBear ·') && (await page.locator('.mo-intro').getAttribute('aria-label')) === 'PokerBear · משחקים חכם')
   assert.equal(await page.locator('.mo-skip').count(), 0, 'no "דלג" on the splash (round 3) — a tap still ends it')
   await page.locator('.mo-intro').click()
   await page.locator('.mo-intro').waitFor({ state: 'detached' })

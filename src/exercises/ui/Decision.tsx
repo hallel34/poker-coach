@@ -85,9 +85,10 @@ function SwipeDecision({ ex, locked, verdict, onChange, tapOnly }: ExProps<Decis
   const rightKind = ex.answer
   return (
     <div className={`ex-decision${verdict ? ` v-${verdict}` : ''}`}>
+      {/* review 2026-12-12: the tap hint names the same move as the middle button ("קריאה" sat next to "רק ₪1, בלי להעלות") */}
       <div className="dc-hints" dir="ltr" aria-hidden="true">
         <span className="dc-hint fold" style={{ opacity: p.labels.fold ? 1 : 0.25 }}><IconArrowLeft /> {NAME.fold}</span>
-        {' '}<span className="dc-hint call">הקשה: {callWord(toCall)}</span>
+        {' '}<span className="dc-hint call">הקשה: {label('call')}</span>
         {' '}<span className="dc-hint raise" style={{ opacity: p.labels.raise ? 1 : 0.25 }}>{NAME.raise} <IconArrowRight /></span>
       </div>
       {/* while dragging, the label grows ABOVE the card (it used to cover the story) */}

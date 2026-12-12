@@ -85,8 +85,9 @@ export function Intro({ onDone }: { onDone: () => void }) {
       {' '}<div className="mo-intro-emblem"><BrandEmblem hero size={260} /></div>
       {' '}<div className="mo-intro-word"><BrandWordmark height={30} /></div>
       {' '}<span className="mo-intro-line" aria-hidden="true" />
+      {/* the wordmark above already says PokerBear, so the gold line is the tagline alone (review 2026-12-12) */}
       {/* table phone round: one block, two block lines with a space between (innerText / a reader never glue "חכםלומדים") */}
-      {' '}<p className="mo-intro-tags"><span className="mo-intro-tag">{`${BRAND.name} · ${BRAND.taglineHe}`}<Sep t=". " /></span><span className="mo-intro-tag2">{BRAND.taglineHe2}</span></p>
+      {' '}<p className="mo-intro-tags"><span className="mo-intro-tag">{BRAND.taglineHe}<Sep t=". " /></span><span className="mo-intro-tag2">{BRAND.taglineHe2}</span></p>
     </div>
   )
 }
