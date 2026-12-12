@@ -217,7 +217,8 @@ export function decisionFromSpot(s: Scenario, factor: number = FACTOR): Exercise
   const toCall = amountToCall(labels.call, (s.cost ?? 0) * factor)
   return {
     id: nextId('decision'), type: 'decision', conceptId: s.type, idea: s.idea, decision: true, difficulty: 2,
-    prompt: `מה עושים? החלק ימינה להעלאה, שמאלה לקיפול, או הקש ל${toCall > 0 ? 'קריאה' : 'צ׳ק'}.`,
+    // review 2026-12-12: a limp spot's middle button says "רק ₪1, בלי להעלות", so the prompt names that button, not "קריאה"
+    prompt: `מה עושים? החלק ימינה להעלאה, שמאלה לקיפול, או הקש ל${labels.call?.startsWith('רק ') ? `"${labels.call}"` : toCall > 0 ? 'קריאה' : 'צ׳ק'}.`,
     payload: { situation: s.situation, hero: parseCards(s.hero), board: s.board ? parseCards(s.board) : [], pot: s.pot * factor, cost: (s.cost ?? 0) * factor, labels, spotId: s.id, toCall },
     answer: actKind(s.actions[s.correct])!, explanation: spotExplanation(s),
   }

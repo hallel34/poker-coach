@@ -496,6 +496,9 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
   const skip0 = skippableIdea(game.doneNodes, id => masteryPct(trainerProgress, id) >= 100)
   const skip = skip0 && prefs.level !== null && prefs.level !== 'new' ? skip0 : null
   const curRef = useRef<HTMLDivElement | null>(null)
+  // closing the first-visit card makes the page shorter, and the browser kept the scroll so the page
+  // landed on unit 2 (review 2026-12-12). Bring the current lesson back into view instead.
+  const afterSetup = () => { setSetupDone(true); requestAnimationFrame(() => curRef.current?.scrollIntoView({ block: 'center', behavior: 'auto' })) }
   // back from a finished lesson: the next node opens with an animation (once)
   const fromIdx = fromNode ? PATH.findIndex(n => n.id === fromNode) : -1
   const unlocking = fromIdx >= 0 && game.doneNodes.includes(fromNode!) && states[fromIdx + 1] === 'current'
@@ -527,7 +530,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
           <div className="zz-bubble">
             <span className="zz-title">{node.title}</span>
             {' '}<button className="big-btn continue-btn" onClick={open}><IconPlay size={15} />{game.doneNodes.length === 0 ? 'התחל' : 'המשך'}</button>
-            {' '}{skip && node.idea === skip && (
+            {' '}{skip && node.idea === skip && !onboarding && (
               <div className="skip-card zz-skip">
                 <span>כבר מכיר את "{ideaOf(skip).title}"?</span>
                 {' '}<button className="link-btn skip-btn" onClick={() => onPlacement(skip)}>בדיקה קצרה ודילוג</button>
@@ -563,7 +566,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
             setEditLevel(false); track('onboarding_level', { level: l }); onPrefs({ ...prefs, level: l, dailyGoal: prefs.dailyGoal ?? DEFAULT_GOAL })
             // "never played" gets the same step 2 in a simple version (round 3: it used to vanish)
           }} />
-        : <SetupCard simple={prefs.level === 'new'} onSkip={skip0 && prefs.level !== null && prefs.level !== 'new' ? () => onPlacement(skip0) : undefined} onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={() => setSetupDone(true)} />}
+        : <SetupCard simple={prefs.level === 'new'} onSkip={skip0 && prefs.level !== null && prefs.level !== 'new' ? () => onPlacement(skip0) : undefined} onMore={() => onTool('settings')} onBack={() => setEditLevel(true)} onDone={afterSetup} />}
     </div>
   ) : null
   const qs = questProgress(journey)
@@ -577,7 +580,9 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
       <div className="zz-path">
         {IDEAS.map((idea, ui) => {
           const started = PATH.some(n => n.kind === 'idea' && n.idea === idea.id && game.doneNodes.includes(n.id))
-          const canJump = prefs.level !== null && prefs.level !== 'new' && !started && masteryPct(trainerProgress, idea.id) < 100
+          // one skip offer at a time (review 2026-12-12: it showed in three places at once): the setup card
+          // has it during the first visit, the current lesson's bubble after that, and the unit icon only elsewhere
+          const canJump = prefs.level !== null && prefs.level !== 'new' && !onboarding && idea.id !== skip && !started && masteryPct(trainerProgress, idea.id) < 100
           const ch = challengeState(game, idea.id)
           return (
             <section key={idea.id} className={`zz-section unit-${ui}`} data-idea={idea.id}>
@@ -1203,6 +1208,7 @@ function PokioApp() {
         />
      
       )}
+      {/* review 2026-12-12: the title and the line under it are two sentences for a reader ("ערב שישי. ראש בראש"), not a list */}
       {/* Friday (2026-12-06): the home-game ladder, the daily hand, head to head and the group.
           Round 9 (item 7): a new user sees the card too, locked, with when it opens */}
       {view.kind === 'path' && <PersistOffer />}
@@ -1211,14 +1217,14 @@ function PokioApp() {
           <FridayBanner onOpen={() => setView({ kind: 'friday' })} />
           <button className="tool-btn friday-entry" onClick={() => setView({ kind: 'friday' })}>
             <span className="tool-ic"><IconCards /></span>
-            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep /></span>{' '}<span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep t=". " /></span>{' '}<span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         </Suspense>
       ) : (
         <button className="tool-btn friday-entry locked" disabled aria-disabled="true">
           <span className="tool-ic"><IconLock size={20} /></span>
-          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep /></span>{' '}<span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep t=". " /></span>{' '}<span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
         </button>
       ))}
       {' '}{view.kind === 'friday' && <Suspense fallback={<ScreenLoading />}><Friday /></Suspense>}
