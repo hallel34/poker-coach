@@ -18,8 +18,11 @@ Security (each user reads/writes only their own row), and `delete_my_account()`.
 
 ## 2. Login settings
 **Authentication → URL Configuration**
-- Site URL: `https://poker-coach-levi.surge.sh`
+- Site URL: `https://poker-coach-levi.surge.sh` (as set on 2026-12-01)
 - Redirect URLs: add `https://poker-coach-levi.surge.sh/**` and `https://poker-coach-levi-preview.surge.sh/**`
+- **Since 2026-12-13 the main link is on Vercel** (`https://poker-coach-hallels-projects-79be8cfa.vercel.app`). Until it is added here
+  (Site URL → the Vercel address, and `https://poker-coach-hallels-projects-79be8cfa.vercel.app/**` in Redirect URLs), a login link
+  requested on Vercel lands on the old surge site. Not changed yet: waiting for Hallel's yes.
 
 **Authentication → Providers → Email**: on (default). "Confirm email" can stay on — the login link is the confirmation.
 Optional: Authentication → Email Templates → "Magic Link" — Hebrew text, e.g. subject "הקישור שלך לכניסה ל־PokerBear".

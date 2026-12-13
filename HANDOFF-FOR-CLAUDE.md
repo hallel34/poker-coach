@@ -3,7 +3,8 @@
 A Duolingo-style poker trainer (Hebrew, RTL) for home cash games. Content is written for the
 reference game (₪50 = 500 chips, blinds 5/10 chips = ₪0.50/₪1, 50BB); the user picks his own
 stake level (₪50 / ₪100 / ₪200, all 500 chips / 50BB) and every amount follows it.
-Live: https://poker-coach-levi.surge.sh
+Live (main link since 2026-12-13): https://poker-coach-hallels-projects-79be8cfa.vercel.app — Vercel builds it from `main` on every merge.
+Old link (not updated, kept as is): https://poker-coach-levi.surge.sh
 
 ## Stack & commands
 - Vite + React + TypeScript. `npm install`, `npm run dev`, `npm run build`.
@@ -15,7 +16,8 @@ Live: https://poker-coach-levi.surge.sh
   smoke-v6 reads `PW_CORE` / `CHROME` env vars for the playwright-core and browser paths.
 - `tests/legacy/` — smokes written for the pre-v6 spot-by-spot UI (`.fbanner`). They fail on
   the current UI by design; kept only for reference. Do not "fix" the app to satisfy them.
-- Deploy: build, then `npx -y surge dist poker-coach-levi.surge.sh`.
+- Deploy: merging to `main` deploys to the main link on Vercel. Every PR gets its own Vercel preview.
+  The old surge link is no longer updated.
 
 ## Structure (src/)
 - `App.tsx` — shell, Duolingo path (13 nodes), XP/levels/streak/hearts, tools row.

@@ -31,7 +31,6 @@ npm run budget           # תקציב גודל
 npm run e2e              # סוויטות e2e (דורש דפדפן; ב-CI רצות)
 node tests/smoke-*.mjs   # smokes אחרי build (רשימה ב-.github/workflows/ci.yml)
 ```
-העלאה לקישור הראשי (רק אחרי "כן" של הלל, וההתחברות ל-surge שלו):
-```bash
-npm run build && npx -y surge dist poker-coach-levi.surge.sh
-```
+הקישור הראשי (מ-13.12.2026): https://poker-coach-hallels-projects-79be8cfa.vercel.app
+Vercel בונה ומעלה אותו מ-`main` אחרי כל מיזוג, ולכל PR יש תצוגה מקדימה משלו. אין העלאה ידנית.
+הקישור הישן ב-surge (poker-coach-levi.surge.sh) לא מתעדכן יותר. לא למחוק אותו ולא להעלות אליו.
