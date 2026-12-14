@@ -3549,4 +3549,23 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// --- count-up never goes negative (lesson-end XP showed "+-189697" when a frame's time came before the start) ---
+{
+  const { countFrame } = await import('/tmp/pokertest/motion.js')
+  t('countFrame: a frame stamped before the start stays at the start value', () => {
+    assert.equal(countFrame(0, 180, -8300, 900), 0)
+    assert.equal(countFrame(0, 180, -1, 900), 0)
+    assert.equal(countFrame(50, 230, -500, 700), 50)
+  })
+  t('countFrame: ends exactly on the target and never past it', () => {
+    assert.equal(countFrame(0, 180, 900, 900), 180)
+    assert.equal(countFrame(0, 180, 5000, 900), 180)
+    assert.equal(countFrame(0, 180, 0, 0), 180)
+  })
+  t('countFrame: stays between the two values while it runs', () => {
+    for (let e = -1000; e <= 1200; e += 37) { const v = countFrame(0, 180, e, 900); assert.ok(v >= 0 && v <= 180, `${e} -> ${v}`) }
+    for (let e = -1000; e <= 1200; e += 37) { const v = countFrame(300, 120, e, 700); assert.ok(v >= 120 && v <= 300, `${e} -> ${v}`) }
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

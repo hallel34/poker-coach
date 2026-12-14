@@ -19,3 +19,10 @@ export function applyMotionTokens(el: HTMLElement = document.documentElement): v
   el.style.setProperty('--e-spring', EASE.spring)
   el.style.setProperty('--e-out', EASE.out)
 }
+// A count-up frame: from → to with ease-out-cubic. Progress is clamped to 0..1, so a frame
+// timestamp that comes before the start (requestAnimationFrame can report an earlier time,
+// most of all in a throttled or background tab) never turns +180 XP into a negative number.
+export function countFrame(from: number, to: number, elapsedMs: number, durMs: number): number {
+  const k = durMs > 0 ? Math.max(0, Math.min(1, elapsedMs / durMs)) : 1
+  return Math.round(from + (to - from) * (1 - (1 - k) ** 3))
+}

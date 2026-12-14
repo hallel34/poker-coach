@@ -11,7 +11,7 @@ import type { Idea } from '../scenarios'
 import { Bear } from '../Brand'
 import { IconFlame, IconCheck } from '../Icons'
 import { N } from '../hebrew'
-import { reducedMotion } from '../motion'
+import { reducedMotion, countFrame } from '../motion'
 import { play } from '../sound'
 import { haptic } from '../haptics'
 import type { LessonResult } from './ExerciseLesson'
@@ -31,8 +31,8 @@ function CountUp({ to, ms = 900 }: { to: number; ms?: number }) {
   const [v, setV] = useState(reducedMotion() ? to : 0)
   useEffect(() => {
     if (reducedMotion()) { setV(to); return }
-    const t0 = performance.now(); let raf = 0
-    const tick = (t: number) => { const k = Math.min(1, (t - t0) / ms); setV(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(tick) }
+    let t0 = -1, raf = 0 // the clock starts on the first frame, so elapsed time is never negative
+    const tick = (t: number) => { if (t0 < 0) t0 = t; const e = t - t0; setV(countFrame(0, to, e, ms)); if (e < ms) raf = requestAnimationFrame(tick) }
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
   }, [to, ms])
   return <>{v}</>
