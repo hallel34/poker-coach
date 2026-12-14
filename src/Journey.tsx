@@ -24,6 +24,7 @@ import { strengthLabel, showAsStrength } from './skills'
 import type { DailyGoal } from './prefs'
 import { DAILY_GOALS } from './prefs'
 import { todayKey } from './game'
+import { countFrame } from './motion'
 import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy, IconShare, IconClose } from './Icons'
 
 const AVATAR_SYM: Record<Avatar, string> = { spade: '♠', heart: '♥', diamond: '♦', club: '♣' }
@@ -50,12 +51,13 @@ export function CountUp({ value }: { value: number }) {
   useEffect(() => {
     if (shown === value) return
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); return }
-    const from = shown, start = performance.now(), dur = 700
-    let raf = 0
+    const from = shown, dur = 700
+    let start = -1, raf = 0 // the clock starts on the first frame, so elapsed time is never negative
     const step = (t: number) => {
-      const k = Math.min(1, (t - start) / dur)
-      setShown(Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3))))
-      if (k < 1) raf = requestAnimationFrame(step)
+      if (start < 0) start = t
+      const e = t - start
+      setShown(countFrame(from, value, e, dur))
+      if (e < dur) raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
