@@ -21,7 +21,7 @@ export default function RuleBox({ type, folded = false }: { type: string | null 
       {' '}{open ? (
         <>
           {r.unless && <div className="rule-line"><Labeled title="מתי זה אחרת">{withCards(r.unless)}</Labeled></div>}
-          {(lines.length > 0 || r.numbers) && (
+          {' '}{(lines.length > 0 || r.numbers) && (
             <div className="rule-numbers">
               <b>{'המספרים: '}</b>
               {' '}<ul>

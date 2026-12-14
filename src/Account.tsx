@@ -35,6 +35,32 @@ export function useCloudSync(): void {
   }, [])
 }
 
+// Path nudge (14.12): guests never found the account card (it sits in Tools > Settings), so after the
+// first finished lesson the path offers it once. "לא עכשיו" hides it for good on this device.
+const SAVE_CARD_KEY = 'pokerbear-save-card'
+export function SaveProgressCard({ show, onSignIn }: { show: boolean; onSignIn: () => void }) {
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(SAVE_CARD_KEY) === 'later' } catch { return false } })
+  const [guest, setGuest] = useState(false)
+  useEffect(() => {
+    if (!show || hidden || !cloudConfigured()) return
+    let alive = true
+    void currentAccount().then(acc => { if (alive) setGuest(!acc) }).catch(() => {})
+    return () => { alive = false }
+  }, [show, hidden])
+  if (!show || hidden || !guest) return null
+  const later = () => { try { localStorage.setItem(SAVE_CARD_KEY, 'later') } catch { /* private mode: hide for this visit */ } setHidden(true) }
+  return (
+    <section className="home-card save-card" aria-labelledby="save-h">
+      <h3 id="save-h" className="hc-h">לשמור את ההתקדמות?</h3>
+      {' '}<p className="hc-sub">עכשיו ההתקדמות נשמרת רק בטלפון הזה. עם כניסה במייל, בלי סיסמה, היא נשמרת בענן ואפשר להמשיך מכל מכשיר.</p>
+      {' '}<div className="consent-actions">
+        <button className="big-btn" onClick={onSignIn}>כניסה במייל</button>
+        {' '}<button className="big-btn secondary" onClick={later}>לא עכשיו</button>
+      </div>
+    </section>
+  )
+}
+
 type State = { kind: 'loading' } | { kind: 'out' } | { kind: 'sent'; email: string } | { kind: 'in'; acc: Account }
 export function AccountCard() {
   const [st, setSt] = useState<State>({ kind: 'loading' })
