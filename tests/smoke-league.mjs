@@ -2,11 +2,13 @@
 // to the fake host is intercepted; nothing reaches the network). Builds the app with a fake
 // URL/key into a temp folder. Checks:
 //  - a guest who opens a friend's link sees "<name> הזמין אותך לטבלה השבועית"
-//  - "להיכנס לטבלה" signs in without an email (anonymous), adds the friend, shows the table
-//    with the friend and "<name> נוסף לטבלה שלך." — and no login email is ever requested
+//  - like Duolingo, the player is signed in in the background without an email (anonymous): the table
+//    shows with the friend from the link and "<name> נוסף לטבלה שלך." — no tap, no login email
+//  - a player who came without a link is in the table too (alone, with the invite button)
 //  - in settings that player sees "add an email" (same account), no sign-out; adding one asks
 //    Supabase to attach the email to this account
-//  - when anonymous sign-in is switched off in Supabase, the tap opens the email sign-in instead
+//  - when anonymous sign-in is switched off in Supabase: one try, then the invite card;
+//    its "להיכנס לטבלה" opens the email sign-in instead
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
@@ -52,6 +54,7 @@ function fakeBackend({ anonOn = true } = {}) {
       if (path === '/rest/v1/rpc/my_invite_code') return json(200, 'ABCDEFG')
       if (path === '/rest/v1/rpc/league') {
         const nick = db.profiles.find(x => x.id === ME.id)?.nickname ?? 'דוב זהוב 123'
+        if (this.league === 'alone') return json(200, [{ id: ME.id, nickname: nick, xp: 0, streak: 0, me: true }])
         return json(200, [{ id: FRIEND, nickname: 'דני', xp: 60, streak: 2, me: false }, { id: ME.id, nickname: nick, xp: 0, streak: 0, me: true }])
       }
       const table = path.replace('/rest/v1/', '')
@@ -69,13 +72,13 @@ function fakeBackend({ anonOn = true } = {}) {
   }
 }
 const others = []
-async function page(fake) {
+async function page(fake, { invite = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
   await ctx.route(`${HOST}/**`, r => fake.route(r))
   await ctx.route(/^https?:\/\/(?!localhost|fake-project)/, r => { others.push(r.request().url()); r.abort() })
   await ctx.addInitScript(() => { if (!localStorage.getItem('poker-coach-intro-v1')) localStorage.setItem('poker-coach-intro-v1', 'seen') })
   const p = await ctx.newPage()
-  await p.goto(`${BASE}/?friend=k7m2p9q`, { waitUntil: 'networkidle' })
+  await p.goto(invite ? `${BASE}/?friend=k7m2p9q` : `${BASE}/`, { waitUntil: 'networkidle' })
   assert.ok(!p.url().includes('friend='), 'the invite code leaves the address bar')
   // the two setup questions
   await p.getByRole('button', { name: /שיחקתי כמה פעמים/ }).click()
@@ -88,12 +91,10 @@ async function section(name, fn) {
 }
 const openSettings = async p => { await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.locator('button.tool-btn', { hasText: 'הגדרות' }).click() }
 
-await section('invite link → one tap into the table, no email', async () => {
+await section('invite link → in the table without a tap or an email', async () => {
   const fake = fakeBackend()
   const { p, ctx } = await page(fake)
   const card = p.locator('.league-card')
-  await card.getByText('דני הזמין אותך לטבלה השבועית').waitFor({ timeout: 8000 })
-  await card.getByRole('button', { name: 'להיכנס לטבלה' }).click()
   await card.getByText('הטבלה של השבוע').waitFor({ timeout: 8000 })
   await card.getByText('דני נוסף לטבלה שלך.').waitFor()
   assert.equal(await card.locator('.league-list li').count(), 2)
@@ -114,10 +115,24 @@ await section('invite link → one tap into the table, no email', async () => {
   await ctx.close()
 })
 
-await section('anonymous sign-in off in Supabase → the email sign-in opens', async () => {
+await section('no link → in the table too, alone, with the invite button', async () => {
+  const fake = fakeBackend()
+  fake.league = 'alone'
+  const { p, ctx } = await page(fake, { invite: false })
+  const card = p.locator('.league-card')
+  await card.getByText('הטבלה של השבוע').waitFor({ timeout: 8000 })
+  await card.getByText('עוד אין חברים בטבלה', { exact: false }).waitFor()
+  assert.ok(await card.getByRole('button', { name: 'הזמנת חבר' }).isVisible())
+  assert.ok(!fake.db.calls.some(c => c.includes('/rest/v1/rpc/add_friend')), 'no friend to add')
+  await ctx.close()
+})
+
+await section('anonymous sign-in off in Supabase → one try, the invite card, then the email sign-in', async () => {
   const fake = fakeBackend({ anonOn: false })
   const { p, ctx } = await page(fake)
   const card = p.locator('.league-card')
+  await card.getByText('דני הזמין אותך לטבלה השבועית').waitFor({ timeout: 8000 })
+  assert.equal(fake.db.calls.filter(c => c === 'POST /auth/v1/signup').length, 1, 'one background try')
   await card.getByRole('button', { name: 'להיכנס לטבלה' }).click()
   await p.locator('.account-card #acc-mail').waitFor({ timeout: 8000 })
   assert.ok(!fake.db.calls.some(c => c.includes('/rest/v1/rpc/add_friend')))

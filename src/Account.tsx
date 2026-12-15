@@ -118,7 +118,7 @@ export function AccountCard() {
           </form>
           {err && <p className="acc-err" role="alert">{err}</p>}
           <div className="acc-actions">
-            {!st.acc.anon && <button className="link-btn" onClick={async () => { await signOut(); setSt({ kind: 'out' }) }}>יציאה מהחשבון</button>}
+            {!st.acc.anon && <button className="link-btn" onClick={async () => { await signOut(); try { localStorage.setItem('pokerbear-autojoin', String(Date.now())) } catch { /* private mode */ } setSt({ kind: 'out' }) }}>יציאה מהחשבון</button>}
             {!confirmDel
               ? <button className="link-btn acc-danger" onClick={() => setConfirmDel(true)}>מחיקת החשבון</button>
               : <span className="acc-confirm">

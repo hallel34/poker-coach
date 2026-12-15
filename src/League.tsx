@@ -2,8 +2,9 @@
 // accounts (Supabase). Three faces:
 //  - a guest who opened a friend's link: "<name> הזמין אותך לטבלה השבועית" + join
 //  - any other guest with a finished lesson: the offer to compete + join
-// Join is one tap, no email (Supabase anonymous sign-in). If that is switched off in Supabase,
-// the tap falls back to the email sign-in in settings.
+// Like Duolingo, a player is in the table from the first open: the card signs them in in the background,
+// no email (Supabase anonymous sign-in), at most once a day if it fails. If that is switched off in
+// Supabase, the guest cards stay, and their button falls back to the email sign-in in settings.
 //  - signed in: this week's XP of the player and their friends, and "הזמנת חבר"
 // When the database part is not there yet (supabase/league.sql not run), a signed-in player
 // sees nothing new.
@@ -26,6 +27,12 @@ const LATER_DAYS = 7
 const DEFAULT_NICK = /^דוב \S+ \d{3}$/
 function laterActive(): boolean {
   try { const t = Number(localStorage.getItem(LATER_KEY)); return t > 0 && Date.now() - t < LATER_DAYS * 86_400_000 } catch { return false }
+}
+
+// the background join: tried at most once a day (so a switched-off setting costs one request a day)
+const AUTO_KEY = 'pokerbear-autojoin'
+function autoJoinDue(): boolean {
+  try { const t = Number(localStorage.getItem(AUTO_KEY)); return !(t > 0 && Date.now() - t < 86_400_000) } catch { return false }
 }
 
 function maybeSignedIn(): boolean {
@@ -51,7 +58,11 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
 
   const load = useCallback(async () => {
     // no saved session and no sign-in coming back in the address: a guest, without loading the accounts library
-    const acc = maybeSignedIn() ? await currentAccount().catch(() => null) : null
+    let acc = maybeSignedIn() ? await currentAccount().catch(() => null) : null
+    if (!acc && autoJoinDue()) {
+      try { localStorage.setItem(AUTO_KEY, String(Date.now())) } catch { /* private mode */ }
+      if (await joinWithoutEmail().catch(() => false)) acc = await currentAccount().catch(() => null)
+    }
     if (!acc) { setSt({ kind: 'guest' }); return }
     const wk = weekKey()
     try {
