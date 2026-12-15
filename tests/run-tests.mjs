@@ -1742,6 +1742,32 @@ t('league: places — highest XP first, a tie shares the place, and the line say
   assert.equal(lg.standingLine(lg.rankRows([R('אני', 60, true)])), '', 'alone: no line')
   for (const line of [lg.standingLine(r), lg.resetLine(new Date(2026, 11, 15)), lg.inviteText('https://a.example/?friend=K7M2P9Q')]) assert.equal(lgHb.glueIn(line), null, line)
 })
+t('league prizes: last week is the Sunday before; places 1–3 give 100/60/30 chips and a trophy', () => {
+  assert.equal(lg.lastWeekKey(new Date(2026, 11, 15, 9)), '2026-12-06', 'Tuesday → the week that started on the 6th')
+  assert.equal(lg.lastWeekKey(new Date(2026, 11, 13, 0, 5)), '2026-12-06', 'Sunday just after midnight')
+  assert.equal(lg.lastWeekKey(new Date(2026, 11, 12, 23, 59)), '2026-11-29', 'Saturday night is still this week')
+  assert.deepEqual([1, 2, 3, 4, null].map(lg.prizeChips), [100, 60, 30, 0, 0])
+  assert.deepEqual(lg.addTrophy(undefined, 1), [1, 0, 0])
+  assert.deepEqual(lg.addTrophy([1, 0, 2], 3), [1, 0, 3])
+  assert.deepEqual(lg.addTrophy([1, 0, 0], 5), [1, 0, 0], 'fourth place: no trophy')
+  assert.equal(lg.trophiesLine([0, 0, 0]), '')
+  assert.equal(lg.trophiesLine([2, 0, 1]), 'הגביעים שלך: 2 זהב · 1 ארד')
+  assert.equal(lg.lastWeekLine(2, 4), 'בשבוע שעבר סיימת במקום 2 מתוך 4, וקיבלת 60 צ׳יפים לחנות.')
+  assert.match(lg.lastWeekLine(5, 6), /במקום 5 מתוך 6\. שלושת הראשונים/)
+  assert.equal(lg.lastWeekLine(null, 3), '', 'no XP last week: no line')
+  assert.equal(lg.lastWeekLine(1, 1), '', 'alone: no line')
+  assert.match(lg.resetLine(new Date(2026, 11, 15)), /שלושת הראשונים מקבלים צ׳יפים וגביע/)
+  for (const line of [lg.lastWeekLine(2, 4), lg.lastWeekLine(5, 6), lg.trophiesLine([2, 1, 1])]) assert.equal(lgHb.glueIn(line), null, line)
+})
+t('league prizes: older saves start with no trophies; trophies survive a reload', () => {
+  const jr = jm
+  const old = { ...jr.emptyJourney() }; delete old.trophies; delete old.prizeWeek
+  const a = jr.sanitizeJourney(JSON.parse(JSON.stringify(old)))
+  assert.deepEqual(a.trophies, [0, 0, 0]); assert.equal(a.prizeWeek, '')
+  const b = jr.sanitizeJourney(JSON.parse(JSON.stringify({ ...jr.emptyJourney(), trophies: [1, 2, 3], prizeWeek: '2026-12-06' })))
+  assert.deepEqual(b.trophies, [1, 2, 3]); assert.equal(b.prizeWeek, '2026-12-06')
+  assert.deepEqual(jr.sanitizeJourney({ ...jr.emptyJourney(), trophies: 'x' }).trophies, [0, 0, 0])
+})
 t('league: add-friend errors become plain sentences', () => {
   assert.match(lg.addFriendError('own code'), /הקישור שלך/)
   assert.match(lg.addFriendError('no such code'), /לא תקין/)

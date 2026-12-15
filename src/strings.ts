@@ -58,6 +58,8 @@ export const S = {
     join: 'להיכנס לטבלה',
     haveAccount: 'כבר יש לי חשבון',
     later: 'לא עכשיו',
+    prizeTitle: (place: number) => ['זכית במקום הראשון בטבלה!', 'זכית במקום השני בטבלה!', 'זכית במקום השלישי בטבלה!'][place - 1] ?? '',
+    prizeSub: (chips: number) => tpl('{chips} לחנות וגביע. השבוע הטבלה מתחילה מחדש.', { chips: N.chip(chips) }),
   },
   // a player who joined the table without an email (Account.tsx)
   guestAccount: {

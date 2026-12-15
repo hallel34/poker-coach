@@ -34,6 +34,15 @@ Supabase mails a confirmation link) to reach their progress from another device.
 While the switch is off, the app tries once a day, then shows the invite card; its button opens the email sign-in in settings.
 Supabase limits anonymous sign-ins to 30 an hour per IP address (Authentication → Rate Limits).
 
+## 1d. Prizes for the weekly table (15.12.2026)
+Same place, a new query: paste all of `supabase/league-prizes.sql` → **Run** (safe to run again). It keeps
+last week's XP when a new week starts, and adds `league_prizes` and `claim_week_prize()`. On the first
+open of a new week the app asks for the player's place last week among themselves and their friends:
+places 1, 2 and 3 get 100, 60 and 30 chips for the shop and a trophy, once per week. Only players who
+earned XP that week count, and only when at least two did. A tie shares the place. Until this is run,
+the table works as before, without prizes.
+Local check before running it: `supabase/league-prizes-test.sql` (scratch Postgres, never the live project).
+
 ## 2. Login settings
 **Authentication → URL Configuration**
 - Site URL: `https://poker-coach-levi.surge.sh` (as set on 2026-12-01)

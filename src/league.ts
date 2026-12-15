@@ -4,9 +4,12 @@
 // Signed-in players only: guests keep everything on the device. Database: supabase/league.sql.
 // The pure part is unit-tested; the runtime part talks to Supabase through cloud.rpc.
 import { weekKey } from './journey'
-import type { DayStat } from './journey'
+import type { DayStat, Trophies } from './journey'
+import { prizeChips } from './journey'
+export { PRIZE_CHIPS, prizeChips, addTrophy } from './journey'
 import { todayKey } from './game'
 import { rpc } from './cloud'
+import { N } from './hebrew'
 
 export const INVITE_PARAM = 'friend'
 export const PENDING_KEY = 'pokerbear-invite'
@@ -56,9 +59,30 @@ export function standingLine(rows: Ranked[]): string {
 }
 export function resetLine(d: Date = new Date()): string {
   const n = daysLeft(d)
-  return n === 0 ? 'היום היום האחרון של השבוע. ביום ראשון הטבלה מתחילה מחדש.'
-    : n === 1 ? 'עוד יום אחד לסוף השבוע. ביום ראשון הטבלה מתחילה מחדש.'
-      : `עוד ${n} ימים לסוף השבוע. ביום ראשון הטבלה מתחילה מחדש.`
+  const tail = 'ביום ראשון שלושת הראשונים מקבלים צ׳יפים וגביע, והטבלה מתחילה מחדש.'
+  return n === 0 ? `היום היום האחרון של השבוע. ${tail}`
+    : n === 1 ? `עוד יום אחד לסוף השבוע. ${tail}`
+      : `עוד ${n} ימים לסוף השבוע. ${tail}`
+}
+
+// ---------- prizes for last week (15.12.2026, Hallel: "לבנות פרסים") ----------
+// Sunday: the top 3 of last week's table (themselves and their friends, only players who earned XP,
+// at least two of them) get chips for the shop and a trophy. A tie shares the place and the prize.
+// The database gives each place once per player per week (supabase/league-prizes.sql).
+export function lastWeekKey(d: Date = new Date()): string {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7, 12)
+  return weekKey(x)
+}
+export function trophiesLine(t: Trophies | undefined): string {
+  if (!t || !t.some(x => x > 0)) return ''
+  const names = ['זהב', 'כסף', 'ארד']
+  return 'הגביעים שלך: ' + t.map((n, i) => (n ? `${n} ${names[i]}` : '')).filter(Boolean).join(' · ')
+}
+// The line under the table on Sunday about the week that ended
+export function lastWeekLine(place: number | null, players: number): string {
+  if (place === null || players < 2) return ''
+  if (place <= 3) return `בשבוע שעבר סיימת במקום ${place} מתוך ${players}, וקיבלת ${N.chip(prizeChips(place))} לחנות.`
+  return `בשבוע שעבר סיימת במקום ${place} מתוך ${players}. שלושת הראשונים מקבלים צ׳יפים וגביע.`
 }
 export function inviteText(url: string): string {
   return `בוא נתחרה בפוקרבר: מי צובר יותר XP השבוע? נכנסים מהקישור, וככה אנחנו באותה טבלה. ${url}`
@@ -87,3 +111,5 @@ export const myInviteCode = () => rpc<string>('my_invite_code')
 export const addFriend = (code: string) => rpc<string>('add_friend', { code })
 export const removeFriend = (friend: string) => rpc<null>('remove_friend', { friend })
 export const inviterName = (code: string) => rpc<string | null>('invite_name', { code })
+export interface WeekPrize { place: number | null; players: number; fresh: boolean }
+export const claimWeekPrize = async (wk: string): Promise<WeekPrize | null> => (await rpc<WeekPrize[]>('claim_week_prize', { wk }))?.[0] ?? null
