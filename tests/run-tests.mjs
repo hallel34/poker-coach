@@ -1714,6 +1714,41 @@ t('cloud: nicknames — default "דוב <colour> <number>", 2–24 chars, no lin
   assert.equal(cloud.cloudConfigured(), false, 'not configured in tests (no env)')
 })
 
+// weekly table with friends (15.12.2026)
+const lg = await import('/tmp/pokertest/league.js')
+const lgHb = await import('/tmp/pokertest/hebrew.js')
+t('league: invite codes — 7 letters/digits without look-alikes, case-insensitive', () => {
+  assert.equal(lg.cleanCode(' abc2xyz '), 'ABC2XYZ')
+  for (const bad of ['', 'ABC', 'ABCDEFGH', 'ABCDEF1', 'ABCDEF0', 'ABCDEFO', 'ABCDEFI', 'ABCDEFL', 'ABC-DEF', null, undefined]) assert.equal(lg.cleanCode(bad), null, String(bad))
+  assert.equal(lg.inviteUrl('https://a.example/', 'K7M2P9Q'), 'https://a.example/?friend=K7M2P9Q')
+})
+t('league: this week\'s XP = the days from Sunday to today; the week starts over on Sunday', () => {
+  const days = { '2026-12-12': { dec: 0, ok: 0, lessons: 0, hands: 0, xp: 50 }, '2026-12-13': { dec: 0, ok: 0, lessons: 1, hands: 0, xp: 30 }, '2026-12-15': { dec: 0, ok: 0, lessons: 0, hands: 0, xp: 12 }, '2026-12-16': { dec: 0, ok: 0, lessons: 0, hands: 0 } }
+  assert.equal(lg.weekXp(days, new Date(2026, 11, 15, 12)), 42, 'Sun 13 + Tue 15, not Sat 12')
+  assert.equal(lg.weekXp(days, new Date(2026, 11, 12, 23)), 50, 'Saturday counts the week before')
+  assert.equal(lg.weekXp(days, new Date(2026, 11, 20, 9)), 0, 'next Sunday: back to 0')
+  assert.equal(lg.daysLeft(new Date(2026, 11, 13)), 6); assert.equal(lg.daysLeft(new Date(2026, 11, 19)), 0)
+  assert.match(lg.resetLine(new Date(2026, 11, 19)), /היום האחרון/)
+  assert.match(lg.resetLine(new Date(2026, 11, 18)), /עוד יום אחד/)
+  assert.match(lg.resetLine(new Date(2026, 11, 15)), /עוד 4 ימים/)
+})
+t('league: places — highest XP first, a tie shares the place, and the line says how far the next one is', () => {
+  const R = (nickname, xp, me = false) => ({ id: nickname, nickname, xp, streak: 0, me })
+  const r = lg.rankRows([R('בני', 80), R('אני', 80, true), R('אלון', 120), R('כרמל', 10)])
+  assert.deepEqual(r.map(x => [x.nickname, x.rank]), [['אלון', 1], ['אני', 2], ['בני', 2], ['כרמל', 4]])
+  assert.equal(lg.standingLine(r), 'עוד 41 XP ואתה עוקף את אלון.')
+  assert.equal(lg.standingLine(lg.rankRows([R('אני', 90, true), R('בני', 60)])), 'אתה במקום הראשון, 30 XP לפני בני.')
+  assert.match(lg.standingLine(lg.rankRows([R('אני', 60, true), R('בני', 60)])), /בתיקו/)
+  assert.equal(lg.standingLine(lg.rankRows([R('אני', 60, true)])), '', 'alone: no line')
+  for (const line of [lg.standingLine(r), lg.resetLine(new Date(2026, 11, 15)), lg.inviteText('https://a.example/?friend=K7M2P9Q')]) assert.equal(lgHb.glueIn(line), null, line)
+})
+t('league: add-friend errors become plain sentences', () => {
+  assert.match(lg.addFriendError('own code'), /הקישור שלך/)
+  assert.match(lg.addFriendError('no such code'), /לא תקין/)
+  assert.match(lg.addFriendError('too many friends'), /50/)
+  assert.match(lg.addFriendError('fetch failed'), /ננסה שוב/)
+})
+
 t('"+15 XP" keeps its order inside Hebrew (LTR isolate)', () => {
   assert.equal(heb.plusXp(15), '+15 XP') // round 14: no bidi characters in the text; <PlusXp> isolates on screen
 })

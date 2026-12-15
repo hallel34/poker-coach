@@ -36,7 +36,8 @@ import type { TrackedEvent } from './analytics'
 import { buildPathExam } from './exam'
 import { earn, buy, applyFreezes, freezeForStreak, COINS, PASS_ACCURACY, chipsNote } from './coins'
 import type { ChipNote } from './coins'
-import { AccountCard, SaveProgressCard, useCloudSync } from './Account'
+import { AccountCard, useCloudSync } from './Account'
+import { cloudConfigured } from './cloud'
 import { streakUnit, N, kv } from './hebrew'
 import { BrandSheet, BrandLogo, Bear } from './Brand'
 import { Intro, introWanted } from './Motion'
@@ -55,6 +56,7 @@ import { useInLesson } from './lessonGate'
 const Trainer = lazy(() => lazyRetry(() => import('./Trainer'), 'Trainer'))
 const Friday = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday'))
 const SpeedRound = lazy(() => lazyRetry(() => import('./exercises/SpeedRound'), 'SpeedRound'))
+const LeagueCard = lazy(() => lazyRetry(() => import('./League'), 'League'))
 const FridayBanner = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday').then(m => ({ default: m.FridayBanner })))
 // a Friday group link (#g=…) opens the Friday screen
 const groupLinkOpened = () => typeof location !== 'undefined' && /[#&]g=/.test(location.hash)
@@ -576,7 +578,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
       <h1 className="sr-only">PokerBear — המסלול שלך</h1>
       {' '}<HomeStats game={game} questsLeft={questsLeft} onToday={onboarding ? undefined : onToday} journey={journey} goal={prefs.dailyGoal ?? 'lesson'} />
       {' '}<ConsentCard />
-      {' '}<SaveProgressCard show={!onboarding && game.doneNodes.length > 0} onSignIn={() => onTool('settings')} />
+      {' '}{cloudConfigured() && !onboarding && <Suspense fallback={null}><LeagueCard game={game} journey={journey} showGuest={game.doneNodes.length > 0} onSignIn={() => onTool('settings')} onSettings={() => onTool('settings')} /></Suspense>}
       {' '}{lockMsg && <div className="lock-msg" role="status">השיעור הזה נפתח אחרי שמסיימים את השיעור שלפניו.</div>}
       <div className="zz-path">
         {IDEAS.map((idea, ui) => {
