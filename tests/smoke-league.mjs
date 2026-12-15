@@ -77,6 +77,8 @@ async function page(fake, { invite = true } = {}) {
   await ctx.route(`${HOST}/**`, r => fake.route(r))
   await ctx.route(/^https?:\/\/(?!localhost|fake-project)/, r => { others.push(r.request().url()); r.abort() })
   await ctx.addInitScript(() => { if (!localStorage.getItem('poker-coach-intro-v1')) localStorage.setItem('poker-coach-intro-v1', 'seen') })
+  // the app skips the background join in automated browsers; this test plays a real person's phone
+  await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }))
   const p = await ctx.newPage()
   await p.goto(invite ? `${BASE}/?friend=k7m2p9q` : `${BASE}/`, { waitUntil: 'networkidle' })
   assert.ok(!p.url().includes('friend='), 'the invite code leaves the address bar')
