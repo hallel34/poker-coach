@@ -141,7 +141,7 @@ await section('a new week → last week\'s first place: 100 chips, a trophy, onc
   const wallet = () => p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-journey-v1') ?? '{}'))
   const card = p.locator('.league-card')
   await card.getByText('בשבוע שעבר סיימת במקום 1 מתוך 3', { exact: false }).waitFor({ timeout: 8000 })
-  await p.locator('.celebrate').getByText('זכית במקום הראשון בטבלה!').waitFor({ timeout: 8000 })
+  await p.locator('.celebrate').getByText('זכית במקום הראשון בטבלה!', { exact: true }).waitFor({ timeout: 8000 })
   await card.getByText('הגביעים שלך: 1 זהב').waitFor()
   const wk = fake.db.bodies['/rest/v1/rpc/claim_week_prize']?.wk
   const d = new Date(); const sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay() - 7)
