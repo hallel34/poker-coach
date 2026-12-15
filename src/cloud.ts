@@ -59,6 +59,13 @@ async function sb(): Promise<Client> {
   return client
 }
 export interface Account { id: string; email: string | null; nickname: string | null }
+// A database function (supabase/league.sql). Throws the function's error message.
+export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const c = await sb()
+  const { data, error } = await c.rpc(fn, args)
+  if (error) throw new Error(error.message)
+  return data as T
+}
 
 export async function currentAccount(): Promise<Account | null> {
   if (!cloudConfigured()) return null

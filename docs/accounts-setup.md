@@ -16,6 +16,14 @@ Supabase → your project → **SQL Editor** → New query → paste all of `sup
 It creates `profiles` (league nickname) and `progress` (one save per user) with Row Level
 Security (each user reads/writes only their own row), and `delete_my_account()`.
 
+## 1b. Weekly table with friends (15.12.2026, PR "טבלה שבועית עם חברים")
+Same place, a new query: paste all of `supabase/league.sql` → **Run** (safe to run again). It adds
+`profiles.invite_code`, the tables `weekly` and `friends` (RLS: a player reads only their own rows) and the
+functions the app calls: `my_invite_code`, `invite_name`, `add_friend`, `remove_friend`, `set_week`, `league`.
+A player sees only the nickname, this week's XP and the streak of their friends. No email.
+Until it runs, signed-in players simply see no table (the app checks and stays quiet); guests see the offer card.
+Local check before running it: `supabase/league-test.sql` (on a scratch Postgres with an `auth` stub, never on the live project).
+
 ## 2. Login settings
 **Authentication → URL Configuration**
 - Site URL: `https://poker-coach-levi.surge.sh` (as set on 2026-12-01)

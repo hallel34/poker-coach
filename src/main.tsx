@@ -11,6 +11,16 @@ import { installErrorLog, autoReload, bootStep, bootRendered } from './safeLoad'
 import { restoreIfEmpty } from './backup'
 
 installErrorLog()
+// A friend's invite link (?friend=CODE, League.tsx): kept on the device so it survives the email
+// sign-in, and taken out of the address bar. Inline on purpose: league.ts loads with the path card.
+try {
+  const p = new URLSearchParams(location.search), code = p.get('friend')
+  if (code) {
+    if (/^[A-Za-z2-9]{7}$/.test(code.trim())) localStorage.setItem('pokerbear-invite', code.trim().toUpperCase())
+    p.delete('friend'); const q = p.toString()
+    history.replaceState(history.state, '', location.pathname + (q ? `?${q}` : '') + location.hash)
+  }
+} catch { /* private mode */ }
 initAnalyticsFromEnv()
 void startPosthogIfAllowed()
 // Round 11: the first commit of the app (a screen, or the app's own error screen) tells the start-up

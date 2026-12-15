@@ -2583,3 +2583,13 @@ button, [role="button"] { touch-action: manipulation; }
 /* table phone round: a daily hand on the river (5 board cards + your 2) is wider than 360px — the row wraps
    (your hand goes under the board) instead of scrolling the page sideways */
 .felt-row { flex-wrap: wrap; row-gap: 8px; max-width: 100%; }
+
+/* ---- weekly table with friends (15.12.2026) ---- */
+.league-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.league-list li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--hair); }
+.league-list li.me { border-color: var(--gold); background: rgba(217, 173, 85, .10); }
+.lg-rank { min-width: 22px; text-align: center; font-weight: 800; color: var(--gold-hi); }
+.lg-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text); font-weight: 600; }
+.lg-xp { font-weight: 800; color: var(--text-2); white-space: nowrap; unicode-bidi: isolate; }
+.league-note { margin: 0 0 10px; color: var(--text); font-size: 14px; }
+.league-card .hc-sub { margin-bottom: 12px; }
