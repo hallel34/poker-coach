@@ -1,12 +1,14 @@
 // The weekly table with friends on the path (15.12.2026). Loaded on demand, only in builds with
 // accounts (Supabase). Three faces:
-//  - a guest who opened a friend's link: "<name> הזמין אותך לטבלה השבועית" + sign in
-//  - any other guest with a finished lesson: the offer to compete (and save progress) + sign in
+//  - a guest who opened a friend's link: "<name> הזמין אותך לטבלה השבועית" + join
+//  - any other guest with a finished lesson: the offer to compete + join
+// Join is one tap, no email (Supabase anonymous sign-in). If that is switched off in Supabase,
+// the tap falls back to the email sign-in in settings.
 //  - signed in: this week's XP of the player and their friends, and "הזמנת חבר"
 // When the database part is not there yet (supabase/league.sql not run), a signed-in player
 // sees nothing new.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { currentAccount } from './cloud'
+import { currentAccount, joinWithoutEmail, ensureProfile } from './cloud'
 import { weekKey } from './journey'
 import type { Journey } from './journey'
 import type { GameState } from './game'
@@ -42,6 +44,7 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
   const [invite] = useState(pendingInvite)
   const [later, setLater] = useState(laterActive)
   const [sharing, setSharing] = useState(false)
+  const [joining, setJoining] = useState(false)
   const code = useRef<string | null>(null)
   const xp = weekXp(journey.days)
   const streak = streakOf(game)
@@ -52,6 +55,7 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
     if (!acc) { setSt({ kind: 'guest' }); return }
     const wk = weekKey()
     try {
+      await ensureProfile(acc)
       await pushWeek(wk, weekXp(journey.days), streakOf(game))
       const pending = pendingInvite()
       if (pending) {
@@ -101,6 +105,12 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
     } catch { setNote(S.league.shareFailed) } finally { setSharing(false) }
   }
+  const join = async () => {
+    setJoining(true)
+    const ok = await joinWithoutEmail().catch(() => false)
+    if (ok) await load(); else onSignIn()
+    setJoining(false)
+  }
   const putOff = () => { try { localStorage.setItem(LATER_KEY, String(Date.now())) } catch { /* private mode */ } setLater(true) }
 
   if (st.kind === 'loading' || st.kind === 'off') return null
@@ -111,9 +121,10 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
         <h3 id="league-h" className="hc-h">{invite ? S.league.invitedTitle(inviter) : S.league.guestTitle}</h3>
         {' '}<p className="hc-sub">{invite ? S.league.invitedSub : S.league.guestSub}</p>
         {' '}<div className="consent-actions">
-          <button className="big-btn" onClick={onSignIn}>{S.league.signIn}</button>
+          <button className="big-btn" onClick={join} disabled={joining}>{S.league.join}</button>
           {' '}<button className="big-btn secondary" onClick={putOff}>{S.league.later}</button>
         </div>
+        {' '}<button className="link-btn" onClick={onSignIn}>{S.league.haveAccount}</button>
       </section>
     )
   }

@@ -24,6 +24,14 @@ A player sees only the nickname, this week's XP and the streak of their friends.
 Until it runs, signed-in players simply see no table (the app checks and stays quiet); guests see the offer card.
 Local check before running it: `supabase/league-test.sql` (on a scratch Postgres with an `auth` stub, never on the live project).
 
+## 1c. Joining the table without an email (15.12.2026)
+**Authentication → Sign In / Providers → "Allow anonymous sign-ins"**: on. Then the invite card's
+"להיכנס לטבלה" signs a friend in with one tap, no email (a real account without an email; RLS and the
+functions treat it like any signed-in player). They can add an email later in settings (same account,
+Supabase mails a confirmation link) to reach their progress from another device.
+While the switch is off, the same tap opens the email sign-in in settings, as before.
+Supabase limits anonymous sign-ins to 30 an hour per IP address (Authentication → Rate Limits).
+
 ## 2. Login settings
 **Authentication → URL Configuration**
 - Site URL: `https://poker-coach-levi.surge.sh` (as set on 2026-12-01)
