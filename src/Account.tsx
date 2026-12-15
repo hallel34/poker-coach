@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 import type { Account } from './cloud'
 import { rememberNickname } from './nick'
 import { bootStep } from './safeLoad'
-import { cloudConfigured, googleEnabled, currentAccount, signInWithEmail, signInWithGoogle, signOut, deleteAccount, setNickname, validNickname, syncOnSignIn, startAutoSync, onAuthChange } from './cloud'
+import { S } from './strings'
+import { cloudConfigured, googleEnabled, currentAccount, signInWithEmail, addEmail, signInWithGoogle, signOut, deleteAccount, setNickname, validNickname, syncOnSignIn, startAutoSync, onAuthChange } from './cloud'
 
 // App-level: once a session exists, merge local ↔ cloud (once per sign-in) and keep saving.
 export function useCloudSync(): void {
@@ -35,7 +36,7 @@ export function useCloudSync(): void {
   }, [])
 }
 
-type State = { kind: 'loading' } | { kind: 'out' } | { kind: 'sent'; email: string } | { kind: 'in'; acc: Account }
+type State = { kind: 'loading' } | { kind: 'out' } | { kind: 'sent'; email: string; linked?: boolean } | { kind: 'in'; acc: Account }
 export function AccountCard() {
   const [st, setSt] = useState<State>({ kind: 'loading' })
   const [email, setEmail] = useState('')
@@ -77,14 +78,34 @@ export function AccountCard() {
 
       {st.kind === 'sent' && (
         <>
-          <p className="hc-sub">שלחנו קישור כניסה ל־<bdi dir="ltr">{st.email}</bdi>. פתח את המייל במכשיר הזה ולחץ על הקישור.</p>
+          {st.linked
+            ? <p className="hc-sub">{S.guestAccount.sent(st.email)}</p>
+            : <p className="hc-sub">שלחנו קישור כניסה ל־<bdi dir="ltr">{st.email}</bdi>. פתח את המייל במכשיר הזה ולחץ על הקישור.</p>}
           <button className="link-btn" onClick={() => setSt({ kind: 'out' })}>למייל אחר</button>
         </>
       )}
 
       {st.kind === 'in' && (
         <>
-          <p className="hc-sub">מחובר{st.acc.email ? <> כ־<bdi dir="ltr">{st.acc.email}</bdi></> : null}. ההתקדמות נשמרת בענן אוטומטית.</p>
+          {st.acc.anon
+            ? <>
+                <p className="hc-sub">{S.guestAccount.sub}</p>
+                <form className="acc-email" noValidate onSubmit={async e => {
+                  e.preventDefault(); setErr('')
+                  const mail = email.trim()
+                  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { setErr('כתובת המייל לא נראית תקינה.'); return }
+                  const r = await addEmail(mail).catch(() => ({ ok: false, taken: false }))
+                  if (r.ok) { setSt({ kind: 'sent', email: mail, linked: true }); return }
+                  // the email already has an account: sign in to it (this device's progress merges in)
+                  if (r.taken && (await signInWithEmail(mail)).ok) { setSt({ kind: 'sent', email: mail }); return }
+                  setErr('לא הצלחנו לשלוח את הקישור. אפשר לנסות שוב בעוד דקה.')
+                }}>
+                  <label className="sr-only" htmlFor="acc-mail">כתובת מייל</label>
+                  <input id="acc-mail" className="acc-input" type="email" inputMode="email" autoComplete="email" dir="ltr" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+                  <button className="big-btn" type="submit">{S.guestAccount.add}</button>
+                </form>
+              </>
+            : <p className="hc-sub">מחובר{st.acc.email ? <> כ־<bdi dir="ltr">{st.acc.email}</bdi></> : null}. ההתקדמות נשמרת בענן אוטומטית.</p>}
           <form className="acc-nick" onSubmit={async e => {
             e.preventDefault(); setErr('')
             if (!validNickname(nick)) { setErr('כינוי: 2 עד 24 תווים, בלי קישורים.'); return }
@@ -97,7 +118,7 @@ export function AccountCard() {
           </form>
           {err && <p className="acc-err" role="alert">{err}</p>}
           <div className="acc-actions">
-            <button className="link-btn" onClick={async () => { await signOut(); setSt({ kind: 'out' }) }}>יציאה מהחשבון</button>
+            {!st.acc.anon && <button className="link-btn" onClick={async () => { await signOut(); try { localStorage.setItem('pokerbear-autojoin', String(Date.now())) } catch { /* private mode */ } setSt({ kind: 'out' }) }}>יציאה מהחשבון</button>}
             {!confirmDel
               ? <button className="link-btn acc-danger" onClick={() => setConfirmDel(true)}>מחיקת החשבון</button>
               : <span className="acc-confirm">

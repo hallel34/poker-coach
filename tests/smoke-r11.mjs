@@ -49,6 +49,10 @@ try {
       }
       const fold = p.locator('.game-screen .actions button.fold')
       if (await fold.count() && await fold.first().isVisible() && (checks >= 6 || k % 2 === 0)) { await fold.first().click({ timeout: 2000 }).catch(() => {}); folds++; continue }
+      // after the 6 counted checks, a spot with nothing to call (first to act after the flop, or the big blind
+      // checked to) offers only צ׳ק / הימור / אול־אין: check through it, uncounted. Without this the loop sat on
+      // that spot until the end and failed with "folds: 2" whenever the cards led there (15.12.2026)
+      if (await chk.count() && await chk.first().isVisible()) { await chk.first().click({ timeout: 2000 }).catch(() => {}); continue }
       const nxt = p.locator('.game-screen button', { hasText: /יד הבאה/ })
       if (await nxt.count() && await nxt.first().isVisible()) { await nxt.first().click({ timeout: 2000 }).catch(() => {}); continue }
       // the player calls every bet and can go bust: then only the rebuy button is offered — take it and play on

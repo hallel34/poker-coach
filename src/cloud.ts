@@ -58,7 +58,9 @@ async function sb(): Promise<Client> {
   }))
   return client
 }
-export interface Account { id: string; email: string | null; nickname: string | null }
+// anon: joined the weekly table with one tap, without an email (Supabase anonymous sign-in).
+// Progress and the table work the same; only another device can't reach it until an email is added.
+export interface Account { id: string; email: string | null; nickname: string | null; anon: boolean }
 // A database function (supabase/league.sql). Throws the function's error message.
 export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const c = await sb()
@@ -74,7 +76,27 @@ export async function currentAccount(): Promise<Account | null> {
   const u = data.session?.user
   if (!u) return null
   const { data: p } = await c.from('profiles').select('nickname').eq('id', u.id).maybeSingle()
-  return { id: u.id, email: u.email ?? null, nickname: p?.nickname ?? null }
+  return { id: u.id, email: u.email ?? null, nickname: p?.nickname ?? null, anon: !!(u as { is_anonymous?: boolean }).is_anonymous }
+}
+// One tap into the weekly table, no email (needs "Allow anonymous sign-ins" on in Supabase).
+// False when it is off or offline: the caller falls back to the email sign-in.
+export async function joinWithoutEmail(): Promise<boolean> {
+  const c = await sb()
+  const { error } = await c.auth.signInAnonymously()
+  return !error
+}
+// A player without an email adds one: same account (friends, table, progress), now reachable
+// from another device. Supabase mails a confirmation link. taken: the email already has an account.
+export async function addEmail(email: string): Promise<{ ok: boolean; taken?: boolean }> {
+  const c = await sb()
+  const { error } = await c.auth.updateUser({ email: email.trim() }, { emailRedirectTo: location.origin + location.pathname })
+  return error ? { ok: false, taken: /already|registered|exists/i.test(error.message) } : { ok: true }
+}
+// The table shows players by their profile row, so a new player gets a default nickname first.
+export async function ensureProfile(acc: Account): Promise<void> {
+  if (acc.nickname) return
+  const c = await sb()
+  await c.from('profiles').upsert({ id: acc.id, nickname: defaultNickname() }, { onConflict: 'id', ignoreDuplicates: true })
 }
 export async function signInWithEmail(email: string): Promise<{ ok: boolean; error?: string }> {
   const c = await sb()
