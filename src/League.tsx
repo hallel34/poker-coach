@@ -32,7 +32,9 @@ function laterActive(): boolean {
 
 // the background join: tried at most once a day (so a switched-off setting costs one request a day)
 const AUTO_KEY = 'pokerbear-autojoin'
+// Not in automated browsers (tests, scripts): they would make an account in the live project on every run.
 function autoJoinDue(): boolean {
+  if (navigator.webdriver) return false
   try { const t = Number(localStorage.getItem(AUTO_KEY)); return !(t > 0 && Date.now() - t < 86_400_000) } catch { return false }
 }
 

@@ -31,6 +31,7 @@ and the functions treat it like any signed-in player): they are in the weekly ta
 and a friend who came by link is already in the inviter's table. Their game progress is saved to the cloud
 like any account's (no personal details). They can add an email later in settings (same account,
 Supabase mails a confirmation link) to reach their progress from another device.
+Automated browsers (CI, scripts) are never joined, so test runs make no accounts in the live project.
 While the switch is off, the app tries once a day, then shows the invite card; its button opens the email sign-in in settings.
 Supabase limits anonymous sign-ins to 30 an hour per IP address (Authentication → Rate Limits).
 
