@@ -24,7 +24,7 @@ import type { Level, Prefs, DailyGoal } from './prefs'
 import { loadPrefs, savePrefs, LEVEL_HE, TIME_GOALS, DEFAULT_GOAL } from './prefs'
 import { canSpeak } from './speech'
 import type { Journey } from './journey'
-import { loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, recordExtraDecisions, newlyUnlocked, questProgress, goalProgress, GOAL_HE, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
+import { prizeChips, addTrophy, loadJourney, saveJourney, dailyOf, recordDaily, recordXp, answersBetween, recordAnswers, recordLesson, recordHand, recordExtraDecisions, newlyUnlocked, questProgress, goalProgress, GOAL_HE, weeklyChallenge, log, WEEK_XP, dueTypes } from './journey'
 import type { Celebration } from './Journey'
 import { ShopPage, CoinChip, StreakCalendar, PlayerHeader, GoalCard, DailyCard, CoachCard, QuestsCard, WeeklyCard, Celebrations, ProfilePage, achCelebration, reviewNote } from './Journey'
 import { play, setSoundEnabled } from './sound'
@@ -467,7 +467,8 @@ type Tab = 'path' | 'drill' | 'table' | 'tools'
 type ToolView = 'ranges' | 'glossary' | 'cheatsheet' | 'lessons' | 'checklist' | 'drill' | 'settings' | 'shop' | 'handsList'
 
 
-function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journey, onToday, onPlacement, fromNode, onChest, onChallenge, onReview }: {
+function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journey, onToday, onPlacement, fromNode, onChest, onChallenge, onReview, onWeekResult }: {
+  onWeekResult: (week: string, place: number | null, fresh: boolean) => void
   fromNode?: string // the lesson just finished: its next node opens with an animation
   onChest: (id: string) => void
   onChallenge: (idea: IdeaId) => void
@@ -578,7 +579,7 @@ function PathHome({ game, trainerProgress, onNode, onTool, prefs, onPrefs, journ
       <h1 className="sr-only">PokerBear — המסלול שלך</h1>
       {' '}<HomeStats game={game} questsLeft={questsLeft} onToday={onboarding ? undefined : onToday} journey={journey} goal={prefs.dailyGoal ?? 'lesson'} />
       {' '}<ConsentCard />
-      {' '}{cloudConfigured() && !onboarding && <Suspense fallback={null}><LeagueCard game={game} journey={journey} showGuest={game.doneNodes.length > 0} onSignIn={() => onTool('settings')} onSettings={() => onTool('settings')} /></Suspense>}
+      {' '}{cloudConfigured() && !onboarding && <Suspense fallback={null}><LeagueCard game={game} journey={journey} showGuest={game.doneNodes.length > 0} onSignIn={() => onTool('settings')} onSettings={() => onTool('settings')} onWeekResult={onWeekResult} /></Suspense>}
       {' '}{lockMsg && <div className="lock-msg" role="status">השיעור הזה נפתח אחרי שמסיימים את השיעור שלפניו.</div>}
       <div className="zz-path">
         {IDEAS.map((idea, ui) => {
@@ -1205,6 +1206,13 @@ function PokioApp() {
             updateGame(g => markExtra(g, id, c.xp)); updateJourney(j => ({ ...j, wallet: earn(j.wallet, c.coins) }))
             play('unlock'); haptic('success')
             setCelebs(cs => [...cs, { id: `chest:${id}`, kind: 'quest', title: 'פתחת תיבת אוצר!', sub: `${c.coins} צ׳יפים לחנות`, xp: c.xp, icon: 'gift' }])
+          }}
+          onWeekResult={(week, place, fresh) => {
+            const chips = fresh ? prizeChips(place) : 0
+            updateJourney(j => (j.prizeWeek === week ? j : { ...j, prizeWeek: week, ...(chips && place ? { wallet: earn(j.wallet, chips), trophies: addTrophy(j.trophies, place) } : {}) }))
+            if (!chips || !place) return
+            play('unlock'); haptic('success')
+            setCelebs(cs => [...cs, { id: `league:${week}`, kind: 'quest', title: S.league.prizeTitle(place), sub: S.league.prizeSub(chips), xp: 0, icon: 'trophy' }])
           }}
           onChallenge={idea => setView({ kind: 'table', challenge: idea })}
           onReview={() => { const due = IDEAS.map(i => ({ i: i.id, n: dueTypes(journey, i.id).length })).sort((a, b) => b.n - a.n)[0]; setView({ kind: 'drillIdea', idea: due.i, focus: dueTypes(journey, due.i) }) }}

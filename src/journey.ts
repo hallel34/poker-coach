@@ -50,6 +50,16 @@ export interface Activity { t: number; text: string }
 export type CardBack = 'midnight' | 'ruby' | 'emerald' | 'gold'
 export type Felt = 'emerald' | 'navy' | 'burgundy'
 export type Avatar = 'spade' | 'heart' | 'diamond' | 'club'
+export type Trophies = [number, number, number] // weekly-table places 1, 2, 3 (gold, silver, bronze)
+// The weekly table's prizes (2026-12-15): chips for the shop by last week's place. Kept here, not in
+// league.ts, so the path screen can give them without loading the table's code.
+export const PRIZE_CHIPS: Record<1 | 2 | 3, number> = { 1: 100, 2: 60, 3: 30 }
+export const prizeChips = (place: number | null): number => (place === 1 || place === 2 || place === 3 ? PRIZE_CHIPS[place] : 0)
+export function addTrophy(t: Trophies | undefined, place: number): Trophies {
+  const n: Trophies = [...(t ?? [0, 0, 0])] as Trophies
+  if (place >= 1 && place <= 3) n[place - 1]++
+  return n
+}
 export interface Journey {
   v: 1
   days: Record<string, DayStat>
@@ -64,6 +74,8 @@ export interface Journey {
   ideaExtra?: Record<string, { dec: number; ok: number }> // round 9: table / untyped decisions by idea
   daily: { day: string; done: boolean; tries: number } // daily challenge (added 2026-11-29)
   wallet: Wallet // PokerBear chips (added 2026-11-30)
+  trophies: Trophies // weekly table prizes (added 2026-12-15)
+  prizeWeek: string // the last week whose table place was asked for ('' = never)
 }
 
 export function emptyJourney(): Journey {
@@ -74,6 +86,7 @@ export function emptyJourney(): Journey {
     activity: [], look: { cardBack: 'midnight', felt: 'emerald', avatar: 'spade' }, sound: true,
     daily: { day: '', done: false, tries: 0 },
     wallet: emptyWallet(),
+    trophies: [0, 0, 0], prizeWeek: '',
   }
 }
 
@@ -118,6 +131,9 @@ export function sanitizeJourney(raw: unknown): Journey | null {
     daily: { day: String(r.daily?.day ?? ''), done: !!r.daily?.done, tries: num(r.daily?.tries) },
     // older saves have no wallet yet: start empty (migration, unit-tested)
     wallet: sanitizeWallet(r.wallet),
+    // older saves have no trophies yet: start at none (migration, unit-tested)
+    trophies: Array.isArray(r.trophies) && r.trophies.length === 3 ? (r.trophies.map(x => Math.max(0, Math.floor(num(x)))) as Trophies) : [0, 0, 0],
+    prizeWeek: typeof r.prizeWeek === 'string' ? r.prizeWeek : '',
   }
 }
 

@@ -19,6 +19,7 @@ import { S } from './strings'
 import {
   weekXp, rankRows, standingLine, resetLine, inviteText, inviteUrl, addFriendError,
   pendingInvite, clearInvite, fetchLeague, pushWeek, myInviteCode, addFriend, inviterName,
+  claimWeekPrize, lastWeekKey, lastWeekLine, trophiesLine,
 } from './league'
 import type { Ranked } from './league'
 
@@ -44,8 +45,10 @@ function maybeSignedIn(): boolean {
 
 type St = { kind: 'loading' } | { kind: 'guest' } | { kind: 'in'; rows: Ranked[] } | { kind: 'off' }
 
-export default function LeagueCard({ game, journey, onSignIn, onSettings, showGuest }: {
+export default function LeagueCard({ game, journey, onSignIn, onSettings, showGuest, onWeekResult }: {
   game: GameState; journey: Journey; onSignIn: () => void; onSettings: () => void; showGuest: boolean
+  // last week's place was asked for: remember the week, and give the prize when it is new
+  onWeekResult: (week: string, place: number | null, fresh: boolean) => void
 }) {
   const [st, setSt] = useState<St>({ kind: 'loading' })
   const [note, setNote] = useState('')
@@ -55,6 +58,9 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
   const [sharing, setSharing] = useState(false)
   const [joining, setJoining] = useState(false)
   const code = useRef<string | null>(null)
+  const [lastWeek, setLastWeek] = useState('')
+  const asked = useRef(journey.prizeWeek)
+  asked.current = journey.prizeWeek
   const xp = weekXp(journey.days)
   const streak = streakOf(game)
 
@@ -80,7 +86,17 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
         }
       }
       setSt({ kind: 'in', rows: rankRows(await fetchLeague(wk)) })
-    } catch { setSt({ kind: 'off' }) } // the database part is not there yet, or offline
+    } catch { setSt({ kind: 'off' }); return } // the database part is not there yet, or offline
+    // a new week: last week's place, and its prize (once). No prizes part in the database yet: try again next time.
+    const lw = lastWeekKey()
+    if (asked.current !== lw) {
+      try {
+        const r = await claimWeekPrize(lw)
+        asked.current = lw
+        onWeekResult(lw, r?.place ?? null, !!r?.fresh)
+        if (r) setLastWeek(lastWeekLine(r.place, r.players))
+      } catch { /* not there yet, or offline */ }
+    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -161,6 +177,8 @@ export default function LeagueCard({ game, journey, onSignIn, onSettings, showGu
         ))}
       </ol>
       {' '}<p className="hc-sub">{alone ? S.league.alone : standingLine(rows)}</p>
+      {' '}{lastWeek && <p className="hc-sub league-last">{lastWeek}</p>}
+      {' '}{trophiesLine(journey.trophies) && <p className="hc-sub league-trophies">{trophiesLine(journey.trophies)}</p>}
       {' '}{me && DEFAULT_NICK.test(me.nickname) && <p className="hc-how">{S.league.nickHint}{' '}<button className="link-btn" onClick={onSettings}>{S.league.nickBtn}</button></p>}
       {' '}<button className="big-btn" onClick={share} disabled={sharing}>{S.league.invite}</button>
     </section>

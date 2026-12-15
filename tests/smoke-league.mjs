@@ -7,6 +7,7 @@
 //  - a player who came without a link is in the table too (alone, with the invite button)
 //  - in settings that player sees "add an email" (same account), no sign-out; adding one asks
 //    Supabase to attach the email to this account
+//  - on a new week, last week's first place gives 100 chips, a trophy and a celebration — once
 //  - when anonymous sign-in is switched off in Supabase: one try, then the invite card;
 //    its "להיכנס לטבלה" opens the email sign-in instead
 import assert from 'node:assert/strict'
@@ -52,6 +53,10 @@ function fakeBackend({ anonOn = true } = {}) {
       if (path === '/rest/v1/rpc/set_week') return none()
       if (path === '/rest/v1/rpc/add_friend') return json(200, 'דני')
       if (path === '/rest/v1/rpc/my_invite_code') return json(200, 'ABCDEFG')
+      if (path === '/rest/v1/rpc/claim_week_prize') {
+        if (!this.prize) return json(404, { code: 'PGRST202', message: 'Could not find the function public.claim_week_prize' })
+        return json(200, [this.prize])
+      }
       if (path === '/rest/v1/rpc/league') {
         const nick = db.profiles.find(x => x.id === ME.id)?.nickname ?? 'דוב זהוב 123'
         if (this.league === 'alone') return json(200, [{ id: ME.id, nickname: nick, xp: 0, streak: 0, me: true }])
@@ -126,6 +131,32 @@ await section('no link → in the table too, alone, with the invite button', asy
   await card.getByText('עוד אין חברים בטבלה', { exact: false }).waitFor()
   assert.ok(await card.getByRole('button', { name: 'הזמנת חבר' }).isVisible())
   assert.ok(!fake.db.calls.some(c => c.includes('/rest/v1/rpc/add_friend')), 'no friend to add')
+  await ctx.close()
+})
+
+await section('a new week → last week\'s first place: 100 chips, a trophy, once', async () => {
+  const fake = fakeBackend()
+  fake.prize = { place: 1, players: 3, fresh: true }
+  const { p, ctx } = await page(fake)
+  const wallet = () => p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-journey-v1') ?? '{}'))
+  const card = p.locator('.league-card')
+  await card.getByText('בשבוע שעבר סיימת במקום 1 מתוך 3', { exact: false }).waitFor({ timeout: 8000 })
+  await p.locator('.celebrate').getByText('זכית במקום הראשון בטבלה!', { exact: true }).waitFor({ timeout: 8000 })
+  await card.getByText('הגביעים שלך: 1 זהב').waitFor()
+  const wk = fake.db.bodies['/rest/v1/rpc/claim_week_prize']?.wk
+  const d = new Date(); const sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay() - 7)
+  const want = `${sun.getFullYear()}-${String(sun.getMonth() + 1).padStart(2, '0')}-${String(sun.getDate()).padStart(2, '0')}`
+  assert.equal(wk, want, 'last week\'s Sunday')
+  const j = await wallet()
+  assert.ok(j.wallet.coins >= 100, `100 chips in the wallet (${j.wallet.coins})`)
+  assert.deepEqual(j.trophies, [1, 0, 0]); assert.equal(j.prizeWeek, want)
+  // back to the app: the place is not asked for again, no second prize
+  const before = fake.db.calls.filter(c => c.endsWith('/claim_week_prize')).length
+  await p.reload({ waitUntil: 'networkidle' })
+  await p.locator('.league-card').getByText('הטבלה של השבוע').waitFor({ timeout: 8000 })
+  await p.waitForTimeout(800)
+  assert.equal(fake.db.calls.filter(c => c.endsWith('/claim_week_prize')).length, before, 'asked once a week')
+  assert.deepEqual((await wallet()).trophies, [1, 0, 0])
   await ctx.close()
 })
 
