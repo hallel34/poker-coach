@@ -439,3 +439,10 @@ A fifth tab, "זירה". Virtual prizes only; nothing is random or sold, and the
 - **Cabinet** and looks: 5 card backs, 6 felts; faces for the players at the table.
 - Found on the way: the position line said "כבר שמת 10 צ׳יפים (₪…)" for every blind; in a cup it is now the real amount, in chips.
 - Tests: 13 unit tests, `tests/smoke-arena.mjs` (in CI). Results: STATUS.md, 21.12.
+
+### The players, redrawn (2026-12-21)
+- Hallel: the flat faces were not good enough; "tougher", then "more human, less robotic". The seven players are
+  now rendered 3D people on an anatomical base (MakeHuman, CC0 data), each with his own face, age, hair and clothes,
+  and four moods. Everything needed to change one is in `tools/cast` (README there). Nobody real is depicted.
+- `src/cast/*.webp`: a full bust for the cards in the cup page, a close-up for the round avatars.
+- Phone header at 400 px and less: the logo no longer covers the sound button.

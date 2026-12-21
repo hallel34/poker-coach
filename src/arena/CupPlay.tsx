@@ -107,7 +107,7 @@ export function CupResult({ run, result: r, cup, streak, xp, onAgain, onBack }: 
       {' '}<button className="big-btn ghost" onClick={onAgain}>{cup.id === 'week' ? A.practice : A.again}</button>
       {' '}<button className="big-btn ghost" onClick={onBack}>{A.back}</button>
       {' '}<h2 className="ar-h2">{A.table}</h2>
-      {' '}<ol className="ar-rows">{rows.map(x => <li key={x.seat} className={x.seat === 0 ? 'me' : ''}><span className={`ar-pl m-${metalOf(x.place)}`} aria-hidden="true">{x.place || '·'}</span>{' '}{x.seat > 0 && <SeatFace seat={name(x.seat)} face={x.place > 1 ? 'defeated' : 'smile'} size={36} />}{' '}<b>{name(x.seat)}<Sep t=": " /></b>{' '}<span>{x.text}{!x.place && ` · ${N.chip(run.stacks[x.seat])}`}</span></li>)}</ol>
+      {' '}<ol className="ar-rows">{rows.map(x => <li key={x.seat} className={x.seat === 0 ? 'me' : ''}><span className={`ar-pl m-${metalOf(x.place)}`} aria-hidden="true">{x.place || '·'}</span>{' '}{x.seat > 0 && <SeatFace seat={name(x.seat)} face={x.place > 1 ? 'defeated' : 'smile'} size={44} />}{' '}<b>{name(x.seat)}<Sep t=": " /></b>{' '}<span>{x.text}{!x.place && ` · ${N.chip(run.stacks[x.seat])}`}</span></li>)}</ol>
     </div>
   )
 }

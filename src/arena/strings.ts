@@ -73,6 +73,7 @@ export const A = {
   resultPlace: (p: number) => tpl('סיימת ב{p}', { p: placeHe(p) }),
   resultSub: (hands: number) => tpl('{h} על השולחן', { h: N.hand(hands) }),
   quality: (pct: number) => tpl('{pct}% החלטות טובות', { pct }),
+  nick: { 'יוסי': 'נשאר עם כל אס' } as Record<string, string>, // the others have theirs in friday/ladder.ts
   noQuality: 'היו מעט מדי החלטות לציון. בפעם הבאה.',
   starsLabel: (n: number) => (n === 1 ? 'כוכב אחד מתוך 3' : tpl('{n} כוכבים מתוך 3', { n })),
   luck: 'שיחקת טוב והקלפים הלכו לאחרים. זה קורה. לאורך זמן ההחלטות הן שקובעות.',

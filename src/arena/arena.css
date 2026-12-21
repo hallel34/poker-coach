@@ -43,7 +43,7 @@ button.ar-hero:active, .ar-week:active, .ar-cup:active:not(:disabled), .ar-room-
 .ar-week::before { content: ''; position: absolute; width: 230px; height: 230px; left: -52px; top: 50%; margin-top: -115px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 255, 255, .07) 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(closest-side, #000 20%, transparent); mask: radial-gradient(closest-side, #000 20%, transparent); }
 .ar-week-t { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 14px; } .ar-week-t b { font-size: 23px; line-height: 1.1; }
 .ar-week-s { font-weight: 700; } .ar-week-cup { position: relative; flex: none; display: block; line-height: 0; }
-.ar-faces { display: inline-flex; line-height: 0; } .ar-faces .cf + .cf { margin-inline-start: -7px; }
+.ar-faces { display: inline-flex; line-height: 0; } .ar-faces .cf { box-shadow: 0 0 0 2px #10201a; } .ar-faces .cf + .cf { margin-inline-start: -8px; }
 
 /* the three cups: each rests on its own plinth */
 .ar-cups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -109,7 +109,7 @@ button.ar-hero:active, .ar-week:active, .ar-cup:active:not(:disabled), .ar-room-
 
 /* a cup: before and after */
 .ar-stage { position: relative; display: grid; place-items: center; min-height: 236px; border-radius: 24px; overflow: hidden; }
-.ar-opps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); } .ar-opps li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14.5px; }
+.ar-opps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .ar-prizes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .ar-prizes li { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13.5px; padding: 12px 4px; background: var(--surface); border-radius: 16px; text-align: center; } .ar-prizes span { color: var(--text-2); }
 .ar-look { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--surface); border-radius: 16px; } .ar-look > span:last-child { display: flex; flex-direction: column; } .ar-look b { font-size: 13.5px; color: var(--text-2); }
 .ar-starlist { list-style: none; margin: 0; padding: 0; } .ar-starlist li { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--line); font-size: 14.5px; } .ar-starlist li > :last-child { flex: 1; } .ar-starlist .said-vis { display: flex; justify-content: space-between; gap: 8px; }
@@ -126,3 +126,4 @@ button.ar-hero:active, .ar-week:active, .ar-cup:active:not(:disabled), .ar-room-
 .ar-strip { display: flex; justify-content: space-between; gap: 10px; padding: 7px 14px; font-size: 13px; color: var(--text-2); background: #0b3d2e; transition: background .4s ease; } .ar-strip b { color: var(--text); font-size: 13.5px; } .ar-strip > span:not(.sep-i) { display: flex; flex-direction: column; } .ar-strip-r { text-align: end; } .ar-strip.up { background: #8a3045; } .ar-strip.up span { color: #fff; }
 
 @media (prefers-reduced-motion: reduce) { .ar *, .ar-reveal * { animation: none !important; transition: none !important; } .ar-drift { display: none; } .ar-beam { animation: none; } }
+.ar-intro .ar-stage { min-height: 178px; }

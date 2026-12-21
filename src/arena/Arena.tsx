@@ -12,7 +12,8 @@ import { IconChevron, IconFlame, IconLock, IconCheck, IconCards } from '../Icons
 import { Sep, Said } from '../Stat'
 import { joinText, N } from '../hebrew'
 import { Dialog, useDialogDismiss } from '../Dialog'
-import { SeatFace } from '../Faces'
+import { SeatFace, PlayerCard } from '../Faces'
+import { LADDER } from '../friday/ladder'
 import { Bear } from '../Brand'
 import { play } from '../sound'
 import { haptic } from '../haptics'
@@ -79,7 +80,7 @@ export function Reveal({ r, look, onWear, onClose }: { r: Reward; look: Journey[
 }
 
 // ---------- the hub ----------
-const Faces = ({ cup, size = 34 }: { cup: Cup; size?: number }) => <span className="ar-faces" aria-hidden="true">{cup.seats.map(s => <SeatFace key={s} seat={s} size={size} />)}</span>
+const Faces = ({ cup, size = 40 }: { cup: Cup; size?: number }) => <span className="ar-faces" aria-hidden="true">{cup.seats.map(s => <SeatFace key={s} seat={s} size={size} />)}</span>
 const weekDaysLeft = (d = new Date()) => 7 - d.getDay()
 
 function Hub({ journey: j, go, onFriday }: Props) {
@@ -119,7 +120,7 @@ function Hub({ journey: j, go, onFriday }: Props) {
             <li key={c.id}>
               <button className={`ar-cup k-${c.id}${open ? '' : ' locked'}`} disabled={!open} onClick={() => go({ kind: 'cup', id: c.id })} aria-label={joinText([A.cup[c.id], A.cupSub[c.id], st, r.stars ? A.starsLabel(r.stars) : ''], '. ')}>
                 <span className="ar-cup-art"><Trophy kind={c.id as TrophyKind} metal={metalOf(r.best)} size={86} /></span>
-                <span className="ar-cup-t" aria-hidden="true"><b>{A.cup[c.id]}</b><span>{A.cupSub[c.id]}</span><Faces cup={c} size={28} /><small>{!open && <IconLock size={13} />}{st}</small></span>
+                <span className="ar-cup-t" aria-hidden="true"><b>{A.cup[c.id]}</b><span>{A.cupSub[c.id]}</span><Faces cup={c} size={36} /><small>{!open && <IconLock size={13} />}{st}</small></span>
                 <span className="ar-cup-e" aria-hidden="true">{r.stars > 0 ? <Stars n={r.stars} size={16} /> : null}{open && <IconChevron size={18} />}</span>
               </button>
             </li>
@@ -132,7 +133,7 @@ function Hub({ journey: j, go, onFriday }: Props) {
         <span className="ar-room-t" aria-hidden="true"><b>{A.room}</b><span>{A.roomSub(got, all)}</span></span><IconChevron size={18} />
       </button>
       {' '}<button className="ar-room-btn" onClick={onFriday} aria-label={joinText([A.friday, A.fridaySub], '. ')}>
-        <span className="ar-faces" aria-hidden="true">{['דני', 'שגיא', 'האלוף'].map(s => <SeatFace key={s} seat={s} size={36} />)}</span>
+        <span className="ar-faces" aria-hidden="true">{['דני', 'שגיא', 'האלוף'].map(s => <SeatFace key={s} seat={s} size={44} />)}</span>
         <span className="ar-room-t" aria-hidden="true"><b>{A.friday}</b><span>{A.fridaySub}</span></span><IconChevron size={18} />
       </button>
     </div>
@@ -237,13 +238,13 @@ function CupPage(p: Props & { cupId: CupId }) {
   if (!isOpen(j, cup)) return <div className="ar"><h1 className="page">{A.cup[id]}<Sep t=". " /></h1>{' '}<p className="sub">{A.cupLock(A.cup[cup.needs!])}</p></div>
   return (
     <div className="ar ar-intro">
-      <div className={`ar-stage k-${id}`}><Tilt><Trophy kind={id as TrophyKind} metal={metalOf(week ? mine?.place ?? 0 : r.best)} size={170} /></Tilt></div>
+      <div className={`ar-stage k-${id}`}><Tilt><Trophy kind={id as TrophyKind} metal={metalOf(week ? mine?.place ?? 0 : r.best)} size={130} /></Tilt></div>
       {' '}<h1 className="page">{A.cup[id]}<Sep t=". " /></h1>
       {' '}<p className="sub">{mine ? A.weekMine(mine.place, mine.pct) : week ? `${A.cupSub.week}. ${A.weekEnds(weekDaysLeft())}.` : A.cupSub[id]}</p>
       {' '}<button className="big-btn" onClick={() => begin()}>{saved ? A.resume(saved.handNo) : mine ? A.practice : week ? A.startWeek : A.start}</button>
       {' '}{saved && !week && <button className="link-btn ar-restart" onClick={() => { dropRun(id); begin(true) }}>{A.restart}</button>}
       {' '}<h2 className="ar-h2">{A.opponents}</h2>
-      {' '}<ul className="ar-opps">{cup.seats.map(s => <li key={s}><SeatFace seat={s} size={54} />{' '}<b>{s}</b></li>)}</ul>
+      {' '}<ul className="ar-opps">{cup.seats.map(s => <li key={s}><PlayerCard seat={s} nick={LADDER.find(c => c.seat === s)?.nick ?? A.nick[s]} /></li>)}</ul>
       {' '}<h2 className="ar-h2">{A.prizesH}</h2>
       {' '}<ul className="ar-prizes">
         {cup.prize.map((n, i) => <li key={n}><Trophy kind={id as TrophyKind} metal={metalOf(i + 1)} size={46} />{' '}<b>{placeHe(i + 1)}<Sep t=": " /></b>{' '}<span>{N.chip(n)}</span></li>)}

@@ -1,2 +1,6 @@
 node_modules
 qa-shots
+tools/cast/out/
+tools/cast/__pycache__/
+tools/cast/base/
+tools/cast/v/

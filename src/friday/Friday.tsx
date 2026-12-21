@@ -245,7 +245,7 @@ function Match({ c, onEnd, onQuit }: { c: Character; onEnd: (m: MatchState) => v
   if (brk) breakShown = true
   const strip = (
     <div className="fr-strip" role="status" aria-live="polite">
-      <CharFace id={c.id} face={face} size={44} />
+      <CharFace id={c.id} face={face} size={52} />
       {' '}<div className="fr-strip-t">
         <b>{c.name}</b>{' '}<span>{`${place.name} · החלטות טובות ${m.good} מתוך ${m.total}`}</span>
         {' '}<span className="fr-amb">{brk ? BREAK_LINE : m.hands >= 4 ? c.tell : ambienceLine(place, m.hands)}</span>
@@ -278,7 +278,7 @@ function MatchResult({ c, m, onBack }: { c: Character; m: MatchState; onBack: ()
   return (
     <Dialog className="fr-page" labelledBy="fr-result-h" onClose={onBack}>
       <div className={`fr-card${won ? ' won' : ''}`}>
-        <CharFace id={c.id} face={won ? 'defeated' : 'smile'} size={72} />
+        <CharFace id={c.id} face={won ? 'defeated' : 'smile'} size={130} />
         {' '}<div className="fr-card-t" id="fr-result-h">{line}</div>
         {' '}<div className="fr-card-s">{`${matchPct(m)}% החלטות טובות · צריך ${WIN_PCT}%`}</div>
       </div>
@@ -331,7 +331,7 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
     return (
       <div className="fr-page">
         <div className="fr-intro-card">
-          <CharFace id={c.id} size={88} />
+          <CharFace id={c.id} size={150} />
           {' '}<h1 className="page">{c.name}</h1>
           {' '}<div className="fr-nick">{c.nick} · {PLACES[i].name}</div>
         </div>
@@ -366,7 +366,7 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
             <li key={c.id} className={`fr-step s-${st}`}>
               <button className="fr-step-btn" disabled={!can} onClick={() => setSub({ k: 'intro', id: c.id })}
                 aria-label={`${c.name}, ${c.nick}, ${PLACES[i].name}. ${st === 'beaten' ? 'ניצחת אותו' : st === 'locked' ? 'עוד לא נפתח' : st === 'waiting' ? `חוזר בעוד ${days === 1 ? 'יום' : `${days} ימים`}` : st === 'revenge' ? 'חזר לנקמה' : 'מחכה לך'}`}>
-                <CharFace id={c.id} face={st === 'beaten' ? 'defeated' : st === 'revenge' ? 'smile' : 'calm'} size={52} />
+                <CharFace id={c.id} face={st === 'beaten' ? 'defeated' : st === 'revenge' ? 'smile' : 'calm'} size={60} />
                 {' '}<span className="fr-step-t">
                   <b>{c.name}</b>{' '}<span>{c.nick}</span>{' '}<span className="fr-place">{PLACES[i].name}</span>
                 </span>

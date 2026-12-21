@@ -2156,7 +2156,16 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
   .topbar .coin-chip { padding: 0 10px; gap: 5px; }
   .topbar .icon-btn { min-width: 44px; }
 }
-@media (max-width: 350px) { .topbar .pokio-wordmark { height: 13px; } .topbar .coin-chip { padding: 0 8px; } }
+/* small phones: the bear used to sit on top of the sound button */
+@media (max-width: 400px) {
+  .topbar .logo { min-width: 0; }
+  .topbar .pokio-logo { gap: 6px !important; }
+  .topbar .pokio-mark { width: 28px; }
+  .topbar .pokio-wordmark { height: 12px; }
+  .topbar .logo-stake { white-space: normal; text-wrap: balance; line-height: 1.3; }
+  .topbar-end { flex: 0 0 auto; }
+}
+@media (max-width: 350px) { .topbar .pokio-wordmark { height: 11px; } .topbar .coin-chip { padding: 0 8px; } }
 
 /* ---- accounts (stage ב) ---- */
 .account-card { margin: 6px 0 16px; }
@@ -2597,7 +2606,15 @@ button, [role="button"] { touch-action: manipulation; }
 /* ---- the arena (2026-12-21): the fifth tab, faces at the table, and the looks won there ---- */
 .tab-btn { position: relative; padding-inline: 2px; }
 .tab-dot { position: absolute; top: 9px; inset-inline-end: calc(50% - 18px); width: 9px; height: 9px; border-radius: 50%; background: var(--brand-gold); box-shadow: 0 0 0 2px #171b1b; }
-.gt-avatar .cf { width: 100%; height: 100%; animation: none; }
+/* the 3D players: every character has his own colour behind him */
+.cf { display: inline-block; flex: none; border-radius: 50%; overflow: hidden; vertical-align: middle; background: radial-gradient(circle at 50% 35%, var(--ca, #1f7a56), var(--cb, #07271c)); }
+.cf img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.c-dani { --ca: #1f6a4c; --cb: #04130d; } .c-ron { --ca: #1f5487; --cb: #040c15; } .c-avi { --ca: #4d387c; --cb: #0b0714; } .c-yossi { --ca: #17635c; --cb: #03100f; }
+.c-sagi { --ca: #852222; --cb: #150405; } .c-dod { --ca: #5d6330; --cb: #0e0f06; } .c-champ { --ca: #916a22; --cb: #120a02; }
+.pl-card { position: relative; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: radial-gradient(circle at 50% 36%, var(--ca), var(--cb) 78%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 10px 22px rgba(0, 0, 0, .35); }
+.pl-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pl-card-t { position: absolute; inset: auto 0 0; padding: 34px 12px 10px; display: flex; flex-direction: column; text-align: start; background: linear-gradient(transparent, rgba(0, 0, 0, .82) 62%); } .pl-card-t b { font-size: 18px; line-height: 1.2; color: #fff; } .pl-card-t span:not(.sep-i) { font-size: 13px; color: rgba(255, 255, 255, .86); }
+.gt-avatar .cf { width: 100% !important; height: 100% !important; animation: none; }
 .gt-seat.out { opacity: .45; }
 :root[data-felt="frost"], .fe-frost { --fa: #4d9fbd; --fb: #256382; --fc: #123a52; --fd: #0a2234; }
 :root[data-felt="forest"], .fe-forest { --fa: #6f9a4a; --fb: #41682d; --fc: #233d1b; --fd: #13240f; }
