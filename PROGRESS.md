@@ -431,3 +431,11 @@ Checked by hand on the Vercel preview of fix/table-phone, 14 hands: the overlaps
 - **Call for less than the bet:** facing 195 with 135 behind, the button said "קריאה (195)" next to a separate "אול־אין (135)". Now, when the call takes your whole stack, there is one button, "קריאה באול־אין (135)", the price line reads "כל ה־135 שלך", and the price % is computed on what you can actually put in (`callAmt`).
 - **Status strip vs seat badge:** your own pair plus a pair on the board showed "יש לך זוג תשיעיות (9-9)" while the badge said "שני זוגות". The table now says "…ועוד זוג שישיות (6-6) על הלוח" (`ownPairWithBoard`; the lessons keep the short form).
 - **Fold-despite line:** a real separator before it, so the reader doesn't read "יותר.36%".
+
+## The arena (2026-12-21, branch feat/season)
+A fifth tab, "זירה". Virtual prizes only; nothing is random or sold, and there is no new tracking or server call.
+- **Cups** (`src/arena/cup.ts`): a five-player knock-out at the practice table, 500 chips each, blinds up every 3 hands. Three cups open one after the other, and a weekly cup deals the same cards to everyone (seed = the week). Stars come from decisions only; the place pays chips once a day (weekly: first try). In a cup the coach, the win % and ₪ are hidden. Every move is saved: leaving in the middle of a hand goes back to the same hand.
+- **Season** (`src/arena/season.ts`): a calendar month, 12 steps, points = that month's XP. Reached prizes that were not collected are collected for the player next month.
+- **Cabinet** and looks: 5 card backs, 6 felts; faces for the players at the table.
+- Found on the way: the position line said "כבר שמת 10 צ׳יפים (₪…)" for every blind; in a cup it is now the real amount, in chips.
+- Tests: 13 unit tests, `tests/smoke-arena.mjs` (in CI). Results: STATUS.md, 21.12.

@@ -48,6 +48,9 @@ const Lesson = lazy(() => lazyRetry(() => import('./Lesson'), 'Lesson'))
 const ExerciseLesson = lazy(() => lazyRetry(() => import('./exercises/ExerciseLesson'), 'ExerciseLesson'))
 const RuleLesson = lazy(() => lazyRetry(() => import('./content/RuleLesson'), 'RuleLesson'))
 const RulesPath = lazy(() => lazyRetry(() => import('./content/RulesPath'), 'RulesPath'))
+import { ready as seasonReady } from './arena/season'
+import type { CupId } from './arena/cup'
+import type { ArenaView } from './arena/Arena'
 import { reducedMotion } from './motion'
 import { haptic } from './haptics'
 import { askPermission, scheduleReminder } from './reminders'
@@ -55,6 +58,7 @@ import { GENTLE_LESSONS } from './scoring'
 import { useInLesson } from './lessonGate'
 const Trainer = lazy(() => lazyRetry(() => import('./Trainer'), 'Trainer'))
 const Friday = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday'))
+const Arena = lazy(() => lazyRetry(() => import('./arena/Arena'), 'Arena'))
 const SpeedRound = lazy(() => lazyRetry(() => import('./exercises/SpeedRound'), 'SpeedRound'))
 const LeagueCard = lazy(() => lazyRetry(() => import('./League'), 'League'))
 const FridayBanner = lazy(() => lazyRetry(() => import('./friday/Friday'), 'Friday').then(m => ({ default: m.FridayBanner })))
@@ -463,7 +467,7 @@ function ProgressRing({ pct }: { pct: number }) {
     </svg>
   )
 }
-type Tab = 'path' | 'drill' | 'table' | 'tools'
+type Tab = 'path' | 'drill' | 'table' | 'arena' | 'tools'
 type ToolView = 'ranges' | 'glossary' | 'cheatsheet' | 'lessons' | 'checklist' | 'drill' | 'settings' | 'shop' | 'handsList'
 
 
@@ -723,18 +727,20 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
   )
 }
 
-function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
+function TabBar({ tab, onTab, prize }: { tab: Tab; onTab: (t: Tab) => void; prize: boolean }) {
   const tabs: { k: Tab; label: string; icon: ReactNode }[] = [
     { k: 'path', label: 'מסלול', icon: <IconPath /> },
     { k: 'drill', label: 'תרגול מהיר', icon: <IconTarget /> },
     { k: 'table', label: 'שולחן', icon: <IconCards /> },
+    { k: 'arena', label: 'זירה', icon: <IconTrophy /> },
     { k: 'tools', label: 'כלים', icon: <IconGrid /> },
   ]
   return (
     <nav className="tabbar" aria-label="ניווט ראשי">
       {tabs.map(x => (
-        <button key={x.k} className={`tab-btn${tab === x.k ? ' on' : ''}`} aria-current={tab === x.k ? 'page' : undefined} onClick={() => onTab(x.k)}>
-          {x.icon}<span>{x.label}</span>
+        <button key={x.k} className={`tab-btn${tab === x.k ? ' on' : ''}`} aria-current={tab === x.k ? 'page' : undefined} onClick={() => onTab(x.k)}
+          aria-label={x.k === 'arena' && prize ? 'זירה, פרס מחכה לך' : undefined}>
+          {x.icon}<span>{x.label}</span>{x.k === 'arena' && prize && <i className="tab-dot" aria-hidden="true" />}
         </button>
       ))}
     </nav>
@@ -742,7 +748,7 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
 }
 
 // ---------- app ----------
-type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'ruleLesson'; lessonId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' } | { kind: 'friday' } | { kind: 'speed' }
+type View = { kind: 'path'; from?: string } | { kind: 'table'; challenge?: IdeaId } | { kind: 'lesson'; nodeId: string } | { kind: 'ruleLesson'; lessonId: string } | { kind: 'hands'; nodeId: string } | { kind: 'handsList' } | { kind: 'lessons' } | { kind: 'day'; n: number } | { kind: 'exam' } | { kind: 'ranges' } | { kind: 'checklist' } | { kind: 'glossary' } | { kind: 'cheatsheet' } | { kind: 'drill' } | { kind: 'drillIdea'; idea: IdeaId; focus?: string[] } | { kind: 'profile' } | { kind: 'settings' } | { kind: 'tools' } | { kind: 'placement'; idea: IdeaId } | { kind: 'daily' } | { kind: 'shop' } | { kind: 'today' } | { kind: 'friday' } | { kind: 'speed' } | { kind: 'arena' } | { kind: 'season' } | { kind: 'trophies' } | { kind: 'cup'; id: CupId }
 
 export default function App() {
   if (typeof location !== 'undefined' && location.hash === '#brand') return <BrandSheet />
@@ -770,12 +776,13 @@ function PokioApp() {
   const fromPop = useRef(false)
   const skipPop = useRef(0)
   const [ruleLock, setRuleLock] = useState<string | null>(null)
-  const isRoot = (k: View['kind']) => k === 'path' || k === 'drill' || k === 'table' || k === 'tools'
+  const isRoot = (k: View['kind']) => k === 'path' || k === 'drill' || k === 'table' || k === 'arena' || k === 'tools'
   const backOf = (v: View): View => v.kind === 'day' ? { kind: 'lessons' }
     : v.kind === 'hands' ? { kind: 'handsList' }
     : v.kind === 'drillIdea' ? { kind: 'drill' }
       : v.kind === 'daily' ? { kind: 'today' }
       : v.kind === 'speed' ? { kind: 'drill' }
+      : v.kind === 'cup' || v.kind === 'season' || v.kind === 'trophies' ? { kind: 'arena' }
       : v.kind === 'lesson' || v.kind === 'exam' || v.kind === 'placement' || v.kind === 'profile' || v.kind === 'today' || v.kind === 'friday' ? { kind: 'path' }
         : isRoot(v.kind) ? v : { kind: 'tools' }
   const viewKey = JSON.stringify(view)
@@ -1154,13 +1161,14 @@ function PokioApp() {
     )
   }
 
+  const inArena = view.kind === 'arena' || view.kind === 'cup' || view.kind === 'season' || view.kind === 'trophies'
   const tab: Tab = view.kind === 'path' || view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily' || view.kind === 'today' || view.kind === 'friday' ? 'path'
     : view.kind === 'drill' || view.kind === 'drillIdea' ? 'drill'
-      : view.kind === 'table' ? 'table' : 'tools'
+      : view.kind === 'table' ? 'table' : inArena ? 'arena' : 'tools'
   const atRoot = isRoot(view.kind)
   const toPath = view.kind === 'exam' || view.kind === 'placement' || view.kind === 'profile' || view.kind === 'daily' || view.kind === 'today' || view.kind === 'friday'
-  const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : view.kind === 'daily' ? { kind: 'today' } : toPath ? { kind: 'path' } : { kind: 'tools' }
-  const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : view.kind === 'daily' ? 'היום שלי' : toPath ? 'המסלול' : 'כלים'
+  const backTo: View = view.kind === 'day' ? { kind: 'lessons' } : view.kind === 'daily' ? { kind: 'today' } : toPath ? { kind: 'path' } : inArena ? { kind: 'arena' } : { kind: 'tools' }
+  const backLabel = view.kind === 'day' ? 'השיעורים המלאים' : view.kind === 'daily' ? 'היום שלי' : toPath ? 'המסלול' : inArena ? 'הזירה' : 'כלים'
 
   return (
     <main className={`app${view.kind === 'path' || view.kind === 'profile' ? ' wide' : ''}`}>
@@ -1256,6 +1264,14 @@ function PokioApp() {
         <ProfilePage game={game} tp={trainerProgress} j={journey}
           onLook={look => updateJourney(j => ({ ...j, look }))}
           onSound={on => updateJourney(j => ({ ...j, sound: on }))} />
+      )}
+      {' '}{inArena && (
+        <Suspense fallback={<ScreenLoading />}>
+          <Arena page={view.kind as 'arena' | 'cup' | 'season' | 'trophies'} cupId={view.kind === 'cup' ? view.id : null} game={game} journey={journey} onJourney={updateJourney}
+            go={(v: ArenaView) => setView(v)} onBack={() => goBack({ kind: 'arena' })} onFriday={() => setView({ kind: 'friday' })} onPath={() => setView({ kind: 'path' })}
+            onDecision={(ok, idea) => updateJourney(j => recordExtraDecisions(j, 1, ok ? 1 : 0, new Date(), idea))}
+            sound={{ on: journey.sound, toggle: () => updateJourney(j => ({ ...j, sound: !j.sound })) }} />
+        </Suspense>
       )}
       {' '}{view.kind === 'tools' && <ToolsPage onTool={v => { track('tool_open', { tool: v }); setView({ kind: v }) }} />}
 
@@ -1410,10 +1426,10 @@ function PokioApp() {
         /></Suspense>
       )}
 
-      <TabBar tab={tab} onTab={k => setView({ kind: k })} />
+      <TabBar tab={tab} prize={seasonReady(journey).length > 0} onTab={k => setView({ kind: k })} />
       </ErrorBoundary>
       {/* round 3: no celebration over the skip check's cards — they wait for its result screen */}
-      <Celebrations items={(view.kind === 'placement' && !placementOver) || inLesson ? [] : celebs} toastOnly={view.kind === 'table' || view.kind === 'friday'} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
+      <Celebrations items={(view.kind === 'placement' && !placementOver) || inLesson ? [] : celebs} toastOnly={view.kind === 'table' || view.kind === 'friday' || view.kind === 'cup'} onDone={id => setCelebs(c => c.filter(x => x.id !== id))} />
       {' '}<DebugPanel />
     </main>
   )

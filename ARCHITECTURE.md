@@ -38,6 +38,11 @@ Pure logic lives in `.ts` modules (unit-tested in Node via `tests/compile-tests.
 · `Table.tsx` (practice table; bots in `bots.ts`) · `Placement.tsx` · `Journey.tsx` (header, quests,
 weekly, coach card, profile, celebrations) · `Seats.tsx`, `HandDemo.tsx`, `Odds.tsx`, `RuleBox.tsx`.
 
+## The arena (`src/arena`, 2026-12-21)
+- `cup.ts`, `season.ts`: pure rules, unit-tested. `Arena.tsx`, `CupPlay.tsx`, `Art.tsx`, `arena.css`, `strings.ts`: a lazy chunk.
+- State: `arena` inside the journey; a cup in progress in `pokerbear-cup-run-v1:<cup>`.
+- `Table.tsx` plays a cup through its `cup` prop. All cup randomness is seeded, so a hand is restored by replaying the player's moves (`replayHand`).
+
 ## Proposed structure (gradual, no rewrite)
 When the store work starts: `src/content/` (ideas, hands, spots → JSON + schema), `src/logic/`
 (game, mastery, journey, bots, equity, poker), `src/ui/` (screens/components), `src/i18n/he.ts`

@@ -3629,4 +3629,123 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// --- the arena (2026-12-21): cups, the season, prizes ---
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js'), C = await import('/tmp/pokertest/arena/cup.js')
+  const S = await import('/tmp/pokertest/arena/season.js'), J = await import('/tmp/pokertest/journey.js')
+  const day = new Date(2026, 11, 21, 12), empty = () => J.emptyJourney()
+  // a whole cup, played by the bots; `leave` plays every hand of the player again from the saved moves
+  const playCup = (id, seed, { leave = false, seedRun = null } = {}) => {
+    const cup = C.cupById(id, day); TE.setBotNames(cup.seats); TE.setPlainChips(true)
+    let r = seedRun ?? C.newRun(empty(), id, day, seed), hands = []
+    const rng = k => C.rngOf(`${r.seed}|${k}`)
+    try {
+      while (!C.runOver(r)) {
+        assert.ok(r.handNo < 200, 'a cup ends')
+        const bb = C.bigBlind(r.handNo), deal = () => TE.newCupHand(r.stacks, r.button, r.handNo, bb, rng(`deal|${r.handNo}`))
+        let h = deal(), acts = [], k = 0
+        hands.push({ no: r.handNo, hole: h.seats[0].hole, h0: h, stacks: r.stacks })
+        while (!['done', 'showdown'].includes(h.street)) {
+          assert.ok(h.toAct !== null && ++k < 200, `stuck in hand ${r.handNo} of ${seed}`)
+          const i = h.toAct, a = i === 0 ? TE.botDecide(h, 0, rng(`me|${r.handNo}|${acts.length}`)) : TE.cupBot(h, i, rng)
+          if (i === 0) acts.push(typeof a === 'string' ? { kind: a } : a)
+          h = TE.applyAction(h, i, a)
+          if (leave && i === 0) {
+            const b = TE.replayHand(deal(), acts, rng)
+            assert.deepEqual([b.board, b.deck, b.toAct, b.street, b.currentBet, b.seats], [h.board, h.deck, h.toAct, h.street, h.currentBet, h.seats], 'coming back gives the same hand')
+          }
+        }
+        const end = h.seats.map(x => x.stack)
+        assert.equal(end.reduce((a, b) => a + b), 2500, 'chips are never made or lost')
+        assert.ok(end.every(x => x >= 0))
+        r = C.afterHand(r, end)
+      }
+    } finally { TE.setPlainChips(false); TE.setBotNames(['דני', 'שגיא', 'יוסי', 'רון']) }
+    return { r, hands }
+  }
+  t('arena: 200 whole cups end, chips are never made or lost, and every place comes once', () => {
+    const places = new Set()
+    for (let g = 0; g < 50; g++) for (const id of ['home', 'city', 'champ', 'week']) {
+      const { r } = playCup(id, `t${g}`, { seedRun: { ...C.newRun(empty(), id, day, 'x'), seed: `t${id}${g}` } }), p = C.heroPlace(r)
+      places.add(p); assert.ok(p >= 1 && p <= 5)
+      assert.deepEqual(r.outs.map(o => o.place), [5, 4, 3, 2].slice(0, r.outs.length))
+      assert.equal(new Set(r.outs.map(o => o.seat)).size, r.outs.length)
+    }
+    assert.equal(places.size, 5, 'all five places happen')
+  })
+  t('arena: leaving in the middle of a hand and coming back gives exactly the same hand', () => { for (let g = 0; g < 12; g++) playCup('home', `leave${g}`, { leave: true }) })
+  t('arena: the weekly cup deals the same cards and the same table to everyone, and changes on Sunday', () => {
+    const a = playCup('week', 'a'), b = C.newRun(empty(), 'week', new Date(2026, 11, 23), 'b')
+    assert.equal(a.r.seed, b.seed); assert.deepEqual(C.weekCup(day), C.weekCup(new Date(2026, 11, 23)))
+    assert.notEqual(C.newRun(empty(), 'week', new Date(2026, 11, 29)).seed, b.seed)
+  })
+  t('arena: the blinds go up every three hands and stop at the top; the strip counts down right', () => {
+    assert.deepEqual([1, 3, 4, 7, 10, 25, 99].map(C.bigBlind), [10, 10, 20, 30, 50, 500, 500])
+    assert.deepEqual([1, 2, 3, 4, 99].map(C.handsToNext), [3, 2, 1, 3, null])
+  })
+  t('arena: a player without chips is out: no cards, no blinds, no turn; two left: the dealer posts the small blind and speaks first', () => {
+    const h = TE.newCupHand([500, 0, 1000, 0, 1000], 0, 5, 20, C.rngOf('x'))
+    assert.deepEqual(h.seats.map(x => !!x.out), [false, true, false, true, false]); assert.equal(h.seats[1].hole, null)
+    assert.deepEqual(h.seats.map(x => x.cRound), [0, 0, 10, 0, 20]); assert.equal(h.toAct, 0)
+    const d = TE.newCupHand([1200, 0, 0, 1300, 0], 3, 9, 30, C.rngOf('x'))
+    assert.deepEqual([d.seats[3].cRound, d.seats[0].cRound, d.toAct], [15, 30, 3])
+  })
+  t('arena: out in the same hand: whoever started it with more chips is placed higher', () => {
+    const r = { ...C.newRun(empty(), 'home', day, 's'), stacks: [300, 200, 1000, 500, 500] }
+    const n = C.afterHand(r, [0, 0, 1500, 500, 500])
+    assert.equal(C.heroPlace(n), 4); assert.deepEqual(n.outs, [{ seat: 1, place: 5 }, { seat: 0, place: 4 }])
+  })
+  t('arena: the stars come from the decisions only, and preflop counts only at a full deep table', () => {
+    const q = (good, graded) => C.starsOf(C.quality({ good, graded }))
+    assert.deepEqual([q(4, 4), q(2, 5), q(3, 5), q(6, 8), q(9, 10)], [0, 0, 1, 2, 3])
+    assert.equal(C.isGraded('preflop', 5, 500, 10), true); assert.equal(C.isGraded('preflop', 3, 500, 10), false)
+    assert.equal(C.isGraded('preflop', 5, 100, 10), false); assert.equal(C.isGraded('flop', 2, 20, 100), true)
+  })
+  const ended = (id, place, over = {}) => ({ ...C.newRun(empty(), id, day, 's'), stacks: place === 1 ? [2500, 0, 0, 0, 0] : [0, 2500, 0, 0, 0], outs: place === 1 ? [] : [{ seat: 0, place }], good: 9, graded: 10, handNo: 20, ...over })
+  t('arena: a cup pays the place and the stars once a day; the look comes with the first win; second place opens the next cup', () => {
+    const a = C.finishCup(empty(), ended('home', 2), day)
+    assert.equal(a.result.chips + a.result.starChips, 110); assert.equal(a.j.wallet.coins, empty().wallet.coins + 110); assert.equal(a.result.opened, 'city'); assert.equal(a.result.look, null)
+    const b = C.finishCup(a.j, ended('home', 1), day)
+    assert.equal(b.j.wallet.coins, a.j.wallet.coins, 'no second payment on the same day'); assert.ok(b.result.paidBefore)
+    assert.deepEqual(b.j.arena.looks, ['cardBack:paws'])
+    const c = C.finishCup(b.j, ended('home', 1), new Date(2026, 11, 22))
+    assert.equal(c.result.chips, 120); assert.equal(c.result.look, null); assert.deepEqual([c.j.arena.cups.home.played, c.j.arena.cups.home.won, c.j.arena.cups.home.best], [3, 2, 1])
+    assert.equal(C.isOpen(empty(), C.cupById('city')), false); assert.equal(C.isOpen(a.j, C.cupById('champ')), false)
+  })
+  t('arena: only the first weekly try counts; the next ones are practice and change nothing', () => {
+    const a = C.finishCup(empty(), ended('week', 3), day), again = C.newRun(a.j, 'week', day)
+    assert.equal(again.counts, false)
+    const b = C.finishCup(a.j, { ...ended('week', 1), counts: false }, day)
+    assert.equal(b.j, a.j); assert.ok(b.result.practice); assert.equal(a.j.arena.week.place, 3)
+  })
+  t('arena: a saved cup comes back; a broken one, a finished one or last week\'s does not', () => {
+    const m = new Map(), kv = { get: k => m.get(k) ?? null, set: (k, v) => m.set(k, v), del: k => m.delete(k) }
+    const r = C.addAct(C.newRun(empty(), 'week', day), { kind: 'call' }); C.saveRun(r, kv)
+    assert.deepEqual(C.loadRun('week', day, kv), r); assert.equal(C.loadRun('week', new Date(2026, 11, 29), kv), null)
+    C.saveRun({ ...r, stacks: [9999, 0, 0, 0, 0] }, kv); assert.equal(C.loadRun('week', day, kv), null)
+    m.set(`${C.RUN_KEY}:week`, '{bad'); assert.equal(C.loadRun('week', day, kv), null)
+  })
+  const withXp = (key, xp) => ({ ...empty(), days: { [`${key}-01`]: { dec: 0, ok: 0, lessons: 0, hands: 0, xp } } })
+  t('arena: the season counts only this month\'s XP; a step is collected once and never before it is reached', () => {
+    const j = withXp('2026-12', 200)
+    assert.deepEqual(S.ready(j, '2026-12').map(s => s.n), [1, 2, 3]); assert.deepEqual(S.ready(j, '2027-01'), [])
+    const a = S.collect(j, '2026-12', 3); assert.deepEqual(a.arena.looks, ['cardBack:frost'])
+    assert.equal(S.collect(a, '2026-12', 3), a); assert.equal(S.collect(a, '2026-12', 9), a)
+    const steps = S.seasonSteps('2026-12'); assert.equal(steps.length, 12); assert.ok(steps.every((s, i) => !i || s.at > steps[i - 1].at))
+  })
+  t('arena: what was reached and not collected is kept for the player when the month ends', () => {
+    const j = withXp('2026-12', 1800), a = S.settleSeason(j, new Date(2027, 0, 2))
+    assert.equal(a.got.length, 12); assert.deepEqual(a.j.arena.badges, ['2026-12']); assert.deepEqual(a.j.arena.looks, ['cardBack:frost', 'felt:frost'])
+    assert.equal(S.settleSeason(a.j, new Date(2027, 0, 3)).got.length, 0)
+    assert.equal(S.settleSeason(withXp('2026-11', 900), day).got.length, 0, 'months before the arena pay nothing')
+  })
+  t('arena: progress from before the arena opens as it was; a won look is owned, an unknown one is dropped', () => {
+    const { arena, ...old } = { ...empty(), wallet: { coins: 77, earned: 90, items: [], freezes: 1 } }
+    const j = J.sanitizeJourney(JSON.parse(JSON.stringify(old)))
+    assert.equal(j.wallet.coins, 77); assert.deepEqual(j.arena, arena)
+    const k = J.sanitizeJourney({ ...old, arena: { looks: ['felt:royal', 'felt:hack'], cups: 5, season: null } })
+    assert.deepEqual(k.arena.looks, ['felt:royal']); assert.deepEqual(k.arena.cups, {})
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

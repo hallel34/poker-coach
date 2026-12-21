@@ -9,7 +9,7 @@ await launch()
 const today = new Date().toISOString().slice(0, 10)
 async function everyScreen(p, tag) {
   await home(p, srv.base); await noCrashScreen(p, `${tag} path`)
-  for (const tab of ['תרגול', 'שולחן', 'כלים', 'מסלול']) {
+  for (const tab of ['תרגול', 'שולחן', 'זירה', 'כלים', 'מסלול']) {
     await p.locator('.tab-btn', { hasText: tab }).click(); await p.waitForTimeout(400); await noCrashScreen(p, `${tag} ${tab}`)
   }
   await p.locator('.tab-btn', { hasText: 'כלים' }).click(); await p.waitForTimeout(300)
@@ -78,7 +78,7 @@ try {
       assert.equal(got.build, 'e2ebuildb', 'the new build runs')
       assert.equal(got.panel, '', `the debug panel is empty: ${got.panel}`)
       await noCrashScreen(p, 'after the switch')
-      for (const tab of ['תרגול', 'שולחן', 'כלים', 'מסלול']) { await p.locator('.tab-btn', { hasText: tab }).click(); await p.waitForTimeout(400); await noCrashScreen(p, `after the switch: ${tab}`) }
+      for (const tab of ['תרגול', 'שולחן', 'זירה', 'כלים', 'מסלול']) { await p.locator('.tab-btn', { hasText: tab }).click(); await p.waitForTimeout(400); await noCrashScreen(p, `after the switch: ${tab}`) }
       assert.equal(await p.locator('.level-card, .setup-card').count(), 0, 'no onboarding')
       assert.equal((await game(p)).xp ?? 0, xp, 'XP kept')
       assert.equal((await settingsPanel(p, sw.base)).panel, '', 'still empty after every tab')
