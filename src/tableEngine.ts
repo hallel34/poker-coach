@@ -46,6 +46,8 @@ export interface Seat {
   out?: boolean // cup only: knocked out in an earlier hand (no cards, folded, 0 chips)
   inv?: number // everything this seat put in during the hand (side pots, round 3)
 }
+// one move: the seat, what it really was (a raise that only reaches the bet is a call), and the seat's chips in front after it
+export type HandAct = [seat: number, kind: 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'shove', to: number]
 export type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown' | 'done'
 export interface HS {
   bb?: number // the big blind when it is not 10 (a cup's rising blinds)
@@ -62,6 +64,7 @@ export interface HS {
   ruleBubbleAct?: number // round 12: the hero action it came with; shown only while that action's coach line is
   heroActs?: number; sinceHeroAct?: number // hero actions this hand; streets dealt since the hero's last action
   handRules?: string[] // the smart rules this hand touched, at most 2 (the hand summary)
+  acts?: HandAct[] // 2026-12-22 (src/pro): every move of the hand in order, enough to replay it
   refunds?: { seat: number; amount: number }[] // table phone round: uncalled chips that went back (who, how many)
 }
 
@@ -272,8 +275,8 @@ export function replayHand(h0: HSB, acts: HeroAct[], rng: CupRng): HSB {
   return h
 }
 
-export function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
-  const { holes, deck } = dealHand(stacks.length)
+export function newHand(prev: HS | null, stacks: number[], button: number, handNo: number, dealt?: ReturnType<typeof dealHand>): HS {
+  const { holes, deck } = dealt ?? dealHand(stacks.length) // `dealt`: a saved hand brings its own cards (src/pro)
   const seats: Seat[] = stacks.map((st, i) => ({
     name: i === 0 ? 'אתה' : botNames[i - 1],
     isHero: i === 0,
@@ -341,7 +344,8 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
       ? Math.max(minRaiseTo(h), roundChips(amount))
       : h.street === 'preflop'
         ? (h.currentBet <= bbOf(h) ? OPEN_TO : THREEBET_TO) * bbOf(h) / 10
-        : roundChips(s.cRound + Math.max(bbOf(h), pot / 2))
+        // 2026-12-22 (found by the replay check): half the pot could be LESS than the smallest legal raise
+        : Math.max(minRaiseTo(h), roundChips(s.cRound + Math.max(bbOf(h), pot / 2)))
     // facing a bet already bigger than our raise size (a big all-in): it is a call
     if (target <= h.currentBet) return applyAction(h0, idx, 'call', coachLine, postLine)
     const facing = h.currentBet > 0
@@ -366,6 +370,7 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     s.last = `אול־אין — ${chipsILS(s.cRound)}`
   }
   if (h.street === 'preflop' && (kind === 'raise' || kind === 'shove') && s.cRound === h.currentBet && h.currentBet > h0.currentBet) h.pfr = idx
+  h.acts = [...(h.acts ?? []), [idx, kind === 'shove' || ((kind === 'raise' || kind === 'bet') && s.allin) ? 'shove' : kind === 'raise' && h0.currentBet === 0 ? 'bet' : kind, s.cRound]]
   s.acted = true
   if (s.isHero) { h.coach = coachLine ?? ''; h.heroActs = (h.heroActs ?? 0) + 1; h.sinceHeroAct = 0 } // a new decision replaces the old line
   if (coachLine) {

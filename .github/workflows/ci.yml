@@ -38,5 +38,6 @@ jobs:
       - run: node tests/smoke-r14.mjs
       - run: node tests/smoke-league.mjs
       - run: node tests/smoke-arena.mjs
+      - run: node tests/smoke-pro.mjs
       - name: e2e suites (persona-new, persona-regular, persistence, invariants, text-scan, no-crash)
         run: npm run e2e

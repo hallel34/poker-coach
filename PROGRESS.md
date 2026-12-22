@@ -446,3 +446,12 @@ A fifth tab, "זירה". Virtual prizes only; nothing is random or sold, and the
   and four moods. Everything needed to change one is in `tools/cast` (README there). Nobody real is depicted.
 - `src/cast/*.webp`: a full bust for the cards in the cup page, a close-up for the round avatars.
 - Phone header at 400 px and less: the logo no longer covers the sound button.
+
+## PokerBear PRO (2026-12-22, branch feat/pro, on top of feat/season)
+Audit first (`docs/audit-2026-12-22.md`), then the three gaps it found: no hand history, no analysis of a decision, no numbers.
+- **Hand analysis**: after every practice hand, "ניתוח היד": step through the hand, a grade per decision, what each move brings on average, the main mistake.
+- **"הניתוח שלי"** (table tab): level by decision quality, VPIP / PFR / AF / WTSD / 3-Bet / Fold to 3-Bet / BB per 100, by position, the last 60 hands. A number is shown only with enough hands behind it.
+- **Training room** (practice tab): the player's own mistakes, pay or fold, what does he hold. Questions are dealt and checked by the engine.
+- **Engine**: a raise without an amount can no longer be smaller than the legal minimum.
+- **Computer**: the table and the coach side by side from 900 px.
+- Tests: 9 unit tests, `tests/smoke-pro.mjs` (in CI). Results: STATUS.md, 22.12.

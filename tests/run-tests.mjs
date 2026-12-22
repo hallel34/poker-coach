@@ -3748,4 +3748,109 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---------- 2026-12-22: src/pro — the hand recorder, the analysis, the numbers ----------
+{
+  const TE = await import('/tmp/pokertest/tableEngine.js'), R = await import('/tmp/pokertest/pro/record.js'), A = await import('/tmp/pokertest/pro/analyse.js')
+  const G = await import('/tmp/pokertest/pro/grade.js'), ST = await import('/tmp/pokertest/pro/stats.js'), Q = await import('/tmp/pokertest/pro/drills.js'), K = await import('/tmp/pokertest/coach.js')
+  const real = Math.random
+  TE.setSittingOut([]); TE.setBotNames([...TE.BOT_NAMES]) // earlier tests seat other players
+  // a hand with a player who moves at random, or by the coach
+  const playHand = (rnd, no, who, stacks) => {
+    let h = TE.newHand(null, stacks ?? [500, 500, 500, 500, 500], no % 5, no); h.banked = 0
+    const start = h.seats.map(s => s.stack + s.cRound)
+    while (h.toAct !== null) {
+      if (h.toAct) { h = TE.applyAction(h, h.toAct, TE.botDecide(h, h.toAct, rnd)); continue }
+      const inp = G.inputOf(h), short = h.seats[0].stack <= inp.toCall, u = rnd()
+      let k
+      if (who === 'coach') { const f = G.adviceFamily(K.coachAdvice(inp)).pop(); k = f === 'up' ? (short ? 'call' : inp.toCall > 0 || h.street === 'preflop' ? 'raise' : 'bet') : f } else k = inp.toCall > 0 ? (u < .3 ? 'fold' : u < .75 || short ? 'call' : u < .95 ? 'raise' : 'shove') : (u < .6 ? 'check' : h.street === 'preflop' ? 'raise' : 'bet')
+      h = TE.applyAction(h, 0, k, undefined, undefined, k === 'raise' && h.street === 'preflop' ? (h.currentBet <= 10 ? 30 + 10 * inp.limpers : h.currentBet * 3) : k === 'bet' && who === 'coach' ? TE.roundChips(TE.totalPot(h) * (/שליש/.test(K.coachAdvice(inp).action) ? 1 / 3 : .5)) : undefined)
+    }
+    return { h, r: R.recordHand(h, start, h.acts.filter(a => !a[0]).map(() => 'ok'), 1.7e12 + no * 6e5) }
+  }
+  const withRnd = (seed, f) => { const rnd = A.seeded(seed); Math.random = rnd; try { return f(rnd) } finally { Math.random = real } }
+  t('pro: 1,500 hands saved and replayed in the engine end with the same chips, the same board and legal raises', () => withRnd(5, rnd => {
+    for (let i = 1; i <= 1500; i++) {
+      const { h, r } = playHand(rnd, i, 'random', [0, 1, 2, 3, 4].map(() => 100 + Math.floor(rnd() * 160) * 5))
+      const back = R.replay(JSON.parse(JSON.stringify(r))), end = back[back.length - 1]
+      assert.equal(end.seats[0].stack, h.seats[0].stack, JSON.stringify(r)); assert.equal(R.packCards(end.board), R.packCards(h.board))
+      if (r.end === 'showdown') assert.deepEqual(end.seats.map(s => s.stack), h.seats.map(s => s.stack))
+      r.a.forEach(([, k, to], n) => { if (k === 'raise') assert.ok(to >= 2 * back[n].currentBet, `a raise to ${to} over ${back[n].currentBet}`) })
+      h.seats.forEach((s, n) => { if (n && s.folded) assert.equal(r.sh[n], null, 'a folded player\'s cards are never stored') })
+    }
+  }))
+  t('pro: opening a saved hand and analysing it uses no random number of the page (the next deal is not touched)', () => {
+    const r = withRnd(4, rnd => playHand(rnd, 7, 'random').r); let used = 0
+    Math.random = () => { used++; return .5 }
+    try { const st = R.replay(r); r.a.forEach((a, k) => { if (!a[0] && st[k].street !== 'preflop') A.study(st[k], A.rangesAt(r, st, k), a, 20, 1) }) } finally { Math.random = real }
+    assert.equal(used, 0)
+  })
+  // a scripted hand: 5 seats, the button is seat 0 (the player), so 1 = small blind, 2 = big blind
+  const rec = (a, x = {}) => ({ id: 1.7e12, no: 1, btn: 0, names: ['דני', 'אבי', 'יוסי', 'רון'], st: [500, 500, 500, 500, 500], me: '14s13s', bd: '', sh: [null, null, null, null, null], a, mk: [], net: 0, end: 'done', ...x })
+  t('pro: VPIP, PFR, 3-bet, fold to a 3-bet, aggression and showdowns are counted as defined', () => {
+    const open = [[3, 'fold', 0], [4, 'fold', 0]]
+    const fold = ST.factsOf(rec([...open, [0, 'fold', 0], [1, 'fold', 5]], { out: 'preflop' }))
+    assert.deepEqual([fold.vpip, fold.pfr, fold.tb, fold.f3, fold.wtsd], [false, false, null, null, null])
+    const call = ST.factsOf(rec([...open, [0, 'call', 10], [1, 'fold', 5], [2, 'check', 10], [2, 'check', 0], [0, 'check', 0], [2, 'check', 0], [0, 'bet', 20], [2, 'fold', 0]], { bd: '2h3h4h9c' }))
+    assert.deepEqual([call.vpip, call.pfr, call.up, call.calls, call.wtsd], [true, false, 1, 0, false])
+    const three = ST.factsOf(rec([[3, 'fold', 0], [4, 'raise', 30], [0, 'raise', 90], [1, 'fold', 5], [2, 'fold', 10], [4, 'fold', 30]]))
+    assert.deepEqual([three.vpip, three.pfr, three.tb, three.f3], [true, true, true, null])
+    const f3 = ST.factsOf(rec([...open, [0, 'raise', 30], [1, 'raise', 90], [2, 'fold', 10], [0, 'fold', 30]], { out: 'preflop' }))
+    assert.deepEqual([f3.pfr, f3.tb, f3.f3], [true, null, true])
+  })
+  t('pro: a number is shown only with enough hands behind it, and the win rate comes with its margin', () => {
+    let s = ST.emptyStats(); const one = rec([[3, 'fold', 0], [4, 'fold', 0], [0, 'fold', 0], [1, 'fold', 5]], { out: 'preflop' })
+    for (let i = 0; i < 29; i++) s = ST.addHand(s, { ...one, id: one.id + i })
+    assert.equal(ST.pct(s.vpip, ST.ENOUGH.vpip), null); assert.equal(ST.winRate(s), null); assert.equal(ST.aggression(s), null); assert.equal(ST.levelNow(s), null)
+    s = ST.addHand(s, one); assert.equal(ST.pct(s.vpip, ST.ENOUGH.vpip), 0)
+    for (let i = 0; i < 70; i++) s = ST.addHand(s, { ...one, id: one.id + i, net: i % 2 ? 100 : -80 })
+    const w = ST.winRate(s); assert.equal(s.hands, 100); assert.equal(w.bb, 70); assert.ok(w.margin > 50)
+    assert.deepEqual(ST.sanitizeStats(JSON.parse(JSON.stringify(s))), s); assert.deepEqual(ST.sanitizeStats('x'), ST.emptyStats()); assert.equal(ST.sanitizeStats({ vpip: { of: 3, n: 9 } }).vpip.n, 3)
+  })
+  t('pro: the level follows the decisions, not the result, and a high one needs many of them', () => {
+    const js = (g, n) => Array.from({ length: n }, () => ({ g, pre: false, loss: 0, eq: 0, o: [], best: -1 }))
+    const few = ST.addJudged(ST.emptyStats(), 1.7e12, js(3, 50)), many = ST.addJudged(ST.emptyStats(), 1.7e12, js(3, 400)), weak = ST.addJudged(ST.emptyStats(), 1.7e12, js(1, 400))
+    assert.equal(ST.levelNow(few).level.id, 1); assert.equal(ST.levelNow(many).level.id, 4); assert.equal(ST.levelNow(weak).level.id, 0)
+    assert.equal(ST.levelNow({ ...many, net: -9999 }).level.id, 4)
+  })
+  t('pro: the analysis gets the clear cases right — the nuts never fold, nothing against a bet does', () => withRnd(3, () => {
+    // river: אבי (seat 2) bets 60 into 60. His bet with nothing does not exist in his style.
+    const line = me => rec([[3, 'fold', 0], [4, 'fold', 0], [0, 'raise', 30], [1, 'fold', 5], [2, 'call', 30], [2, 'check', 0], [0, 'check', 0], [2, 'check', 0], [0, 'check', 0], [2, 'bet', 60], [0, 'call', 60]], { me, bd: '2h7d9cJ'.replace('J', '11s') + '3c' })
+    const at = me => { const r = line(me), st = R.replay(r); return { r, st, k: 10, s: A.study(st[10], A.rangesAt(r, st, 10), r.a[10], 300, 1) } }
+    const nuts = at('10h8h'), air = at('5h4s')
+    assert.ok(nuts.s.eq > 0.99); assert.ok(Math.abs(nuts.s.options.find(o => o.kind === 'call').ev - 125) < 3, 'the pot: 5 + 30 + 30 + 60'); assert.notEqual(nuts.s.best.kind, 'fold')
+    assert.ok(air.s.eq < 0.02); assert.equal(air.s.best.kind, 'fold'); assert.ok(Math.abs(air.s.options.find(o => o.kind === 'call').ev + 60) < 3)
+    assert.equal(G.judge(air.st[10], air.r.a[10], 'ok', air.s).g, 0); assert.equal(G.judge(nuts.st[10], nuts.r.a[10], 'ok', nuts.s).g >= 2, true)
+    const range = A.rangeOf(air.st, air.r.a, 10, 2, [...air.st[10].seats[0].hole, ...air.st[10].board])
+    assert.ok(range.length > 0 && range.length < 30 && range.every(c => evaluate7([...c.hole, ...air.st[10].board])[0] >= 2), 'top pair would have bet earlier: what is left is what the river made')
+    assert.deepEqual(A.study(air.st[10], A.rangesAt(air.r, air.st, 10), air.r.a[10], 50, 9), A.study(air.st[10], A.rangesAt(air.r, air.st, 10), air.r.a[10], 50, 9), 'the same hand, the same analysis')
+  }))
+  t('pro: the grade never contradicts the coach — before the flop it is his mark; his advice is never a mistake', () => withRnd(8, rnd => {
+    let post = 0
+    for (let i = 1; post < 40; i++) {
+      const { r } = playHand(rnd, i, 'coach'); const st = R.replay(r)
+      r.a.forEach((a, k) => {
+        if (a[0]) return
+        if (st[k].street === 'preflop') { assert.equal(G.judge(st[k], a, 'mistake', null).g, 0); assert.equal(G.judge(st[k], a, 'fine', null).g, 2); assert.equal(G.judge(st[k], a, 'ok', null).g, 3); return }
+        post++; const s = A.study(st[k], A.rangesAt(r, st, k), a, 40, i)
+        assert.ok(G.judge(st[k], a, 'ok', s).g >= 2, 'followed the coach'); assert.ok(G.judge(st[k], a, 'mistake', s).g <= 1)
+      })
+    }
+  }))
+  t('pro: the "according to the coach" marks on the screen are what such a player really gets here', () => withRnd(21, rnd => {
+    const src = readFileSync(new URL('../src/pro/MyGame.tsx', import.meta.url), 'utf8'), ref = key => Number(src.match(new RegExp(`COACH_REF = .*${key}: ([\\d.]+)`))[1])
+    let s = ST.emptyStats(); for (let i = 1; i <= 2500; i++) s = ST.addHand(s, playHand(rnd, i, 'coach').r)
+    assert.ok(Math.abs(ST.pct(s.vpip, 1) - ref('vpip')) <= 3, `vpip ${ST.pct(s.vpip, 1)}`); assert.ok(Math.abs(ST.pct(s.pfr, 1) - ref('pfr')) <= 3); assert.ok(Math.abs(ST.pct(s.wtsd, 1) - ref('wtsd')) <= 8, `wtsd ${ST.pct(s.wtsd, 1)}`)
+    assert.ok(Math.abs(ST.aggression(s) - ref('af')) <= 0.5, `af ${ST.aggression(s)}`)
+  }))
+  const qs = []
+  for (let i = 1; i <= 10; i++) qs.push(await Q.makeQuestion('price', i * 31), await Q.makeQuestion('read', i * 57))
+  t('pro: every training question has one clear answer that agrees with the price, the coach and the numbers', () => {
+    for (const q of qs) {
+      assert.ok(q, 'a question is found'); assert.equal(q.h.toAct, 0)
+      if (q.kind === 'price') { const pay = q.answers[q.right].key === 'call'; assert.equal(q.eq > q.need, pay); assert.equal(q.answers[1].ev > 0, pay); assert.equal(G.adviceFamily(K.coachAdvice(G.inputOf(q.h)))[0], q.answers[q.right].key) } else assert.ok(q.view[q.answers[q.right].key] >= 0.55)
+    }
+    assert.equal(new Set(qs.filter(q => q.kind === 'price').map(q => q.right)).size, 2, 'both answers come up'); assert.equal(new Set(qs.filter(q => q.kind === 'read').map(q => q.right)).size > 1, true)
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

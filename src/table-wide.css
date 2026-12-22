@@ -1,0 +1,30 @@
+/* ---------- 2026-12-22: the table on a computer, and the way into "הניתוח שלי" ---------- */
+/* wide screens: the table on one side, the coach and the buttons on the other — not a phone column on black */
+@media (min-width: 900px) and (min-height: 501px) {
+  .game-screen { display: grid; max-width: none; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 20px;
+    padding-inline: max(20px, calc((100vw - 1320px) / 2)); }
+  .game-screen > * { grid-column: 1 / -1; }
+  .game-screen > .gt-table-area, .game-screen.over > .gt-table-area { grid-column: 1; grid-row: 2 / 4; align-self: center; width: 100%; max-width: 820px; justify-self: center; }
+  .game-screen > .gt-info, .game-screen.over > .gt-info { grid-column: 2; grid-row: 2; align-self: stretch; justify-content: flex-end; }
+  .game-screen > .gt-dock { grid-column: 2; grid-row: 3; border-radius: 18px; margin-bottom: 20px; }
+  .game-screen.sizing .gt-dock { grid-row: 3; margin-top: 0; }
+  .game-screen .gt-grid { row-gap: 26px; }
+  .game-screen .gt-center .board .pcard, .game-screen .gt-center .board .card-slot { width: 68px; height: 96px; }
+  .game-screen .gt-hero-cards { height: 112px; }
+  .game-screen .gt-hero-cards .pcard { width: 78px; height: 110px; }
+  .game-screen .gt-seat .gt-hud .gt-avatar { width: 46px; height: 46px; }
+  .game-screen .gt-seat .gt-oppcards .pcard.small { width: 36px; height: 50px; }
+  .game-screen .gt-plate { font-size: 15px; }
+}
+.pro-entry { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 14px; min-height: 64px; text-align: start; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.pro-entry > span:nth-of-type(2) { flex: 1 1 auto; min-width: 0; }
+.pro-entry b { display: block; font-size: 16px; }
+.pro-entry small { display: block; color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.pro-entry .pe-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-3); color: var(--win); }
+.pro-sheet.pb-dialog { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--bg-deep); padding: 64px 16px calc(28px + env(safe-area-inset-bottom)); }
+.pro-sheet > :not(.pb-dialog-x) { max-width: 620px; margin-inline: auto; }
+/* a solid strip behind the X: text scrolls under it, not through it */
+.pro-sheet::before { content: ''; position: fixed; z-index: 4; inset: 0 0 auto; height: calc(60px + env(safe-area-inset-top)); background: var(--bg-deep); border-bottom: 1px solid var(--line); }
+.pro-sheet .pb-dialog-x { position: fixed; top: calc(6px + env(safe-area-inset-top)); }
+.gt-dock .actions button.review-btn, .gt-dock .actions .review-btn ~ button.raise { min-height: 48px; }
+.gt-dock .actions button.review-btn { color: var(--text); background: linear-gradient(180deg, #46524b, #262d29); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 0 #111513, 0 8px 16px -6px rgba(0, 0, 0, .7); }

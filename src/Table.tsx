@@ -4,14 +4,14 @@ import { money as moneyBase, shekel as shekelBase, fmtNum, fixed2 } from './stak
 // round 12 (item 10): every ₪ at the table has two decimals ("₪1.00", "₪0.50")
 const money = (t: string): string => fixed2(moneyBase(t))
 const shekel = (n: number): string => fixed2(shekelBase(n))
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { WithCodes } from './HandCode'
-import type { CardT, Position } from './poker'
+import type { Position } from './poker'
 import {
   describeHeroHand, playedHand, showdownLabels, boardWarning, evaluate7, handClass, handPlain,
   inOpenRange, facingRaiseAction,
-  POSITION_HE, RANK_HE, rankDisplay, cardDisplay,
+  POSITION_HE, RANK_HE, cardDisplay,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
 import { hitLine, coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
@@ -26,21 +26,22 @@ import { ruleHits, addHandRule, limpCallWhy, isStrongCaller } from './coachEngin
 import { whyFacts, whyLines } from './why'
 import type { CoachSpot } from './coachEngine'
 import { RULE_BY_ID } from './content/smartRules'
-import { IconSpeaker, IconMute, IconClose, MarkText } from './Icons'
+import { IconSpeaker, IconMute, IconClose, IconChart, IconChevron, MarkText } from './Icons'
 import type { HSB, Street, CupRng, HeroAct } from './tableEngine'
 import { COINS } from './coins'
 import { entriesLine, botBaseName, newHand, totalPot, applyAction, minRaiseTo, botDecide, namesHe, potLine, madeHandLine, ownPairWithBoard, countsAsFullHand, setBotNames, botNamesFor, altNamesOn, ALT_NAMES_KEY, playerNames, currentBotNames, setSittingOut, foldDespite, setPlainChips, newCupHand, bbOf, seatPos, replayHand, cupBot } from './tableEngine'
 import { Sep } from './Stat'
+import { CardView } from './PlayCard'
+import { Dialog } from './Dialog'
+import './table-wide.css'
+import type { HandRec, Mark } from './pro/record'
+import { recordHand } from './pro/record'
+import { findHand, saveHand } from './pro/store'
+import { analysed } from './pro/run'
 import { SeatFace, hasFace } from './Faces'
-import { recordError } from './safeLoad'
+import { recordError, lazyRetry } from './safeLoad'
 
 
-function CardView({ c, small }: { c: CardT; small?: boolean }) {
-  const red = c.s === 'h' || c.s === 'd'
-  const sym = { s: '♠', h: '♥', d: '♦', c: '♣' }[c.s]
-  const rk = rankDisplay(c.r) // a ten shows as "10", never "T"
-  return <span className={`pcard${small ? ' small' : ''}${red ? ' red' : ''}`} dir="ltr" role="img" aria-label={`${RANK_HE[c.r]} ${S.cards.suit[c.s]}`}><span aria-hidden="true">{rk}</span>{' '}<span className="pc-suit" aria-hidden="true">{sym}</span>{' '}<span aria-hidden="true">{sym}</span></span>
-}
 
 // A small pile of round poker chips (seen from above, slightly fanned):
 // 1–3 chips, coloured by size — red / blue / green / gold.
@@ -80,6 +81,8 @@ function HeroStacks({ chips }: { chips: number }) {
 // round 4–12: the +5 chips for a hand played to the flop had their own toast here ("פרס תרגול").
 // Round 13 (item 8): they are paid in the app's one chips note, together with whatever lands with
 // them ("+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג") — App.tsx, payChips.
+
+const HandReview = lazy(() => lazyRetry(() => import('./pro/HandReview'), 'HandReview'))
 
 setBotNames(botNamesFor(playerNames(), altNamesOn()))
 // "חזור לשולחן" only for someone who really sat down before (user test 2026-12-01)
@@ -121,7 +124,7 @@ export interface TableCup {
   onExit: () => void
 }
 
-export default function Table({ onHandDone, onDecision, sound, returning = false, goal, match, cup }: { cup?: TableCup; onHandDone?: (nth: number) => void; onDecision?: (ok: boolean, idea: IdeaId) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
+export default function Table({ onMyGame, onHandDone, onDecision, sound, returning = false, goal, match, cup }: { onMyGame?: () => void; cup?: TableCup; onHandDone?: (nth: number) => void; onDecision?: (ok: boolean, idea: IdeaId) => void; sound?: { on: boolean; toggle: () => void }; returning?: boolean; goal?: { done: number; of: number }; match?: TableMatch } = {}) {
   // round 13 (item 12): names are fixed again at every sit-down — a name given since (an account, a Friday group) counts
   useState(() => { if (match) { setBotNames([match.villain, ...MATCH_FILLERS]); setSittingOut(MATCH_FILLERS) } else if (cup) { setBotNames(cup.seats); setPlainChips(true) } else setBotNames(botNamesFor(playerNames(), altNamesOn())); return 0 })
   useEffect(() => () => { if (match || cup) { setSittingOut([]); setPlainChips(false); setBotNames(botNamesFor(playerNames(), altNamesOn())) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,6 +149,11 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
   const [showLog, setShowLog] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [coachOpen, setCoachOpen] = useState(false)
+  // 2026-12-22 (src/pro): the coach's mark of each decision in this hand, by the order of the decisions, and the finished hand
+  const marks = useRef<{ hand: number; m: Mark[] }>({ hand: -1, m: [] })
+  const recorded = useRef(-1)
+  const [rec, setRec] = useState<HandRec | null>(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [sizer, setSizer] = useState<{ sig: string; to: number } | null>(null) // round 3: the bet/raise slider after the flop
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const firstBot = useRef(true)
@@ -228,6 +236,19 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
       if (countsAsFullHand(h as HSB)) { paidHands.current += 1; setPaidShown(paidHands.current); onHandDone(paidHands.current) }
     }
   }, [h, onHandDone])
+  // every hand of the practice table is kept on this device and analysed in the background (a cup and a
+  // Friday match are another game: they are not mixed into the player's numbers)
+  useEffect(() => {
+    if (!h || match || cup || !(h.street === 'done' || h.street === 'showdown') || recorded.current === h.handNo) return
+    recorded.current = h.handNo
+    try {
+      const mk = marks.current.hand === h.handNo ? marks.current.m : []
+      const r = recordHand(h, handStart.current.stacks, (h.acts ?? []).filter(a => a[0] === 0).map((_, i) => mk[i] ?? 'ok'), Date.now())
+      if (!r) return
+      saveHand(r); setRec(r)
+      analysed(r).catch(e => recordError(e, `hand analysis ${JSON.stringify(r)}`))
+    } catch (e) { recordError(e, 'hand record') }
+  }, [h, match, cup])
   const matchFired = useRef(0)
   useEffect(() => {
     if (!h || !match || !(h.street === 'done' || h.street === 'showdown') || matchFired.current === h.handNo) return
@@ -299,6 +320,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
             setBotNames(botNamesFor(playerNames(), alt)); setNamesTick(n => n + 1)
           }}>{altNamesOn() ? 'חזרה לשמות הרגילים של השחקנים' : 'קוראים לך כמו אחד השחקנים? החלפת שמות'}</button></>}
         </div>
+        {' '}{onMyGame && <button type="button" className="pro-entry" onClick={onMyGame}><span className="pe-ic" aria-hidden="true"><IconChart size={22} /></span>{' '}<span><b>{S.pro.entry}<Sep t=". " /></b>{' '}<small>{S.pro.entrySub}</small></span>{' '}<IconChevron size={18} className="node-chev" /></button>}
         {' '}{h && (handsPlayed > 0 || Object.keys(leaks).length > 0) && leakPanel}
       </div>
     )
@@ -460,6 +482,8 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
     // round 8: every table decision counts in the profile. Preflop: the coach's mark (✗ = mistake;
     // ✓ and "אפשרי, אבל…" are not). After the flop: the same leak tally the session summary uses.
     const ok = line ? !line.startsWith('✗') : !leak
+    if (marks.current.hand !== h.handNo) marks.current = { hand: h.handNo, m: [] }
+    marks.current.m[h.heroActs ?? 0] = !ok || leak ? 'mistake' : line.startsWith('•') ? 'fine' : 'ok'
     const graded = !cup || cup.isGraded(h.street, h.seats.filter(x => !x.out).length, hero.stack + hero.cRound, bb)
     if (graded) guard('profile', () => onDecision?.(ok, decisionIdea(kind)), undefined)
     const postLine = leak && h.street !== 'preflop' && !h.postMistake ? LEAK_TAKEAWAY[leak] : undefined
@@ -809,7 +833,7 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         {handOver && (
           <div className={`actions${cup || hero.stack >= 10 ? '' : ' rebuy-panel'}`}>
             {cup ? <button className="raise" onClick={cup.over ? cup.onExit : start}>{cup.over ? S.table.cupResult : 'יד הבאה'}</button> : hero.stack >= 10
-              ? match?.over ? <button className="raise" onClick={match.onExit}>לתוצאה של המשחקון</button> : <button className="raise" onClick={start}>יד הבאה</button>
+              ? match?.over ? <button className="raise" onClick={match.onExit}>לתוצאה של המשחקון</button> : <>{rec && rec.no === h.handNo && !match && <button className="review-btn" onClick={() => setReviewOpen(true)}>{S.pro.analyse}</button>}{' '}<button className="raise" onClick={start}>יד הבאה</button></>
               : <>
                   {/* round 5: the main button says what happens, and the count of entries tonight sits next to it */}
                   {/* round 13 addendum (items 1, 2): the line above, the button full width under it. Past the
@@ -821,6 +845,11 @@ export default function Table({ onHandDone, onDecision, sound, returning = false
         )}
       </div>
 
+      {reviewOpen && rec && handOver && (
+        <Dialog className="pro-sheet" labelledBy="pro-review-h" onClose={() => setReviewOpen(false)}>
+          <Suspense fallback={<div className="pro-working" role="status" aria-label={S.pro.analyse}><i aria-hidden="true" /></div>}><HandReview rec={findHand(rec.id) ?? rec} /></Suspense>
+        </Dialog>
+      )}
       {whyOpen && heroTurn && (() => {
         // the numbers of this decision: the seat, the pot odds (% and ratio) and the SPR, then the coach's reason
         const eff = Math.min(hero.stack, Math.max(0, ...h.seats.filter(x => !x.isHero && !x.folded).map(x => x.stack)))

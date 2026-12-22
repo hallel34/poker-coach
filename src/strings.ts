@@ -18,6 +18,15 @@ export const S = {
     // round 11 (item 3): the fixed line after the daily challenge's answer — no made-up numbers
     crowd: 'כמה שחקנים בחרו כמוך? את זה לא נדע: התשובות שלך נשארות במכשיר ולא נשלחות לשום מקום, אז אין כאן נתונים של שחקנים אחרים.',
   },
+  // 2026-12-22: the few texts of "הניתוח שלי" that screens outside src/pro need
+  pro: {
+    you: 'אתה',
+    entry: 'הניתוח שלי',
+    entrySub: 'הרמה שלך, המספרים, וניתוח של כל יד',
+    analyse: 'ניתוח היד',
+    lab: 'חדר האימונים',
+    labSub: 'לשלם או לקפל, מה הוא מחזיק, והטעויות שלך',
+  },
   table: {
     out: 'בחוץ',
     cupResult: 'לתוצאות הגביע',
