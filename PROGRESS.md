@@ -455,3 +455,13 @@ Audit first (`docs/audit-2026-12-22.md`), then the three gaps it found: no hand 
 - **Engine**: a raise without an amount can no longer be smaller than the legal minimum.
 - **Computer**: the table and the coach side by side from 900 px.
 - Tests: 9 unit tests, `tests/smoke-pro.mjs` (in CI). Results: STATUS.md, 22.12.
+
+### The board pair, and opponents with ranges (2026-12-22, approved by Hallel)
+- **Coach**: `evaluate7` was right; the coach read a pair on the board as the player's. `src/ownHand.ts` separates them, for the coach,
+  the smart rules, Friday, the opponents after the flop and the hand analysis. New advice for a board that plays, the low end of a
+  straight / flush / full house, and a re-raise before the flop (top hands only).
+- **Opponents before the flop**: ranges by seat; limp, call, raise and re-raise are separate; price, size and the raiser's seat count;
+  a mix at the edge. Three levels (1 יוסי, רון · 2 דני, אבי, שגיא, הדוד · 3 האלוף). An open over limpers is one blind bigger per limper.
+- **First load** went down (247.1 KB): the leak texts moved to `src/leaks.ts`, so the coach is loaded with the table.
+- Tests: 9 new unit tests. The two seeded browser tests look for a side pot by paying before the flop and going all-in after it: the
+  opponents no longer pay an all-in with anything, so side pots are rarer. The assertions are the same.

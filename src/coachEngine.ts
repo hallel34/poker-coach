@@ -6,6 +6,7 @@
 // everything). רון is the calling station. There is no maniac profile, and none is added.
 import type { CardT, Position } from './poker'
 import { handClass, parseClass, inOpenRange, facingRaiseAction } from './poker'
+import { beatenBy } from './ownHand'
 import { madeHandInfo, estimateOuts } from './coach'
 import { isBigBet, isSmallBet, raiseWithLimpersBB } from './content/smartMath'
 import { RULE_BY_ID } from './content/smartRules'
@@ -76,6 +77,8 @@ export function ruleHits(s: CoachSpot): RuleHit[] {
   const made = madeHandInfo(s.hole, s.board)
   const facing = s.toCall > 0
   const facingBig = facing && isBigBet(s.currentBet, s.potStreetStart)
+  // the low end of a straight, a flush or a full house: the coach himself checks it
+  const big = made.cat >= 3 && (made.cat < 4 || beatenBy(s.hole, s.board) <= 0.15)
   const weakPair = made.cat === 1 && !made.topPair
 
   // MIND-02: all-in with a medium hand against a big bet
@@ -85,13 +88,13 @@ export function ruleHits(s: CoachSpot): RuleHit[] {
   // CALL-02: folding a pair against a small bet
   if (s.kind === 'fold' && facing && made.cat >= 1 && isSmallBet(s.currentBet, s.potStreetStart)) add('CALL-02')
   // BLUFF-02: bluffing the player who pays everything
-  if (aggressive && made.cat === 0 && s.opponents.includes(CALLING_STATION) && estimateOuts(s.hole, s.board).outs < 8) add('BLUFF-02')
+  if (aggressive && made.cat === 0 && s.opponents.includes(CALLING_STATION) && estimateOuts(s.hole, s.board, made.boardOnly).outs < 8) add('BLUFF-02')
   // BLUFF-01: a river bluff with a hand that can win at showdown
   if (s.street === 'river' && aggressive && weakPair) add('BLUFF-01')
   // VALUE-02: checking the river with a hand that loses only to a slow-played monster
-  if (s.street === 'river' && s.kind === 'check' && !facing && made.cat >= 3) add('VALUE-02')
+  if (s.street === 'river' && s.kind === 'check' && !facing && big) add('VALUE-02')
   // VALUE-01: checking a very strong hand against a recreational player
-  if ((s.street === 'flop' || s.street === 'turn') && s.kind === 'check' && !facing && made.cat >= 3 && rec) add('VALUE-01')
+  if ((s.street === 'flop' || s.street === 'turn') && s.kind === 'check' && !facing && big && rec) add('VALUE-01')
   // CBET-01: the raiser checks a dry, high flop
   if (s.street === 'flop' && s.kind === 'check' && !facing && s.heroWasRaiser && isDryHighBoard(s.board) && s.opponents.length <= 2) add('CBET-01', 'tip')
   return out

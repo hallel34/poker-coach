@@ -59,6 +59,7 @@ export interface HS {
   mistake?: string // first coach-flagged mistake this hand, shown at the end as a lesson
   postMistake?: string // first clear POSTFLOP mistake this hand (leak takeaway), shown at the end
   heroFoldedAt?: Street // the street on which the hero folded (review 2026-11-30 #2)
+  raisers?: number[] // who raised before the flop, in order (the opponents tell an open, a re-raise and a third raise apart)
   pfr?: number // the seat that made the last raise before the flop (smart rules: CBET-01)
   ruleBubble?: string // the one smart rule the coach showed this hand (coachEngine.ts)
   ruleBubbleAct?: number // round 12: the hero action it came with; shown only while that action's coach line is
@@ -324,6 +325,8 @@ export function nextToAct(h: HSB, from: number): number | null {
 // clamped to the legal range: at least the minimum bet/raise, at most all the chips.
 export const CHIP_UNIT = 5 // the small blind: every bet is a multiple of it, so no amount shows agorot (round 4)
 export const roundChips = (x: number): number => Math.round(x / CHIP_UNIT) * CHIP_UNIT
+// players who only paid the big blind before the flop, not counting seat `me` and the big blind itself
+export const limpersOf = (h: HS, me: number): number => (h.currentBet > bbOf(h) ? 0 : h.seats.filter((x, i) => i !== me && !x.folded && x.acted && x.cRound >= bbOf(h) && seatPos(h, i) !== 'bb').length)
 export function minRaiseTo(h: HSB): number { return h.currentBet === 0 ? bbOf(h) : h.currentBet * 2 }
 export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', coachLine?: string, postLine?: string, amount?: number): HSB {
   const h: HSB = JSON.parse(JSON.stringify(h0)) as HSB
@@ -343,7 +346,8 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     const target = amount !== undefined
       ? Math.max(minRaiseTo(h), roundChips(amount))
       : h.street === 'preflop'
-        ? (h.currentBet <= bbOf(h) ? OPEN_TO : THREEBET_TO) * bbOf(h) / 10
+        // an open is 3 blinds and one more for every player who only paid the blind; a re-raise is 3 times the raise
+        ? (h.currentBet <= bbOf(h) ? OPEN_TO * bbOf(h) / 10 + (s.isHero ? 0 : limpersOf(h, idx) * bbOf(h)) : Math.max(THREEBET_TO * bbOf(h) / 10, h.currentBet * 3))
         // 2026-12-22 (found by the replay check): half the pot could be LESS than the smallest legal raise
         : Math.max(minRaiseTo(h), roundChips(s.cRound + Math.max(bbOf(h), pot / 2)))
     // facing a bet already bigger than our raise size (a big all-in): it is a call
@@ -369,7 +373,7 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     }
     s.last = `אול־אין — ${chipsILS(s.cRound)}`
   }
-  if (h.street === 'preflop' && (kind === 'raise' || kind === 'shove') && s.cRound === h.currentBet && h.currentBet > h0.currentBet) h.pfr = idx
+  if (h.street === 'preflop' && (kind === 'raise' || kind === 'shove') && s.cRound === h.currentBet && h.currentBet > h0.currentBet) { h.pfr = idx; h.raisers = [...(h.raisers ?? []), idx] }
   h.acts = [...(h.acts ?? []), [idx, kind === 'shove' || ((kind === 'raise' || kind === 'bet') && s.allin) ? 'shove' : kind === 'raise' && h0.currentBet === 0 ? 'bet' : kind, s.cRound]]
   s.acted = true
   if (s.isHero) { h.coach = coachLine ?? ''; h.heroActs = (h.heroActs ?? 0) + 1; h.sinceHeroAct = 0 } // a new decision replaces the old line
@@ -512,14 +516,21 @@ export function isSittingOut(name: string): boolean { return sittingOut.has(name
 // ladder character plays that character's own profile.
 // The profiles think in blinds of 5 / 10: in a cup every amount is scaled back to that before they decide.
 export function botDecide(h: HSB, idx: number, rnd?: () => number): BotAction {
-  const s = h.seats[idx], k = 10 / bbOf(h)
-  if (sittingOut.has(s.name)) return 'fold' // even when a check is free: a watcher never sees a flop
-  return decideBot({
+  if (sittingOut.has(h.seats[idx].name)) return 'fold' // even when a check is free: a watcher never sees a flop
+  return decideBot(botView(h, idx), rnd)
+}
+// what this player sees: the public table and his own two cards. Nobody else's cards are in here.
+export function botView(h: HSB, idx: number): BotView {
+  const s = h.seats[idx], k = 10 / bbOf(h), raisers = h.raisers ?? [], last = raisers[raisers.length - 1]
+  const inPlay = h.seats.filter(x => !x.out && !sittingOut.has(x.name)).length
+  return {
     name: botBaseName(s.name), hole: s.hole!, stack: s.stack * k,
     toCall: (h.currentBet - s.cRound) * k, currentBet: h.currentBet * k,
     street: h.street as BotView['street'], board: h.board, pot: totalPot(h) * k,
     isBigBlind: seatPos(h, idx) === 'bb',
-  }, rnd)
+    pos: inPlay === 2 && seatPos(h, idx) !== 'bb' ? 'btn' : seatPos(h, idx), players: inPlay,
+    raises: raisers.length, raiserPos: last === undefined ? undefined : seatPos(h, last), iRaised: raisers.includes(idx), limpers: limpersOf(h, idx),
+  }
 }
 
 

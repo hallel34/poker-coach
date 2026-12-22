@@ -14,7 +14,7 @@ import {
   POSITION_HE, RANK_HE, cardDisplay,
 } from './poker'
 import type { DecisionInput, LeakType } from './coach'
-import { hitLine, coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts } from './coach'
+import { hitLine, coachAdvice, classifyLeak, LEAK_SUMMARY, LEAK_TAKEAWAY, madeHandInfo, estimateOuts, facingReraise } from './coach'
 import type { MatchSpot } from './friday/ladder'
 import { tableOdds, winVsRandom, bbDefence, pairToEnd, equityVsRange } from './equity'
 import { play } from './sound'
@@ -394,6 +394,20 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
         ? `✗ מאמן: חבל — ${plain} היא יד שמעלים איתה ל־30 צ׳יפים (₪3) מהמקום הזה, לא יד שמקפלים.`
         : `✓ מאמן: קיפול נכון — ${plain} חלשה מדי למקום הזה, ושמרת את הצ׳יפים ליד טובה יותר.`
     }
+    // --- Facing a re-raise: the same advice the hint gives (coach.ts facingReraise) ---
+    if (h.currentBet >= 7 * bb) {
+      const go = facingReraise(decisionInput())
+      if (kind === 'fold') return go === 'fold'
+        ? `✓ מאמן: קיפול נכון — מול העלאה חוזרת ${plain} כבר לא מספיק חזקה, ושמרת את הצ׳יפים ליד טובה יותר.`
+        : `✗ מאמן: חבל לקפל — ${plain} היא מהידיים הכי חזקות שיש, גם מול העלאה חוזרת.`
+      if (go === 'fold') return `✗ מאמן: המהלך הנכון הוא לקפל — מול העלאה חוזרת נשארים כמעט רק עם זוג גבוה או אס־מלך, ולא עם ${plain}.`
+      if (go === 'raise') return kind === 'call'
+        ? `• מאמן: אפשרי, אבל להעלות עדיף. ${plain} היא מהידיים הכי חזקות שיש, ואיתה שמים הכול.`
+        : `✓ מאמן: העלאה נכונה — ${plain} היא מהידיים הכי חזקות שיש, ואיתה שמים הכול.`
+      return kind === 'call'
+        ? `✓ מאמן: קריאה נכונה — ${plain} מספיק חזקה להמשיך גם מול העלאה חוזרת.`
+        : `• מאמן: אפשרי, אבל לשלם עדיף. ${plain} חזקה, ומי שממשיך מול עוד העלאה לרוב מחזיק זוג גבוה.`
+    }
     // --- Facing a raise ---
     const raiserPos: Position = h.raises > 0 && h.currentBet >= 9 * bb ? 'early' : 'co'
     const rec = facingRaiseAction(cls, raiserPos)
@@ -497,7 +511,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
       const bettor = h.seats.find(x => !x.isHero && !x.folded && h.currentBet > 0 && x.cRound === h.currentBet)
       match.onDecision({
         street: h.street as MatchSpot['street'], kind, cat: made.cat, topPair: !!made.topPair,
-        outs: h.board.length >= 3 && h.board.length < 5 ? estimateOuts(hero.hole!, h.board).outs : 0,
+        outs: h.board.length >= 3 && h.board.length < 5 ? estimateOuts(hero.hole!, h.board, 'boardOnly' in made && made.boardOnly).outs : 0,
         facing: toCall > 0, vsChar: !!bettor && bettor.name === match.villain, charIn: vi > 0 && !h.seats[vi].folded,
         leak: !!leak, mistake: hits.some(x => x.kind === 'mistake') || line.startsWith('✗'),
       })

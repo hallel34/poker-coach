@@ -8,7 +8,7 @@ const S = suite('persona-regular')
 const srv = await serve(() => DIST, Number(process.env.REG_PORT ?? 9102))
 // at the table, Math.random (the shuffle and the bots' choices — the table's only randomness) follows a fixed
 // sequence: a side pot among shoves with unequal stacks shows in only a few hands in 100 of random play
-const TABLE_SEED = Number(process.env.REG_SEED ?? 3) // seed 3: 4 rebuys and a side pot inside 56 hands
+const TABLE_SEED = Number(process.env.REG_SEED ?? 3) // seed 3: 4 rebuys and a side pot inside 35 hands
 await launch()
 const { ctx, page: p } = await phone({ tag: 'regular', init: () => { localStorage.setItem('poker-coach-prefs-v1', JSON.stringify({ botSpeed: 'fast' })) } })
 const fast = () => p.evaluate(() => { const pr = JSON.parse(localStorage.getItem('poker-coach-prefs-v1') ?? '{}'); pr.botSpeed = 'fast'; localStorage.setItem('poker-coach-prefs-v1', JSON.stringify(pr)) })
@@ -62,9 +62,12 @@ try {
         if (/קופת צד/.test(res)) { if (!sidePot) await shot(p, 'reg-03-side-pot'); sidePot = true }
         await nxt.click(); hands++; continue
       }
-      // our turn: the slider to the top (all our chips), or call an all-in
+      // our turn: the slider to the top (all our chips), or call an all-in. Since 22.12 the opponents fold most hands to
+      // an all-in before the flop, so once the 30 hands and 4 rebuys are in, only the side pot is left to find: we
+      // pay before the flop (several players stay) and go all-in after it.
+      const wait = hands >= 30 && rebuys >= 4 && !(await p.locator('.game-screen .board .pcard:not(.back)').count())
       const open = p.locator('.game-screen .actions button.raise', { hasText: /העלאה…|הימור…/ })
-      if (await open.count()) {
+      if (!wait && await open.count()) {
         await open.first().click(); await p.locator('.gt-bet-range').waitFor()
         await setMax('.gt-bet-range')
         const label = await p.locator('.sizer-amount').innerText()
@@ -72,7 +75,7 @@ try {
         await p.locator('.sizer-go').click(); maxed++; continue
       }
       const shove = p.locator('.game-screen .actions button.allin')
-      if (await shove.count()) { await shove.click(); continue }
+      if (!wait && await shove.count()) { await shove.click(); continue }
       const c = p.locator('.game-screen .actions button.call, .game-screen .actions button.check').first()
       if (await c.count()) await c.click().catch(() => {})
     }

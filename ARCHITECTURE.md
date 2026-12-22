@@ -35,7 +35,7 @@ Pure logic lives in `.ts` modules (unit-tested in Node via `tests/compile-tests.
 
 ## Screens
 `App.tsx` (shell, home/path, tools, routing by a `view` state + tab bar) · `Lesson.tsx` · `Trainer.tsx`
-· `Table.tsx` (practice table; bots in `bots.ts`) · `Placement.tsx` · `Journey.tsx` (header, quests,
+· `Table.tsx` (practice table; bots in `bots.ts`; what is in the player's hand and not on the board: `ownHand.ts`) · `Placement.tsx` · `Journey.tsx` (header, quests,
 weekly, coach card, profile, celebrations) · `Seats.tsx`, `HandDemo.tsx`, `Odds.tsx`, `RuleBox.tsx`.
 
 ## The arena (`src/arena`, 2026-12-21)

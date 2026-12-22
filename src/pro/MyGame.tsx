@@ -16,7 +16,7 @@ import { P } from './strings'
 import { Cards, GradePill, signed } from './Bits'
 
 // what a player who follows the coach's hand tables gets at this table: 24,000 simulated hands (tests check it)
-export const COACH_REF = { vpip: 18, pfr: 17, af: 2, wtsd: 56 } as const
+export const COACH_REF = { vpip: 18, pfr: 17, af: 3.8, wtsd: 69 } as const
 
 function LevelCard({ s }: { s: ProStats }) {
   const L = P.level, now = levelNow(s)

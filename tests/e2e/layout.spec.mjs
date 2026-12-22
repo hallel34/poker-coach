@@ -11,7 +11,7 @@ const srv = await serve(() => DIST, Number(process.env.LAYOUT_PORT ?? 9106))
 const browser = await launch()
 const SIZES = [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 412, height: 915 }].filter(v => !process.env.LAYOUT_WIDTHS || process.env.LAYOUT_WIDTHS.split(',').includes(String(v.width)))
 const HANDS = Number(process.env.LAYOUT_HANDS ?? 40)
-const SIDE_POT_SEED = Number(process.env.LAYOUT_SEED ?? 6) // seed 6: a side pot at the 9th hand of calling every bet (the same at 360, 390 and 412)
+const SIDE_POT_SEED = Number(process.env.LAYOUT_SEED ?? 6) // seed 6: a side pot at the 4th hand of paying before the flop and going all-in after it
 
 // in the page: every label's box, and the problems between them
 // a picture for the PR: a passing toast (an achievement) is closed first, so it covers nothing
@@ -177,7 +177,7 @@ for (const vp of SIZES) {
       }
       // the round asks for a side pot among the hands: past HANDS, play on (calling every bet) until one shows
       // A side pot is rare in random play (about 1 hand in 100), so past HANDS without one, a second player sits
-      // down at a seeded table (SIDE_POT_SEED) and calls every bet until a short stack's all-in splits the pot.
+      // down at a seeded table (SIDE_POT_SEED) , pays before the flop and goes all-in after it until a short stack's all-in splits the pot.
       while ((hands < HANDS || (sidePots === 0 && hands < HANDS * 3)) && Date.now() - t0 < 900000) {
         if (hands >= HANDS && sidePots === 0 && !hunt) {
           hunt = true; await ctx.close(); ({ ctx, p } = await openTable(SIDE_POT_SEED)); lastSig = ''
@@ -217,7 +217,8 @@ for (const vp of SIZES) {
             if (await b.count() && await b.first().getAttribute('aria-expanded') === 'true') await b.first().click().catch(() => {})
           }
         }
-        const plan = hunt || hands >= HANDS ? 2 : hands % 4 // past HANDS: call everything (multi-way pots where a short stack is all-in)
+        // past HANDS: pay before the flop and go all-in after it (several players with unequal stacks)
+        const plan = hunt || hands >= HANDS ? (await p.locator('.game-screen .board .pcard:not(.back)').count() ? 0 : 2) : hands % 4
         if (plan === 0) { // all-in
           const open = p.locator('.game-screen .actions button.raise', { hasText: /העלאה…|הימור…/ })
           if (await open.count()) {

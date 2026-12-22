@@ -9,11 +9,12 @@
 // Pure and seeded: the same hand always gets the same analysis.
 import type { CardT } from '../poker'
 import { compareScores, evaluate7, facingRaiseAction, handClass, inOpenRange, newDeck } from '../poker'
+import { beatenBy, ownHand } from '../ownHand'
 import { estimateOuts, madeHandInfo } from '../coach'
 import type { BotAction } from '../bots'
-import { botDecide } from '../bots'
+import { botDecide, preflopMix } from '../bots'
 import type { HSB, HandAct } from '../tableEngine'
-import { BOT_NAMES, applyAction, minRaiseTo, roundChips, seatPos, totalPot } from '../tableEngine'
+import { BOT_NAMES, applyAction, botView, minRaiseTo, roundChips, seatPos, totalPot } from '../tableEngine'
 import type { HandRec } from './record'
 import { replay } from './record'
 
@@ -26,24 +27,26 @@ export function seeded(seed: number): () => number {
 }
 
 // ---------- what a player can hold ----------
-const JITTER = [0.1, 0.5, 0.9] // the styles have a small random edge before the flop: asked at three points of it
-function botMove(h: HSB, i: number, hole: Hole, rnd: () => number): BotAction {
-  const s = h.seats[i]
-  return botDecide({
-    name: BOT_NAMES[i - 1], hole, stack: s.stack, toCall: h.currentBet - s.cRound, currentBet: h.currentBet,
-    street: h.street as 'preflop', board: h.board, pot: totalPot(h), isBigBlind: (h.button + 2) % 5 === i,
-  }, rnd)
-}
+const viewOf = (h: HSB, i: number, hole: Hole) => ({ ...botView(h, i), name: BOT_NAMES[i - 1], hole })
+const botMove = (h: HSB, i: number, hole: Hole, rnd: () => number): BotAction => botDecide(viewOf(h, i, hole), rnd)
 const aggressive = (k: string) => k === 'raise' || k === 'bet' || k === 'shove'
-function sameMove(h: HSB, i: number, move: BotAction, act: HandAct): boolean {
-  const to = act[2] > h.currentBet && aggressive(act[1]) // what he did: he put the bet up
+// the chance that he makes exactly this move with these cards
+function likely(h: HSB, i: number, hole: Hole, act: HandAct): number {
+  const s = h.seats[i], up = act[2] > h.currentBet && aggressive(act[1]) // what he did: he put the bet up
+  if (h.street === 'preflop') {
+    const m = preflopMix(viewOf(h, i, hole)), can = s.cRound + s.stack > h.currentBet // a stack too short to raise only pays
+    if (up) return m.up
+    if (act[1] === 'fold') return 1 - m.up - m.stay
+    return act[1] === 'check' ? 1 - m.up : m.stay + (can ? 0 : m.up)
+  }
+  const move = botMove(h, i, hole, () => 0.5)
   if (aggressive(move)) {
     // the engine turns a raise that does not pass the bet into a call
-    const target = move === 'shove' ? h.seats[i].cRound + h.seats[i].stack : h.street === 'preflop' ? (h.currentBet <= 10 ? 30 : 90) : h.currentBet + 1
-    return target > h.currentBet ? to : !to && act[1] !== 'fold' && act[1] !== 'check'
+    const target = move === 'shove' ? s.cRound + s.stack : h.currentBet + 1
+    return +(target > h.currentBet ? up : !up && act[1] !== 'fold' && act[1] !== 'check')
   }
-  if (move === 'call') return !to && (act[1] === 'call' || act[1] === 'shove')
-  return move === act[1]
+  if (move === 'call') return +(!up && (act[1] === 'call' || act[1] === 'shove'))
+  return +(move === act[1])
 }
 // states[k] is the hand before move k; `upto` = the moves already made. `dead` = cards the player sees.
 export function rangeOf(states: HSB[], acts: HandAct[], upto: number, seat: number, dead: CardT[]): Combo[] {
@@ -53,13 +56,14 @@ export function rangeOf(states: HSB[], acts: HandAct[], upto: number, seat: numb
   const all = out
   for (let k = 0; k < upto; k++) {
     if (acts[k][0] !== seat) continue
-    const h = states[k], points = h.street === 'preflop' ? JITTER : [0.5]
+    const h = states[k]
     const next: Combo[] = []
     for (const c of out) {
-      const hit = points.filter(x => sameMove(h, seat, botMove(h, seat, c.hole, () => x), acts[k])).length / points.length
-      if (hit) next.push({ hole: c.hole, w: c.w * hit })
+      const hit = likely(h, seat, c.hole, acts[k])
+      if (hit > 0) next.push({ hole: c.hole, w: c.w * hit })
     }
-    if (next.length) out = next // a move no hand explains (it cannot happen with the fixed styles) teaches nothing
+    const top = Math.max(0, ...next.map(c => c.w)) // the likeliest hands count 1: only the proportions matter
+    if (next.length) out = next.map(c => ({ hole: c.hole, w: c.w / top })) // a move no hand explains (it cannot happen with the fixed styles) teaches nothing
   }
   return out.length ? out : all
 }
@@ -69,15 +73,8 @@ const outsMemo = new Map<string, number>()
 function outsOf(hole: Hole, board: CardT[]): number {
   const k = [...hole, ...board].map(id).join()
   let v = outsMemo.get(k)
-  if (v === undefined) { if (outsMemo.size > 4000) outsMemo.clear(); v = estimateOuts(hole, board).outs; outsMemo.set(k, v) }
+  if (v === undefined) { if (outsMemo.size > 4000) outsMemo.clear(); v = estimateOuts(hole, board, madeHandInfo(hole, board).boardOnly).outs; outsMemo.set(k, v) }
   return v
-}
-// what the board alone gives everybody: 0 nothing, 1 a pair, 2 two pairs, 3 three of a kind
-function boardCat(board: CardT[]): number {
-  const n = new Map<number, number>()
-  for (const c of board) n.set(c.r, (n.get(c.r) ?? 0) + 1)
-  const v = [...n.values()]
-  return board.length === 5 ? evaluate7(board)[0] : v.includes(3) ? 3 : v.filter(x => x === 2).length
 }
 function goOn(h: HSB): { kind: 'fold' | 'check' | 'call' | 'bet' | 'raise'; to?: number } {
   const s = h.seats[0], hole = s.hole!, toCall = Math.min(h.currentBet - s.cRound, s.stack), pot = totalPot(h), free = toCall <= 0
@@ -89,8 +86,8 @@ function goOn(h: HSB): { kind: 'fold' | 'check' | 'call' | 'bet' | 'raise'; to?:
     return facingRaiseAction(cls, 'early') === 'fold' ? { kind: 'fold' } : { kind: 'call' }
   }
   const m = madeHandInfo(hole, h.board), need = free ? 0 : toCall / (pot + toCall)
-  const own = m.cat > boardCat(h.board) // the hand is the player's, not the board's
-  if (m.cat >= 2 && own) return free ? { kind: 'bet', to: roundChips(pot / 2) } : { kind: 'call' }
+  if (m.boardPlays || (m.cat >= 4 && beatenBy(hole, h.board, 19) > 0.15)) return free ? { kind: 'check' } : { kind: need <= (m.boardPlays ? 0.15 : 0.3) ? 'call' : 'fold' }
+  if (m.cat >= 2) return free ? { kind: 'bet', to: roundChips(pot / 2) } : { kind: 'call' }
   if (m.cat >= 1) {
     const kick = m.pocketPair ? m.pairRank ?? 0 : m.kicker ?? 0
     const good = m.topPair && kick >= 11
@@ -209,14 +206,14 @@ export function spots(r: HandRec): Spot[] {
 export interface RangeView { ahead: number; tie: number; behind: number; strong: number; pair: number; none: number; combos: number }
 export function viewRange(range: Combo[], hole: CardT[], board: CardT[]): RangeView | null {
   if (board.length < 3) return null
-  const mine = evaluate7([...hole, ...board]), base = boardCat(board)
+  const mine = evaluate7([...hole, ...board])
   const v = { ahead: 0, tie: 0, behind: 0, strong: 0, pair: 0, none: 0, combos: range.length }
   let all = 0
   for (const c of range) {
-    const sc = evaluate7([...c.hole, ...board]), d = compareScores(sc, mine)
+    const { score: sc, own } = ownHand(c.hole, board), d = compareScores(sc, mine)
     all += c.w
     if (d > 0) v.ahead += c.w; else if (d === 0) v.tie += c.w; else v.behind += c.w
-    if (sc[0] >= 2 && sc[0] > base) v.strong += c.w; else if (sc[0] >= 1 && sc[0] > base) v.pair += c.w; else v.none += c.w
+    if (own >= 2) v.strong += c.w; else if (own === 1) v.pair += c.w; else v.none += c.w
   }
   if (!all) return null
   for (const k of ['ahead', 'tie', 'behind', 'strong', 'pair', 'none'] as const) v[k] /= all
