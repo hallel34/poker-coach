@@ -35,8 +35,19 @@ Pure logic lives in `.ts` modules (unit-tested in Node via `tests/compile-tests.
 
 ## Screens
 `App.tsx` (shell, home/path, tools, routing by a `view` state + tab bar) · `Lesson.tsx` · `Trainer.tsx`
-· `Table.tsx` (practice table; bots in `bots.ts`) · `Placement.tsx` · `Journey.tsx` (header, quests,
+· `Table.tsx` (practice table; bots in `bots.ts`; what is in the player's hand and not on the board: `ownHand.ts`) · `Placement.tsx` · `Journey.tsx` (header, quests,
 weekly, coach card, profile, celebrations) · `Seats.tsx`, `HandDemo.tsx`, `Odds.tsx`, `RuleBox.tsx`.
+
+## The arena (`src/arena`, 2026-12-21)
+- `cup.ts`, `season.ts`: pure rules, unit-tested. `Arena.tsx`, `CupPlay.tsx`, `Art.tsx`, `arena.css`, `strings.ts`: a lazy chunk.
+- State: `arena` inside the journey; a cup in progress in `pokerbear-cup-run-v1:<cup>`.
+- `Table.tsx` plays a cup through its `cup` prop. All cup randomness is seeded, so a hand is restored by replaying the player's moves (`replayHand`).
+
+## The hand analysis (`src/pro`, 2026-12-22)
+- Pure, unit-tested: `record.ts` (a hand as its action list, replayed by the engine), `analyse.ts` (ranges from the bots' fixed styles + simulation), `grade.ts`, `stats.ts`, `drills.ts`. `run.ts` runs it in 9 ms slices.
+- State: `pokerbear-hands-v1` (last 60 hands, device only), `pokerbear-pro-v1` (cumulative numbers, in the backup code). Not in the account sync.
+- Screens, all lazy: `HandReview`, `HandPage`, `MyGame`, `Lab`. Cup and match hands are not recorded.
+- Method and open questions: `docs/audit-2026-12-22.md`.
 
 ## Proposed structure (gradual, no rewrite)
 When the store work starts: `src/content/` (ideas, hands, spots → JSON + schema), `src/logic/`

@@ -3,12 +3,13 @@
 // name, no game date: only the achievement, XP and the streak.
 // Loaded on demand (when "שתף" is pressed), not on the first visit.
 
-export type ShareKind = 'lesson' | 'streak' | 'week' | 'level'
+export type ShareKind = 'lesson' | 'streak' | 'week' | 'level' | 'cup'
 export interface ShareInput {
   kind: ShareKind
   lessonTitle?: string // "שיעור 2"
   ideaTitle?: string // "לא כל יד משחקים"
   levelTitle?: string // "רמה 2"
+  cup?: { title: string; place: number; pct: number | null } // a finished cup (2026-12-21)
   xp: number
   streak: number
 }
@@ -25,6 +26,7 @@ export function shareLines(c: ShareInput): ShareLines {
     case 'lesson': return { tag: 'שיעור הושלם', headline: `סיימתי את ${c.lessonTitle ?? 'השיעור'}`, detail: c.ideaTitle ?? '', stats }
     case 'streak': return { tag: 'רצף', headline: `${days(c.streak)} ברצף של אימון`, detail: 'כל יום שיעור אחד, בלי לפספס', stats }
     case 'week': return { tag: 'אתגר השבוע', headline: 'השלמתי את אתגר השבוע', detail: c.ideaTitle ?? '', stats }
+    case 'cup': return { tag: c.cup?.title ?? 'גביע', headline: c.cup?.place === 1 ? `לקחתי את ${c.cup.title}!` : `מקום ${c.cup?.place ?? ''} ב${c.cup?.title ?? 'גביע'}`, detail: c.cup?.pct != null ? `${c.cup.pct}% החלטות טובות. מה הציון שלך?` : 'חמישה שחקנים, אחד נשאר', stats }
     case 'level': return { tag: 'רמה חדשה', headline: c.levelTitle ? `עליתי ל${c.levelTitle}` : 'עליתי רמה', detail: 'לומדים לקבל החלטות טובות יותר בשולחן', stats }
   }
 }

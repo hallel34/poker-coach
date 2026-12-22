@@ -47,8 +47,21 @@ export function applyAnswerMem(m: SkillMem | undefined, ok: boolean, now: number
 // ---------------- state ----------------
 export interface DayStat { dec: number; ok: number; lessons: number; hands: number; xp?: number } // xp: added 2026-11-29 (daily goal)
 export interface Activity { t: number; text: string }
-export type CardBack = 'midnight' | 'ruby' | 'emerald' | 'gold'
-export type Felt = 'emerald' | 'navy' | 'burgundy'
+export type CardBack = 'midnight' | 'ruby' | 'emerald' | 'gold' | 'frost' | 'forest' | 'dune' | 'wave' | 'paws'
+export type Felt = 'emerald' | 'navy' | 'burgundy' | 'frost' | 'forest' | 'dune' | 'wave' | 'slate' | 'royal'
+// The arena (2026-12-21): looks won in cups and seasons. They are never sold, so they are kept apart from the shop's items.
+export const PRIZE_BACKS: CardBack[] = ['frost', 'forest', 'dune', 'wave', 'paws']
+export const PRIZE_FELTS: Felt[] = ['frost', 'forest', 'dune', 'wave', 'slate', 'royal']
+export interface CupRecord { played: number; won: number; best: number; stars: number; paid: string } // best: the best place (0 = none yet); paid: the day (weekly cup: the week) of the last chips prize
+export interface WeekCup { key: string; place: number; pct: number | null; hands: number } // this week's counted attempt
+export interface ArenaState {
+  cups: Record<string, CupRecord>
+  week: WeekCup | null
+  season: Record<string, number[]> // month -> the season steps already collected
+  looks: string[] // 'felt:frost', 'cardBack:paws'…
+  badges: string[] // months whose season was finished
+}
+export const emptyArena = (): ArenaState => ({ cups: {}, week: null, season: {}, looks: [], badges: [] })
 export type Avatar = 'spade' | 'heart' | 'diamond' | 'club'
 export type Trophies = [number, number, number] // weekly-table places 1, 2, 3 (gold, silver, bronze)
 // The weekly table's prizes (2026-12-15): chips for the shop by last week's place. Kept here, not in
@@ -75,6 +88,7 @@ export interface Journey {
   daily: { day: string; done: boolean; tries: number } // daily challenge (added 2026-11-29)
   wallet: Wallet // PokerBear chips (added 2026-11-30)
   trophies: Trophies // weekly table prizes (added 2026-12-15)
+  arena: ArenaState // cups, seasons and their prizes (added 2026-12-21)
   prizeWeek: string // the last week whose table place was asked for ('' = never)
 }
 
@@ -86,7 +100,7 @@ export function emptyJourney(): Journey {
     activity: [], look: { cardBack: 'midnight', felt: 'emerald', avatar: 'spade' }, sound: true,
     daily: { day: '', done: false, tries: 0 },
     wallet: emptyWallet(),
-    trophies: [0, 0, 0], prizeWeek: '',
+    trophies: [0, 0, 0], prizeWeek: '', arena: emptyArena(),
   }
 }
 
@@ -107,6 +121,18 @@ export function seedJourney(g: GameState, tp: TrainerProgress, now: number = Dat
   return j
 }
 
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {})
+const strs = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((i): i is string => typeof i === 'string'))] : [])
+function sanitizeArena(raw: unknown): ArenaState {
+  const r = obj(raw), w = obj(r.week)
+  return {
+    cups: Object.fromEntries(Object.entries(obj(r.cups)).map(([k, v]) => { const c = obj(v); return [k, { played: num(c.played), won: num(c.won), best: num(c.best), stars: num(c.stars), paid: String(c.paid ?? '') }] })),
+    week: typeof w.key === 'string' ? { key: w.key, place: num(w.place, 5), pct: typeof w.pct === 'number' ? w.pct : null, hands: num(w.hands) } : null,
+    season: Object.fromEntries(Object.entries(obj(r.season)).map(([k, v]) => [k, Array.isArray(v) ? v.filter(x => typeof x === 'number') : []])),
+    looks: strs(r.looks).filter(x => [...PRIZE_BACKS.map(b => `cardBack:${b}`), ...PRIZE_FELTS.map(f => `felt:${f}`)].includes(x)),
+    badges: strs(r.badges),
+  }
+}
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d)
 // Accepts anything; returns a valid Journey (merging defaults field by field).
 export function sanitizeJourney(raw: unknown): Journey | null {
@@ -134,6 +160,8 @@ export function sanitizeJourney(raw: unknown): Journey | null {
     // older saves have no trophies yet: start at none (migration, unit-tested)
     trophies: Array.isArray(r.trophies) && r.trophies.length === 3 ? (r.trophies.map(x => Math.max(0, Math.floor(num(x)))) as Trophies) : [0, 0, 0],
     prizeWeek: typeof r.prizeWeek === 'string' ? r.prizeWeek : '',
+    // older saves have no arena yet: start empty (migration, unit-tested)
+    arena: sanitizeArena(r.arena),
   }
 }
 
@@ -341,6 +369,12 @@ export function owned(j: Journey): { cardBack: CardBack[]; felt: Felt[]; avatar:
     if (a.reward.kind === 'cardBack') o.cardBack.push(a.reward.id)
     if (a.reward.kind === 'felt') o.felt.push(a.reward.id)
     if (a.reward.kind === 'avatar') o.avatar.push(a.reward.id)
+  }
+  // won in the arena
+  for (const id of j.arena?.looks ?? []) {
+    const [kind, v] = id.split(':')
+    if (kind === 'cardBack') o.cardBack.push(v as CardBack)
+    if (kind === 'felt') o.felt.push(v as Felt)
   }
   // bought in the shop
   for (const id of j.wallet?.items ?? []) {

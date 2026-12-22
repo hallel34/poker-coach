@@ -24,7 +24,8 @@ import { dateKey, fridayHand, scoreChoices, reviewChoices, handRule, loadDaily, 
 import type { Group } from './group'
 import { GROUP_KEY, FRIDAY, INVITE_LINE, newCode, cleanNick, groupLink, readGroupHash, mergeGroups, addMyResult, weeklyTable, myPlace, groupStat, gameDayLine, shareText, whatsappUrl, MAX_NICK } from './group'
 import type { Face } from './places'
-import { PLACES, ambienceLine, needsBreak, BREAK_LINE, faceFor, FACE_LABEL } from './places'
+import { PLACES, ambienceLine, needsBreak, BREAK_LINE, faceFor } from './places'
+import { CharFace } from '../Faces'
 
 const get = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } }
@@ -34,28 +35,6 @@ const appBase = () => (typeof location !== 'undefined' ? location.origin + locat
 const DAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const SESSION_START = Date.now()
 let breakShown = false
-
-// ---------- a character's face (our own simple drawing) ----------
-const SKIN: Record<CharId, [string, string]> = {
-  dani: ['#e9b98f', '#6b4a2b'], ron: ['#f1c7a0', '#2f2a26'], avi: ['#d9a47a', '#8a8a8a'],
-  sagi: ['#efc09a', '#b3271d'], dod: ['#d7a073', '#4b5a2a'], champ: ['#e5b088', '#c9a14a'],
-}
-export function CharFace({ id, face = 'calm', size = 56 }: { id: CharId; face?: Face; size?: number }) {
-  const [skin, hair] = SKIN[id]
-  const mouth = face === 'smile' ? 'M20 38 Q28 46 36 38' : face === 'sour' ? 'M20 42 Q28 36 36 42' : face === 'defeated' ? 'M21 42 Q28 38 35 42' : 'M21 40 L35 40'
-  return (
-    <svg className={`cf cf-${face}`} width={size} height={size} viewBox="0 0 56 56" role="img" aria-label={`${charById(id)!.name}, ${FACE_LABEL[face]}`}>
-      <circle cx="28" cy="30" r="20" fill={skin} />
-      {' '}<path d={id === 'dod' ? 'M8 24 Q28 4 48 24 L48 20 Q28 2 8 20 Z' : 'M9 26 Q12 8 28 8 Q44 8 47 26 Q40 16 28 16 Q16 16 9 26 Z'} fill={hair} />
-      {' '}{id === 'champ' && <path d="M18 9 L22 2 L28 8 L34 2 L38 9 Z" fill="#f2c94c" />}
-      {id === 'avi' && <rect x="15" y="26" width="26" height="6" rx="3" fill="#1d1d1d" opacity="0.85" />}
-      {face === 'defeated'
-        ? <><path d="M18 27 L24 31 M24 27 L18 31 M32 27 L38 31 M38 27 L32 31" stroke="#2b2b2b" strokeWidth="2" strokeLinecap="round" /></>
-        : id !== 'avi' && <><circle cx="21" cy="29" r="2.4" fill="#2b2b2b" /><circle cx="35" cy="29" r="2.4" fill="#2b2b2b" /></>}
-      <path d={mouth} stroke="#7a2b1f" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 // ---------- one scripted hand, decision by decision (daily hand, head to head) ----------
 function HandPlay({ hand, title, onDone }: { hand: ScriptedHand; title: string; onDone: (choices: number[]) => void }) {
@@ -266,7 +245,7 @@ function Match({ c, onEnd, onQuit }: { c: Character; onEnd: (m: MatchState) => v
   if (brk) breakShown = true
   const strip = (
     <div className="fr-strip" role="status" aria-live="polite">
-      <CharFace id={c.id} face={face} size={44} />
+      <CharFace id={c.id} face={face} size={52} />
       {' '}<div className="fr-strip-t">
         <b>{c.name}</b>{' '}<span>{`${place.name} · החלטות טובות ${m.good} מתוך ${m.total}`}</span>
         {' '}<span className="fr-amb">{brk ? BREAK_LINE : m.hands >= 4 ? c.tell : ambienceLine(place, m.hands)}</span>
@@ -299,7 +278,7 @@ function MatchResult({ c, m, onBack }: { c: Character; m: MatchState; onBack: ()
   return (
     <Dialog className="fr-page" labelledBy="fr-result-h" onClose={onBack}>
       <div className={`fr-card${won ? ' won' : ''}`}>
-        <CharFace id={c.id} face={won ? 'defeated' : 'smile'} size={72} />
+        <CharFace id={c.id} face={won ? 'defeated' : 'smile'} size={130} />
         {' '}<div className="fr-card-t" id="fr-result-h">{line}</div>
         {' '}<div className="fr-card-s">{`${matchPct(m)}% החלטות טובות · צריך ${WIN_PCT}%`}</div>
       </div>
@@ -352,7 +331,7 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
     return (
       <div className="fr-page">
         <div className="fr-intro-card">
-          <CharFace id={c.id} size={88} />
+          <CharFace id={c.id} size={150} />
           {' '}<h1 className="page">{c.name}</h1>
           {' '}<div className="fr-nick">{c.nick} · {PLACES[i].name}</div>
         </div>
@@ -387,7 +366,7 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
             <li key={c.id} className={`fr-step s-${st}`}>
               <button className="fr-step-btn" disabled={!can} onClick={() => setSub({ k: 'intro', id: c.id })}
                 aria-label={`${c.name}, ${c.nick}, ${PLACES[i].name}. ${st === 'beaten' ? 'ניצחת אותו' : st === 'locked' ? 'עוד לא נפתח' : st === 'waiting' ? `חוזר בעוד ${days === 1 ? 'יום' : `${days} ימים`}` : st === 'revenge' ? 'חזר לנקמה' : 'מחכה לך'}`}>
-                <CharFace id={c.id} face={st === 'beaten' ? 'defeated' : st === 'revenge' ? 'smile' : 'calm'} size={52} />
+                <CharFace id={c.id} face={st === 'beaten' ? 'defeated' : st === 'revenge' ? 'smile' : 'calm'} size={60} />
                 {' '}<span className="fr-step-t">
                   <b>{c.name}</b>{' '}<span>{c.nick}</span>{' '}<span className="fr-place">{PLACES[i].name}</span>
                 </span>

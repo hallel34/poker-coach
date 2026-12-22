@@ -1,8 +1,8 @@
 // Practice-table engine (moved out of Table.tsx unchanged, 2026-11-29, so it
 // can be unit-tested with a seeded random source). Pure: no React, no DOM.
 import { shekel } from './stakes'
-import type { CardT } from './poker'
-import { describeScore, playedHand, showdownLabels, evaluate7, compareScores, newDeck, shuffle } from './poker'
+import type { CardT, Position } from './poker'
+import { describeScore, playedHand, showdownLabels, evaluate7, compareScores, newDeck, shuffle, posOf } from './poker'
 import type { BotAction, BotView } from './bots'
 import { botDecide as decideBot, hasStyle } from './bots'
 
@@ -43,10 +43,14 @@ export const THREEBET_TO = 90
 export interface Seat {
   name: string; isHero: boolean; stack: number; hole: [CardT, CardT] | null
   folded: boolean; allin: boolean; cRound: number; acted: boolean; last: string
+  out?: boolean // cup only: knocked out in an earlier hand (no cards, folded, 0 chips)
   inv?: number // everything this seat put in during the hand (side pots, round 3)
 }
+// one move: the seat, what it really was (a raise that only reaches the bet is a call), and the seat's chips in front after it
+export type HandAct = [seat: number, kind: 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'shove', to: number]
 export type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown' | 'done'
 export interface HS {
+  bb?: number // the big blind when it is not 10 (a cup's rising blinds)
   finalPot?: number // the whole pot awarded when the hand ended (shown with the winner)
   potsWon?: { amount: number; winners: number[]; odd?: number }[] // round 8: who won each contested pot (main first); round 13: odd = who got the leftover of a split
   seats: Seat[]; button: number; board: CardT[]; deck: CardT[]
@@ -55,11 +59,13 @@ export interface HS {
   mistake?: string // first coach-flagged mistake this hand, shown at the end as a lesson
   postMistake?: string // first clear POSTFLOP mistake this hand (leak takeaway), shown at the end
   heroFoldedAt?: Street // the street on which the hero folded (review 2026-11-30 #2)
+  raisers?: number[] // who raised before the flop, in order (the opponents tell an open, a re-raise and a third raise apart)
   pfr?: number // the seat that made the last raise before the flop (smart rules: CBET-01)
   ruleBubble?: string // the one smart rule the coach showed this hand (coachEngine.ts)
   ruleBubbleAct?: number // round 12: the hero action it came with; shown only while that action's coach line is
   heroActs?: number; sinceHeroAct?: number // hero actions this hand; streets dealt since the hero's last action
   handRules?: string[] // the smart rules this hand touched, at most 2 (the hand summary)
+  acts?: HandAct[] // 2026-12-22 (src/pro): every move of the hand in order, enough to replay it
   refunds?: { seat: number; amount: number }[] // table phone round: uncalled chips that went back (who, how many)
 }
 
@@ -70,7 +76,11 @@ export function entriesLine(n: number): string {
   if (n > REBUY_BUDGET) return `כניסה ${n} · מעבר לתקציב הערב (${REBUY_BUDGET})`
   return `כמה כניסות קנית הערב: ${n} מתוך ${REBUY_BUDGET}${n === REBUY_BUDGET ? ' · בערב אמיתי זה סוף התקציב' : ''}`
 }
-export const chipsILS = (c: number) => `${c} (${shekel(c / 10)})`
+// A cup is played for places, not for money: while it is on, amounts are said in chips only.
+let plainChips = false
+export function setPlainChips(on: boolean): void { plainChips = on }
+const ils = (c: number) => (plainChips ? '' : ` (${shekel(c / 10)})`)
+export const chipsILS = (c: number) => `${c}${ils(c)}`
 // "דני" / "דני ואבי" / "דני, אבי ויוסי"
 // round 8: "לך ולרון", "לדני ולרון", "לדני, לרון ולך" — ל־ before every name ("אתה" → "לך")
 export const namesLe = (ns: string[]): string => {
@@ -113,7 +123,7 @@ export function winLine(seats: { name: string; hole?: CardT[] | null; allin?: bo
   let line: string
   if (pots.length === 1) line = resultLine(names(pots[0]), pots[0].amount, `, עם ${handsOf(pots[0])}.`) + oddLine(pots[0])
   else {
-    const parts = pots.map((p, k) => `${k === 0 ? 'קופה ראשית' : pots.length > 2 ? `קופת צד ${k}` : 'קופת צד'}: ${p.amount} צ׳יפים (${shekel(p.amount / 10)}) ${namesLe(names(p))} (${handsOf(p)})`)
+    const parts = pots.map((p, k) => `${k === 0 ? 'קופה ראשית' : pots.length > 2 ? `קופת צד ${k}` : 'קופת צד'}: ${p.amount} צ׳יפים${ils(p.amount)} ${namesLe(names(p))} (${handsOf(p)})`)
     line = `${parts.join(' · ')}.${pots.map(oddLine).join('')}`
   }
   // round 13 (item 2): a player who went all-in and won nothing gets a line too
@@ -130,7 +140,7 @@ export const refundLine = (name: string, chips: number) => `${chips} צ׳יפי�
 export const namesHe = (ns: string[]) => ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} ו${ns[ns.length - 1]}`
 // The result line: right person and number ("זכית" for you, "זכו" for two).
 export function resultLine(names: string[], pot: number, how: string): string {
-  const amount = `${pot} צ׳יפים (${shekel(pot / 10)})`
+  const amount = `${pot} צ׳יפים${ils(pot)}`
   if (names.length === 1) return names[0] === 'אתה' ? `זכית בקופה: ${amount}${how}` : `${names[0]} זכה בקופה: ${amount}${how}`
   const you = names.includes('אתה')
   const others = names.filter(n => n !== 'אתה')
@@ -204,8 +214,70 @@ function verifyHand(h: HS, where: string): void {
   repairCards(h)
 }
 
-export function newHand(prev: HS | null, stacks: number[], button: number, handNo: number): HS {
-  const { holes, deck } = dealHand(stacks.length)
+export const bbOf = (h: HS): number => h.bb ?? 10
+// the next seat still in the game (a knocked-out seat is skipped); without knock-outs: the next chair
+export function nextLive(stacks: number[], from: number): number {
+  for (let k = 1; k <= 5; k++) { const i = (from + k) % 5; if (stacks[i] > 0) return i }
+  return from
+}
+// A seat's position among the players still in the cup. Five players: the regular positions.
+export function seatPos(h: HS, i: number): Position {
+  const live: number[] = []
+  for (let k = 0; k < 5; k++) { const j = (h.button + k) % 5; if (!h.seats[j].out) live.push(j) }
+  const at = live.indexOf(i)
+  if (live.length === 5 || at < 0) return posOf(i, h.button)
+  if (live.length === 2) return at === 0 ? 'btn' : 'bb' // two left: the dealer posts the small blind
+  return (['btn', 'sb', 'bb', 'co'] as Position[])[at]
+}
+// A cup hand: rising blinds, nobody buys back in, and a seat with no chips is out. Five hands are always
+// dealt from the (seeded) deck and a knocked-out seat's cards go under it, so everybody who plays the same
+// cup gets the same cards in the same hand, whoever is still in.
+export function newCupHand(stacks: number[], button: number, handNo: number, bb: number, rng?: () => number): HSB {
+  const { holes, deck } = dealHand(5, rng)
+  const seats: Seat[] = stacks.map((st, i) => ({
+    name: i === 0 ? 'אתה' : botNames[i - 1], isHero: i === 0, stack: st, hole: st > 0 ? holes[i] : null,
+    folded: st <= 0, allin: false, cRound: 0, acted: false, last: '', ...(st <= 0 ? { out: true } : {}),
+  }))
+  holes.forEach((c, i) => { if (stacks[i] <= 0) deck.unshift(...c) })
+  const two = stacks.filter(x => x > 0).length === 2
+  const sbSeat = two ? button : nextLive(stacks, button), bbSeat = nextLive(stacks, sbSeat)
+  const post = (i: number, amt: number) => {
+    const s = seats[i], a = Math.min(amt, s.stack)
+    s.stack -= a; s.cRound = a; s.inv = a; if (!s.stack) s.allin = true
+    s.last = `הימור חובה ${chipsILS(a)}`
+  }
+  post(sbSeat, bb / 2); post(bbSeat, bb)
+  const h: HSB = {
+    seats, button, board: [], deck, bb, banked: 0,
+    currentBet: two ? Math.max(seats[sbSeat].cRound, seats[bbSeat].cRound) : bb, raises: 0, toAct: null, street: 'preflop',
+    log: [`יד ${handNo}: הימורי חובה של ${chipsILS(bb / 2)} ו־${chipsILS(bb)}. הכפתור (האחרון לדבר): ${seats[button].name}.`],
+    coach: '', result: '', handNo,
+  }
+  // the blinds already put someone all-in and nobody has anything to answer: the board runs out
+  const can = seats.filter(s => !s.folded && !s.allin)
+  if (!can.length || (can.length === 1 && can[0].cRound >= h.currentBet)) { can.forEach(s => { s.acted = true }); return progress(h, bbSeat) }
+  h.toAct = nextToAct(h, bbSeat)
+  return h
+}
+
+// The bots of a cup think with the cup's own randomness: the same spot always gets the same answer. So a hand
+// that was left in the middle is dealt again and the player's saved moves are played back: it goes on from the
+// same place, and leaving never gives a second look at a hand.
+export type CupRng = (key: string) => () => number
+export const cupBot = (h: HSB, idx: number, rng: CupRng): BotAction => botDecide(h, idx, rng(`bot|${h.handNo}|${idx}|${h.street}|${h.seats[idx].cRound}|${h.currentBet}`))
+export interface HeroAct { kind: Parameters<typeof applyAction>[2]; amount?: number }
+export function replayHand(h0: HSB, acts: HeroAct[], rng: CupRng): HSB {
+  let h = h0
+  for (const a of acts) {
+    for (let k = 0; k < 60 && h.toAct !== null && h.toAct !== 0; k++) h = applyAction(h, h.toAct, cupBot(h, h.toAct, rng))
+    if (h.toAct !== 0) break
+    h = applyAction(h, 0, a.kind, undefined, undefined, a.amount)
+  }
+  return h
+}
+
+export function newHand(prev: HS | null, stacks: number[], button: number, handNo: number, dealt?: ReturnType<typeof dealHand>): HS {
+  const { holes, deck } = dealt ?? dealHand(stacks.length) // `dealt`: a saved hand brings its own cards (src/pro)
   const seats: Seat[] = stacks.map((st, i) => ({
     name: i === 0 ? 'אתה' : botNames[i - 1],
     isHero: i === 0,
@@ -253,7 +325,9 @@ export function nextToAct(h: HSB, from: number): number | null {
 // clamped to the legal range: at least the minimum bet/raise, at most all the chips.
 export const CHIP_UNIT = 5 // the small blind: every bet is a multiple of it, so no amount shows agorot (round 4)
 export const roundChips = (x: number): number => Math.round(x / CHIP_UNIT) * CHIP_UNIT
-export function minRaiseTo(h: HSB): number { return h.currentBet === 0 ? 10 : h.currentBet * 2 }
+// players who only paid the big blind before the flop, not counting seat `me` and the big blind itself
+export const limpersOf = (h: HS, me: number): number => (h.currentBet > bbOf(h) ? 0 : h.seats.filter((x, i) => i !== me && !x.folded && x.acted && x.cRound >= bbOf(h) && seatPos(h, i) !== 'bb').length)
+export function minRaiseTo(h: HSB): number { return h.currentBet === 0 ? bbOf(h) : h.currentBet * 2 }
 export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise' | 'check' | 'bet' | 'shove', coachLine?: string, postLine?: string, amount?: number): HSB {
   const h: HSB = JSON.parse(JSON.stringify(h0)) as HSB
   const s = h.seats[idx]
@@ -272,8 +346,10 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     const target = amount !== undefined
       ? Math.max(minRaiseTo(h), roundChips(amount))
       : h.street === 'preflop'
-        ? (h.currentBet <= 10 ? OPEN_TO : THREEBET_TO)
-        : roundChips(s.cRound + Math.max(10, pot / 2))
+        // an open is 3 blinds and one more for every player who only paid the blind; a re-raise is 3 times the raise
+        ? (h.currentBet <= bbOf(h) ? OPEN_TO * bbOf(h) / 10 + (s.isHero ? 0 : limpersOf(h, idx) * bbOf(h)) : Math.max(THREEBET_TO * bbOf(h) / 10, h.currentBet * 3))
+        // 2026-12-22 (found by the replay check): half the pot could be LESS than the smallest legal raise
+        : Math.max(minRaiseTo(h), roundChips(s.cRound + Math.max(bbOf(h), pot / 2)))
     // facing a bet already bigger than our raise size (a big all-in): it is a call
     if (target <= h.currentBet) return applyAction(h0, idx, 'call', coachLine, postLine)
     const facing = h.currentBet > 0
@@ -297,7 +373,8 @@ export function applyAction(h0: HSB, idx: number, kind: 'fold' | 'call' | 'raise
     }
     s.last = `אול־אין — ${chipsILS(s.cRound)}`
   }
-  if (h.street === 'preflop' && (kind === 'raise' || kind === 'shove') && s.cRound === h.currentBet && h.currentBet > h0.currentBet) h.pfr = idx
+  if (h.street === 'preflop' && (kind === 'raise' || kind === 'shove') && s.cRound === h.currentBet && h.currentBet > h0.currentBet) { h.pfr = idx; h.raisers = [...(h.raisers ?? []), idx] }
+  h.acts = [...(h.acts ?? []), [idx, kind === 'shove' || ((kind === 'raise' || kind === 'bet') && s.allin) ? 'shove' : kind === 'raise' && h0.currentBet === 0 ? 'bet' : kind, s.cRound]]
   s.acted = true
   if (s.isHero) { h.coach = coachLine ?? ''; h.heroActs = (h.heroActs ?? 0) + 1; h.sinceHeroAct = 0 } // a new decision replaces the old line
   if (coachLine) {
@@ -437,15 +514,23 @@ export function isSittingOut(name: string): boolean { return sittingOut.has(name
 
 // Bots play their fixed profiles (bots.ts); they see only their own cards. A seat named after a
 // ladder character plays that character's own profile.
-export function botDecide(h: HSB, idx: number): BotAction {
-  const s = h.seats[idx]
-  if (sittingOut.has(s.name)) return 'fold' // even when a check is free: a watcher never sees a flop
-  return decideBot({
-    name: botBaseName(s.name), hole: s.hole!, stack: s.stack,
-    toCall: h.currentBet - s.cRound, currentBet: h.currentBet,
-    street: h.street as BotView['street'], board: h.board, pot: totalPot(h),
-    isBigBlind: idx === (h.button + 2) % 5,
-  })
+// The profiles think in blinds of 5 / 10: in a cup every amount is scaled back to that before they decide.
+export function botDecide(h: HSB, idx: number, rnd?: () => number): BotAction {
+  if (sittingOut.has(h.seats[idx].name)) return 'fold' // even when a check is free: a watcher never sees a flop
+  return decideBot(botView(h, idx), rnd)
+}
+// what this player sees: the public table and his own two cards. Nobody else's cards are in here.
+export function botView(h: HSB, idx: number): BotView {
+  const s = h.seats[idx], k = 10 / bbOf(h), raisers = h.raisers ?? [], last = raisers[raisers.length - 1]
+  const inPlay = h.seats.filter(x => !x.out && !sittingOut.has(x.name)).length
+  return {
+    name: botBaseName(s.name), hole: s.hole!, stack: s.stack * k,
+    toCall: (h.currentBet - s.cRound) * k, currentBet: h.currentBet * k,
+    street: h.street as BotView['street'], board: h.board, pot: totalPot(h) * k,
+    isBigBlind: seatPos(h, idx) === 'bb',
+    pos: inPlay === 2 && seatPos(h, idx) !== 'bb' ? 'btn' : seatPos(h, idx), players: inPlay,
+    raises: raisers.length, raiserPos: last === undefined ? undefined : seatPos(h, last), iRaised: raisers.includes(idx), limpers: limpersOf(h, idx),
+  }
 }
 
 

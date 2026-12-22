@@ -4,7 +4,7 @@
 import { loadPrefs } from './prefs'
 import { useEffect, useState } from 'react'
 import type { Journey, CardBack, Felt, Avatar, Achievement } from './journey'
-import { ACHIEVEMENTS, RANKS, questProgress, weeklyChallenge, dailyOf, goalProgress, GOAL_HE, monthGrid, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
+import { PRIZE_BACKS, PRIZE_FELTS, ACHIEVEMENTS, RANKS, questProgress, weeklyChallenge, dailyOf, goalProgress, GOAL_HE, monthGrid, coaching, ideaStats, weeklySeries, rankOf, owned, reviewAfter, skillKey } from './journey'
 import type { GameState } from './game'
 import { levelOf, streakOf, ideaStarted } from './game'
 import type { TrainerProgress } from './mastery'
@@ -28,8 +28,8 @@ import { countFrame } from './motion'
 import { AchIcon, IconFlame, IconBolt, IconHeart, IconUser, IconCheck, IconLock, IconGift, IconClock, IconTarget, IconSpeaker, IconMute, IconTrophy, IconShare, IconClose } from './Icons'
 
 const AVATAR_SYM: Record<Avatar, string> = { spade: '♠', heart: '♥', diamond: '♦', club: '♣' }
-const CARDBACK_HE: Record<CardBack, string> = { midnight: 'חצות', ruby: 'אודם', emerald: 'אזמרגד', gold: 'זהב' }
-const FELT_HE: Record<Felt, string> = { emerald: 'ירוק אזמרגד', navy: 'כחול לילה', burgundy: 'בורדו' }
+export const CARDBACK_HE: Record<CardBack, string> = { midnight: 'חצות', ruby: 'אודם', emerald: 'אזמרגד', gold: 'זהב', frost: 'כפור', forest: 'יער', dune: 'מדבר', wave: 'ים', paws: 'כפות הדוב' }
+export const FELT_HE: Record<Felt, string> = { emerald: 'ירוק אזמרגד', navy: 'כחול לילה', burgundy: 'בורדו', frost: 'כפור', forest: 'יער', dune: 'מדבר', wave: 'ים', slate: 'גרניט', royal: 'שחור מלכותי' }
 const AVATAR_HE: Record<Avatar, string> = { spade: 'עלה', heart: 'לב', diamond: 'יהלום', club: 'תלתן' }
 
 export function PlayerAvatar({ avatar, pct, size = 56 }: { avatar: Avatar; pct: number; size?: number }) {
@@ -450,7 +450,7 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       </div>
 
       {' '}<h2 className="settings-h">התאמה אישית</h2>
-      {' '}<p className="profile-note">פריטים נפתחים מהישגים או בחנות, בצ׳יפים שצוברים מהלימוד. הם משנים רק את המראה, לא את המשחק.</p>
+      {' '}<p className="profile-note">פריטים נפתחים מהישגים, בזירה או בחנות, בצ׳יפים שצוברים מהלימוד. הם משנים רק את המראה, לא את המשחק.</p>
       {' '}<div className="look-row">
         <span className="look-k">דמות</span>
         {' '}{(['spade', 'heart', 'diamond', 'club'] as Avatar[]).map(a => {
@@ -460,14 +460,14 @@ export function ProfilePage({ game, tp, j, onLook, onSound }: {
       </div>
       {' '}<div className="look-row">
         <span className="look-k">גב קלפים</span>
-        {' '}{(['midnight', 'ruby', 'emerald', 'gold'] as CardBack[]).map(b => {
+        {' '}{(['midnight', 'ruby', 'emerald', 'gold', ...PRIZE_BACKS.filter(b => mine.cardBack.includes(b))] as CardBack[]).map(b => {
           const has = mine.cardBack.includes(b)
           return <button key={b} className={`look-opt cb cb-${b}${j.look.cardBack === b ? ' on' : ''}`} disabled={!has} aria-pressed={j.look.cardBack === b} onClick={() => onLook({ ...j.look, cardBack: b })} title={has ? CARDBACK_HE[b] : 'נעול'}>{!has && <IconLock size={14} />}</button>
         })}
       </div>
       {' '}<div className="look-row">
         <span className="look-k">שולחן</span>
-        {' '}{(['emerald', 'navy', 'burgundy'] as Felt[]).map(f => {
+        {' '}{(['emerald', 'navy', 'burgundy', ...PRIZE_FELTS.filter(f => mine.felt.includes(f))] as Felt[]).map(f => {
           const has = mine.felt.includes(f)
           return <button key={f} className={`look-opt fe fe-${f}${j.look.felt === f ? ' on' : ''}`} disabled={!has} aria-pressed={j.look.felt === f} onClick={() => onLook({ ...j.look, felt: f })} title={has ? FELT_HE[f] : 'נעול'}>{!has && <IconLock size={14} />}</button>
         })}

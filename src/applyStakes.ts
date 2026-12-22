@@ -4,7 +4,7 @@
 import { applyMoneyDeep, FACTOR } from './stakes'
 import { SCENARIOS, IDEAS } from './scenarios'
 import { TERMS } from './terms'
-import { LEAK_SUMMARY, LEAK_TAKEAWAY } from './coach'
+import { LEAK_SUMMARY, LEAK_TAKEAWAY } from './leaks'
 import { SPOT_RULES } from './rules'
 
 if (FACTOR !== 1) {

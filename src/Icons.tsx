@@ -112,6 +112,9 @@ export const IconStar = ({ size, className }: P) => (
 export const IconEye = ({ size, className }: P) => (
   <svg {...base(size)} className={className}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
 )
+export const IconChart = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M4.5 19.5h15" /><path d="M7 16v-4M12 16V6M17 16V9" /></svg>
+)
 export const IconPercent = ({ size, className }: P) => (
   <svg {...base(size)} className={className}><path d="M18.5 5.5l-13 13" /><circle cx="7" cy="7" r="2.3" /><circle cx="17" cy="17" r="2.3" /></svg>
 )

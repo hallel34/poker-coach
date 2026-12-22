@@ -15,7 +15,7 @@ const STORE = 'kv'
 // lessons and XP (game), the path and chips (journey), mastery per idea, settings (stake, onboarding
 // done), preferences, the Friday ladder / daily / group and the nickname. Never the account, the
 // consent or the anonymous id.
-const KEYS = [GAME_LS_KEY, JOURNEY_KEY, 'poker-coach-trainer-v1', 'poker-coach-recent-v1', 'poker-coach-settings-v1', 'poker-coach-prefs-v1', 'poker-coach-bot-names-v1', 'poker-coach-intro-v1', 'pokerbear-nick', 'pokerbear-friday-ladder-v1', 'pokerbear-friday-daily-v1', 'pokerbear-friday-group-v1']
+const KEYS = [GAME_LS_KEY, JOURNEY_KEY, 'poker-coach-trainer-v1', 'poker-coach-recent-v1', 'poker-coach-settings-v1', 'poker-coach-prefs-v1', 'poker-coach-bot-names-v1', 'poker-coach-intro-v1', 'pokerbear-nick', 'pokerbear-friday-ladder-v1', 'pokerbear-friday-daily-v1', 'pokerbear-friday-group-v1', 'pokerbear-pro-v1']
 export const BACKUP_KEYS: readonly string[] = KEYS
 const PERSIST_KEY = 'poker-coach-persist-asked'
 // final round (P0): the browser said no to keeping the storage → the backup code is offered ONCE

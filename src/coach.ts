@@ -1,4 +1,6 @@
 import { money } from './stakes'
+import type { LeakType } from './leaks'
+import { ownHand, beatenBy } from './ownHand'
 // Coach brain for the practice table: the "💡 מה המאמן אומר?" hint and the
 // session leak classification. Pure functions over a small input record so
 // they can be unit-tested without the table component.
@@ -34,7 +36,8 @@ export interface DecisionInput {
 
 // ---------- outs: test every unseen card with the real evaluator ----------
 export interface OutsInfo { outs: number; makesFlush: boolean; makesStraight: boolean; kind: string }
-export function estimateOuts(hole: [CardT, CardT], board: CardT[]): OutsInfo {
+// `drawsOnly`: the hand so far lies on the board, so only a straight or a flush counts as an improvement
+export function estimateOuts(hole: [CardT, CardT], board: CardT[], drawsOnly = false): OutsInfo {
   const none: OutsInfo = { outs: 0, makesFlush: false, makesStraight: false, kind: '' }
   if (board.length < 3 || board.length > 4) return none // preflop, or river (nothing left to come)
   const known = [...hole, ...board]
@@ -46,7 +49,7 @@ export function estimateOuts(hole: [CardT, CardT], board: CardT[]): OutsInfo {
   for (const s of suits) for (let r = 2; r <= 14; r++) {
     if (used.has(`${r}${s}`)) continue
     const cat = evaluate7([...known, { r, s }])[0]
-    if (cat >= 4 && cat > curCat) {
+    if (cat >= 4 && cat > curCat && !(drawsOnly && (cat === 6 || cat === 7))) {
       outs++
       if (cat === 5 || cat === 8) fl = true
       if (cat === 4 || cat === 8) st = true
@@ -58,33 +61,24 @@ export function estimateOuts(hole: [CardT, CardT], board: CardT[]): OutsInfo {
 
 // ---------- made-hand analysis ----------
 export interface MadeInfo {
-  cat: number // evaluator category 0..8
+  cat: number // the category of the PLAYER'S hand 0..8 (poker.ts ownHand): what only lies on the board is not counted
   label: string // plain Hebrew description of the made hand
   pairRank: number | null // when cat==1: the pair's rank
   topPair: boolean // pair of the board's highest card (or an overpair)
   kicker: number | null // hero's other card when the pair uses one hole card
   pocketPair: boolean
+  boardOnly: boolean // there is a pair or better, but all of it is on the board
+  boardPlays: boolean // river: the five best cards are the board
 }
 export function madeHandInfo(hole: [CardT, CardT], board: CardT[]): MadeInfo {
-  const score = evaluate7([...hole, ...board])
-  const cat = score[0]
-  const label = describeScore(score, hole, board)
-  if (cat !== 1 || board.length === 0) {
-    return { cat, label, pairRank: null, topPair: false, kicker: null, pocketPair: hole[0].r === hole[1].r }
-  }
-  const pairRank = score[1]
-  const topBoard = Math.max(...board.map(c => c.r))
-  if (hole[0].r === hole[1].r) {
-    // pocket pair: an overpair plays like top pair with itself as "kicker"
-    return { cat, label, pairRank, topPair: pairRank > topBoard, kicker: pairRank, pocketPair: true }
-  }
-  const pairCard = hole.find(c => c.r === pairRank)
-  const other = hole.find(c => c.r !== pairRank)
+  const o = ownHand(hole, board), pocketPair = hole[0].r === hole[1].r
+  const pairName = (r: number) => describeScore([1, r], hole, board)
+  const label = o.boardPair !== null ? `${pairName(o.pairRank!)} ועוד ${pairName(o.boardPair)} על הלוח` : describeScore(o.score, hole, board)
   return {
-    cat, label, pairRank,
-    topPair: pairCard !== undefined && pairRank === topBoard,
-    kicker: other ? other.r : null,
-    pocketPair: false,
+    cat: o.own, label, pairRank: o.pairRank, topPair: o.topPair, pocketPair,
+    // a pocket pair: an overpair plays like top pair with itself as "kicker"
+    kicker: o.own !== 1 ? null : pocketPair ? o.pairRank : hole.find(c => c.r !== o.pairRank)!.r,
+    boardOnly: o.own === 0 && o.score[0] > 0, boardPlays: o.boardPlays,
   }
 }
 
@@ -114,19 +108,42 @@ function coachAdviceRaw(inp: DecisionInput): CoachAdvice {
         ? { action: 'העלאה ל־30 (₪3)', why: `${plain} היא יד שמעלים איתה מהמקום שלך — מעלים ולוקחים את ההובלה, לא נכנסים רק ב־10 צ׳יפים (₪1) בלי להעלות.` }
         : { action: 'קיפול', why: `${plain} — חלשה מדי למקום שלך. קיפול עכשיו חוסך את כל ההפסדים הקטנים שמתחילים ב"רק לראות פלופ".` }
     }
+    // a raise over a raise (or a very big one): the hands that were good against one raise are mostly behind now
+    if (inp.currentBet >= 70) {
+      const v = facingReraise(inp)
+      const cost = `${ils(inp.toCall)} על קופה של ${ils(inp.potBefore)}`
+      if (v === 'raise') return { action: 'העלאה — אול־אין', why: `${plain} היא מהידיים הכי חזקות שיש. גם מול העלאה חוזרת שמים איתה הכול.` }
+      if (v === 'call') return { action: `קריאה — ${ils(inp.toCall)}`, why: `${plain} חזקה מספיק להמשיך מול העלאה חוזרת, אבל לא לשים הכול: ${cost}.` }
+      return { action: 'קיפול', why: `מול העלאה חוזרת נשארים כמעט רק עם זוג גבוה או אס־מלך. עם ${plain} לא משלמים ${cost}.` }
+    }
     const rec = facingRaiseAction(cls, inp.raiserPos)
-    if (rec === '3bet') return { action: 'העלאה חוזרת ל־90 (₪9)', why: `${plain} היא מהידיים החזקות שיש — מול העלאה לא רק משלמים איתה, מעלים וגובים מחיר.` }
+    if (rec === '3bet') return { action: `העלאה חוזרת ל־${reraiseTo(inp.currentBet)} (${ils(reraiseTo(inp.currentBet))})`, why: `${plain} היא מהידיים החזקות שיש — מול העלאה לא רק משלמים איתה, מעלים וגובים מחיר.` }
     if (rec === 'call') return { action: `קריאה — ${ils(inp.toCall)}`, why: `${plain} מספיק טובה כדי לראות פלופ מול ההעלאה — במיוחד אם תפגע חזק, כמו זוג שפוגע בשלישייה.` }
     return { action: 'קיפול', why: `מול העלאה, ${plain} כמעט תמיד שנייה — רוב הפעמים שתפגע במשהו, יש לו אותו דבר עם קלף שני טוב יותר.` }
   }
 
   // ----- postflop -----
   const info = madeHandInfo(inp.hole, inp.board)
-  const outs = estimateOuts(inp.hole, inp.board)
+  const outs = estimateOuts(inp.hole, inp.board, info.boardOnly)
   const need = inp.toCall > 0 ? inp.toCall / (inp.potBefore + inp.toCall) : 0
   const needPct = Math.round(need * 100)
   const price = `המחיר הוא ${ils(inp.toCall)} על קופה של ${ils(inp.potBefore)} — צריך לנצח כ־${needPct}% מהפעמים`
 
+  if (info.boardPlays) {
+    // everybody has at least the board: the best that is left to win is a share of the pot
+    const safe = beatenBy(inp.hole, inp.board) === 0
+    if (inp.toCall === 0) return { action: 'צ׳ק', why: `היד הכי טובה שלך היא הלוח עצמו: ${info.label}. לכולם יש לפחות את זה, אז אין על מה להמר.` }
+    return safe || need <= 0.15
+      ? { action: `קריאה — ${ils(inp.toCall)}`, why: `היד הכי טובה שלך היא הלוח עצמו: ${info.label}. ${safe ? 'אף יד לא מנצחת אותה, אז משלמים ומתחלקים בקופה.' : `לרוב מתחלקים בקופה, ו${price}.`}` }
+      : { action: 'קיפול', why: `היד הכי טובה שלך היא הלוח עצמו: ${info.label}. לכולם יש לפחות את זה, מי שמהמר כאן לרוב מחזיק יותר, ו${price}.` }
+  }
+  // a straight, a flush or a full house of your own can still be the small end of it: ask how many hands are ahead
+  if (info.cat >= 4 && info.cat !== 8 && beatenBy(inp.hole, inp.board) > 0.15) {
+    if (inp.toCall === 0) return { action: 'צ׳ק', why: `יש לך ${info.label}, אבל הלוח עוזר לכולם והרבה ידיים גבוהות משלך. מדלגים ושומרים על קופה קטנה.` }
+    return need <= 0.3
+      ? { action: `קריאה — ${ils(inp.toCall)}`, why: `יש לך ${info.label}. הרבה ידיים גבוהות משלך על הלוח הזה, אבל ${price}. במחיר הזה משלמים, ולא מעלים.` }
+      : { action: 'קיפול', why: `יש לך ${info.label}, אבל הלוח עוזר לכולם והרבה ידיים גבוהות משלך, ו${price}. יקר מדי.` }
+  }
   if (info.cat >= 2) {
     return inp.toCall === 0
       ? { action: 'הימור — כחצי קופה', why: `יש לך ${info.label} — יד חזקה. מהמרים כדי לקחת כסף מהידיים החלשות שישלמו.` }
@@ -170,28 +187,36 @@ function coachAdviceRaw(inp: DecisionInput): CoachAdvice {
     return { action: 'קיפול', why: `${outs.outs} קלפים משפרים אותך — כ־${perCard}% בקלף הבא — אבל ${price}. יקר מדי; מקפלים.` }
   }
 
+  if (info.boardOnly) {
+    return inp.toCall === 0
+      ? { action: 'צ׳ק', why: `${boardOnlyName(inp.board)} על הלוח, אצל כולם. ביד שלך אין זוג, אז מדלגים בחינם.` }
+      : { action: 'קיפול', why: `${boardOnlyName(inp.board)} על הלוח, אצל כולם. ביד שלך אין זוג, ו${price}. מקפלים.` }
+  }
   return inp.toCall === 0
     ? { action: 'צ׳ק', why: 'אין לך כלום כרגע — מדלגים בחינם, ואם ימרו, מוותרים על היד.' }
     : { action: 'קיפול', why: `אין לך כלום ואין לך השלמה אמיתית, ו${price} — אין סיבה לשלם. מקפלים.` }
 }
 
-// ---------- leak classification (session tally + end-of-hand takeaway) ----------
-export type LeakType = 'junk' | 'limp' | 'weak-call-raise' | 'weak-top-pair' | 'folded-draw'
+function boardOnlyName(board: CardT[]): string {
+  const n = new Map<number, number>()
+  for (const c of board) n.set(c.r, (n.get(c.r) ?? 0) + 1)
+  const v = [...n.values()].sort((a, b) => b - a)
+  return v[0] === 4 ? 'הרביעייה נמצאת' : v[0] === 3 ? 'השלישייה נמצאת' : v[1] === 2 ? 'שני הזוגות נמצאים' : 'הזוג נמצא'
+}
+// how big a second raise is (three times the first, never under 90), and what goes on against one
+export const reraiseTo = (currentBet: number): number => Math.max(90, currentBet * 3)
+export function facingReraise(inp: DecisionInput): 'raise' | 'call' | 'fold' {
+  const [hi, lo] = inp.hole.map(c => c.r).sort((a, b) => b - a), pair = hi === lo, suited = inp.hole[0].s === inp.hole[1].s
+  if (pair && hi >= 13) return 'raise'
+  const need = inp.toCall / (inp.potBefore + inp.toCall)
+  if ((pair && hi === 12) || (hi === 14 && lo === 13)) return 'call'
+  if (((pair && hi >= 10) || (hi === 14 && lo === 12 && suited)) && need <= 0.36) return 'call'
+  return 'fold'
+}
 
-export const LEAK_SUMMARY: Record<LeakType, string> = {
-  'junk': 'פתחת עם ידיים חלשות מדי למקום שלך בשולחן',
-  'limp': 'נכנסת רק ב־10 צ׳יפים (₪1) בלי להעלות במקום לפתוח או לקפל',
-  'weak-call-raise': 'שילמת מול העלאות עם ידיים חלשות',
-  'weak-top-pair': 'שילמת ביוקר עם זוג גבוה וקלף שני חלש',
-  'folded-draw': 'קיפלת סיכויים טובים במחיר נמוך',
-}
-export const LEAK_TAKEAWAY: Record<LeakType, string> = {
-  'junk': 'פתחת עם יד חלשה מדי למקום שלך בשולחן — ברעיון א׳: מהמקום הזה משחקים רק ידיים חזקות.',
-  'limp': 'נכנסת רק ב־10 צ׳יפים (₪1) בלי להעלות במקום לפתוח או לקפל — יד ששווה כניסה שווה העלאה, ויד שלא, מקפלים.',
-  'weak-call-raise': 'שילמת מול העלאה עם יד חלשה — מול העלאה, ידיים בינוניות הן כמעט תמיד שנייה.',
-  'weak-top-pair': 'שילמת ביוקר עם זוג גבוה וקלף שני חלש — בדיוק המלכודת מרעיון ג׳: מול הימור גדול, הזוג הזה הוא קיפול.',
-  'folded-draw': 'קיפלת סיכוי טוב כשהמחיר היה נמוך — ברעיון ה׳: סופרים את הקלפים המשפרים ובודקים את המחיר לפני שמקפלים.',
-}
+// ---------- leak classification (session tally + end-of-hand takeaway) ----------
+export type { LeakType } from './leaks'
+export { LEAK_SUMMARY, LEAK_TAKEAWAY } from './leaks'
 
 // Returns the leak this decision represents, or null when the decision is
 // fine (or not clearly wrong — we never fabricate a mistake).
@@ -209,7 +234,7 @@ export function classifyLeak(inp: DecisionInput, action: ActionKind): LeakType |
       if (action === 'raise' && !inOpenRange(cls, inp.pos)) return 'junk'
       return null
     }
-    const rec = facingRaiseAction(cls, inp.raiserPos)
+    const rec = inp.currentBet >= 70 && facingReraise(inp) !== 'fold' ? 'call' : facingRaiseAction(cls, inp.raiserPos)
     if (action === 'call' && inp.defendOk) return null
     if (action === 'call' && isStrongCaller(cls)) return null // round 7 (c): playable, not a leak
     if ((action === 'call' || action === 'raise' || action === 'shove') && rec === 'fold') {

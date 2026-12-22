@@ -56,6 +56,8 @@ Old link (not updated, kept as is): https://poker-coach-levi.surge.sh
    דני = השקט (רק משלם; כשהוא מעלה או מהמר — חזק). יוסי = נכנס בשקל, נשאר עם כל אס, כמעט
    לא מעלה. רון = משלם על הכול, לא מקפל. אבי = מהמר/מעלה בגדול רק כשהוא חזק. גדי = מעלה
    הרבה, גם עם ידיים חלשות. A new hand/spot uses the name whose profile fits.
+   22.12.2026 (Hallel approved): before the flop the table players use ranges by seat, limpers, raise and price
+   (`bots.ts`). The characters are the same. They are home-game computer players: never call them professionals.
 6. **One answer per spot type:** the quick drill (scenarios.ts) and the scripted hands
    must agree on the correct action for the same `type` (unit test enforces).
 7. **Draw prices, one rule:** on the flop compare the price with outs×4 (two cards to

@@ -18,7 +18,21 @@ export const S = {
     // round 11 (item 3): the fixed line after the daily challenge's answer — no made-up numbers
     crowd: 'כמה שחקנים בחרו כמוך? את זה לא נדע: התשובות שלך נשארות במכשיר ולא נשלחות לשום מקום, אז אין כאן נתונים של שחקנים אחרים.',
   },
+  // 2026-12-22: the few texts of "הניתוח שלי" that screens outside src/pro need
+  pro: {
+    you: 'אתה',
+    entry: 'הניתוח שלי',
+    entrySub: 'הרמה שלך, המספרים, וניתוח של כל יד',
+    analyse: 'ניתוח היד',
+    lab: 'חדר האימונים',
+    labSub: 'לשלם או לקפל, מה הוא מחזיק, והטעויות שלך',
+  },
   table: {
+    out: 'בחוץ',
+    cupResult: 'לתוצאות הגביע',
+    // a cup's blinds go up, so the amount is the real one, in chips only; with two left the dealer also posts the small blind
+    cupSeat: (pos: string, two: boolean, paid: number): string => (two && pos === 'btn' ? 'הכפתור — ראשון לדבר לפני הפלופ ואחרון אחריו'
+      : pos === 'bb' ? `ביג בליינד — כבר שמת ${paid} צ׳יפים` : pos === 'sb' ? `סמול בליינד — כבר שמת ${paid} צ׳יפים` : pos === 'btn' ? 'הכפתור — אחרון לדבר אחרי הפלופ' : pos === 'mp' ? 'עמדה אמצעית' : 'לפני הכפתור'),
     // round 4: say WHO ended it — after a fold the hand may still run to the river without you
     notCounted: 'היד הסתיימה לפני הפלופ, ולכן היא לא נספרת למשימה ולהתקדמות. כדי שיד תיחשב, צריך להישאר בה עד ששלושת הקלפים הראשונים יורדים על השולחן.',
     notCountedFolded: 'קיפלת לפני הפלופ, ולכן היד לא נספרת למשימה. כדי שיד תיחשב, צריך להישאר בה עד הפלופ.',

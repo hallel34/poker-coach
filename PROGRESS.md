@@ -431,3 +431,37 @@ Checked by hand on the Vercel preview of fix/table-phone, 14 hands: the overlaps
 - **Call for less than the bet:** facing 195 with 135 behind, the button said "קריאה (195)" next to a separate "אול־אין (135)". Now, when the call takes your whole stack, there is one button, "קריאה באול־אין (135)", the price line reads "כל ה־135 שלך", and the price % is computed on what you can actually put in (`callAmt`).
 - **Status strip vs seat badge:** your own pair plus a pair on the board showed "יש לך זוג תשיעיות (9-9)" while the badge said "שני זוגות". The table now says "…ועוד זוג שישיות (6-6) על הלוח" (`ownPairWithBoard`; the lessons keep the short form).
 - **Fold-despite line:** a real separator before it, so the reader doesn't read "יותר.36%".
+
+## The arena (2026-12-21, branch feat/season)
+A fifth tab, "זירה". Virtual prizes only; nothing is random or sold, and there is no new tracking or server call.
+- **Cups** (`src/arena/cup.ts`): a five-player knock-out at the practice table, 500 chips each, blinds up every 3 hands. Three cups open one after the other, and a weekly cup deals the same cards to everyone (seed = the week). Stars come from decisions only; the place pays chips once a day (weekly: first try). In a cup the coach, the win % and ₪ are hidden. Every move is saved: leaving in the middle of a hand goes back to the same hand.
+- **Season** (`src/arena/season.ts`): a calendar month, 12 steps, points = that month's XP. Reached prizes that were not collected are collected for the player next month.
+- **Cabinet** and looks: 5 card backs, 6 felts; faces for the players at the table.
+- Found on the way: the position line said "כבר שמת 10 צ׳יפים (₪…)" for every blind; in a cup it is now the real amount, in chips.
+- Tests: 13 unit tests, `tests/smoke-arena.mjs` (in CI). Results: STATUS.md, 21.12.
+
+### The players, redrawn (2026-12-21)
+- Hallel: the flat faces were not good enough; "tougher", then "more human, less robotic". The seven players are
+  now rendered 3D people on an anatomical base (MakeHuman, CC0 data), each with his own face, age, hair and clothes,
+  and four moods. Everything needed to change one is in `tools/cast` (README there). Nobody real is depicted.
+- `src/cast/*.webp`: a full bust for the cards in the cup page, a close-up for the round avatars.
+- Phone header at 400 px and less: the logo no longer covers the sound button.
+
+## PokerBear PRO (2026-12-22, branch feat/pro, on top of feat/season)
+Audit first (`docs/audit-2026-12-22.md`), then the three gaps it found: no hand history, no analysis of a decision, no numbers.
+- **Hand analysis**: after every practice hand, "ניתוח היד": step through the hand, a grade per decision, what each move brings on average, the main mistake.
+- **"הניתוח שלי"** (table tab): level by decision quality, VPIP / PFR / AF / WTSD / 3-Bet / Fold to 3-Bet / BB per 100, by position, the last 60 hands. A number is shown only with enough hands behind it.
+- **Training room** (practice tab): the player's own mistakes, pay or fold, what does he hold. Questions are dealt and checked by the engine.
+- **Engine**: a raise without an amount can no longer be smaller than the legal minimum.
+- **Computer**: the table and the coach side by side from 900 px.
+- Tests: 9 unit tests, `tests/smoke-pro.mjs` (in CI). Results: STATUS.md, 22.12.
+
+### The board pair, and opponents with ranges (2026-12-22, approved by Hallel)
+- **Coach**: `evaluate7` was right; the coach read a pair on the board as the player's. `src/ownHand.ts` separates them, for the coach,
+  the smart rules, Friday, the opponents after the flop and the hand analysis. New advice for a board that plays, the low end of a
+  straight / flush / full house, and a re-raise before the flop (top hands only).
+- **Opponents before the flop**: ranges by seat; limp, call, raise and re-raise are separate; price, size and the raiser's seat count;
+  a mix at the edge. Three levels (1 יוסי, רון · 2 דני, אבי, שגיא, הדוד · 3 האלוף). An open over limpers is one blind bigger per limper.
+- **First load** went down (247.1 KB): the leak texts moved to `src/leaks.ts`, so the coach is loaded with the table.
+- Tests: 9 new unit tests. The two seeded browser tests look for a side pot by paying before the flop and going all-in after it: the
+  opponents no longer pay an all-in with anything, so side pots are rarer. The assertions are the same.
