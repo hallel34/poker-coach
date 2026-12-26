@@ -10,15 +10,18 @@ export async function connect(base, match = () => true, ms = 60000) {
   }
   const ws = new WebSocket(t.webSocketDebuggerUrl.replace(/^ws:\/\/[^/]*/, base.replace('http', 'ws')))
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('DevTools refused the connection')); setTimeout(() => rej(new Error('timeout: DevTools')), 15000) })
-  let id = 0; const waiting = new Map(), on = {}
+  let id = 0, closed = false; const waiting = new Map(), on = {}
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { waiting.get(d.id)?.(d); waiting.delete(d.id) } else on[d.method]?.(d.params) }
+  ws.onclose = () => { closed = true; for (const f of waiting.values()) f({ error: { message: 'DevTools: closed' } }); waiting.clear() }
   const send = (method, params = {}) => new Promise((res, rej) => {
     const n = ++id, k = setTimeout(() => { waiting.delete(n); rej(new Error(`timeout: ${method}`)) }, 30000)
     waiting.set(n, d => { clearTimeout(k); if (d.error) rej(new Error(d.error.message)); else res(d.result) }); ws.send(JSON.stringify({ id: n, method, params }))
   })
   const page = {
-    errors: [], requests: [],
+    errors: [], requests: [], other: null, rejoin: null,
     async evaluate(f, arg) {
+      if (page.other) return page.other.evaluate(f, arg)
+      if (closed && page.rejoin) { page.other = await page.rejoin(); page.other.rejoin = page.rejoin; page.other.errors = page.errors; page.other.requests = page.requests; return page.other.evaluate(f, arg) }
       const r = await send('Runtime.evaluate', { expression: `(${f})(${JSON.stringify(arg) ?? ''})`, awaitPromise: true, returnByValue: true, userGesture: true })
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
       return r.result.value
@@ -29,8 +32,8 @@ export async function connect(base, match = () => true, ms = 60000) {
     },
     has: sel => page.waitFor(s => !!document.querySelector(s), sel),
     click: async sel => { await page.has(sel); await page.evaluate(s => document.querySelector(s).click(), sel) },
-    reload: () => send('Page.reload'),
-    close: () => ws.close(),
+    reload: () => page.evaluate(() => { setTimeout(() => location.reload(), 50) }),
+    close: () => { page.rejoin = null; page.other?.close(); ws.close() },
   }
   on['Runtime.exceptionThrown'] = p => page.errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text)
   on['Network.requestWillBeSent'] = p => page.requests.push(p.request.url)

@@ -37,7 +37,7 @@ jobs:
           (yes 2>/dev/null || true) | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
           echo no | avdmanager create avd -n pb -k "$IMG" -d pixel_6
           df -h / | tail -1; emulator -accel-check || true
-          nohup emulator -avd pb -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          nohup emulator -avd pb -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
           EMU=$!
           for i in $(seq 1 100); do
             kill -0 $EMU 2>/dev/null || { echo "the emulator stopped:"; cat emulator.log; exit 1; }
@@ -47,8 +47,9 @@ jobs:
           done
           echo "booted"
           adb shell 'wm dismiss-keyguard; settings put system screen_off_timeout 1800000'
-          sleep 15
-          timeout 420 node tests/android-app.mjs
+          # a fresh system works hard for a while after it says "booted": start when it is calm
+          for i in $(seq 1 24); do l=$(adb shell cat /proc/loadavg | cut -d. -f1); echo "load $l"; [ "${l:-99}" -lt 4 ] && break; sleep 10; done
+          timeout 420 node tests/android-app.mjs || { r=$?; echo "emulator log:"; tail -30 emulator.log; kill -0 $EMU && echo "emulator alive"; adb devices; free -m; exit $r; }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: emulator-pictures, path: android-shots, if-no-files-found: ignore }

@@ -12,7 +12,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { connect } from './cdp.mjs'
 const PKG = 'com.pokerbear.trainer', OUT = process.env.OUT ?? 'android-shots'
 mkdirSync(OUT, { recursive: true })
-const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 120000 })
+const run = a => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 120000 })
+// the emulator's adb sometimes drops for a moment on a busy server: wait for it and try once more
+const adb = (...a) => { try { return run(a) } catch (e) { if (!/closed|offline|not found|no devices/.test(`${e.stderr}`)) throw e; console.log('    (adb dropped, waiting for it)'); execFileSync('adb', ['wait-for-device'], { timeout: 90000 }); return run(a) } }
 const sh = c => adb('shell', c).toString().trim()
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const until = async (what, f, ms = 40000) => { const t = Date.now(); for (;;) { const x = await f(); if (x) return x; if (Date.now() - t > ms) throw new Error(`timeout: ${what}`); await wait(400) } }
@@ -30,8 +32,8 @@ const open = async () => {
   sh(`am start -W -n ${PKG}/.MainActivity`)
   const pid = await until('the app process', () => { try { return sh(`pidof ${PKG}`) } catch { return '' } })
   await until('the WebView', () => sh('cat /proc/net/unix').includes(`webview_devtools_remote_${pid}`))
-  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`)
-  const p = await connect('http://127.0.0.1:9333', u => u.startsWith('https://localhost')); pages.push(p)
+  const join = () => { adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`); return connect('http://127.0.0.1:9333', u => u.startsWith('https://localhost')) }
+  const p = await join(); pages.push(p); p.rejoin = join
   await p.waitFor(() => document.querySelector('#root')?.childElementCount > 0 && window.__pbOk)
   return p
 }
@@ -52,7 +54,7 @@ try {
     assert.ok(Math.abs(v.w - w) < 4, `width ${v.w} of ${w}`); assert.ok(v.h < h - 60 && v.h > h * 0.85, `height ${v.h} of ${h}`)
   })
   await p.evaluate(seed); await p.reload(); await wait(1500); await p.has('.friday-entry')
-  await step('the main tabs', async () => { for (const [t, n] of [['מסלול', '2-path'], ['זירה', '3-arena'], ['שולחן', '4-table'], ['כלים', '5-tools']]) { await tab(p, t); await wait(1500); shot(n) } })
+  await step('the main tabs', async () => { for (const [t, n, sel] of [['מסלול', '2-path', '.friday-entry'], ['זירה', '3-arena', '.ar-hero'], ['שולחן', '4-table', '.pro-entry'], ['כלים', '5-tools', 'a[href="/privacy.html"]']]) { await tab(p, t); await p.has(sel); await wait(1200); shot(n) } })
   await step('back: from the privacy page to the app', async () => {
     await p.click('a[href="/privacy.html"]'); await p.waitFor(() => document.querySelector('h1')?.textContent === 'מדיניות פרטיות'); shot('6-privacy')
     sh('input keyevent BACK'); await p.has('.tab-btn')
