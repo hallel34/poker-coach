@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 const { _android } = await import(process.env.PW_CORE ?? '/opt/node-tools/node_modules/playwright-core/index.mjs')
 const PKG = 'com.pokerbear.trainer', OUT = process.env.OUT ?? 'android-shots'
 mkdirSync(OUT, { recursive: true })
-const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28 })
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 120000 })
 const sh = c => adb('shell', c).toString().trim()
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const until = async (what, f, ms = 40000) => { const t = Date.now(); for (;;) { const x = await f(); if (x) return x; if (Date.now() - t > ms) throw new Error(`timeout: ${what}`); await wait(400) } }
