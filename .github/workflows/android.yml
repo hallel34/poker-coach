@@ -6,7 +6,7 @@ name: android
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', 'capacitor.config.json', 'src/native.ts', 'src/appMode.ts', 'tests/android-app.mjs', '.github/workflows/android.yml']
+    paths: ['android/**', 'capacitor.config.json', 'src/native.ts', 'src/appMode.ts', 'tests/android-app.mjs', 'tests/cdp.mjs', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
@@ -31,7 +31,6 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          npm i --no-save playwright-core@1.57.0
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
           IMG="system-images;android-36;google_apis;x86_64"
@@ -49,7 +48,7 @@ jobs:
           echo "booted"
           adb shell 'wm dismiss-keyguard; settings put system screen_off_timeout 1800000'
           sleep 15
-          PW_CORE="$PWD/node_modules/playwright-core/index.mjs" timeout 420 node tests/android-app.mjs
+          timeout 420 node tests/android-app.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: emulator-pictures, path: android-shots, if-no-files-found: ignore }

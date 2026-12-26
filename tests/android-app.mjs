@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
-const { _android } = await import(process.env.PW_CORE ?? '/opt/node-tools/node_modules/playwright-core/index.mjs')
+import { connect } from './cdp.mjs'
 const PKG = 'com.pokerbear.trainer', OUT = process.env.OUT ?? 'android-shots'
 mkdirSync(OUT, { recursive: true })
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 120000 })
@@ -20,16 +20,17 @@ const shot = n => writeFileSync(`${OUT}/${n}.png`, adb('exec-out', 'screencap', 
 const top = () => sh('dumpsys activity activities | grep -m1 topResumedActivity')
 const step = async (name, f) => { await f(); console.log(`ok  ${name}`) }
 
-const [device] = await _android.devices(); assert.ok(device, 'no device')
 adb('install', '-r', process.env.APK ?? 'android/app/build/outputs/apk/debug/app-debug.apk')
 sh(`pm clear ${PKG}; pm grant ${PKG} android.permission.POST_NOTIFICATIONS; logcat -c`)
 sh('cmd connectivity airplane-mode enable')
-const out = [], errors = []
+const pages = []
 const open = async () => {
   sh(`am start -W -n ${PKG}/.MainActivity`)
-  const v = await device.webView({ pkg: PKG }, { timeout: 60000 }), p = await v.page()
-  p.on('pageerror', e => errors.push(e.message)); p.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith('https://localhost/')) out.push(r.url()) })
-  await p.waitForFunction(() => document.querySelector('#root')?.childElementCount > 0 && window.__pbOk, null, { timeout: 60000 })
+  const pid = await until('the app process', () => { try { return sh(`pidof ${PKG}`) } catch { return '' } })
+  await until('the WebView', () => sh('cat /proc/net/unix').includes(`webview_devtools_remote_${pid}`))
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`)
+  const p = await connect('http://127.0.0.1:9333', u => u.startsWith('https://localhost')); pages.push(p)
+  await p.waitFor(() => document.querySelector('#root')?.childElementCount > 0 && window.__pbOk)
   return p
 }
 const seed = () => {
@@ -48,15 +49,15 @@ try {
     const v = await p.evaluate(() => ({ w: innerWidth * devicePixelRatio, h: innerHeight * devicePixelRatio }))
     assert.ok(Math.abs(v.w - w) < 4, `width ${v.w} of ${w}`); assert.ok(v.h < h - 60 && v.h > h * 0.85, `height ${v.h} of ${h}`)
   })
-  await p.evaluate(seed); await p.reload(); await p.waitForSelector('.tab-btn')
+  await p.evaluate(seed); await p.reload(); await wait(1500); await p.has('.friday-entry')
   await step('the main tabs', async () => { for (const [t, n] of [['מסלול', '2-path'], ['זירה', '3-arena'], ['שולחן', '4-table'], ['כלים', '5-tools']]) { await tab(p, t); await wait(1500); shot(n) } })
   await step('back: from the privacy page to the app', async () => {
-    await p.click('a[href="/privacy.html"]'); await p.waitForSelector('h1:has-text("מדיניות פרטיות")'); shot('6-privacy')
-    sh('input keyevent BACK'); await p.waitForSelector('.tab-btn')
+    await p.click('a[href="/privacy.html"]'); await p.waitFor(() => document.querySelector('h1')?.textContent === 'מדיניות פרטיות'); shot('6-privacy')
+    sh('input keyevent BACK'); await p.has('.tab-btn')
   })
   await step('back: from an inner screen one level up', async () => {
-    await tab(p, 'כלים'); await p.click('.tool-btn >> nth=0'); await until('inner screen', () => p.evaluate(() => !document.querySelector('a[href="/privacy.html"]')))
-    sh('input keyevent BACK'); await p.waitForSelector('a[href="/privacy.html"]')
+    await tab(p, 'כלים'); await p.click('.tool-btn'); await until('inner screen', () => p.evaluate(() => !document.querySelector('a[href="/privacy.html"]')))
+    sh('input keyevent BACK'); await p.has('a[href="/privacy.html"]')
   })
   await step('sharing text opens the Android sheet; closing it is a quiet cancel', async () => {
     await p.evaluate(() => { window.__s = 'open'; navigator.share({ text: 'בדיקה' }).then(() => { window.__s = 'done' }, e => { window.__s = e.name }) })
@@ -78,13 +79,14 @@ try {
     await tab(p, 'מסלול'); await wait(800); sh('input keyevent BACK'); await until('background', () => !top().includes(PKG)); assert.ok(sh(`pidof ${PKG}`), 'the app was closed')
   })
   await step('killed and opened again: progress is there, still in airplane mode', async () => {
-    await wait(1500); sh(`am force-stop ${PKG}`); p = await open(); await p.waitForSelector('.tab-btn')
+    await wait(1500); p.close(); sh(`am force-stop ${PKG}`); p = await open(); await p.has('.tab-btn')
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).xp), 620); await wait(1500); shot('9-again')
   })
-  assert.deepEqual(errors, [], 'page errors'); assert.deepEqual(out, [], 'requests that left the phone')
+  assert.deepEqual(pages.flatMap(x => x.errors), [], 'page errors')
+  assert.deepEqual(pages.flatMap(x => x.requests).filter(u => /^https?:/.test(u) && !u.startsWith('https://localhost/')), [], 'requests that left the phone')
   assert.ok(!sh('logcat -d -b crash').includes(PKG), 'a crash in the log')
   console.log('android-app: OK')
 } catch (e) {
   try { shot('failed'); writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d', '-t', '3000')) } catch { /* the device is gone */ }
   throw e
-} finally { try { sh('cmd connectivity airplane-mode disable') } catch { /* ignore */ } await device.close().catch(() => {}) }
+} finally { try { sh('cmd connectivity airplane-mode disable') } catch { /* ignore */ } for (const x of pages) x.close() }
