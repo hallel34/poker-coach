@@ -2227,6 +2227,12 @@ t('streak freeze: one is earned at 7, 14, … days in a row — once per milesto
   assert.equal(coins.sanitizeWallet(r.wallet).freezeAt, 14)
 })
 
+{ // awaited here: t() does not wait for an async test
+  const rem = await import('/tmp/pokertest/reminders.js'), had = 'window' in globalThis, old = globalThis.window, sent = []
+  globalThis.window = { Capacitor: { Plugins: { LocalNotifications: { cancel: async () => {}, schedule: async o => { sent.push(...o.notifications) } } } } }
+  try { await rem.scheduleReminder('19:30', () => false); await rem.scheduleRevenge('x', new Date(Date.now() + 1e6)) } finally { if (had) globalThis.window = old; else delete globalThis.window }
+  t('reminder in the Android app: never asks for exact alarms (that opens a system settings page)', () => { assert.equal(sent.length, 2); for (const n of sent) assert.equal(n.isExactNotification, false) })
+}
 t('reminder: the next hh:mm (today or tomorrow); a rotating line in the bear\'s voice, never guilt', async () => {
   const rem = await import('/tmp/pokertest/reminders.js')
   const now = new Date(2026, 11, 2, 19, 0)

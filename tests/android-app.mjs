@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { connect } from './cdp.mjs'
-const PKG = 'com.pokerbear.trainer', OUT = process.env.OUT ?? 'android-shots'
+const PKG = 'com.pokerbear.trainer', OUT = `android-shots/${process.env.MODE ?? 'one'}`
 mkdirSync(OUT, { recursive: true })
 const run = a => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 120000 })
 // the emulator's adb sometimes drops for a moment on a busy server: wait for it and try once more
@@ -85,9 +85,12 @@ try {
     sh('input keyevent BACK'); await until('back in the app', () => top().includes(PKG))
   })
   await step('the daily reminder is scheduled by Android, and removed', async () => {
-    const n = await p.evaluate(async () => { const L = window.Capacitor.Plugins.LocalNotifications; await L.schedule({ notifications: [{ id: 1, title: 'PokerBear', body: 'x', schedule: { on: { hour: 19, minute: 30 }, repeats: true } }] }); return (await L.getPending()).notifications.length })
-    assert.equal(n, 1); assert.ok(sh(`dumpsys alarm | grep -c ${PKG}`) !== '0', 'no alarm in Android')
-    assert.equal(await p.evaluate(async () => { const L = window.Capacitor.Plugins.LocalNotifications; await L.cancel({ notifications: [{ id: 1 }] }); return (await L.getPending()).notifications.length }), 0)
+    // through the app's own code: the setting is saved, the app starts again and schedules it
+    const set = async v => { await p.evaluate(x => { const k = 'poker-coach-prefs-v1'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), reminder: x })) }, v); await p.reload(); await wait(1500); await p.has('.friday-entry') }
+    const pending = () => p.evaluate(async () => (await window.Capacitor.Plugins.LocalNotifications.getPending()).notifications.length)
+    await set('19:30'); await until('the reminder', async () => (await pending()) === 1); await wait(2000)
+    assert.ok(top().includes(PKG), 'the reminder left the app: ' + top()); assert.notEqual(sh(`dumpsys alarm | grep -c ${PKG} || true`), '0', 'no alarm in Android')
+    await set(null); await until('no reminder', async () => (await pending()) === 0)
   })
   await step('back on a main tab: the app goes to the background, alive', async () => {
     await tab(p, 'מסלול'); await wait(800); sh('input keyevent BACK'); await until('background', () => !top().includes(PKG)); assert.ok(sh(`pidof ${PKG}`), 'the app was closed')

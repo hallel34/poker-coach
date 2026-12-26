@@ -27,6 +27,9 @@ function capacitor(): LocalNotif | null {
   const w = (typeof window !== 'undefined' ? window : {}) as { Capacitor?: { Plugins?: { LocalNotifications?: LocalNotif } } }
   return w.Capacitor?.Plugins?.LocalNotifications ?? null
 }
+// Android: an exact alarm needs a permission this app does not have, and asking for one throws the player into a
+// system settings page. A reminder a few minutes late is fine.
+const INEXACT = { isExactNotification: false }
 export async function askPermission(): Promise<boolean> {
   const cap = capacitor()
   if (cap) return (await cap.requestPermissions()).display === 'granted'
@@ -42,7 +45,7 @@ export async function scheduleReminder(time: string | null, doneToday: () => boo
     await cap.cancel({ notifications: [{ id: 1 }] }).catch(() => {})
     if (!time) return
     const [hour, minute] = time.split(':').map(Number)
-    await cap.schedule({ notifications: [{ id: 1, title: 'PokerBear', body: reminderLine(), schedule: { on: { hour, minute }, repeats: true } }] }).catch(() => {})
+    await cap.schedule({ notifications: [{ id: 1, title: 'PokerBear', body: reminderLine(), ...INEXACT, schedule: { on: { hour, minute }, repeats: true } }] }).catch(() => {})
     return
   }
   if (!time || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
@@ -61,7 +64,7 @@ export async function scheduleRevenge(body: string | null, at: Date | null): Pro
   const cap = capacitor()
   if (cap) {
     await cap.cancel({ notifications: [{ id: 2 }] }).catch(() => {})
-    if (body && at && at.getTime() > Date.now()) await cap.schedule({ notifications: [{ id: 2, title: 'PokerBear', body, schedule: { at } }] }).catch(() => {})
+    if (body && at && at.getTime() > Date.now()) await cap.schedule({ notifications: [{ id: 2, title: 'PokerBear', body, ...INEXACT, schedule: { at } }] }).catch(() => {})
     return
   }
   if (!body || !at || typeof Notification === 'undefined' || Notification.permission !== 'granted') return

@@ -50,12 +50,14 @@ jobs:
             done
             adb shell 'wm dismiss-keyguard; settings put system screen_off_timeout 1800000' || true
             for i in $(seq 1 20); do l=$(timeout 5 adb shell cat /proc/loadavg | cut -d. -f1); [ "${l:-99}" -lt 5 ] && break; sleep 8; done
-            timeout 420 node tests/android-app.mjs; r=$?
+            # these software drivers mix up the page's tiles when the GPU draws them: let the processor draw
+            [ -n "$CPU_RASTER" ] && adb shell 'echo "_ --disable-gpu-rasterization" > /data/local/tmp/webview-command-line'
+            MODE="$2$CPU_RASTER" timeout 420 node tests/android-app.mjs; r=$?
             kill -0 $EMU 2>/dev/null && echo "emulator still alive" || echo "THE EMULATOR CRASHED"
             timeout 10 adb emu kill > /dev/null 2>&1; sleep 4; kill -9 $EMU 2>/dev/null; adb kill-server; return $r
           }
           set +e
-          try -gpu swangle_indirect || try -gpu guest
+          CPU_RASTER=-cpu try -gpu swangle_indirect || CPU_RASTER=-cpu try -gpu swiftshader_indirect -feature -Vulkan || CPU_RASTER= try -gpu guest
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: emulator-pictures, path: android-shots, if-no-files-found: ignore }
