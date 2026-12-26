@@ -15,6 +15,7 @@ export interface ShareInput {
 }
 export interface ShareLines { tag: string; headline: string; detail: string; stats: string[] }
 
+import { webOrigin } from './appMode'
 import { BRAND, WORDMARK_D, WORDMARK_ACCENT_D, WORDMARK_BOX } from './brand'
 const APP_NAME = BRAND.name
 const days = (n: number) => (n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : `${n} ימים`)
@@ -138,7 +139,7 @@ export async function shareCardBlob(c: ShareInput): Promise<Blob> {
 export async function shareOrDownload(c: ShareInput): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const blob = await shareCardBlob(c)
   const file = new File([blob], `poker-coach-${c.kind}.png`, { type: 'image/png' })
-  const url = typeof location !== 'undefined' ? location.origin : ''
+  const url = webOrigin()
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
   if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
     try { await nav.share({ files: [file], text: shareMessage(c, url) }); return 'shared' } catch (e) {

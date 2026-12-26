@@ -9,6 +9,9 @@ import App from './App.tsx'
 import { ErrorBoundary } from './ErrorBoundary'
 import { installErrorLog, autoReload, bootStep, bootRendered } from './safeLoad'
 import { restoreIfEmpty } from './backup'
+import { IN_APP } from './appMode'
+
+if (IN_APP) void import('./native')
 
 installErrorLog()
 // A friend's invite link (?friend=CODE, League.tsx): kept on the device so it survives the email
@@ -49,7 +52,8 @@ restoreIfEmpty().then(put => { if (put.length) bootStep('storage-restored', put.
 // Round 10: sw.js is never taken from the HTTP cache (updateViaCache 'none'), the browser checks it
 // on every visit. Round 11: when a new worker takes over an open page (a deploy), the page reloads
 // through the ONE reload function (safeLoad.ts): at most once per build per tab.
-if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+// (Not in the store app: its files are inside it, and an old cached copy would hide an update.)
+if (!IN_APP && import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const hadController = !!navigator.serviceWorker.controller
   bootStep('sw', hadController ? 'controlled' : 'no worker yet')
   navigator.serviceWorker.addEventListener('controllerchange', () => {

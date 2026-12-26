@@ -1,6 +1,7 @@
 // "החבר'ה של ערב שישי" (2026-12-06): the Friday screen — the home-game ladder, the daily hand,
 // the Friday group (a link, no server) and head to head on one phone. Lazy chunk.
 // No money, no live table, no debt: chips are practice chips, the score is decision quality.
+import { IN_APP, webOrigin } from '../appMode'
 import { useEffect, useMemo, useState } from 'react'
 import './friday.css'
 import Table from '../Table'
@@ -31,7 +32,7 @@ const get = (k: string) => { try { return localStorage.getItem(k) } catch { retu
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } }
 const loadGroup = (): Group | null => { try { return JSON.parse(get(GROUP_KEY) ?? 'null') as Group | null } catch { return null } }
 const saveGroup = (g: Group) => set(GROUP_KEY, JSON.stringify(g))
-const appBase = () => (typeof location !== 'undefined' ? location.origin + location.pathname : '')
+const appBase = () => (typeof location !== 'undefined' ? webOrigin() + location.pathname : '')
 const DAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const SESSION_START = Date.now()
 let breakShown = false
@@ -382,9 +383,11 @@ export default function Friday({ onExitMatch }: { onExitMatch?: () => void } = {
         <button className="tool-btn fr-tile" onClick={() => setSub({ k: 'daily' })}>
           <span className="tool-text"><span className="tool-title">יד אחת ביום<Sep /></span>{' '}<span className="tool-sub">{playedToday ? 'שיחקת היום. התוצאה והכלל מחכים.' : 'אותה יד לכולם, ניסיון אחד'}</span></span>
         </button>
-        {' '}<button className="tool-btn fr-tile" onClick={() => setSub({ k: 'group' })}>
+        {/* Not in the store app yet: a friend's link opens in the browser, so the table in the app would never update.
+            It needs Android App Links, and those need the signing key's fingerprint from Play Console. */}
+        {' '}{!IN_APP && <button className="tool-btn fr-tile" onClick={() => setSub({ k: 'group' })}>
           <span className="tool-text"><span className="tool-title">{group ? `קבוצה ${group.code}` : 'קבוצת ערב שישי'}<Sep /></span>{' '}<span className="tool-sub">{place ? `מקום ${place.place} מתוך ${place.of} השבוע` : group ? 'הטבלה השבועית' : 'קוד, קישור לוואטסאפ וטבלה שבועית'}</span></span>
-        </button>
+        </button>}
         {' '}<button className="tool-btn fr-tile" onClick={() => setSub({ k: 'h2h' })}>
           <span className="tool-text"><span className="tool-title">ראש בראש<Sep /></span>{' '}<span className="tool-sub">שניים על טלפון אחד, אותה יד</span></span>
         </button>

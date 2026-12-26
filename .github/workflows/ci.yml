@@ -39,5 +39,10 @@ jobs:
       - run: node tests/smoke-league.mjs
       - run: node tests/smoke-arena.mjs
       - run: node tests/smoke-pro.mjs
+      - name: The store app (web part, texts, pictures)
+        run: |
+          npm run build:app
+          node tests/smoke-app.mjs
+          node scripts/store-check.mjs --draft
       - name: e2e suites (persona-new, persona-regular, persistence, invariants, text-scan, no-crash)
         run: npm run e2e

@@ -1,5 +1,7 @@
 # Architecture — מאמן הפוקר
 
+> **26.12.2026, store app:** the same code is also an Android app. `npm run build:app` builds with `--mode app` into `dist-app/` (`IN_APP` in `src/appMode.ts` is fixed at build time) and copies it into `android/` (Capacitor 8). `src/native.ts` holds everything native. No accounts, no friends' group and no analytics in that build. Release steps: `docs/store/release.md`.
+
 Vite + React 19 + TypeScript, no backend. Hebrew RTL. Deployed as static files (`dist/`).
 Pure logic lives in `.ts` modules (unit-tested in Node via `tests/compile-tests.mjs` →
 `tests/run-tests.mjs`); `.tsx` files render. Browser smokes (Playwright) live in `tests/smoke-*.mjs`.

@@ -4,3 +4,7 @@ tools/cast/out/
 tools/cast/__pycache__/
 tools/cast/base/
 tools/cast/v/
+dist-app
+*.jks
+*.keystore
+android-shots

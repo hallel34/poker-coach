@@ -1,0 +1,90 @@
+// The real Android app on an emulator (Android 16). Needs a running device in adb and the debug APK.
+// CI: .github/workflows/android.yml. Pictures go to $OUT (default android-shots/).
+//  - it starts, with no network at all, and draws between the system bars
+//  - the back button goes one level up; on a main tab it leaves the app running in the background
+//  - progress is still there after the app was killed
+//  - sharing opens Android's own sheet, with text and with a picture; closing it is not an error
+//  - the daily reminder is really scheduled by Android, and "off" removes it
+//  - no crash, no page error, no request that leaves the phone
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+const { _android } = await import(process.env.PW_CORE ?? '/opt/node-tools/node_modules/playwright-core/index.mjs')
+const PKG = 'com.pokerbear.trainer', OUT = process.env.OUT ?? 'android-shots'
+mkdirSync(OUT, { recursive: true })
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28 })
+const sh = c => adb('shell', c).toString().trim()
+const wait = ms => new Promise(r => setTimeout(r, ms))
+const until = async (what, f, ms = 40000) => { const t = Date.now(); for (;;) { const x = await f(); if (x) return x; if (Date.now() - t > ms) throw new Error(`timeout: ${what}`); await wait(400) } }
+const shot = n => writeFileSync(`${OUT}/${n}.png`, adb('exec-out', 'screencap', '-p'))
+const top = () => sh('dumpsys activity activities | grep -m1 topResumedActivity')
+const step = async (name, f) => { await f(); console.log(`ok  ${name}`) }
+
+const [device] = await _android.devices(); assert.ok(device, 'no device')
+adb('install', '-r', process.env.APK ?? 'android/app/build/outputs/apk/debug/app-debug.apk')
+sh(`pm clear ${PKG}; pm grant ${PKG} android.permission.POST_NOTIFICATIONS; logcat -c`)
+sh('cmd connectivity airplane-mode enable')
+const out = [], errors = []
+const open = async () => {
+  sh(`am start -W -n ${PKG}/.MainActivity`)
+  const v = await device.webView({ pkg: PKG }, { timeout: 60000 }), p = await v.page()
+  p.on('pageerror', e => errors.push(e.message)); p.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith('https://localhost/')) out.push(r.url()) })
+  await p.waitForFunction(() => document.querySelector('#root')?.childElementCount > 0 && window.__pbOk, null, { timeout: 60000 })
+  return p
+}
+const seed = () => {
+  const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const put = (n, v) => localStorage.setItem(n, typeof v === 'string' ? v : JSON.stringify(v))
+  put('poker-coach-intro-v1', 'seen'); put('poker-coach-settings-v1', { stakes: 's100', dismissedSetup: true })
+  put('poker-coach-prefs-v1', { level: 'some', autoSpeak: false, termsSeen: {}, showOdds: true, dailyGoal: 'regular' })
+  put('poker-coach-game-v1', { xp: 620, hearts: 5, heartsDay: t, doneNodes: ['select-1'], lessonDays: [t], reinforce: {} })
+}
+const tab = (p, t) => p.evaluate(x => [...document.querySelectorAll('.tab-btn')].find(b => b.textContent.includes(x)).click(), t)
+let p
+try {
+  await step('first start in airplane mode', async () => { p = await open(); await wait(2500); shot('1-first-start') })
+  await step('the page is between the system bars', async () => {
+    const [w, h] = sh('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number)
+    const v = await p.evaluate(() => ({ w: innerWidth * devicePixelRatio, h: innerHeight * devicePixelRatio }))
+    assert.ok(Math.abs(v.w - w) < 4, `width ${v.w} of ${w}`); assert.ok(v.h < h - 60 && v.h > h * 0.85, `height ${v.h} of ${h}`)
+  })
+  await p.evaluate(seed); await p.reload(); await p.waitForSelector('.tab-btn')
+  await step('the main tabs', async () => { for (const [t, n] of [['מסלול', '2-path'], ['זירה', '3-arena'], ['שולחן', '4-table'], ['כלים', '5-tools']]) { await tab(p, t); await wait(1500); shot(n) } })
+  await step('back: from the privacy page to the app', async () => {
+    await p.click('a[href="/privacy.html"]'); await p.waitForSelector('h1:has-text("מדיניות פרטיות")'); shot('6-privacy')
+    sh('input keyevent BACK'); await p.waitForSelector('.tab-btn')
+  })
+  await step('back: from an inner screen one level up', async () => {
+    await tab(p, 'כלים'); await p.click('.tool-btn >> nth=0'); await until('inner screen', () => p.evaluate(() => !document.querySelector('a[href="/privacy.html"]')))
+    sh('input keyevent BACK'); await p.waitForSelector('a[href="/privacy.html"]')
+  })
+  await step('sharing text opens the Android sheet; closing it is a quiet cancel', async () => {
+    await p.evaluate(() => { window.__s = 'open'; navigator.share({ text: 'בדיקה' }).then(() => { window.__s = 'done' }, e => { window.__s = e.name }) })
+    await until('share sheet', () => /chooser|resolver|intentresolver/i.test(top())); await wait(1500); shot('7-share')
+    sh('input keyevent BACK'); await until('back in the app', () => top().includes(PKG))
+    assert.equal(await until('an answer', () => p.evaluate(() => window.__s !== 'open' && window.__s)), 'AbortError')
+  })
+  await step('sharing a picture opens the Android sheet', async () => {
+    await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').fillRect(0, 0, 64, 64); const b = await new Promise(r => c.toBlob(r)); window.__s = 'open'; navigator.share({ text: 'בדיקה', files: [new File([b], 'card.png', { type: 'image/png' })] }).then(() => { window.__s = 'done' }, e => { window.__s = `${e.name}: ${e.message}` }) })
+    await until('share sheet', async () => { const s = await p.evaluate(() => window.__s).catch(() => 'open'); if (s !== 'open') throw new Error(s); return /chooser|resolver|intentresolver/i.test(top()) }); await wait(1500); shot('8-share-picture')
+    sh('input keyevent BACK'); await until('back in the app', () => top().includes(PKG))
+  })
+  await step('the daily reminder is scheduled by Android, and removed', async () => {
+    const n = await p.evaluate(async () => { const L = window.Capacitor.Plugins.LocalNotifications; await L.schedule({ notifications: [{ id: 1, title: 'PokerBear', body: 'x', schedule: { on: { hour: 19, minute: 30 }, repeats: true } }] }); return (await L.getPending()).notifications.length })
+    assert.equal(n, 1); assert.ok(sh(`dumpsys alarm | grep -c ${PKG}`) !== '0', 'no alarm in Android')
+    assert.equal(await p.evaluate(async () => { const L = window.Capacitor.Plugins.LocalNotifications; await L.cancel({ notifications: [{ id: 1 }] }); return (await L.getPending()).notifications.length }), 0)
+  })
+  await step('back on a main tab: the app goes to the background, alive', async () => {
+    await tab(p, 'מסלול'); await wait(800); sh('input keyevent BACK'); await until('background', () => !top().includes(PKG)); assert.ok(sh(`pidof ${PKG}`), 'the app was closed')
+  })
+  await step('killed and opened again: progress is there, still in airplane mode', async () => {
+    await wait(1500); sh(`am force-stop ${PKG}`); p = await open(); await p.waitForSelector('.tab-btn')
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).xp), 620); await wait(1500); shot('9-again')
+  })
+  assert.deepEqual(errors, [], 'page errors'); assert.deepEqual(out, [], 'requests that left the phone')
+  assert.ok(!sh('logcat -d -b crash').includes(PKG), 'a crash in the log')
+  console.log('android-app: OK')
+} catch (e) {
+  try { shot('failed'); writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d', '-t', '3000')) } catch { /* the device is gone */ }
+  throw e
+} finally { try { sh('cmd connectivity airplane-mode disable') } catch { /* ignore */ } await device.close().catch(() => {}) }

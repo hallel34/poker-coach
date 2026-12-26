@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PokerBear</string>
+    <string name="title_activity_main">PokerBear</string>
+    <string name="package_name">com.pokerbear.trainer</string>
+    <string name="custom_url_scheme">com.pokerbear.trainer</string>
+</resources>

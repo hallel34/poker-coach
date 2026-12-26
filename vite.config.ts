@@ -31,10 +31,11 @@ function swBuildId(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), swBuildId()],
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __IN_APP__: JSON.stringify(mode === 'app') }, // mode app: the store app (npm run build:app)
   build: {
+    outDir: mode === 'app' ? 'dist-app' : 'dist',
     rollupOptions: {
       output: {
         minifyInternalExports: false,
@@ -44,4 +45,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

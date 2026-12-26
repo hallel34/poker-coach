@@ -6,7 +6,13 @@ export const S = {
   tools: {
     nashTitle: 'מנהלים את ערב המשחק?',
     nashSub: 'PokerNash סופר צ׳יפים ומחשב התחשבנות מדויקת',
+    privacy: 'מדיניות פרטיות',
     opensOutside: '(נפתח בכרטיסייה חדשה)',
+  },
+  // the store app has no friends' group (src/friday/Friday.tsx says why)
+  fridayInApp: {
+    open: "שישה חבר'ה, יד יומית וראש בראש",
+    locked: 'ראש בראש ויד יומית · נפתח אחרי השיעור הראשון',
   },
   onboarding: {
     waitNote: 'שאר הכרטיסים (משימות, אתגר השבוע והמסלול) נפתחים אחרי שתי השאלות.',

@@ -1,0 +1,12 @@
+{
+  "appId": "com.pokerbear.trainer",
+  "appName": "PokerBear",
+  "webDir": "dist-app",
+  "backgroundColor": "#073B2E",
+  "loggingBehavior": "debug", "zoomEnabled": false,
+  "android": { "minWebViewVersion": 111 },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable", "style": "DARK" },
+    "LocalNotifications": { "smallIcon": "ic_stat_pokerbear", "iconColor": "#D9AD55" }
+  }
+}

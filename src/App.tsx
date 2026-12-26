@@ -1,3 +1,4 @@
+import { IN_APP } from './appMode'
 import { Sep } from './Stat'
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -719,13 +720,15 @@ function ToolsPage({ onTool }: { onTool: (v: ToolView) => void }) {
           </button>
         ))}
         {/* brief task 6: the owner's companion app for running the home game (chip count + settle-up). Opens outside the app. */}
-        <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
+        {/* Not in the store app: it settles real money between friends, and the store app is about play money only. */}
+        {!IN_APP && <a className="tool-btn tool-ext" href="https://pokernash.surge.sh" target="_blank" rel="noopener noreferrer">
           <span className="tool-ic"><IconCards /></span>
           {' '}<span className="tool-text"><span className="tool-title">{S.tools.nashTitle}<Sep after={S.tools.nashTitle} /></span>{' '}<span className="tool-sub">{S.tools.nashSub}{' '}<span className="sr-only">{S.tools.opensOutside}</span></span></span>
           {' '}<span className="tool-ext-tag" aria-hidden="true"><IconExternal /></span>
-        </a>
+        </a>}
       </div>
       {' '}<div className="foot">{money('האימון הוא על כסף דמיוני. במשחק האמיתי: תקציב מקסימום 3 כניסות (₪150), הוחלט מראש — ואין הבטחה לרווח, רק פחות טעויות.')}</div>
+      {IN_APP && <>{' '}<p className="foot"><a href="/privacy.html">{S.tools.privacy}</a></p></>}
     </div>
   )
 }
@@ -1241,14 +1244,14 @@ function PokioApp() {
           <FridayBanner onOpen={() => setView({ kind: 'friday' })} />
           <button className="tool-btn friday-entry" onClick={() => setView({ kind: 'friday' })}>
             <span className="tool-ic"><IconCards /></span>
-            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep t=". " /></span>{' '}<span className="tool-sub">שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים</span></span>
+            {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep t=". " /></span>{' '}<span className="tool-sub">{IN_APP ? S.fridayInApp.open : "שישה חבר'ה, יד יומית, ראש בראש וקבוצה עם החברים"}</span></span>
             {' '}<IconChevron size={18} className="node-chev" />
           </button>
         </Suspense>
       ) : (
         <button className="tool-btn friday-entry locked" disabled aria-disabled="true">
           <span className="tool-ic"><IconLock size={20} /></span>
-          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep t=". " /></span>{' '}<span className="tool-sub">ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון</span></span>
+          {' '}<span className="tool-text"><span className="tool-title">החבר'ה של ערב שישי<Sep t=". " /></span>{' '}<span className="tool-sub">{IN_APP ? S.fridayInApp.locked : 'ראש בראש, יד יומית וקבוצה עם החברים · נפתח אחרי השיעור הראשון'}</span></span>
         </button>
       ))}
       {' '}{view.kind === 'friday' && <Suspense fallback={<ScreenLoading />}><Friday /></Suspense>}
