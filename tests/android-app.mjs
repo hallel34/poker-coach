@@ -22,7 +22,9 @@ const step = async (name, f) => { await f(); console.log(`ok  ${name}`) }
 
 adb('install', '-r', process.env.APK ?? 'android/app/build/outputs/apk/debug/app-debug.apk')
 sh(`pm clear ${PKG}; pm grant ${PKG} android.permission.POST_NOTIFICATIONS; logcat -c`)
-sh('cmd connectivity airplane-mode enable')
+// no network for this app (airplane mode would cut adb too)
+sh(`cmd connectivity set-chain3-enabled true; cmd connectivity set-package-networking-enabled false ${PKG}`)
+assert.match(sh(`cmd connectivity get-package-networking-enabled ${PKG}`), /deny/, 'the network block did not take')
 const pages = []
 const open = async () => {
   sh(`am start -W -n ${PKG}/.MainActivity`)
@@ -43,7 +45,7 @@ const seed = () => {
 const tab = (p, t) => p.evaluate(x => [...document.querySelectorAll('.tab-btn')].find(b => b.textContent.includes(x)).click(), t)
 let p
 try {
-  await step('first start in airplane mode', async () => { p = await open(); await wait(2500); shot('1-first-start') })
+  await step('first start with no network', async () => { p = await open(); await wait(2500); shot('1-first-start') })
   await step('the page is between the system bars', async () => {
     const [w, h] = sh('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number)
     const v = await p.evaluate(() => ({ w: innerWidth * devicePixelRatio, h: innerHeight * devicePixelRatio }))
@@ -78,7 +80,7 @@ try {
   await step('back on a main tab: the app goes to the background, alive', async () => {
     await tab(p, 'מסלול'); await wait(800); sh('input keyevent BACK'); await until('background', () => !top().includes(PKG)); assert.ok(sh(`pidof ${PKG}`), 'the app was closed')
   })
-  await step('killed and opened again: progress is there, still in airplane mode', async () => {
+  await step('killed and opened again: progress is there, still with no network', async () => {
     await wait(1500); p.close(); sh(`am force-stop ${PKG}`); p = await open(); await p.has('.tab-btn')
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('poker-coach-game-v1')).xp), 620); await wait(1500); shot('9-again')
   })
@@ -89,4 +91,4 @@ try {
 } catch (e) {
   try { shot('failed'); writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d', '-t', '3000')) } catch { /* the device is gone */ }
   throw e
-} finally { try { sh('cmd connectivity airplane-mode disable') } catch { /* ignore */ } for (const x of pages) x.close() }
+} finally { for (const x of pages) x.close() }
