@@ -465,3 +465,10 @@ Audit first (`docs/audit-2026-12-22.md`), then the three gaps it found: no hand 
 - **First load** went down (247.1 KB): the leak texts moved to `src/leaks.ts`, so the coach is loaded with the table.
 - Tests: 9 new unit tests. The two seeded browser tests look for a side pot by paying before the flop and going all-in after it: the
   opponents no longer pay an all-in with anything, so side pots are rarer. The assertions are the same.
+
+## Store app (2026-12-26, branch `feat/store`)
+- Hallel asked to prepare the app for the store. Android app with Capacitor 8 (`android/`), target API 36.
+- `npm run build:app` builds a version with nothing online: no account, no weekly league, no friends' group, no PokerNash link, no analytics.
+  Why: the email sign-in link does not lead back into the app, a friend's group link opens in the browser, and PokerNash settles real money.
+- Privacy page (`public/privacy.html`, contact address missing), Hebrew listing, 8 pictures, feature graphic, icon, release guide in `docs/store/`.
+- New checks: `tests/smoke-app.mjs`, `scripts/store-check.mjs`, `tests/android-app.mjs` (emulator, GitHub Actions `android`).

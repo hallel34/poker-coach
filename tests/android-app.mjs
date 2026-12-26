@@ -19,8 +19,18 @@ const sh = c => adb('shell', c).toString().trim()
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const until = async (what, f, ms = 40000) => { const t = Date.now(); for (;;) { const x = await f(); if (x) return x; if (Date.now() - t > ms) throw new Error(`timeout: ${what}`); await wait(400) } }
 const shot = n => writeFileSync(`${OUT}/${n}.png`, adb('exec-out', 'screencap', '-p'))
-const top = () => sh('dumpsys activity activities | grep -m1 topResumedActivity')
-const step = async (name, f) => { await f(); console.log(`ok  ${name}`) }
+const top = () => sh('dumpsys activity activities | grep -m1 topResumedActivity || true') // empty for a moment while screens change
+// one run tells about every step, not only the first that fails
+const failed = []
+const step = async (name, f) => { try { await f(); console.log(`ok  ${name}`) } catch (e) { failed.push(name); console.log(`FAILED  ${name}: ${e.message}`); try { shot(`failed-${failed.length}`) } catch { /* the device is gone */ } if (!p) throw e } }
+// software graphics draw seconds after the page is ready: wait for frames, then until the picture is a new one
+let last = null
+const fresh = async (pg, n) => {
+  await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const end = Date.now() + 20000
+  await wait(4000)
+  for (;;) { await wait(3000); const b = adb('exec-out', 'screencap', '-p'); if (!last || !b.equals(last)) { last = b; writeFileSync(`${OUT}/${n}.png`, b); return } if (Date.now() > end) throw new Error(`the screen did not change: ${n}`) }
+}
 
 adb('install', '-r', process.env.APK ?? 'android/app/build/outputs/apk/debug/app-debug.apk')
 sh(`pm clear ${PKG}; pm grant ${PKG} android.permission.POST_NOTIFICATIONS; logcat -c`)
@@ -28,6 +38,7 @@ sh(`pm clear ${PKG}; pm grant ${PKG} android.permission.POST_NOTIFICATIONS; logc
 sh(`cmd connectivity set-chain3-enabled true; cmd connectivity set-package-networking-enabled false ${PKG}`)
 assert.match(sh(`cmd connectivity get-package-networking-enabled ${PKG}`), /deny/, 'the network block did not take')
 const pages = []
+let p
 const open = async () => {
   sh(`am start -W -n ${PKG}/.MainActivity`)
   const pid = await until('the app process', () => { try { return sh(`pidof ${PKG}`) } catch { return '' } })
@@ -45,7 +56,6 @@ const seed = () => {
   put('poker-coach-game-v1', { xp: 620, hearts: 5, heartsDay: t, doneNodes: ['select-1'], lessonDays: [t], reinforce: {} })
 }
 const tab = (p, t) => p.evaluate(x => [...document.querySelectorAll('.tab-btn')].find(b => b.textContent.includes(x)).click(), t)
-let p
 try {
   await step('first start with no network', async () => { p = await open(); await wait(2500); shot('1-first-start') })
   await step('the page is between the system bars', async () => {
@@ -54,7 +64,7 @@ try {
     assert.ok(Math.abs(v.w - w) < 4, `width ${v.w} of ${w}`); assert.ok(v.h < h - 60 && v.h > h * 0.85, `height ${v.h} of ${h}`)
   })
   await p.evaluate(seed); await p.reload(); await wait(1500); await p.has('.friday-entry')
-  await step('the main tabs', async () => { for (const [t, n, sel] of [['מסלול', '2-path', '.friday-entry'], ['זירה', '3-arena', '.ar-hero'], ['שולחן', '4-table', '.pro-entry'], ['כלים', '5-tools', 'a[href="/privacy.html"]']]) { await tab(p, t); await p.has(sel); await wait(1200); shot(n) } })
+  await step('the main tabs', async () => { for (const [t, n, sel] of [['מסלול', '2-path', '.friday-entry'], ['זירה', '3-arena', '.ar-hero'], ['שולחן', '4-table', '.pro-entry'], ['כלים', '5-tools', 'a[href="/privacy.html"]']]) { await tab(p, t); await p.has(sel); await fresh(p, n) } })
   await step('back: from the privacy page to the app', async () => {
     await p.click('a[href="/privacy.html"]'); await p.waitFor(() => document.querySelector('h1')?.textContent === 'מדיניות פרטיות'); shot('6-privacy')
     sh('input keyevent BACK'); await p.has('.tab-btn')
@@ -89,6 +99,7 @@ try {
   assert.deepEqual(pages.flatMap(x => x.errors), [], 'page errors')
   assert.deepEqual(pages.flatMap(x => x.requests).filter(u => /^https?:/.test(u) && !u.startsWith('https://localhost/')), [], 'requests that left the phone')
   assert.ok(!sh('logcat -d -b crash').includes(PKG), 'a crash in the log')
+  assert.deepEqual(failed, [], 'failed steps')
   console.log('android-app: OK')
 } catch (e) {
   try { shot('failed'); writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d', '-t', '3000')) } catch { /* the device is gone */ }
