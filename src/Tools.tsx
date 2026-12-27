@@ -20,6 +20,7 @@ import { drawGenerated, freshVariant, GEN_TEMPLATES, quizDisplay } from './quizg
 import { CardView } from './App'
 import type { Progress } from './App'
 import { MarkText, IconCheck } from './Icons'
+import { StartingHand } from './Numbers'
 
 // Shuffle question order AND option order, so a retry is never from memory.
 function prepare(qs: QuizQ[]): QuizQ[] {
@@ -188,6 +189,7 @@ function FlopDrill({ onDone }: { onDone: (score: number, total: number) => void 
 // ---------- ranges page ----------
 export function RangesPage() {
   const [pos, setPos] = useState<Position>('btn')
+  const [picked, setPicked] = useState('AKs')
   const ranks = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]
   return (
     <div>
@@ -205,7 +207,7 @@ export function RangesPage() {
         {' '}<span role="listitem"><i className="lg-out" aria-hidden="true" />מקפלים</span>
         {' '}<span role="listitem"><i className="lg-pair" aria-hidden="true" />זוג (מסגרת זהובה)</span>
       </div>
-      {' '}<div className="grid13" role="list" aria-label="טבלת הידיים">
+      {' '}<div className="grid13" role="group" aria-label="טבלת הידיים">
         {ranks.map(r1 => ranks.map(r2 => {
           const cls = r1 === r2
             ? RANK_CHARS[r1 - 2] + RANK_CHARS[r2 - 2]
@@ -213,9 +215,10 @@ export function RangesPage() {
               ? RANK_CHARS[r1 - 2] + RANK_CHARS[r2 - 2] + 's'
               : RANK_CHARS[r2 - 2] + RANK_CHARS[r1 - 2] + 'o'
           const inn = inOpenRange(cls, pos)
-          return <div key={cls} role="listitem" aria-label={`${classDisplay(cls)}: ${inn ? 'פותחים' : 'מקפלים'}`} className={`cell${inn ? ' in' : ''}${r1 === r2 ? ' pair' : ''}`}>{classDisplay(cls)}</div>
+          return <button type="button" key={cls} aria-pressed={picked === cls} onClick={() => setPicked(cls)} aria-label={`${classDisplay(cls)}: ${inn ? 'פותחים' : 'מקפלים'}`} className={`cell${inn ? ' in' : ''}${r1 === r2 ? ' pair' : ''}${picked === cls ? ' sel' : ''}`}>{classDisplay(cls)}</button>
         }))}
       </div>
+      {' '}<StartingHand cls={picked} />
       {' '}<div className="lesson" style={{ marginTop: 14 }}>
         <h3>ואם אתה הביג בליינד?</h3>
         {' '}<p>{money("כבר שמת 10 צ׳יפים (₪1), אז אתה לא \"פותח\" — אתה מגן. אם כולם רק השלימו ל־10 צ׳יפים (₪1): עם יד חלשה פשוט עושים צ׳ק (דילוג) ורואים פלופ בחינם; עם יד חזקה באמת (זוג גבוה, אס־מלך וכדומה) מעלים ל־30 צ׳יפים (₪3). אם מישהו העלה ל־30 צ׳יפים (₪3): משלמים רק עם ידיים טובות באמת, כי להשלים עולה לך עוד 20 צ׳יפים (₪2) — יד בינונית לא שווה את זה.")}</p>

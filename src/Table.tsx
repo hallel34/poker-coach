@@ -33,6 +33,7 @@ import { entriesLine, botBaseName, newHand, totalPot, applyAction, minRaiseTo, b
 import { Sep } from './Stat'
 import { CardView } from './PlayCard'
 import { Dialog } from './Dialog'
+import { RANGE_DEALS, priceAt, raiserHas, raiserSeat, randomDeals } from './numbers'
 import './table-wide.css'
 import type { HandRec, Mark } from './pro/record'
 import { recordHand } from './pro/record'
@@ -82,6 +83,7 @@ function HeroStacks({ chips }: { chips: number }) {
 // Round 13 (item 8): they are paid in the app's one chips note, together with whatever lands with
 // them ("+35 צ׳יפים לחנות · 5 על תרגול · 30 על הישג") — App.tsx, payChips.
 
+const NumbersSheet = lazy(() => lazyRetry(() => import('./Numbers'), 'Numbers'))
 const HandReview = lazy(() => lazyRetry(() => import('./pro/HandReview'), 'HandReview'))
 
 setBotNames(botNamesFor(playerNames(), altNamesOn()))
@@ -140,6 +142,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
   // once asked in a hand, the coach line follows every street of that hand (user test 2026-12-01)
   const [hintHand, setHintHand] = useState<number | null>(null)
   const rangeCache = useRef<{ key: string; pct: number | null }>({ key: '', pct: null })
+  const [numbersOpen, setNumbersOpen] = useState(false) // "המספרים והחישוב"
   const [whyOpen, setWhyOpen] = useState(false) // Phase 3: the "למה?" drawer at the table
   const [seated, setSeated] = useState(false)
   // display only: each seat's chips before this hand's blinds, to light up the winner(s)
@@ -336,16 +339,18 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
   const heroPos = seatPos(h, 0)
   const oppsIn = h.seats.filter(x => !x.isHero && !x.folded).length
   const winKey = `${h.handNo}|${h.board.length}|${oppsIn}|${hero.folded}`
-  if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn, h.board.length === 0 ? 5000 : 2000) : null }
+  if (winCache.current.key !== winKey) winCache.current = { key: winKey, pct: hero.hole && !hero.folded ? winVsRandom(hero.hole, h.board, oppsIn, randomDeals(h.board.length)) : null }
   const winPct = winCache.current.pct
   // table phone round (item 4): facing a raise before the flop, the chance is against the RAISER'S range
   // (his opening range from his seat; a re-raise is a tight range), not against random hands — "30% מול 3
   // ידיים אקראיות" next to "צריך לנצח 19%" while the coach said fold read as a contradiction
-  const raiser = h.street === 'preflop' && toCall > 0 && h.pfr !== undefined && h.pfr !== 0 && !h.seats[h.pfr].folded ? h.pfr : null
+  const raiser = raiserSeat(h as HSB)
   const rangeKey = `${h.handNo}|${raiser}|${h.raises}|${hero.folded}`
-  if (rangeCache.current.key !== rangeKey) rangeCache.current = { key: rangeKey, pct: raiser !== null && hero.hole && !hero.folded ? equityVsRange(hero.hole, cls => (h.raises >= 2 ? /^(AA|KK|QQ|JJ|TT|AK[so]|AQs)$/.test(cls) : inOpenRange(cls, seatPos(h, raiser))), 1200) : null }
+  if (rangeCache.current.key !== rangeKey) rangeCache.current = { key: rangeKey, pct: raiser !== null && hero.hole && !hero.folded ? equityVsRange(hero.hole, raiserHas(h as HSB, raiser), RANGE_DEALS) : null }
   const vsRange = rangeCache.current.pct
-  const needPct = toCall > 0 ? Math.round((100 * callAmt) / (pot + callAmt)) : null
+  // 2026-12-27: all-in for less than the bet, only a part of the pot can be won (it said 16% where 47% is right)
+  const priced = priceAt(h as HSB)
+  const needPct = toCall > 0 ? Math.round((100 * callAmt) / (priced.pot + callAmt)) : null
   const behind = h.seats.filter((x, i) => i !== 0 && !x.folded && !x.allin && !x.acted).length
   if (handStart.current.hand !== h.handNo) handStart.current = { hand: h.handNo, stacks: h.seats.map(x => x.stack + x.cRound) }
 
@@ -776,7 +781,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
                   : winPct !== null && <span className="ot-pct" title="מול ידיים מקריות של מי שעוד ביד — בלי להציץ בקלפים שלהם"><b>{winPct}%</b> לנצח{heroTurn && needPct !== null && <> · צריך <b>{needPct}%</b></>}{' '}<small className="ot-vs">{oppsIn === 1 ? '(מול יד אקראית)' : `(מול ${oppsIn} ידיים אקראיות · ממוצע לשחקן ${Math.round(100 / (oppsIn + 1))}%)`}</small></span>}
               </div>
             )}
-            {heroTurn && !cup && !(hint && hint.sig === hintSig) && <>{' '}<button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button></>}
+            {heroTurn && <>{' '}<div className="gt-coachbtns">{!(hint && hint.sig === hintSig) && <><button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>{' '}</>}<button type="button" className="hint-btn nums-btn" onClick={() => setNumbersOpen(true)} aria-haspopup="dialog">{S.pro.numbers}</button></div></>}
             {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b><WithCodes text={money(hint.action)} /></b> — <WithCodes text={money(hint.why)} />{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <><Sep t=" " />{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
             {!heroTurn && h.coach && <>{' '}<button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button></>}
           </section>
@@ -795,7 +800,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
 
       <div className="gt-dock">
         {heroTurn && hero.hole && sizing === null && (() => {
-          const odds = tableOdds(hero.hole, h.board, toCall > 0 ? callAmt : undefined, pot)
+          const odds = tableOdds(hero.hole, h.board, toCall > 0 ? callAmt : undefined, priced.pot)
           const made = madeHandLine(hero.hole, h.board) // round 12 (item 3): a made hand is not a draw
           const pair = made ? null : ownPairWithBoard(hero.hole, h.board)
           const toEnd = pair ? pairToEnd(hero.hole, h.board) : null
@@ -864,10 +869,15 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
           <Suspense fallback={<div className="pro-working" role="status" aria-label={S.pro.analyse}><i aria-hidden="true" /></div>}><HandReview rec={findHand(rec.id) ?? rec} /></Suspense>
         </Dialog>
       )}
+      {numbersOpen && heroTurn && !cup && hero.hole && (
+        <Dialog className="pro-sheet" labelledBy="nums-h" onClose={() => setNumbersOpen(false)}>
+          <Suspense fallback={null}><NumbersSheet h={h as HSB} chance={vsRange !== null && raiser !== null ? { pct: vsRange, deals: RANGE_DEALS, vs: 'raiser', name: h.seats[raiser].name, opps: oppsIn } : winPct !== null ? { pct: winPct, deals: randomDeals(h.board.length), vs: 'random', opps: oppsIn } : undefined} /></Suspense>
+        </Dialog>
+      )}
       {whyOpen && heroTurn && (() => {
         // the numbers of this decision: the seat, the pot odds (% and ratio) and the SPR, then the coach's reason
         const eff = Math.min(hero.stack, Math.max(0, ...h.seats.filter(x => !x.isHero && !x.folded).map(x => x.stack)))
-        const lines = whyLines(whyFacts({ pos: heroPos, pot, call: toCall, stack: eff }))
+        const lines = whyLines(whyFacts({ pos: heroPos, pot, call: toCall, stack: eff, price: priced }))
         const adv = coachAdvice(decisionInput())
         const sentences = adv.why.split(/(?<=[.!?])\s+/).filter(Boolean).slice(0, 3)
         return (

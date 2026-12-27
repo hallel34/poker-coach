@@ -3952,4 +3952,82 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---- "המספרים והחישוב" (2026-12-27): every number is right, and its worked sum gives the number shown ----
+{
+  const N = await import('/tmp/pokertest/numbers.js'), E = await import('/tmp/pokertest/tableEngine.js'), Q = await import('/tmp/pokertest/equity.js')
+  const O = await import('/tmp/pokertest/ownHand.js'), P = await import('/tmp/pokertest/poker.mjs'), W = await import('/tmp/pokertest/why.js')
+  const plain = m => m.replace(/,(?=\d{3})/g, '').replace(/×/g, '*')
+  // "a = b = c%": every part has the same value, to the digits it is printed with
+  const sumsUp = (m, where) => {
+    const parts = plain(m).split(' = '), val = x => (/%$/.test(x) ? Number(x.slice(0, -1)) / 100 : Function(`return (${x})`)())
+    assert.ok(parts.length >= 2, `${where}: ${m}`); const last = parts.at(-1), d = (last.match(/\.(\d+)/)?.[1] ?? '').length + (/%$/.test(last) ? 2 : 0)
+    for (const x of parts) assert.ok(Math.abs(val(x) - val(last)) <= 0.5001 * 10 ** -d + 1e-3, `${where}: ${m} (${x} is ${val(x)})`)
+  }
+  let seed = 5; const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
+  const spots = []
+  for (let i = 1; spots.length < 700 && i < 9000; i++) {
+    const st = i % 3 ? [500, 500, 500, 500, 500] : [40 + 10 * Math.floor(rnd() * 20), 600, 300, 800, 500]
+    let h = E.newHand(null, st, i % 5, i, E.dealHand(5, rnd)); h.banked = 0
+    for (let g = 0; g < 60 && h.street !== 'done' && h.street !== 'showdown' && h.toAct !== null; g++) {
+      const s = h.seats[h.toAct], x = rnd()
+      if (h.toAct === 0 && rnd() < 0.35) spots.push(h)
+      h = E.applyAction(h, h.toAct, x < 0.06 && s.stack > 0 ? 'shove' : h.currentBet > s.cRound ? (x < 0.3 && h.toAct !== 0 ? 'fold' : 'call') : 'check')
+    }
+  }
+  t('numbers: every worked sum, in 700 moments of real hands, gives the number on the screen', () => {
+    const seen = new Set()
+    for (const h of spots) for (const it of N.handNumbers(h, { bet: 60, chance: { pct: 37, deals: 2000, vs: 'random', opps: 2 } })) {
+      seen.add(it.id); const sums = it.how.filter(x => x.m); assert.ok(sums.length, it.id)
+      for (const x of sums) sumsUp(x.m, it.id)
+      for (const x of it.how) if (x.t) assert.deepEqual(hebrewLint(x.t), [], x.t)
+    }
+    for (const id of ['chance', 'price', 'outs', 'spr', 'folds', 'flop', 'dealt']) assert.ok(seen.has(id), `${id} came up`)
+  })
+  t('numbers: the chance to improve is the same number the table shows under the cards', () => {
+    let k = 0
+    for (const h of spots.filter(x => x.board.length === 3 || x.board.length === 4)) {
+      const hole = h.seats[0].hole, own = O.ownHand(hole, h.board).own, it = N.outsItem(hole, h.board); if (!it) continue
+      const o = Q.tableOdds(hole, h.board, undefined, 10), want = own === 1 ? Q.pairToEnd(hole, h.board) : o.improveRiver ?? o.improveNext
+      assert.equal(it.value, `${want}%`); k++
+    }
+    assert.ok(k > 40, `${k} spots`)
+  })
+  t('numbers: the price — by the pot, and short of chips only by what can be won', () => {
+    let short = 0
+    for (const h of spots) {
+      const p = N.priceAt(h), me = h.seats[0], mine = (me.inv ?? 0) + p.call
+      assert.equal(h.seats.reduce((a, s) => a + (s.inv ?? 0), 0), E.totalPot(h), 'the engine counts what everybody put in')
+      if (!p.short) { assert.equal(p.pot, E.totalPot(h)); continue }
+      short++; assert.equal(p.call, me.stack); assert.ok(p.pot <= mine * 5 && p.pot < E.totalPot(h))
+    }
+    assert.ok(short > 20, `${short} short spots`)
+    // two players in: 600 against my 120, the blinds folded 15: 120 of his + 15 can be won, not 615
+    const h = { ...spots[0], currentBet: 600, banked: 0, seats: spots[0].seats.map((s, i) => ({ ...s, cRound: [0, 5, 10, 600, 0][i], inv: [0, 5, 10, 600, 0][i], stack: i ? 0 : 120 })) }
+    assert.deepEqual(N.priceAt(h), { pot: 135, call: 120, short: true }); assert.equal(N.priceItem(N.priceAt(h)).value, '47%')
+    assert.equal(W.whyFacts({ pot: 615, call: 600, stack: 120, price: N.priceAt(h) }).oddsPct, 47)
+    // the guides' own examples: 20 into 80 is 20%, a pot-size bet asks for 33%
+    assert.equal(N.priceItem({ pot: 80, call: 20 }).value, '20%'); assert.equal(N.priceItem({ pot: 200, call: 100 }).value, '33%')
+    assert.equal(N.foldsItem(50, 100).value, '33%'); assert.equal(N.foldsItem(100, 100).value, '50%')
+  })
+  t('numbers: the counts before the flop are exact (all 19,600 flops dealt out)', () => {
+    const c = x => ({ r: P.RANK_CHARS.indexOf(x[0]) + 2, s: x[1] }), deck = P.newDeck()
+    const flops = (hole, ok) => { const d = deck.filter(x => !hole.some(y => y.r === x.r && y.s === x.s)); let k = 0, all = 0
+      for (let a = 0; a < 50; a++) for (let b = a + 1; b < 50; b++) for (let e = b + 1; e < 50; e++) { all++; if (ok([d[a], d[b], d[e]])) k++ }
+      assert.equal(all, 19600); return (100 * k / all).toFixed(1) }
+    const ak = [c('As'), c('Ks')], tens = [c('Ts'), c('Th')], txt = it => it.how.map(x => x.m ?? '').join(' ')
+    assert.ok(txt(N.flopItem(ak)).includes(`${flops(ak, f => f.some(x => x.r >= 13))}%`)); assert.ok(txt(N.flopItem(ak)).includes(`${flops(ak, f => f.filter(x => x.s === 's').length === 2)}%`))
+    assert.ok(txt(N.flopItem(ak)).includes(`${flops(ak, f => f.every(x => x.s === 's'))}%`)); assert.ok(txt(N.flopItem(tens)).includes(`${flops(tens, f => f.some(x => x.r === 10))}%`))
+    const all = {}; for (let a = 0; a < 52; a++) for (let b = a + 1; b < 52; b++) { const k = P.handClass(deck[a], deck[b]); all[k] = (all[k] ?? 0) + 1 }
+    assert.equal(all.AKs, 4); assert.equal(all.AKo, 12); assert.equal(all.TT, 6)
+    assert.equal(N.dealtItem(ak).value, '1 מתוך 332'); assert.equal(N.dealtItem(tens).value, '1 מתוך 221')
+  })
+  t('numbers: nothing here looks at the cards of the others, and nothing says what to do', () => {
+    for (const h of spots.slice(0, 25)) {
+      const other = { ...h, seats: h.seats.map((s, i) => (i ? { ...s, hole: null } : s)) }
+      const a = N.handNumbers(h), text = JSON.stringify(a); assert.deepEqual(N.handNumbers(other), a)
+      for (const w of ['קריאה', 'לקפל', 'תקפל', 'תעלה', 'כדאי', 'השווה', 'קיקר', 'לימפ', 'בזול']) assert.ok(!text.includes(w), w)
+    }
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

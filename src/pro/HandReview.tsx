@@ -13,8 +13,11 @@ import type { Judged } from './grade'
 import { adviceFamily, familyOf, inputOf } from './grade'
 import type { RangeView } from './analyse'
 import { rangeOf, viewRange } from './analyse'
-import { analysed } from './run'
+import { DEALS, analysed } from './run'
 import { P } from './strings'
+import { priceAt } from '../numbers'
+import { NumbersList } from '../Numbers'
+import { S } from '../strings'
 import { Fold, GradePill, MiniTable, signed } from './Bits'
 
 // what every seat did last on this street, up to move k
@@ -61,7 +64,7 @@ function Decision({ r, st, k, n, of, j, onShow, onPractise }: { r: HandRec; st: 
   const mine = j.o.findIndex(o => o[0] === kind && (kind === 'bet' || kind === 'raise' ? o[1] === to : true))
   const rival = j.pre ? 0 : mainRival(r, st, k)
   const view = useMemo(() => (rival ? viewRange(rangeOf(st, r.a, k, rival, [...h.seats[0].hole!, ...h.board]), h.seats[0].hole!, h.board) : null), [r, st, k, rival, h])
-  const need = inp.toCall > 0 ? Math.round((100 * inp.toCall) / (inp.potBefore + inp.toCall)) : 0
+  const price = priceAt(h), need = price.call > 0 ? Math.round((100 * price.call) / (price.pot + price.call)) : 0
   const bestFam = j.best >= 0 ? familyOf(j.o[j.best][0]) : null
   const ruled = !j.pre && j.g === 2 && j.loss >= 15 && adviceFamily(adv).includes(familyOf(kind === 'shove' && to <= h.currentBet ? 'call' : kind))
   return (
@@ -88,6 +91,7 @@ function Decision({ r, st, k, n, of, j, onShow, onPractise }: { r: HandRec; st: 
           {' '}<li>{T.plan(P.option(j.o[j.best][0], j.o[j.best][1]))}</li>
         </>}
       </ul>
+      {' '}<Fold title={S.pro.numbers}><NumbersList h={h} chance={j.pre ? undefined : { pct: j.eq, deals: DEALS, vs: 'moves', opps: h.seats.filter((s, i) => i > 0 && !s.folded).length }} bet={familyOf(kind) === 'up' && to > h.currentBet ? to - h.seats[0].cRound : undefined} /></Fold>
       {onPractise && j.g <= 1 && <>{' '}<button type="button" className="link-btn pro-again" onClick={onPractise}>{T.again}</button></>}
     </section>
   )
