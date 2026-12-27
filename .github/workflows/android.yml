@@ -6,7 +6,7 @@ name: android
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', 'capacitor.config.json', 'src/native.ts', 'src/appMode.ts', 'tests/android-app.mjs', 'tests/cdp.mjs', '.github/workflows/android.yml']
+    paths: ['android/**', 'capacitor.config.json', 'src/**', 'public/**', 'tests/android-app.mjs', 'tests/cdp.mjs', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
