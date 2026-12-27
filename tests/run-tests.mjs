@@ -4009,6 +4009,16 @@ t('a passed skip check settles every point of the idea (the banner counts them),
     assert.equal(N.priceItem({ pot: 80, call: 20 }).value, '20%'); assert.equal(N.priceItem({ pot: 200, call: 100 }).value, '33%')
     assert.equal(N.foldsItem(50, 100).value, '33%'); assert.equal(N.foldsItem(100, 100).value, '50%')
   })
+  const CO = await import('/tmp/pokertest/coach.js'), GR = await import('/tmp/pokertest/pro/grade.js')
+  t('coach: short of chips he counts what can be won for what is left, never the whole pot', () => {
+    // a small pair on the flop, 40 left, two others put in 600 each: 55 of each street can be won, not 1,215
+    const c = (r, s) => ({ r, s }), b = spots[0], inv = [15, 5, 0, 600, 600]
+    const h = { ...b, street: 'flop', board: [c(14, 's'), c(12, 'h'), c(7, 'd')], currentBet: 585, banked: 50, raises: 0, seats: b.seats.map((s, i) => ({ ...s, hole: i ? s.hole : [c(7, 'c'), c(3, 's')], cRound: [0, 0, 0, 585, 585][i], inv: inv[i], stack: i ? 0 : 40, folded: i === 1 || i === 2 })) }
+    const p = N.priceAt(h), inp = GR.inputOf(h); assert.deepEqual(p, { pot: 130, call: 40, short: true }); assert.equal(inp.potBefore, 130); assert.equal(inp.toCall, 40)
+    let short = 0
+    for (const x of spots.filter(z => N.priceAt(z).short)) { const i = GR.inputOf(x), a = CO.coachAdvice(i), m = a.why.match(/לנצח כ־(\d+)%/); if (m) { short++; assert.equal(Number(m[1]), Math.round(100 * i.toCall / (i.potBefore + i.toCall))); assert.equal(`${m[1]}%`, N.priceItem(N.priceAt(x)).value, 'the coach and the screen say one price') } }
+    assert.ok(short > 5, `${short} short spots with a price in the text`)
+  })
   t('numbers: the counts before the flop are exact (all 19,600 flops dealt out)', () => {
     const c = x => ({ r: P.RANK_CHARS.indexOf(x[0]) + 2, s: x[1] }), deck = P.newDeck()
     const flops = (hole, ok) => { const d = deck.filter(x => !hole.some(y => y.r === x.r && y.s === x.s)); let k = 0, all = 0

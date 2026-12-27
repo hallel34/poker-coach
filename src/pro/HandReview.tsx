@@ -7,6 +7,7 @@ import { IconChevron } from '../Icons'
 import { Sep } from '../Stat'
 import { coachAdvice } from '../coach'
 import type { HSB } from '../tableEngine'
+import { totalPot } from '../tableEngine'
 import type { HandRec } from './record'
 import { replay, unpackCards } from './record'
 import type { Judged } from './grade'
@@ -73,7 +74,7 @@ function Decision({ r, st, k, n, of, j, onShow, onPractise }: { r: HandRec; st: 
         <button type="button" className="pro-jump" onClick={onShow}>{`${P.street[h.street]} · ${T.decision(n, of)}`}</button>
         {' '}<GradePill g={j.g} />
       </header>
-      {' '}<p className="pro-sit">{T.pot(inp.potBefore, inp.toCall)}{' '}<b>{`${P.move(r.a[k], true)}.`}</b></p>
+      {' '}<p className="pro-sit">{T.pot(totalPot(h), inp.toCall)}{' '}<b>{`${P.move(r.a[k], true)}.`}</b></p>
       {' '}<p className="pro-cost">{j.pre ? T.costPre : j.loss > 0 ? T.cost(j.loss) : mine >= 0 && mine !== j.best ? T.costSmall : T.costNone}</p>
       {ruled && <>{' '}<p className="pro-note">{T.rule}</p></>}
       {!j.pre && <>
@@ -84,7 +85,7 @@ function Decision({ r, st, k, n, of, j, onShow, onPractise }: { r: HandRec; st: 
       {' '}<h4>{T.think}</h4>
       {' '}<ul className="pro-think">
         {j.pre ? <>
-          <li>{T.planPre(money(adv.action))}</li>{' '}<li><WithCodes text={money(adv.why)} /></li>
+          <li>{T.planPre(money(adv.action))}</li>{' '}<li><WithCodes text={money(adv.why)} />{price.short && ` ${S.pro.shortPot}`}</li>
         </> : <>
           {view && <><li>{T.who(h.seats[rival].name, ...hundred(view))}</li>{' '}<li>{T.where(pc(view.behind), pc(view.ahead))}</li>{' '}</>}
           <li>{inp.toCall > 0 ? T.price(j.eq, need) : T.free(j.eq)}{inp.toCall > 0 && j.eq > need + 3 && bestFam === 'fold' ? ` ${T.priceBut}` : inp.toCall > 0 && j.eq < need - 3 && bestFam === 'call' ? ` ${T.priceDraw}` : ''}</li>

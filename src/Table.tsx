@@ -425,7 +425,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
     }
     // round 7 (b): the big blind closes the action — judged against the OPENER'S range, not random hands
     if (mine === 'call' && rec === 'fold' && heroPos === 'bb' && h.raises === 1) {
-      const d = bbDefence(hero.hole!, toCall, pot, raiserPos)
+      const d = bbDefence(hero.hole!, priced.call, priced.pot, raiserPos)
       if (d.ok) return `✓ מאמן: הגנה נכונה מהביג בליינד — כבר שמת 10 צ׳יפים, וצריך לנצח רק ${d.need}% מהפעמים. ${plain} מנצחת בערך ${d.eq}% מול הידיים שפותחים איתן מהמקום שלו.`
     }
     // round 7 (c): a strong hand that calls where the re-raise was best — playable, not a mistake
@@ -440,8 +440,8 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
     street: h.street as DecisionInput['street'],
     hole: hero.hole!,
     board: h.board,
-    potBefore: pot * unit,
-    toCall: toCall * unit,
+    potBefore: priced.pot * unit, // short of chips: only what can be won, for what is left (approved by Hallel, 27.12.2026)
+    toCall: priced.call * unit,
     currentBet: h.currentBet * unit,
     heroIn: hero.cRound * unit,
     pos: heroPos,
@@ -454,7 +454,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
     if (!(h.street === 'preflop' && heroPos === 'bb' && h.raises === 1 && toCall > 0)) return false
     const rp = h.currentBet >= 9 * bb ? 'early' : 'co'
     const k = `${h.handNo}|${toCall}|${pot}|${rp}` // round 8: once per spot, not on every render
-    if (defCache.current.key !== k) defCache.current = { key: k, ok: bbDefence(hero.hole!, toCall, pot, rp).ok }
+    if (defCache.current.key !== k) defCache.current = { key: k, ok: bbDefence(hero.hole!, priced.call, priced.pot, rp).ok }
     return defCache.current.ok
   }
 
@@ -782,7 +782,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
               </div>
             )}
             {heroTurn && <>{' '}<div className="gt-coachbtns">{!(hint && hint.sig === hintSig) && <><button className="hint-btn" onClick={showHint}>מה המאמן אומר?</button>{' '}</>}<button type="button" className="hint-btn nums-btn" onClick={() => setNumbersOpen(true)} aria-haspopup="dialog">{S.pro.numbers}</button></div></>}
-            {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b><WithCodes text={money(hint.action)} /></b> — <WithCodes text={money(hint.why)} />{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <><Sep t=" " />{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
+            {heroTurn && hint && hint.sig === hintSig && <>{' '}<div className="hint-panel">המאמן אומר: <b><WithCodes text={money(hint.action)} /></b> — <WithCodes text={money(hint.why)} />{priced.short && <><Sep t=" " />{' '}<span className="hint-short">{S.pro.shortPot}</span></>}{/^קיפול/.test(hint.action) && vsRange !== null && needPct !== null && vsRange >= needPct && <><Sep t=" " />{' '}<span className="hint-why-fold">{foldDespite(vsRange, needPct, behind)}</span></>}</div></>}
             {!heroTurn && h.coach && <>{' '}<button type="button" className={`feedback gt-coach${coachOpen ? ' open' : ''}`} onClick={() => setCoachOpen(o => !o)} aria-expanded={coachOpen}><span className="gt-status-text"><MarkText text={money(h.coach)} /></span>{' '}<Sep t=" " /><span className="gt-more">{coachOpen ? S.table.less : S.table.more}</span></button></>}
           </section>
         )}
@@ -885,7 +885,7 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
             <div className="term-pop gt-sheet why-sheet" role="dialog" aria-label="למה?" onClick={e => e.stopPropagation()}>
               <div className="term-pop-title">למה?</div>
               {' '}<ul className="why-facts">{lines.map(l => <li key={l}>{money(l)}</li>)}</ul>
-              {' '}<p className="why-text"><b>{money(adv.action)}</b>{' — '}{money(sentences.join(' '))}</p>
+              {' '}<p className="why-text"><b>{money(adv.action)}</b>{' — '}{money(sentences.join(' '))}{priced.short && ` ${S.pro.shortPot}`}</p>
               {' '}<button className="big-btn term-pop-btn" onClick={() => setWhyOpen(false)}>חזרה למשחק</button>
             </div>
           </div>

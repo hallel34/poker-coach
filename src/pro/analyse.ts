@@ -7,6 +7,7 @@
 //  - it is an estimate against THESE players, with a sampling error that is reported and respected. It is
 //    not a "solver" and says nothing about perfect play.
 // Pure and seeded: the same hand always gets the same analysis.
+import { priceAt } from '../numbers'
 import type { CardT } from '../poker'
 import { compareScores, evaluate7, facingRaiseAction, handClass, inOpenRange, newDeck } from '../poker'
 import { beatenBy, ownHand } from '../ownHand'
@@ -77,7 +78,7 @@ function outsOf(hole: Hole, board: CardT[]): number {
   return v
 }
 function goOn(h: HSB): { kind: 'fold' | 'check' | 'call' | 'bet' | 'raise'; to?: number } {
-  const s = h.seats[0], hole = s.hole!, toCall = Math.min(h.currentBet - s.cRound, s.stack), pot = totalPot(h), free = toCall <= 0
+  const s = h.seats[0], hole = s.hole!, { pot, call: toCall } = priceAt(h), free = toCall <= 0
   if (h.street === 'preflop') {
     if (free) return { kind: 'check' }
     const cls = handClass(hole[0], hole[1])

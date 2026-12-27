@@ -17,6 +17,7 @@ import { loadHands } from './store'
 import { P } from './strings'
 import { MiniTable } from './Bits'
 import { hundred, saysAt } from './HandReview'
+import { totalPot } from '../tableEngine'
 
 const ROUND = 5
 export default function Lab({ start, onDecision, onDrill }: { start?: { kind: DrillKind; hand?: number }; onDecision: (ok: boolean, idea: IdeaId) => void; onDrill: () => void }) {
@@ -89,7 +90,7 @@ function Round({ kind, hand, onDecision, onExit }: { kind: DrillKind; hand?: num
     <div className="pro">
       {head}
       {' '}<MiniTable h={h} says={saysAt(q.rec, replay(q.rec), q.at)} focus={q.who || undefined} />
-      {' '}<p className="lab-q">{kind === 'price' ? T.askPrice(name, inp.toCall) : kind === 'read' ? T.askRead(name) : `${T.askMine} ${P.review.pot(inp.potBefore, inp.toCall)}`}</p>
+      {' '}<p className="lab-q">{kind === 'price' ? T.askPrice(name, inp.toCall) : kind === 'read' ? T.askRead(name) : `${T.askMine} ${P.review.pot(totalPot(h), inp.toCall)}`}</p>
       {' '}<div className="lab-answers">
         {q.answers.map((a, i) => (
           <button key={a.key} type="button" disabled={picked !== null} className={`lab-a${picked === null ? '' : i === q.right ? ' right' : i === picked ? ' wrong' : ' dim'}`} onClick={() => answer(i)}>

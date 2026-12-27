@@ -10,6 +10,7 @@ import type { CoachAdvice, DecisionInput } from '../coach'
 import { coachAdvice } from '../coach'
 import type { HSB, HandAct } from '../tableEngine'
 import { seatPos, totalPot } from '../tableEngine'
+import { priceAt } from '../numbers'
 import type { Mark } from './record'
 import type { Option, SpotStudy } from './analyse'
 
@@ -24,9 +25,9 @@ export interface Judged {
   best: number // index in o
 }
 export function inputOf(h: HSB): DecisionInput {
-  const s = h.seats[0]
+  const s = h.seats[0], price = priceAt(h)
   return {
-    street: h.street as DecisionInput['street'], hole: s.hole as [CardT, CardT], board: h.board, potBefore: totalPot(h), toCall: Math.min(h.currentBet - s.cRound, s.stack),
+    street: h.street as DecisionInput['street'], hole: s.hole as [CardT, CardT], board: h.board, potBefore: price.pot, toCall: price.call, // the same price as at the table (numbers.ts)
     currentBet: h.currentBet, heroIn: s.cRound, pos: seatPos(h, 0), raiserPos: h.raises > 0 && h.currentBet >= 90 ? 'early' : 'co',
     limpers: h.street === 'preflop' && h.currentBet <= 10 ? h.seats.filter((x, i) => i > 0 && !x.folded && x.acted && x.cRound === 10).length : 0,
   }
