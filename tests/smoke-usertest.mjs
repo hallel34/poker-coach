@@ -131,7 +131,7 @@ try {
       const seats = await p.evaluate(() => document.body.innerText)
       const named = seats.replace(/דני הדוב/g, '').split('\n').filter(l => /(^|\s)דני([\s:,.]|$)/.test(l))
       assert.deepEqual(named, [], 'a bot is called by the player\'s name')
-      if (await p.locator('.hint-btn').count() && i % 7 === 0) await p.locator('.hint-btn').click()
+      if (await p.locator('.hint-btn:not(.nums-btn)').count() && i % 7 === 0) await p.locator('.hint-btn:not(.nums-btn)').click()
       await domLint(p, 'table')
       if (await p.getByRole('button', { name: 'יד הבאה' }).count()) { hands++; await p.getByRole('button', { name: 'יד הבאה' }).click() }
       else if (await p.locator('.actions button.raise').count() && i % 3 === 0) await p.locator('.actions button.raise').first().click()

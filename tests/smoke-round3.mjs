@@ -136,8 +136,8 @@ try {
   for (const [w, h] of [[360, 740], [390, 844], [740, 360]]) {
     const { ctx, p } = await open(w, h)
     await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByRole('button', { name: /שב לשולחן|חזור לשולחן/ }).click()
-    for (let k = 0; k < 30 && !(await p.locator('.hint-btn').count()); k++) await p.waitForTimeout(300)
-    await p.locator('.status-line').click().catch(() => {}); await p.locator('.hint-btn').click(); await p.waitForTimeout(500)
+    for (let k = 0; k < 30 && !(await p.locator('.hint-btn:not(.nums-btn)').count()); k++) await p.waitForTimeout(300)
+    await p.locator('.status-line').click().catch(() => {}); await p.locator('.hint-btn:not(.nums-btn)').click(); await p.waitForTimeout(500)
     const r = await p.evaluate(() => {
       const vw = innerWidth, out = []
       for (const el of document.querySelectorAll('.gt-seat, .gt-hero, .gt-badge, .gt-plate, .hint-panel, .status-line, .gt-dock')) { const b = el.getBoundingClientRect(); if (b.width && (b.left < -1 || b.right > vw + 1)) out.push(`${el.className} ${Math.round(b.left)}..${Math.round(b.right)}`) }

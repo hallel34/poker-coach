@@ -206,7 +206,7 @@ for (const vp of SIZES) {
           facingRaise++
           const flag = async (step) => { for (const f of await p.evaluate(underTable)) if (!problems.has(`under the table (${step}): ${f}`)) { problems.set(`under the table (${step}): ${f}`, `hand ${hands + 1}`); if (problems.size <= 6) await shot(p, `layout-fail-${tag}-${problems.size}`) } }
           await flag('decision')
-          const hintBtn = p.locator('.gt-info .hint-btn')
+          const hintBtn = p.locator('.gt-info .hint-btn:not(.nums-btn)')
           if (await hintBtn.count()) { await hintBtn.click(); await p.waitForTimeout(150); await flag('the coach opened'); underChecks++; if (underChecks === 2) { await cleanShot(p, `layout-${tag}-facing-raise`) } }
           for (const more of ['.gt-info .status-line', '.gt-info .gt-coach', '.gt-info .rb-why-btn']) {
             const b = p.locator(more)
