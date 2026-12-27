@@ -309,7 +309,12 @@ export default function Table({ onMyGame, onHandDone, onDecision, sound, returni
     return (
       <div>
         <div className="drill">
-          <h3>שולחן אימון — 5 שחקנים</h3>
+          {/* who is waiting at the table: decoration only, the line below says the same names */}
+          <div className="lobby-table" aria-hidden="true"><div className="gt-felt" />
+            {currentBotNames().map((n, i) => <span key={n} className={`lb-seat s${i}`}><SeatFace seat={botBaseName(n)} size={64} />{' '}<b>{n}</b>{' '}</span>)}
+            <span className="lb-cards"><i className="pcard back" /><i className="pcard back" /></span>
+          </div>
+          {' '}<h3>שולחן אימון — 5 שחקנים</h3>
           {/* 2–3 short lines (user test 2026-12-01: the intro was a wall of text) */}
           <p className="q-text table-intro">{/* round 6: the starting stacks are true only before hand 1 */}{h && h.handNo > 1 ? S.table.introLater(namesHe(currentBotNames())) : S.table.intro(namesHe(currentBotNames()), 500, shekel(50))}</p>
           {' '}<button className="big-btn" onClick={h ? () => setSeated(true) : start}>{h || returning || satBefore() ? S.table.sitAgain : S.table.sit}</button>

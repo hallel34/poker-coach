@@ -127,3 +127,5 @@ button.ar-hero:active, .ar-week:active, .ar-cup:active:not(:disabled), .ar-room-
 
 @media (prefers-reduced-motion: reduce) { .ar *, .ar-reveal * { animation: none !important; transition: none !important; } .ar-drift { display: none; } .ar-beam { animation: none; } }
 .ar-intro .ar-stage { min-height: 178px; }
+/* before the first lesson: the cups are shown, not only a locked door */
+.ar-locked .ar-h2 { align-self: stretch; text-align: start; margin-top: 14px; } .ar-locked .ar-cups { align-self: stretch; } .ar-cup.soon .ar-faces { margin-top: 2px; }

@@ -267,7 +267,16 @@ export default function Arena(p: Props) {
     if (r.got.length) { setSettled(r.got.length); onJourney(x => settleSeason(x).j) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!p.game.doneNodes.length && !p.game.xp) return (
-    <div className="ar ar-locked"><Trophy kind="champ" metal="dark" size={150} />{' '}<h1 className="page">{A.title}<Sep t=". " /></h1>{' '}<p className="sub"><IconCards size={16} />{' '}{A.locked}</p>{' '}<button className="big-btn" onClick={p.onPath}>{A.toPath}</button></div>
+    <div className="ar ar-locked"><Trophy kind="champ" metal="dark" size={150} />{' '}<h1 className="page">{A.title}<Sep t=". " /></h1>{' '}<p className="sub"><IconCards size={16} />{' '}{A.locked}</p>{' '}<button className="big-btn" onClick={p.onPath}>{A.toPath}</button>
+      {' '}<h2 className="ar-h2">{A.cups}</h2>
+      {' '}<ul className="ar-cups">
+        {CUPS.map(c => (
+          <li key={c.id}><div className={`ar-cup k-${c.id} soon`}>
+            <span className="ar-cup-art" aria-hidden="true"><Trophy kind={c.id as TrophyKind} metal="gold" size={86} /></span>
+            {' '}<span className="ar-cup-t"><b>{A.cup[c.id]}<Sep t=". " /></b>{' '}<span>{A.cupSub[c.id]}<Sep t="." /></span>{' '}<Faces cup={c} size={36} /></span>
+          </div></li>
+        ))}
+      </ul></div>
   )
   return (
     <>

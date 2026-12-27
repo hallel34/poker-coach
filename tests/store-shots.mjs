@@ -22,7 +22,8 @@ const seed = () => {
   put('poker-coach-journey-v1', { v: 1, days: { [day(0)]: { dec: 9, ok: 8, lessons: 2, hands: 0, xp: 610 } }, wallet: { coins: 210, earned: 400, items: [], freezes: 0 }, trophies: [1, 0, 2], unlocked: {} })
   put('pokerbear-friday-ladder-v1', { dani: { best: 90, tries: 1, beatAt: new Date(Date.now() - 3 * 864e5).toISOString() } })
 }
-// [headline, paper strip, file]
+// [headline, paper strip], by screen. ORDER is the order in the store: the table first, it is what people look at.
+const ORDER = [1, 2, 0, 4, 5, 3, 6, 7]
 const SHOTS = [
   ['לומדים פוקר צעד אחר צעד', 'מסלול של שיעורים קצרים בעברית'],
   ['משחקים ידיים שלמות', 'מול בוטים, כל אחד עם סגנון משלו'],
@@ -40,11 +41,13 @@ const shots = []
 const snap = async i => { await p.waitForTimeout(600); shots[i] = await p.screenshot() }
 const home = async tab => { await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(400); if (tab) await p.locator('.tab-btn', { hasText: tab }).click(); await p.waitForTimeout(500); if (tab) await p.evaluate(() => scrollTo(0, 0)) }
 try {
-  await home(); await snap(0)
+  // a picture starts at the top of a block, never in the middle of one
+  const top = (sel, gap = 14) => p.locator(sel).first().evaluate((e, g) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - g), gap)
+  await home(); await top('.zz-section:has(.zz-node.current) .zz-banner'); await snap(0)
   await home('תרגול'); await p.locator('button', { hasText: 'לא כל יד משחקים' }).first().click(); await p.waitForTimeout(900); await snap(3)
   await home('זירה'); await p.locator('.ar-hero').waitFor(); await snap(4)
   await home('כלים'); await snap(7)
-  await home(); await p.locator('.friday-entry').click(); await p.locator('h2.fr-h2').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollBy(0, 260)); await snap(5)
+  await home(); await p.locator('.friday-entry').click(); await p.locator('h2.fr-h2').scrollIntoViewIfNeeded(); await top('h2.fr-h2'); await snap(5)
   await home(); await p.locator('.friday-entry').click(); await p.locator('.fr-tile', { hasText: 'יד אחת ביום' }).click(); await snap(6)
   await home('שולחן'); await p.locator('.big-btn', { hasText: 'שולחן' }).first().click()
   // the picture shows a hand worth playing: a pair, or two cards from ten up
@@ -65,7 +68,7 @@ try {
   const font = readFileSync(new URL('../src/fonts/heebo-800.woff2', import.meta.url)).toString('base64')
   const frame = await browser.newPage({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3 })
   for (let i = 0; i < SHOTS.length; i++) {
-    const [h, sub] = SHOTS[i]
+    const n = ORDER[i], [h, sub] = SHOTS[n]
     await frame.setContent(`<!doctype html><html dir="rtl"><head><style>
       @font-face { font-family: H; src: url(data:font/woff2;base64,${font}); font-weight: 800; }
       html,body{margin:0;height:100%;background:radial-gradient(120% 80% at 50% 0%,#146e54,#052E24 70%);font-family:H,sans-serif;overflow:hidden}
@@ -73,7 +76,7 @@ try {
       .strip{margin:0 auto;width:max-content;max-width:300px;background:#f6ecd2;color:#2b2214;font-size:15px;font-weight:800;padding:7px 14px;transform:rotate(-1.5deg);box-shadow:0 6px 14px rgba(0,0,0,.45);text-align:center}
       .phone{position:absolute;left:50%;top:170px;transform:translateX(-50%);width:270px;height:540px;border-radius:30px;border:7px solid #1b1b1b;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,.6)}
       .phone img{width:100%;display:block}
-      </style></head><body><h1>${h}</h1><div class="strip">${sub}</div><div class="phone"><img src="data:image/png;base64,${shots[i].toString('base64')}"></div></body></html>`)
+      </style></head><body><h1>${h}</h1><div class="strip">${sub}</div><div class="phone"><img src="data:image/png;base64,${shots[n].toString('base64')}"></div></body></html>`)
     await frame.waitForTimeout(150)
     await frame.screenshot({ path: `${OUT}shot-${i + 1}.png` })
   }
