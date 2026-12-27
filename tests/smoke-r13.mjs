@@ -9,7 +9,7 @@ const PW_CORE = process.env.PW_CORE ?? '/opt/node-tools/node_modules/playwright-
 const CHROME = process.env.CHROME ?? '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell'
 const { chromium } = await import(PW_CORE)
 const DIR = process.env.DIST_DIR ?? new URL('../dist', import.meta.url).pathname
-const PORT = 8986, BASE = `http://localhost:${PORT}`
+const PORT = 8984, BASE = `http://localhost:${PORT}`
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', DIR], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1000))
 const browser = await chromium.launch({ executablePath: CHROME || undefined, args: ['--no-sandbox'] })

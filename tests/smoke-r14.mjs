@@ -17,7 +17,7 @@ const { chromium } = await import(PW_CORE)
 const { playLesson, finishEnd, step, exType, answer } = await import(new URL('./ex-driver.mjs', import.meta.url).href)
 const { flatGlue, axBorderGlue } = await import(new URL('./glue14.mjs', import.meta.url).href)
 const DIR = process.env.DIST_DIR ?? new URL('../dist', import.meta.url).pathname
-const PORT = 8987, BASE = `http://localhost:${PORT}`
+const PORT = Number(process.env.PORT ?? 8989), BASE = `http://localhost:${PORT}`
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', DIR], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1000))
 const browser = await chromium.launch({ executablePath: CHROME || undefined, args: ['--no-sandbox'] })

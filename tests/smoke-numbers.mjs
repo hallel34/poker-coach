@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 const { chromium } = await import(process.env.PW_CORE ?? '/opt/node-tools/node_modules/playwright-core/index.mjs')
 const { innerTextScan, ariaScan, wordScan, GLUED_WORDS } = await import(new URL('./glue-scan.mjs', import.meta.url))
 const { flatGlue } = await import(new URL('./glue14.mjs', import.meta.url))
-const SHOTS = process.env.SHOTS ?? '', PORT = 8971
+const SHOTS = process.env.SHOTS ?? '', PORT = 8972
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', new URL('../dist', import.meta.url).pathname], { stdio: 'ignore' })
 await new Promise(r => setTimeout(r, 1000))
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] })

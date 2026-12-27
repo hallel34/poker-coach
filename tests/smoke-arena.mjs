@@ -105,7 +105,7 @@ async function run(vp, rich) {
     assert.equal(JSON.parse((await state()).run).counts, false); assert.deepEqual((await journey(p)).arena.week, j.arena.week)
     await p.locator('.gt-top .x-btn').click(); await p.waitForTimeout(400); await scan('cup-intro-again')
     // ---- the regular table still talks and shows money ----
-    await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).click(); await p.locator('.hint-btn').waitFor({ timeout: 20000 })
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.locator('.tab-btn', { hasText: 'שולחן' }).click(); await p.getByText(/שב לשולחן|חזור לשולחן/).click(); await p.locator('.hint-btn:not(.nums-btn)').waitFor({ timeout: 20000 })
     assert.match(await p.locator('.game-screen').innerText(), /לנצח/); assert.match(await p.locator('.game-screen').innerText(), /₪/); await shot('regular')
     console.log(`  ${tag}: cup of ${hands + 1} hands, ${moves} moves, left and came back ${left} times, place ${j.arena.week.place}, ${Math.round((Date.now() - t0) / 1000)}s`)
   }
