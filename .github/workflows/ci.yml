@@ -39,6 +39,7 @@ jobs:
       - run: node tests/smoke-league.mjs
       - run: node tests/smoke-arena.mjs
       - run: node tests/smoke-pro.mjs
+      - run: node tests/smoke-scroll.mjs
       - name: The store app (web part, texts, pictures)
         run: |
           npm run build:app

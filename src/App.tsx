@@ -1,7 +1,7 @@
 import { IN_APP } from './appMode'
 import { Sep } from './Stat'
 import { money, STAKE_LINE, gameDateLabel, recommendedStudyDay, STAKES, STAKE, SETTINGS, saveSettings, label, blindsLabel } from './stakes'
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useDismiss, takeOrphans } from './useDismiss'
 import { lazyRetry, lastError, clearLastError, noteView, takeResumeView } from './safeLoad'
 import { clearBackup, storageStatus, statusLine, exportCode, readCode, importCode, offerDue, offerDone, type StorageStatus } from './backup'
@@ -811,6 +811,20 @@ function PokioApp() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Every screen opens at its top; back returns to where the player was. The browser keeps one scroll for the whole
+  // page, so a tab used to open in the middle after scrolling another one. A layout effect: screens that then bring
+  // their current item into view (the path, the season) still do.
+  const scrolls = useRef<Record<string, number>>({}), scrollKey = useRef(viewKey)
+  useEffect(() => {
+    history.scrollRestoration = 'manual'
+    const on = () => { scrolls.current[scrollKey.current] = window.scrollY }
+    window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on)
+  }, [])
+  useLayoutEffect(() => {
+    if (scrollKey.current === viewKey) return
+    scrollKey.current = viewKey
+    window.scrollTo?.({ top: fromPop.current ? scrolls.current[viewKey] ?? 0 : 0, behavior: 'instant' })
+  }, [viewKey])
   const goBack = (fallback: View) => { if (pushed.current > 0) history.back(); else setView(fallback) }
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [trainerProgress, setTrainerProgress] = useState<TrainerProgress>(loadTrainerProgress)
