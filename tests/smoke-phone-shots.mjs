@@ -32,6 +32,8 @@ const open = async (width, hearts, when) => {
 const hit = (a, b) => a && b && a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1
 const one = async w => {
   const p = await open(w, 5, day)
+  const stake = await p.locator('.topbar .logo-stake').boundingBox()
+  assert.ok(stake.height < 40, `${w}: the stake line is ${stake.height}px high, more than two lines`)
   await p.locator('.today-btn').click(); await p.locator('button', { hasText: 'לאתגר של היום' }).click()
   const answers = p.locator('button', { hasText: /^(קיפול|קריאה — ₪3\.50|העלאה ל־₪12)$/ })
   await answers.first().waitFor(); assert.equal(await answers.count(), 3)
