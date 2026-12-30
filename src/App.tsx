@@ -1204,7 +1204,7 @@ function PokioApp() {
       <header className="topbar">
         <div className="logo">
           <BrandLogo size={40} />
-          {' '}<span className="logo-stake">{STAKE_LINE()}</span>
+          {' '}<span className="logo-stake">{STAKE_LINE().split(' · ').map((x, i) => <Fragment key={x}>{i > 0 && ' · '}<span className="ls-part">{x}</span></Fragment>)}</span>
         </div>
         {' '}<div className="topbar-end">
           {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}

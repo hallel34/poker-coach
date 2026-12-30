@@ -1913,7 +1913,7 @@ h1.page { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em
   background: linear-gradient(90deg, transparent, rgba(217, 173, 85, .55) 20%, rgba(240, 210, 140, .9) 50%, rgba(217, 173, 85, .55) 80%, transparent) center 4px / 100% 1px no-repeat;
 }
 .topbar .pokio-logo { filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .35)); }
-.tabbar { background: rgba(23, 27, 27, .94); border-top: 1px solid var(--hair); }
+.tabbar { background: #171b1b; -webkit-backdrop-filter: none; backdrop-filter: none; border-top: 1px solid var(--hair); }
 .tab-btn.on, .tab-btn[aria-current="page"] { color: var(--brand-gold); }
 
 /* surfaces: midnight glass on the green */
@@ -2629,3 +2629,5 @@ button, [role="button"] { touch-action: manipulation; }
 :root[data-cardback="dune"] .pcard.back, .cb-dune { background: repeating-radial-gradient(circle at 0 120%, transparent 0 5px, rgba(255, 225, 166, .38) 5px 6.5px), linear-gradient(160deg, #cf7f4a, #6b2c24); }
 :root[data-cardback="wave"] .pcard.back, .cb-wave { background: radial-gradient(circle at 50% 100%, transparent 5px, rgba(190, 250, 240, .42) 5px 6px, transparent 6px) 0 0 / 13px 8px, linear-gradient(160deg, #2aa19b, #0a3f58); }
 :root[data-cardback="paws"] .pcard.back, .cb-paws { background: radial-gradient(ellipse 3px 2.5px at 50% 66%, #d9ad55 98%, transparent) 0 0 / 14px 14px, radial-gradient(circle 1.3px at 28% 42%, #d9ad55 98%, transparent) 0 0 / 14px 14px, radial-gradient(circle 1.3px at 50% 30%, #d9ad55 98%, transparent) 0 0 / 14px 14px, radial-gradient(circle 1.3px at 72% 42%, #d9ad55 98%, transparent) 0 0 / 14px 14px, linear-gradient(160deg, #0d5a43, #062a1f); }
+/* the stake line breaks between its two parts, never inside "הימורי חובה" */
+.ls-part { white-space: nowrap; }

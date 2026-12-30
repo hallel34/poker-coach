@@ -63,6 +63,14 @@ try {
     const v = await p.evaluate(() => ({ w: innerWidth * devicePixelRatio, h: innerHeight * devicePixelRatio }))
     assert.ok(Math.abs(v.w - w) < 4, `width ${v.w} of ${w}`); assert.ok(v.h < h - 60 && v.h > h * 0.85, `height ${v.h} of ${h}`)
   })
+  await step('the bars are the app\'s dark green, also with three buttons', async () => {
+    sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton'); await wait(6000)
+    const [w, h] = sh('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number)
+    const raw = adb('exec-out', 'screencap'), head = raw.length - w * h * 4 // RGBA after a short header
+    const at = (x, y) => [...raw.subarray(head + (y * w + x) * 4, head + (y * w + x) * 4 + 3)]
+    shot('1b-three-buttons')
+    for (const [n, x, y] of [['navigation bar', 6, h - 6], ['navigation bar', w - 6, h - 40], ['status bar', w >> 2, 4]]) { const c = at(x, y); assert.ok(Math.max(...c) < 100, `${n} at ${x},${y}: rgb ${c}`) }
+  })
   await p.evaluate(seed); await p.reload(); await wait(1500); await p.has('.friday-entry')
   await step('the main tabs', async () => { for (const [t, n, sel] of [['מסלול', '2-path', '.friday-entry'], ['זירה', '3-arena', '.ar-hero'], ['שולחן', '4-table', '.pro-entry'], ['כלים', '5-tools', 'a[href="/privacy.html"]']]) { await tab(p, t); await p.has(sel); await fresh(p, n) } })
   await step('back: from the privacy page to the app', async () => {

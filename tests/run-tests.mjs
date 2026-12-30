@@ -4040,4 +4040,38 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   })
 }
 
+// ---- the text of an exercise and its cards say the same thing (2026-12-30: "ארבעה לבבות" over three hearts) ----
+{
+  const { SCENARIOS } = await import('/tmp/pokertest/scenarios.js'), { ALL_HANDS } = await import('/tmp/pokertest/hands.js'), Q = await import('/tmp/pokertest/equity.js')
+  const K = await import('/tmp/pokertest/coach.js'), O = await import('/tmp/pokertest/ownHand.js'), G = await import('/tmp/pokertest/exercises/gen.js')
+  const cards = x => [...(x ?? '').matchAll(/(10|[2-9AKQJT])([♠♥♦♣])/g)].map(m => ({ r: '  23456789TJQKA'.indexOf(m[1] === '10' ? 'T' : m[1]), s: { '♠': 's', '♥': 'h', '♦': 'd', '♣': 'c' }[m[2]] }))
+  const spots = [...SCENARIOS.map(s => ({ id: s.id, text: `${s.situation} ${s.why}`, hole: cards(s.hero), board: cards(s.board) })),
+    ...ALL_HANDS.flatMap(h => h.decisions.map((d, i) => ({ id: `${h.id}#${i}`, text: d.situation, hole: cards(h.hero), board: cards(d.board) })))].filter(x => x.board.length >= 3)
+  const WAITING = ['e21', 'e22', 'hg7#0', 'hg7#1'] // their cards are wrong too; changing them waits for Hallel
+  const wrong = x => {
+    const all = [...x.hole, ...x.board], out = [], suit = s => all.filter(c => c.s === s).length
+    for (const [w, s] of [['לבבות', 'h'], ['עלים', 's'], ['תלתנים', 'c'], ['יהלומים', 'd']]) for (const [k, v] of [['ארבעה', 4], ['חמישה', 5]]) if (x.text.includes(`${k} ${w}`) && suit(s) !== v) out.push(`${k} ${w}: ${suit(s)}`)
+    if (x.board.length < 5) {
+      const pair = O.ownHand(x.hole, x.board).own === 1, e = K.estimateOuts(x.hole, x.board), real = pair ? Q.pairOuts(x.hole, x.board) : e.outs
+      const high = 3 * x.hole.filter(c => c.r > Math.max(...x.board.map(b => b.r))).length
+      if (/רצף (שנסגר|פתוח)|באמצע הרצף/.test(x.text) && !e.makesStraight) out.push('no straight to complete')
+      for (const m of x.text.matchAll(/(\d+) קלפים[^.]*משפרים/g)) if (Number(m[1]) !== real && Number(m[1]) !== real + high && Number(m[1]) !== real - 3) out.push(`${m[1]} cards: ${real}`)
+    }
+    return out
+  }
+  t('content: suits, straights and helping cards in the text are really on the cards', () => {
+    const bad = spots.map(x => [x.id, wrong(x)]).filter(x => x[1].length)
+    assert.deepEqual(bad.map(x => x[0]).sort(), WAITING, JSON.stringify(bad))
+  })
+  t('spot the mistake: the move just caught is not offered as the right one, and the line reads well', () => {
+    let seed = 3; const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
+    for (let i = 0; i < 300; i++) {
+      const ex = G.genSpotMistake(rnd), bad = ex.payload.lines.find(l => l.mistake).text.replace('הבחירה: ', '').replace(/\.$/, '')
+      assert.ok(ex.payload.options.length >= 2 && ex.payload.options.includes(ex.answer));
+      if (ex.payload.options.includes(bad)) assert.equal(ex.payload.options.length, 2, bad)
+      assert.ok(!/^[^.]*:/.test(ex.explanation.point), ex.explanation.point)
+    }
+  })
+}
+
 console.log(`\n${n} tests passed${knownBugs ? ` · ${knownBugs} known bugs reported` : ''}`)

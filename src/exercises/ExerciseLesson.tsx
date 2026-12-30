@@ -241,6 +241,8 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
       {' '}<main className="ex-body" tabIndex={0} aria-label="התרגיל">
         {ex && kind ? (
           <section key={`${cardKey}-${ex.id}`} className="ex-card-wrap" aria-live="polite">
+            {/* part of the question (2026-12-30): fixed to the screen it stood on the "get a heart back" bar */}
+            <div className="ex-mascot" aria-hidden="true"><Bear key={mood} pose={POSE[mood]} size={50} eager className={`mood-${mood}`} /></div>
             <div className="ex-kind">{kind.title}{ex.variantOf ? ' · חוזרים על זה' : ''}</div>
             {' '}<h2 className="ex-prompt">{ex.prompt}</h2>
             {tips.length > 0 && <>{' '}<p className="ex-jargon" role="note">{tips.map((j, k) => <Fragment key={j.key}>{k > 0 && ' · '}<b>{j.word}</b>{' = '}{j.short}</Fragment>)}</p></>}
@@ -248,8 +250,6 @@ export default function ExerciseLesson({ node, idea, trainerProgress, onTrainerS
           </section>
         ) : null}
       </main>
-      {' '}
-      <div className="ex-mascot" aria-hidden="true"><Bear key={mood} pose={POSE[mood]} size={50} eager className={`mood-${mood}`} /></div>
 
       {' '}<footer className={`ex-foot${sheet ? ` sheet ${right ? 'good' : verdict === 'close' ? 'close' : 'bad'}` : ''}`}>
         {sheet && (

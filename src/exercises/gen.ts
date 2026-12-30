@@ -452,10 +452,12 @@ export function genSpotMistake(rng: () => number, idea?: string): Exercise<Mista
   lines.push({ text: `הבחירה: ${wrong.label}.`, mistake: true })
   lines.push({ text: wrong.end ? 'היד נגמרת כאן.' : 'היד ממשיכה…', mistake: false })
   const r = d.type ? SPOT_RULES[d.type] : undefined
+  // the move just caught as the mistake is not offered again as "what was right" (unless only one would be left)
+  const left = d.actions.filter(a => a !== wrong), offered = left.length > 1 ? left : d.actions
   return {
     id: nextId('spot-mistake'), type: 'spot-mistake', conceptId: d.type ?? 'hand-play', idea: h.idea, decision: false, difficulty: 3,
     prompt: 'שחזור יד: כך שוחקה היד הזאת. לחץ "עצור!" ברגע של הטעות, ואז בחר מה היה נכון.',
-    payload: { title: h.title, lines, options: shuffled(d.actions.map(a => a.label), rng) }, answer: right.label,
-    explanation: { point: `הטעות: ${wrong.label}. נכון היה: ${right.label}. ${leadSentence(right.why)}`, rule: r?.rule ?? leadSentence(wrong.why), whenDifferent: r?.unless },
+    payload: { title: h.title, lines, options: shuffled(offered.map(a => a.label), rng) }, answer: right.label,
+    explanation: { point: `הטעות הייתה ${wrong.label}. המהלך הנכון היה ${right.label}. ${leadSentence(right.why)}`, rule: r?.rule ?? leadSentence(wrong.why), whenDifferent: r?.unless },
   }
 }
