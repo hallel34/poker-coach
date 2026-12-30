@@ -2631,7 +2631,7 @@ button, [role="button"] { touch-action: manipulation; }
 :root[data-cardback="paws"] .pcard.back, .cb-paws { background: radial-gradient(ellipse 3px 2.5px at 50% 66%, #d9ad55 98%, transparent) 0 0 / 14px 14px, radial-gradient(circle 1.3px at 28% 42%, #d9ad55 98%, transparent) 0 0 / 14px 14px, radial-gradient(circle 1.3px at 50% 30%, #d9ad55 98%, transparent) 0 0 / 14px 14px, radial-gradient(circle 1.3px at 72% 42%, #d9ad55 98%, transparent) 0 0 / 14px 14px, linear-gradient(160deg, #0d5a43, #062a1f); }
 /* the stake line breaks between its two parts, never inside "הימורי חובה" */
 .ls-part { white-space: nowrap; }
-@media (max-width: 400px) { .topbar .ls-part { display: block; } .topbar .ls-dot { font-size: 0; line-height: 0; } /* unseen, but still read out between the parts */ }
+@media (max-width: 400px) { .topbar .ls-part { display: block; } .topbar .ls-dot { font-size: 0; line-height: 0; white-space: pre; } /* unseen, but still read out between the parts */ }
 .hs-pill b { white-space: nowrap; } /* "630 XP" stays on one line */
 .hs-badge .sep-i::before { content: none; } .hs-badge .sep-i { width: 0; overflow: hidden; position: absolute; } /* the separator is for the reader, not for the red dot */
 @media (max-width: 380px) { .home-stats-row { gap: 6px; } .hs-pill { padding: 0 9px; gap: 5px; } }
