@@ -1041,6 +1041,7 @@ t('final exam: 15 plain spots, 3 different types from each idea, answers from th
 
 // ---- percentages like on TV ----
 const eqMod = await import('/tmp/pokertest/equity.js')
+const { ownHand } = await import('/tmp/pokertest/ownHand.js')
 const P = c => parseCards(c)
 t('equity: known match-ups, exact after the flop, stable before it', () => {
   const aa = eqMod.equity(P('A♠ A♥'), P('K♠ K♥'), [])
@@ -1064,6 +1065,14 @@ t('table odds: the price and the chance to improve match every number the draws 
     // round 5: on the turn the table counts 46 unseen cards (9 outs → 20%); the lessons quote the
     // chart's flop number (19%), so the turn may differ by one point
     const near = x => said.includes(x) || (d.street === 'turn' && (said.includes(x - 1) || said.includes(x + 1)))
+    // with a pair of your own the screen shows the pair's chance to improve by the end, not the flush alone (hg7)
+    if (d.street === 'flop' && ownHand(P(h.hero), P(d.board)).own === 1) {
+      const end = eqMod.pairToEnd(P(h.hero), P(d.board)), next = eqMod.pairOuts(P(h.hero), P(d.board)) / 47 * 100
+      const text = d.actions.map(a => a.why).join(' ')
+      assert.ok(said.includes(end) || (end > 50 && end < 60 && text.includes('יותר מחצי')), `${h.id}: by the end ${end}%`)
+      assert.ok(said.some(x => Math.abs(x - next) <= 2), `${h.id}: next card ${next}% vs ${said}`)
+      continue
+    }
     if (o.improveNext !== null) assert.ok(near(o.improveNext) || said.includes(o.improveRiver), `${h.id} ${d.street}: improve ${o.improveNext}/${o.improveRiver} vs ${said}`)
   }
   assert.equal(eqMod.tableOdds(P('A♠ K♦'), [], undefined, 1.5).price, null, 'nothing to pay -> no price')
@@ -4047,7 +4056,6 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   const cards = x => [...(x ?? '').matchAll(/(10|[2-9AKQJT])([♠♥♦♣])/g)].map(m => ({ r: '  23456789TJQKA'.indexOf(m[1] === '10' ? 'T' : m[1]), s: { '♠': 's', '♥': 'h', '♦': 'd', '♣': 'c' }[m[2]] }))
   const spots = [...SCENARIOS.map(s => ({ id: s.id, text: `${s.situation} ${s.why}`, hole: cards(s.hero), board: cards(s.board) })),
     ...ALL_HANDS.flatMap(h => h.decisions.map((d, i) => ({ id: `${h.id}#${i}`, text: d.situation, hole: cards(h.hero), board: cards(d.board) })))].filter(x => x.board.length >= 3)
-  const WAITING = ['e21', 'e22', 'hg7#0', 'hg7#1'] // their cards are wrong too; changing them waits for Hallel
   const wrong = x => {
     const all = [...x.hole, ...x.board], out = [], suit = s => all.filter(c => c.s === s).length
     for (const [w, s] of [['לבבות', 'h'], ['עלים', 's'], ['תלתנים', 'c'], ['יהלומים', 'd']]) for (const [k, v] of [['ארבעה', 4], ['חמישה', 5]]) if (x.text.includes(`${k} ${w}`) && suit(s) !== v) out.push(`${k} ${w}: ${suit(s)}`)
@@ -4061,7 +4069,7 @@ t('a passed skip check settles every point of the idea (the banner counts them),
   }
   t('content: suits, straights and helping cards in the text are really on the cards', () => {
     const bad = spots.map(x => [x.id, wrong(x)]).filter(x => x[1].length)
-    assert.deepEqual(bad.map(x => x[0]).sort(), WAITING, JSON.stringify(bad))
+    assert.deepEqual(bad, [], JSON.stringify(bad))
   })
   t('spot the mistake: the move just caught is not offered as the right one, and the line reads well', () => {
     let seed = 3; const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 3266489917) >>> 0; return seed / 4294967296 }
