@@ -41,6 +41,7 @@ jobs:
       - run: node tests/smoke-pro.mjs
       - run: node tests/smoke-scroll.mjs
       - run: node tests/smoke-numbers.mjs
+      - run: node tests/smoke-phone-shots.mjs
       - name: The store app (web part, texts, pictures)
         run: |
           npm run build:app

@@ -670,7 +670,7 @@ function HomeStats({ game, questsLeft, onToday, journey, goal }: { game: GameSta
       )}
       {' '}{onToday && (<>{' '}
         <button className="hs-pill today-btn" onClick={onToday} aria-label={questsLeft ? `היום שלי — ${questsLeft === 1 ? 'משימה אחת פתוחה' : `${questsLeft} משימות פתוחות`}` : 'היום שלי'}>
-          <IconGift size={20} /><span className="hs-label" aria-hidden="true">היום</span>{' '}{questsLeft > 0 && <span className="hs-badge" aria-hidden="true">· {questsLeft}</span>}
+          <IconGift size={20} /><span className="hs-label" aria-hidden="true">היום</span>{' '}{questsLeft > 0 && <span className="hs-badge" aria-hidden="true"><Sep t=" · " />{questsLeft}</span>}
         </button>
       </>)}
     </div>
@@ -1204,7 +1204,7 @@ function PokioApp() {
       <header className="topbar">
         <div className="logo">
           <BrandLogo size={40} />
-          {' '}<span className="logo-stake">{STAKE_LINE().split(' · ').map((x, i) => <Fragment key={x}>{i > 0 && ' · '}<span className="ls-part">{x}</span></Fragment>)}</span>
+          {' '}<span className="logo-stake">{STAKE_LINE().split(' · ').map((x, i) => <Fragment key={x}>{i > 0 && <span className="ls-dot">{' · '}</span>}<span className="ls-part">{x}</span></Fragment>)}</span>
         </div>
         {' '}<div className="topbar-end">
           {gameDateLabel() && <div className="chip-badge">המשחק: {gameDateLabel()}</div>}
